@@ -257,7 +257,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">Độ tương phản hai khung (A / B)</string>
     <string name="settings_single_panel_title">Một bảng mỗi lần</string>
-    <string name="settings_single_panel_summary">Mỗi bảng chiếm toàn màn hình; vuốt ngang trên danh sách để sang bảng kia. Chọn tệp bằng cách vuốt qua biểu tượng của tệp.</string>
+    <string name="settings_single_panel_summary">Mỗi bảng chiếm toàn màn hình; vuốt ngang trên danh sách để sang bảng kia. Chọn tệp bằng cách chạm hoặc vuốt qua biểu tượng của tệp.</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Tương phản chuẩn MT (mặc định)</item>
         <item>Tương phản cao với đường phân cách màu nhấn</item>
@@ -2731,4 +2731,22 @@
     <string name="om_video_rotation_auto">Xoay: tự động</string>
     <string name="om_video_rotation_landscape">Ngang</string>
     <string name="om_video_rotation_portrait">Dọc</string>
+    <string name="om_pdf_copy_text">Sao chép văn bản</string>
+    <string name="om_pdf_copy_page">Sao chép trang</string>
+    <string name="om_pdf_copy_all_pages">Sao chép tất cả</string>
+    <string name="om_pdf_no_text_on_page">Không tìm thấy văn bản có thể sao chép trên trang này</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">Bỏ chọn tất cả</string>
+    <string name="om_editor_preview_html">Xem trước web</string>
+    <string name="om_editor_toggle_comment">Bật/tắt chú thích</string>
+    <string name="om_editor_format_code">Định dạng mã</string>
+    <string name="om_editor_minify_code">Thu gọn mã</string>
+    <string name="om_editor_comment_unsupported">Cú pháp này không hỗ trợ chú thích</string>
+    <string name="om_editor_format_unsupported">Cú pháp này không hỗ trợ định dạng</string>
+    <string name="om_editor_format_failed">Không thể định dạng: hãy kiểm tra cú pháp</string>
+    <string name="om_html_inspect">Kiểm tra</string>
+    <string name="om_html_inspect_console">Bảng điều khiển</string>
+    <string name="om_html_inspect_elements">Phần tử</string>
+    <string name="om_html_inspect_info">Thông tin</string>
+    <string name="om_html_inspect_console_empty">Chưa có nhật ký bảng điều khiển</string>
 </resources>

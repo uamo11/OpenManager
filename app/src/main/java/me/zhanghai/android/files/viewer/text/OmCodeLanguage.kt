@@ -64,7 +64,7 @@ class OmCodeLanguage(
                 // made the renderer fail on each other line: thousands of caught exceptions while
                 // scrolling a large file (seen in the E2E logs).
                 debugLog(0, text.length)
-                return Styles(PlainSpans(lineCountOf(text)))
+                return Styles(PlainSpans(lineCountOf(text)), false)
             }
             val tokens = FastSyntaxScanner.scan(text, language, theme)
             if (delegate.isCancelled) return null
@@ -98,7 +98,21 @@ class OmCodeLanguage(
             advance(text.length)
             builder.determine(line)
             debugLog(sorted.size, text.length)
-            return Styles(builder.build())
+            val styles = Styles(builder.build())
+            styles.setIndentCountMode(true)
+            val blocks = CodeIndentBlocks.compute(text)
+            for (b in blocks) {
+                if (delegate.isCancelled) return null
+                val block = styles.obtainNewBlock()
+                block.startLine = b.startLine
+                block.startColumn = b.indentColumn
+                block.endLine = b.endLine
+                block.endColumn = b.indentColumn
+                block.toBottomOfEndLine = b.toBottomOfEndLine
+                styles.addCodeBlock(block)
+            }
+            styles.finishBuilding()
+            return styles
         }
     }
 

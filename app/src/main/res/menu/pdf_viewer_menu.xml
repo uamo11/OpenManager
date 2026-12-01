@@ -14,6 +14,13 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_copy_text"
+        android:icon="@drawable/copy_icon_control_normal_24dp"
+        android:orderInCategory="15"
+        android:title="@string/om_pdf_copy_text"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_jump_page"
         android:icon="@drawable/ic_jump_page_24dp"
         android:orderInCategory="20"

@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.widget.SearchView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -33,6 +34,7 @@ import me.zhanghai.android.files.databinding.ItemDexClassBinding
 import me.zhanghai.android.files.databinding.ItemDexStringBinding
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.util.extraPath
 import java.io.File
 
@@ -82,8 +84,12 @@ class DexEditorActivity : AppActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityDexEditorBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.appBarLayout.applyEdgeToEdgeInsets(applyTop = true, applyHorizontal = true)
+        binding.rvClasses.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
+        binding.rvStrings.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
 
         path = intent.extraPath ?: run {
             finish()

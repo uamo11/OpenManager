@@ -5,13 +5,26 @@
 
 package me.zhanghai.android.files.fileproperties
 
+import android.content.DialogInterface
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.text.format.Formatter
 import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
 import kotlinx.coroutines.Dispatchers
@@ -95,13 +108,141 @@ object PayloadInfoDialog {
             return
         }
         val outDir = outputDirFor(path) ?: return
-        val labels = partitions.map {
-            "${it.name}  (${Formatter.formatShortFileSize(context, it.size)})"
-        }.toTypedArray()
         val checked = BooleanArray(partitions.size) { true }
-        MaterialAlertDialogBuilder(context)
+        var visibleIndices = partitions.indices.toList()
+        val density = context.resources.displayMetrics.density
+        val padH = (20 * density).toInt()
+        val padTop = (8 * density).toInt()
+
+        val searchInput = EditText(context).apply {
+            id = android.R.id.edit
+            hint = context.getString(R.string.search)
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val summaryText = TextView(context).apply {
+            textSize = 12f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val toggleAllButton = MaterialButton(
+            context,
+            null,
+            androidx.appcompat.R.attr.borderlessButtonStyle
+        ).apply {
+            id = R.id.om_payload_toggle_all
+            textSize = 13f
+            minHeight = (36 * density).toInt()
+            minimumHeight = (36 * density).toInt()
+        }
+        val headerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(summaryText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(toggleAllButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        val maxListHeight = minOf(
+            (340 * density).toInt(),
+            (context.resources.displayMetrics.heightPixels * 0.45f).toInt().coerceAtLeast((180 * density).toInt())
+        )
+        val recyclerView = object : RecyclerView(context) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                val h = MeasureSpec.getSize(heightSpec)
+                val constrained = MeasureSpec.makeMeasureSpec(minOf(h, maxListHeight), MeasureSpec.AT_MOST)
+                super.onMeasure(widthSpec, constrained)
+            }
+        }.apply {
+            layoutManager = LinearLayoutManager(context)
+        }
+
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padTop, padH, 0)
+            addView(searchInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(headerRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(recyclerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        var positiveButton: android.widget.Button? = null
+        fun updateSelectionSummary() {
+            var count = 0
+            var totalBytes = 0L
+            for (i in partitions.indices) {
+                if (checked[i]) {
+                    count++
+                    totalBytes += partitions[i].size
+                }
+            }
+            summaryText.text = context.getString(
+                R.string.om_payload_selected_summary,
+                count,
+                partitions.size,
+                Formatter.formatShortFileSize(context, totalBytes)
+            )
+            val allVisibleChecked = visibleIndices.isNotEmpty() && visibleIndices.all { checked[it] }
+            toggleAllButton.setText(if (allVisibleChecked) R.string.om_payload_clear_all else R.string.select_all)
+            toggleAllButton.isEnabled = visibleIndices.isNotEmpty()
+            positiveButton?.isEnabled = count > 0
+        }
+
+        val itemPadV = (6 * density).toInt()
+        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount(): Int = visibleIndices.size
+
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val cb = CheckBox(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                    minHeight = (44 * density).toInt()
+                    setPadding(paddingLeft, itemPadV, paddingRight, itemPadV)
+                }
+                return object : RecyclerView.ViewHolder(cb) {}
+            }
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val realIdx = visibleIndices[position]
+                val p = partitions[realIdx]
+                val cb = holder.itemView as CheckBox
+                cb.setOnCheckedChangeListener(null)
+                cb.text = "${p.name}  (${Formatter.formatShortFileSize(context, p.size)})"
+                cb.isChecked = checked[realIdx]
+                cb.setOnCheckedChangeListener { _, isChecked ->
+                    checked[realIdx] = isChecked
+                    updateSelectionSummary()
+                }
+            }
+        }
+        recyclerView.adapter = adapter
+
+        searchInput.doAfterTextChanged { editable ->
+            val q = editable?.toString()?.trim().orEmpty()
+            visibleIndices = if (q.isEmpty()) {
+                partitions.indices.toList()
+            } else {
+                partitions.indices.filter { partitions[it].name.contains(q, ignoreCase = true) }
+            }
+            adapter.notifyDataSetChanged()
+            updateSelectionSummary()
+        }
+
+        toggleAllButton.setOnClickListener {
+            if (visibleIndices.isEmpty()) return@setOnClickListener
+            val target = !visibleIndices.all { checked[it] }
+            for (idx in visibleIndices) {
+                checked[idx] = target
+            }
+            adapter.notifyDataSetChanged()
+            updateSelectionSummary()
+        }
+
+        updateSelectionSummary()
+
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.om_payload_extract_title)
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setView(container)
             .setPositiveButton(R.string.om_payload_extract) { _, _ ->
                 val names = partitions.filterIndexed { i, _ -> checked[i] }.map { it.name }.toSet()
                 if (names.isNotEmpty()) {
@@ -109,7 +250,12 @@ object PayloadInfoDialog {
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+            updateSelectionSummary()
+        }
+        dialog.show()
     }
 
     fun show(fragment: Fragment, path: Path) {

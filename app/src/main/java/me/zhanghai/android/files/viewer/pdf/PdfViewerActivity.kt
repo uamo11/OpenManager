@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.app.clipboardManager
+import me.zhanghai.android.files.util.copyText
 import android.view.MotionEvent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -552,6 +554,10 @@ class PdfViewerActivity : AppActivity() {
                 showThemeSelectionDialog()
                 return true
             }
+            R.id.action_copy_text -> {
+                showCopyPageTextDialog()
+                return true
+            }
             R.id.action_jump_page -> {
                 showJumpToPageDialog()
                 return true
@@ -586,6 +592,73 @@ class PdfViewerActivity : AppActivity() {
             }
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun showCopyPageTextDialog() {
+        val engine = pdfEngine ?: return
+        if (totalPages <= 0) return
+        val targetPage = currentPage.coerceIn(1, totalPages)
+        val total = totalPages
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) { engine.extractPageText(targetPage - 1) }
+            if (!isUiAlive) return@launch
+            if (text.isBlank()) {
+                Toast.makeText(this@PdfViewerActivity, R.string.om_pdf_no_text_on_page, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            val textView = TextView(this@PdfViewerActivity).apply {
+                setTextIsSelectable(true)
+                textSize = 14f
+                setPadding(pad, pad / 2, pad, pad / 2)
+                setText(text)
+            }
+            val scroll = android.widget.ScrollView(this@PdfViewerActivity).apply { addView(textView) }
+            val builder = MaterialAlertDialogBuilder(this@PdfViewerActivity)
+                .setTitle(getString(R.string.pdf_page_indicator_format, targetPage, total))
+                .setView(scroll)
+                .setPositiveButton(R.string.om_pdf_copy_page) { _, _ ->
+                    clipboardManager.copyText(text, this@PdfViewerActivity)
+                    if (BuildConfig.DEBUG) {
+                        android.util.Log.i("OMPdf", "copied chars=${text.length} page=$targetPage")
+                    }
+                }
+                .setNegativeButton(R.string.close, null)
+            if (total in 2..150) {
+                builder.setNeutralButton(R.string.om_pdf_copy_all_pages) { _, _ ->
+                    copyAllPagesText(engine, total)
+                }
+            }
+            builder.show()
+        }
+    }
+
+    private fun copyAllPagesText(engine: PdfDocumentEngine, pagesCount: Int) {
+        lifecycleScope.launch {
+            val allText = withContext(Dispatchers.IO) {
+                val sb = StringBuilder()
+                for (i in 0 until pagesCount) {
+                    val pageText = engine.extractPageText(i)
+                    if (pageText.isNotBlank()) {
+                        if (sb.isNotEmpty()) sb.append("\n\n")
+                        sb.append("--- ")
+                            .append(getString(R.string.pdf_page_indicator_format, i + 1, pagesCount))
+                            .append(" ---\n")
+                            .append(pageText)
+                    }
+                }
+                sb.toString()
+            }
+            if (!isUiAlive) return@launch
+            if (allText.isBlank()) {
+                Toast.makeText(this@PdfViewerActivity, R.string.om_pdf_no_text_on_page, Toast.LENGTH_SHORT).show()
+            } else {
+                clipboardManager.copyText(allText, this@PdfViewerActivity)
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.i("OMPdf", "copied all chars=${allText.length} pages=$pagesCount")
+                }
+            }
+        }
     }
 
     private fun openLocationInExplorer() {

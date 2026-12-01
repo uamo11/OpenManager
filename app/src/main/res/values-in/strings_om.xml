@@ -257,7 +257,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">Kontras panel ganda (A / B)</string>
     <string name="settings_single_panel_title">Satu panel sekaligus</string>
-    <string name="settings_single_panel_summary">Setiap panel memenuhi layar; geser ke samping pada daftar untuk pindah ke panel lain. Pilih file dengan menggeser ikonnya.</string>
+    <string name="settings_single_panel_summary">Setiap panel memenuhi layar; geser ke samping pada daftar untuk pindah ke panel lain. Pilih file dengan mengetuk atau menggeser ikonnya.</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Kontras standar MT (default)</item>
         <item>Kontras tinggi dengan garis aksen</item>
@@ -2637,4 +2637,22 @@
     <string name="om_video_rotation_auto">Rotasi: otomatis</string>
     <string name="om_video_rotation_landscape">Lanskap</string>
     <string name="om_video_rotation_portrait">Potret</string>
+    <string name="om_pdf_copy_text">Salin teks</string>
+    <string name="om_pdf_copy_page">Salin halaman</string>
+    <string name="om_pdf_copy_all_pages">Salin semua</string>
+    <string name="om_pdf_no_text_on_page">Tidak ada teks yang dapat disalin di halaman ini</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">Hapus semua</string>
+    <string name="om_editor_preview_html">Pratinjau web</string>
+    <string name="om_editor_toggle_comment">Alihkan komentar</string>
+    <string name="om_editor_format_code">Format kode</string>
+    <string name="om_editor_minify_code">Perkecil kode</string>
+    <string name="om_editor_comment_unsupported">Komentar tidak didukung untuk sintaks ini</string>
+    <string name="om_editor_format_unsupported">Pemformatan tidak didukung untuk sintaks ini</string>
+    <string name="om_editor_format_failed">Gagal memformat: periksa sintaks</string>
+    <string name="om_html_inspect">Periksa</string>
+    <string name="om_html_inspect_console">Konsol</string>
+    <string name="om_html_inspect_elements">Elemen</string>
+    <string name="om_html_inspect_info">Info</string>
+    <string name="om_html_inspect_console_empty">Belum ada output konsol</string>
 </resources>

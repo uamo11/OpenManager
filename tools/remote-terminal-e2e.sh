@@ -1589,6 +1589,35 @@ if echo "$pdf_sub" | grep -qE ' [2-6] (of|de) 6'; then
 else
     fail "PDF: reopening did not continue at the last page (${pdf_sub:-no page shown})"
 fi
+# Copy text from the current PDF page (user report).
+copy_pos=$(node_center_by_id action_copy_text || true)
+if [ -z "$copy_pos" ] && pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    copy_pos=$(find_text "Copy text" "Copiar texto" || true)
+fi
+if [ -n "$copy_pos" ]; then
+    adb shell input tap $copy_pos; sleep 2
+    adb shell rm -f /data/local/tmp/ui.xml
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_pdf_copy.xml" 2>/dev/null
+    if grep -q "the quick brown fox jumps" "$OUT/ui_pdf_copy.xml"; then
+        shot 18e_pdf_copy_text
+        pass "PDF: Copy text extracts and shows selectable page text"
+        if pbtn=$(find_text "Copy page" "Copiar página"); then
+            adb shell input tap $pbtn; sleep 1
+        fi
+        if adb logcat -d -s OMPdf 2>/dev/null | grep -q "copied chars="; then
+            pass "PDF: Copy page copies text to clipboard"
+        else
+            fail "PDF: Copy page did not log clipboard copy"
+        fi
+    else
+        fail "PDF: Copy text dialog did not show page text"
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    fi
+else
+    fail "PDF: Copy text action not found"
+fi
 # Turn 'Keep screen on' back off for the rest of the run.
 if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 1
@@ -3236,6 +3265,21 @@ title=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=" | tail -1 | sed 's/.
 log "      page title after its script ran: ${title:-none}"
 if [ "$title" = "JS OK CSS OK" ]; then
     pass "the HTML viewer renders a page with its CSS and runs its script"
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(find_text "Inspect" "Inspeccionar"); then
+            adb shell input tap $pos; sleep 2
+            if adb logcat -d -s OMHtml 2>/dev/null | grep -q "Inspect opened"; then
+                pass "the HTML viewer opens the Inspect panel"
+            else
+                fail "the HTML viewer Inspect panel did not log open"
+            fi
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        else
+            fail "no Inspect entry in the HTML viewer menu"
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        fi
+    fi
 else
     fail "the HTML viewer did not run the page (title: ${title:-none})"
 fi
@@ -3384,6 +3428,11 @@ if pos=$(wait_text 15 "payload.bin"); then
     if pos=$(find_text "Extract…"); then
         adb shell input tap $pos; sleep 2
         shot 79c_payload_choose_partitions
+        if node_center_by_id edit >/dev/null && find_text "Clear all" "Limpiar todo" >/dev/null; then
+            pass "payload.bin selector shows search and Clear all / Select all"
+        else
+            fail "payload.bin selector is missing search or Clear all"
+        fi
         pos=$(find_text "Extract…") && adb shell input tap $pos; sleep 8
         got=$(adb shell sha256sum /sdcard/om_ota2/payload_img/boot.img 2>/dev/null | cut -d' ' -f1)
         log "      boot.img sha256 ${got:-missing} (expected $expected)"
@@ -4064,6 +4113,15 @@ else
     fail "a swipe across a file's icon changed panel"
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
+# Tapping the icon also toggles selection in one-panel mode without switching panels.
+adb shell input tap 85 580; sleep 2
+wb=$(panel_width containerPanelB)
+if node_center_by_id btnSelectionClose >/dev/null && [ "${wb:-0}" -gt 900 ]; then
+    pass "tapping a file icon selects it in one-panel mode"
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "tapping a file icon did not select in one-panel mode (B=$wb)"
+fi
 adb shell input swipe 300 1400 950 1400 250; sleep 2
 wa=$(panel_width containerPanelA); wb=$(panel_width containerPanelB)
 log "      after a right swipe: A=$wa B=$wb"
@@ -4195,6 +4253,22 @@ print(sum(1 for n in badges if text(n) == "P"), "|", ",".join(names[:6]), "|", t
 PY2
 }
 r=$(dex_rows)
+toolbar_top=$(python3 - "$OUT/ui_dex.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/toolbar"', n):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if b:
+            print(b.group(2))
+            break
+PY2
+)
+if [ -n "$toolbar_top" ] && [ "$toolbar_top" -ge 24 ]; then
+    pass "DEX editor toolbar sits below the status bar (y1=$toolbar_top)"
+else
+    fail "DEX editor toolbar overlaps the status bar (y1=${toolbar_top:-missing})"
+fi
 folders=$(echo "$r" | cut -d'|' -f1 | tr -d ' '); names=$(echo "$r" | cut -d'|' -f2); tap=$(echo "$r" | cut -d'|' -f3)
 log "      DEX root: $folders folders on screen · $names"
 if [ "${folders:-0}" -ge 2 ]; then

@@ -9,25 +9,36 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.tabs.TabLayout
 import java8.nio.file.Path
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,6 +46,7 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.app.ensureWebViewDebuggingIfDebug
 import me.zhanghai.android.files.file.asMimeType
 import me.zhanghai.android.files.file.fileProviderUri
@@ -42,12 +54,17 @@ import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
+import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.withChooser
+import me.zhanghai.android.files.viewer.text.CodeFormatter
+import me.zhanghai.android.files.viewer.text.SyntaxLanguage
 import me.zhanghai.android.files.viewer.text.TextEditorActivity
+import org.json.JSONTokener
+import java.io.File
 
 /**
  * HTML viewer on the system WebView: nothing added to the APK. A page in local storage is loaded
@@ -60,7 +77,21 @@ class HtmlViewerActivity : AppActivity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var searchBar: LinearLayout
+    private lateinit var searchInput: EditText
+    private lateinit var searchCount: TextView
+    private lateinit var inspectPanel: LinearLayout
+    private lateinit var inspectTabs: TabLayout
+    private lateinit var inspectOutput: TextView
+    private lateinit var inspectScroll: ScrollView
+    private lateinit var inspectConsoleInputRow: LinearLayout
+    private lateinit var inspectJsInput: EditText
+
     private var path: Path? = null
+    private var unsavedPreviewPath: String? = null
+    private var baseDirUri: String? = null
+    private val consoleEntries = ArrayList<String>()
+    private var activeInspectTab = 0
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +102,11 @@ class HtmlViewerActivity : AppActivity() {
             return
         }
         this.path = path
+        unsavedPreviewPath = intent.getStringExtra(EXTRA_UNSAVED_PREVIEW_PATH)
+        baseDirUri = intent.getStringExtra(EXTRA_BASE_DIR_URI)
         val palette = OpenManagerPalette.from(this)
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
 
         toolbar = MaterialToolbar(this).apply {
             title = path.fileName?.toString()
@@ -83,7 +118,7 @@ class HtmlViewerActivity : AppActivity() {
             setNavigationContentDescription(R.string.file_list_action_navigate_up)
             setNavigationOnClickListener { finish() }
             overflowIcon?.setTint(palette.iconTint)
-            minimumHeight = (56 * resources.displayMetrics.density).toInt()
+            minimumHeight = dp(56)
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
@@ -92,17 +127,26 @@ class HtmlViewerActivity : AppActivity() {
         webView = WebView(this)
         val content = FrameLayout(this).apply {
             addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (3 * resources.displayMetrics.density).toInt()))
+            addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
         }
+
+        searchBar = buildSearchBar(palette, ::dp)
+        inspectPanel = buildInspectPanel(palette, ::dp)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.toolbarBg)
             addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(searchBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(inspectPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(250)))
         }
         setContentView(root)
         toolbar.applyEdgeToEdgeInsets(applyTop = true, applyHorizontal = true)
-        content.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
+        searchBar.applyEdgeToEdgeInsets(applyTop = false, applyHorizontal = true)
+        content.applyEdgeToEdgeInsets(applyBottom = false, applyHorizontal = true)
+        inspectPanel.applyEdgeToEdgeInsets(applyBottom = false, applyHorizontal = true)
+        root.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = false)
         setSupportActionBar(toolbar)
 
         webView.settings.apply {
@@ -120,6 +164,14 @@ class HtmlViewerActivity : AppActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+        webView.setFindListener { activeMatchOrdinal, numberOfMatches, isDoneCounting ->
+            if (!isDoneCounting) return@setFindListener
+            searchCount.text = if (numberOfMatches > 0) {
+                "${activeMatchOrdinal + 1}/$numberOfMatches"
+            } else {
+                "0/0"
+            }
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -143,6 +195,7 @@ class HtmlViewerActivity : AppActivity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.isVisible = false
                 invalidateOptionsMenu()
+                if (inspectPanel.isVisible) refreshInspectTab()
                 if (BuildConfig.DEBUG) Log.d(TAG, "Finished title=${view.title} url=$url")
             }
         }
@@ -157,17 +210,284 @@ class HtmlViewerActivity : AppActivity() {
                 toolbar.subtitle = title?.takeIf { it.isNotBlank() && it != fileName && !it.startsWith("file:") }
                 if (BuildConfig.DEBUG) Log.d(TAG, "Title=$title")
             }
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                val line = "[${consoleMessage.messageLevel().name}] ${consoleMessage.message()} (:${consoleMessage.lineNumber()})"
+                appendConsoleEntry(line)
+                return super.onConsoleMessage(consoleMessage)
+            }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) webView.goBack() else finish()
+                when {
+                    inspectPanel.isVisible -> inspectPanel.isVisible = false
+                    searchBar.isVisible -> closeSearchBar()
+                    webView.canGoBack() -> webView.goBack()
+                    else -> finish()
+                }
             }
         })
-        if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) return
+        if (savedInstanceState != null && unsavedPreviewPath == null && webView.restoreState(savedInstanceState) != null) {
+            return
+        }
         load(path)
     }
 
+    private fun buildSearchBar(palette: OpenManagerPalette, dp: (Int) -> Int): LinearLayout {
+        searchInput = EditText(this).apply {
+            hint = getString(R.string.search)
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textSecondary)
+            doAfterTextChanged {
+                val q = it?.toString().orEmpty()
+                if (q.isEmpty()) {
+                    webView.clearMatches()
+                    searchCount.text = ""
+                } else {
+                    webView.findAllAsync(q)
+                }
+            }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    webView.findNext(true)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        searchCount = TextView(this).apply {
+            setTextColor(palette.textSecondary)
+            textSize = 12f
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        fun smallBtn(label: String, onClick: () -> Unit) = Button(
+            this, null, android.R.attr.borderlessButtonStyle
+        ).apply {
+            text = label
+            setTextColor(palette.textPrimary)
+            minWidth = dp(40)
+            minimumWidth = dp(40)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { onClick() }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(palette.toolbarBg)
+            setPadding(dp(10), dp(2), dp(6), dp(2))
+            addView(searchInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(searchCount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(smallBtn("▲") { webView.findNext(false) })
+            addView(smallBtn("▼") { webView.findNext(true) })
+            addView(smallBtn("✕") { closeSearchBar() })
+        }
+    }
+
+    private fun buildInspectPanel(palette: OpenManagerPalette, dp: (Int) -> Int): LinearLayout {
+        val divider = View(this).apply {
+            setBackgroundColor(palette.dividerLineColor)
+        }
+        inspectTabs = TabLayout(this).apply {
+            setBackgroundColor(palette.toolbarBg)
+            setTabTextColors(palette.textSecondary, palette.accentColor)
+            setSelectedTabIndicatorColor(palette.accentColor)
+            tabMode = TabLayout.MODE_SCROLLABLE
+            addTab(newTab().setText(R.string.om_html_inspect_console))
+            addTab(newTab().setText(R.string.om_html_inspect_elements))
+            addTab(newTab().setText(R.string.om_html_inspect_info))
+            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab?) {
+                    activeInspectTab = tab?.position ?: 0
+                    refreshInspectTab()
+                }
+                override fun onTabUnselected(tab: TabLayout.Tab?) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab?) {
+                    refreshInspectTab()
+                }
+            })
+        }
+        fun barBtn(label: String, onClick: () -> Unit) = Button(
+            this, null, android.R.attr.borderlessButtonStyle
+        ).apply {
+            text = label
+            textSize = 12f
+            setTextColor(palette.textPrimary)
+            minWidth = dp(40)
+            minimumWidth = dp(40)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { onClick() }
+        }
+        val copyBtn = barBtn(getString(android.R.string.copy)) {
+            val txt = inspectOutput.text?.toString().orEmpty()
+            if (txt.isNotEmpty()) clipboardManager.copyText(txt, this)
+        }
+        val closeBtn = barBtn("✕") { inspectPanel.isVisible = false }
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(palette.toolbarBg)
+            addView(inspectTabs, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(copyBtn)
+            addView(closeBtn)
+        }
+
+        inspectOutput = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setTextIsSelectable(true)
+            setTextColor(palette.textPrimary)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        inspectScroll = ScrollView(this).apply {
+            setBackgroundColor(palette.screenBg)
+            addView(inspectOutput, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        inspectJsInput = EditText(this).apply {
+            hint = "> JavaScript"
+            isSingleLine = true
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textSecondary)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEND) {
+                    evaluateConsoleJs()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        val runBtn = barBtn("▶") { evaluateConsoleJs() }
+        inspectConsoleInputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(palette.toolbarBg)
+            setPadding(dp(8), dp(2), dp(4), dp(2))
+            addView(inspectJsInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(runBtn)
+        }
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(palette.screenBg)
+            addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+            addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(inspectScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(inspectConsoleInputRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private fun appendConsoleEntry(line: String) {
+        if (consoleEntries.size >= MAX_CONSOLE_ENTRIES) {
+            consoleEntries.removeAt(0)
+        }
+        consoleEntries.add(line)
+        if (this::inspectPanel.isInitialized && inspectPanel.isVisible && activeInspectTab == 0) {
+            renderConsoleTab()
+        }
+    }
+
+    private fun renderConsoleTab() {
+        inspectOutput.text = if (consoleEntries.isEmpty()) {
+            getString(R.string.om_html_inspect_console_empty)
+        } else {
+            consoleEntries.joinToString("\n")
+        }
+        inspectScroll.post { inspectScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun evaluateConsoleJs() {
+        val code = inspectJsInput.text?.toString()?.trim().orEmpty()
+        if (code.isEmpty()) return
+        inspectJsInput.text?.clear()
+        appendConsoleEntry("> $code")
+        webView.evaluateJavascript(code) { result ->
+            appendConsoleEntry("< ${result ?: "undefined"}")
+        }
+    }
+
+    private fun refreshInspectTab() {
+        inspectConsoleInputRow.isVisible = activeInspectTab == 0
+        when (activeInspectTab) {
+            0 -> renderConsoleTab()
+            1 -> {
+                inspectOutput.text = getString(R.string.loading)
+                webView.evaluateJavascript("document.documentElement ? document.documentElement.outerHTML : ''") { rawJson ->
+                    val html = decodeJsStringResult(rawJson)
+                    val display = if (html.length <= 200_000) {
+                        CodeFormatter.format(html, SyntaxLanguage.HTML, 2).getOrDefault(html)
+                    } else {
+                        html
+                    }
+                    inspectOutput.text = display.ifBlank { "(empty)" }
+                }
+            }
+            else -> {
+                val info = buildString {
+                    append("Title: ").append(webView.title ?: "-").append('\n')
+                    append("URL: ").append(webView.url ?: "-").append('\n')
+                    append("Viewport: ").append(webView.width).append(" × ").append(webView.height).append(" px\n")
+                    append("Content height: ").append(webView.contentHeight).append(" dp\n")
+                    append("User-Agent: ").append(webView.settings.userAgentString)
+                }
+                inspectOutput.text = info
+            }
+        }
+    }
+
+    private fun decodeJsStringResult(rawJson: String?): String {
+        if (rawJson.isNullOrBlank() || rawJson == "null") return ""
+        return runCatching { JSONTokener(rawJson).nextValue() as? String }.getOrNull() ?: rawJson
+    }
+
+    private fun toggleInspectPanel() {
+        val show = !inspectPanel.isVisible
+        inspectPanel.isVisible = show
+        if (show) {
+            if (BuildConfig.DEBUG) Log.d(TAG, "Inspect opened")
+            refreshInspectTab()
+        }
+    }
+
+    private fun toggleSearchBar() {
+        if (searchBar.isVisible) {
+            closeSearchBar()
+        } else {
+            searchBar.isVisible = true
+            searchInput.requestFocus()
+        }
+    }
+
+    private fun closeSearchBar() {
+        searchBar.isVisible = false
+        webView.clearMatches()
+        searchCount.text = ""
+    }
+
     private fun load(path: Path) {
+        val preview = unsavedPreviewPath
+        if (preview != null) {
+            lifecycleScope.launch {
+                val html = withContext(Dispatchers.IO) {
+                    runCatching { File(preview).readText(Charsets.UTF_8) }.getOrNull()
+                }
+                if (html == null) {
+                    showToast(R.string.om_html_open_failed)
+                    finish()
+                    return@launch
+                }
+                webView.loadDataWithBaseURL(baseDirUri, html, "text/html", "UTF-8", null)
+            }
+            return
+        }
         if (path.isLinuxPath) {
             webView.loadUrl(Uri.fromFile(path.toFile()).toString())
             return
@@ -211,6 +531,8 @@ class HtmlViewerActivity : AppActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, R.string.reload)
+        menu.add(Menu.NONE, MENU_SEARCH, Menu.NONE, R.string.search)
+        menu.add(Menu.NONE, MENU_INSPECT, Menu.NONE, R.string.om_html_inspect)
         menu.add(Menu.NONE, MENU_SOURCE, Menu.NONE, R.string.om_html_edit_source)
         menu.add(Menu.NONE, MENU_BROWSER, Menu.NONE, R.string.om_html_open_browser)
         return true
@@ -220,7 +542,15 @@ class HtmlViewerActivity : AppActivity() {
         val path = path ?: return super.onOptionsItemSelected(item)
         return when (item.itemId) {
             MENU_RELOAD -> {
-                webView.reload()
+                if (unsavedPreviewPath != null) load(path) else webView.reload()
+                true
+            }
+            MENU_SEARCH -> {
+                toggleSearchBar()
+                true
+            }
+            MENU_INSPECT -> {
+                toggleInspectPanel()
                 true
             }
             MENU_SOURCE -> {
@@ -249,14 +579,29 @@ class HtmlViewerActivity : AppActivity() {
     companion object {
         private const val TAG = "OMHtml"
         private const val MAX_REMOTE_BYTES = 20 * 1024 * 1024
+        private const val MAX_CONSOLE_ENTRIES = 200
         private const val MENU_RELOAD = 1
         private const val MENU_SOURCE = 2
         private const val MENU_BROWSER = 3
+        private const val MENU_INSPECT = 4
+        private const val MENU_SEARCH = 5
+        private const val EXTRA_UNSAVED_PREVIEW_PATH = "me.zhanghai.android.files.extra.HTML_UNSAVED_PREVIEW_PATH"
+        private const val EXTRA_BASE_DIR_URI = "me.zhanghai.android.files.extra.HTML_BASE_DIR_URI"
 
         val EXTENSIONS = setOf("html", "htm", "xhtml", "shtml")
 
         fun start(context: Context, path: Path) {
             context.startActivity(Intent(context, HtmlViewerActivity::class.java).apply { extraPath = path })
+        }
+
+        fun startPreview(context: Context, path: Path, previewFilePath: String, baseDirUri: String?) {
+            context.startActivity(
+                Intent(context, HtmlViewerActivity::class.java).apply {
+                    extraPath = path
+                    putExtra(EXTRA_UNSAVED_PREVIEW_PATH, previewFilePath)
+                    if (baseDirUri != null) putExtra(EXTRA_BASE_DIR_URI, baseDirUri)
+                }
+            )
         }
     }
 }

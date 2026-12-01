@@ -53,6 +53,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commit
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -245,6 +246,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             binding.directoryProgressBar.visibility = View.VISIBLE
         }
     }
+    private var centerProgressPending = false
+    private val showCenterProgressRunnable = Runnable {
+        centerProgressPending = false
+        if (view != null && this::binding.isInitialized) {
+            val s = viewModel.fileListLiveData.value
+            val files = s?.value
+            val isSearching = viewModel.searchState.isSearching
+            if (s is Loading && (files.isNullOrEmpty() && !isSearching)) {
+                binding.progress.fadeToVisibilityUnsafe(true)
+            }
+        }
+    }
+    private var lastShownDirectoryPath: Path? = null
+    private var directoryLoadStartedMs: Long = 0L
     private val shizukuBinderListener: () -> Unit = {
         val hostActivity = activity
         if (hostActivity != null && isAdded && !isDetached && view != null) {
@@ -989,6 +1004,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         ShizukuManager.removeBinderListener(shizukuBinderListener)
         clearHighlightRunnable?.let { highlightHandler.removeCallbacks(it) }
         clearHighlightRunnable = null
+        if (this::binding.isInitialized) {
+            directoryProgressPending = false
+            centerProgressPending = false
+            binding.directoryProgressBar.removeCallbacks(showDirectoryProgressRunnable)
+            binding.progress.removeCallbacks(showCenterProgressRunnable)
+            binding.recyclerView.animate().cancel()
+        }
         super.onDestroyView()
     }
 
@@ -1246,7 +1268,54 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         onPathOrStatsChanged?.invoke(currentPath, subtitle)
         val hasFiles = !files.isNullOrEmpty()
         binding.swipeRefreshLayout.isRefreshing = isLoading && (hasFiles || isSearching)
-        binding.progress.fadeToVisibilityUnsafe(isLoading && !(hasFiles || isSearching))
+        val showCenterProgress = isLoading && !(hasFiles || isSearching)
+        if (showCenterProgress) {
+            if (binding.progress.visibility != View.VISIBLE && !centerProgressPending) {
+                centerProgressPending = true
+                binding.progress.postDelayed(showCenterProgressRunnable, CENTER_PROGRESS_DELAY_MS)
+            }
+        } else {
+            centerProgressPending = false
+            binding.progress.removeCallbacks(showCenterProgressRunnable)
+            binding.progress.visibility = View.GONE
+        }
+        if (PerformanceModeManager.isEnabled || stateful is Failure) {
+            binding.recyclerView.animate().cancel()
+            binding.recyclerView.alpha = 1f
+            if (!isLoading && files != null) {
+                lastShownDirectoryPath = currentPath
+                directoryLoadStartedMs = 0L
+            }
+        } else if (isLoading && !hasFiles && !isSearching && currentPath != lastShownDirectoryPath) {
+            if (directoryLoadStartedMs == 0L) {
+                directoryLoadStartedMs = android.os.SystemClock.elapsedRealtime()
+            }
+            binding.recyclerView.animate().cancel()
+            binding.recyclerView.animate().alpha(0.35f).setDuration(80L).start()
+        } else if (!isLoading && files != null) {
+            if (currentPath != lastShownDirectoryPath) {
+                val loadMs = if (directoryLoadStartedMs > 0L) {
+                    android.os.SystemClock.elapsedRealtime() - directoryLoadStartedMs
+                } else {
+                    110L
+                }
+                lastShownDirectoryPath = currentPath
+                directoryLoadStartedMs = 0L
+                binding.recyclerView.animate().cancel()
+                binding.recyclerView.alpha = 0.25f
+                binding.recyclerView.animate()
+                    .alpha(1f)
+                    .setDuration(loadMs.coerceIn(90L, 220L))
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
+            } else if (binding.recyclerView.alpha < 1f) {
+                binding.recyclerView.animate().cancel()
+                binding.recyclerView.alpha = 1f
+            }
+        } else if (!isLoading && binding.recyclerView.alpha < 1f) {
+            binding.recyclerView.animate().cancel()
+            binding.recyclerView.alpha = 1f
+        }
         // Only while something runs: a finished filter (even one that found nothing) stops the bar.
         // Shown only when loading takes a moment: on a quick folder it flashed at every tap (user
         // report). The delay does not change how the folder loads.
@@ -3897,6 +3966,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS"
 
         private const val DIRECTORY_PROGRESS_DELAY_MS = 200L
+        private const val CENTER_PROGRESS_DELAY_MS = 500L
         private const val IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX = 1000
     }
 

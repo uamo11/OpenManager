@@ -2,4 +2,5 @@
 <resources>
     <item name="tag_palette_role" type="id" />
     <item name="om_editor_original_color" type="id" />
+    <item name="om_payload_toggle_all" type="id" />
 </resources>

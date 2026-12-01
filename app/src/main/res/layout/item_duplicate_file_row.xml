@@ -49,8 +49,7 @@
             android:textColor="#8B949E"
             android:textSize="11sp"
             android:fontFamily="monospace"
-            android:singleLine="true"
-            android:ellipsize="start" />
+            android:lineSpacingExtra="1dp" />
     </LinearLayout>
 
     <TextView

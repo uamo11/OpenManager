@@ -27,6 +27,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.app.clipboardManager
+import me.zhanghai.android.files.util.copyText
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -323,6 +325,11 @@ private class DuplicateRecyclerAdapter(
                 }
                 vh.itemView.setOnClickListener {
                     vh.cbMark.isChecked = !vh.cbMark.isChecked
+                }
+                vh.itemView.setOnLongClickListener {
+                    val ctx = vh.itemView.context
+                    clipboardManager.copyText(item.item.path, ctx)
+                    true
                 }
             }
         }

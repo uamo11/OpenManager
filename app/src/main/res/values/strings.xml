@@ -1077,7 +1077,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">Dual panel contrast (A / B)</string>
     <string name="settings_single_panel_title">One panel at a time</string>
-    <string name="settings_single_panel_summary">Each panel uses the whole screen; swipe sideways on the list to go to the other. Select files by swiping across their icon.</string>
+    <string name="settings_single_panel_summary">Each panel uses the whole screen; swipe sideways on the list to go to the other. Select files by tapping or swiping across their icon.</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Standard MT contrast (Default)</item>
         <item>High contrast with accent divider</item>
@@ -3553,4 +3553,22 @@
     <string name="om_video_rotation_auto">Rotation: automatic</string>
     <string name="om_video_rotation_landscape">Landscape</string>
     <string name="om_video_rotation_portrait">Portrait</string>
+    <string name="om_pdf_copy_text">Copy text</string>
+    <string name="om_pdf_copy_page">Copy page</string>
+    <string name="om_pdf_copy_all_pages">Copy all</string>
+    <string name="om_pdf_no_text_on_page">No selectable text found on this page</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">Clear all</string>
+    <string name="om_editor_preview_html">Web preview</string>
+    <string name="om_editor_toggle_comment">Toggle comment</string>
+    <string name="om_editor_format_code">Format code</string>
+    <string name="om_editor_minify_code">Minify code</string>
+    <string name="om_editor_comment_unsupported">Comments are not supported for this syntax</string>
+    <string name="om_editor_format_unsupported">Formatting is not supported for this syntax</string>
+    <string name="om_editor_format_failed">Could not format: check syntax</string>
+    <string name="om_html_inspect">Inspect</string>
+    <string name="om_html_inspect_console">Console</string>
+    <string name="om_html_inspect_elements">Elements</string>
+    <string name="om_html_inspect_info">Info</string>
+    <string name="om_html_inspect_console_empty">No console output yet</string>
 </resources>

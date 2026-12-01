@@ -257,7 +257,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">Контраст двух панелей (A / B)</string>
     <string name="settings_single_panel_title">Одна панель за раз</string>
-    <string name="settings_single_panel_summary">Каждая панель занимает весь экран; проведите по списку вбок, чтобы перейти к другой. Чтобы выбрать файлы, проведите по их значку.</string>
+    <string name="settings_single_panel_summary">Каждая панель занимает весь экран; проведите по списку вбок, чтобы перейти к другой. Выбирайте файлы нажатием на значок или проведением по нему.</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Стандартный контраст MT (по умолчанию)</item>
         <item>Высокий контраст с цветным разделителем</item>
@@ -2656,4 +2656,22 @@
     <string name="om_video_rotation_auto">Поворот: авто</string>
     <string name="om_video_rotation_landscape">Альбомная</string>
     <string name="om_video_rotation_portrait">Портретная</string>
+    <string name="om_pdf_copy_text">Копировать текст</string>
+    <string name="om_pdf_copy_page">Копировать страницу</string>
+    <string name="om_pdf_copy_all_pages">Копировать всё</string>
+    <string name="om_pdf_no_text_on_page">На этой странице нет выделяемого текста</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">Снять всё</string>
+    <string name="om_editor_preview_html">Веб-просмотр</string>
+    <string name="om_editor_toggle_comment">Переключить комментарий</string>
+    <string name="om_editor_format_code">Форматировать код</string>
+    <string name="om_editor_minify_code">Сжать код</string>
+    <string name="om_editor_comment_unsupported">Комментарии не поддерживаются для этого синтаксиса</string>
+    <string name="om_editor_format_unsupported">Форматирование не поддерживается для этого синтаксиса</string>
+    <string name="om_editor_format_failed">Не удалось отформатировать: проверьте синтаксис</string>
+    <string name="om_html_inspect">Инспектор</string>
+    <string name="om_html_inspect_console">Консоль</string>
+    <string name="om_html_inspect_elements">Элементы</string>
+    <string name="om_html_inspect_info">Сведения</string>
+    <string name="om_html_inspect_console_empty">Сообщений в консоли пока нет</string>
 </resources>

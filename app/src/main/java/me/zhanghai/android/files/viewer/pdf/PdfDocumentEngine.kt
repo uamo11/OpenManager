@@ -9,7 +9,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.Os
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,7 +27,8 @@ data class PageDimension(val width: Int, val height: Int) {
 }
 
 class PdfDocumentEngine private constructor(
-    private val pfd: ParcelFileDescriptor
+    private val pfd: ParcelFileDescriptor,
+    private val sourceFile: File? = null
 ) : Closeable {
 
     private val renderer = PdfRenderer(pfd)
@@ -105,6 +109,55 @@ class PdfDocumentEngine private constructor(
         }
     }
 
+    suspend fun extractPageText(pageIndex: Int): String = mutex.withLock {
+        if (isClosed || pageIndex !in 0 until pageCount) return ""
+        if (Build.VERSION.SDK_INT >= 35) {
+            val platformText = extractWithRendererApi35(pageIndex)
+            if (platformText.isNotEmpty()) return platformText
+        }
+        sourceFile?.let { file ->
+            return PdfTextExtractor.extractPageText(file, pageIndex)
+        }
+        val size = pfd.statSize
+        if (size in 1..(32L * 1024 * 1024)) {
+            val bytes = readPfdBytesSafely(size.toInt())
+            if (bytes != null) {
+                return PdfTextExtractor.extractPageText(bytes, pageIndex)
+            }
+        }
+        return ""
+    }
+
+    @RequiresApi(35)
+    private fun extractWithRendererApi35(pageIndex: Int): String = try {
+        val page = renderer.openPage(pageIndex)
+        try {
+            page.textContents
+                .mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+                .joinToString("\n")
+        } finally {
+            page.close()
+        }
+    } catch (_: Throwable) {
+        ""
+    }
+
+    /** Positional pread on a dup fd so PdfRenderer's file offset stays untouched. */
+    private fun readPfdBytesSafely(expectedSize: Int): ByteArray? = try {
+        ParcelFileDescriptor.dup(pfd.fileDescriptor).use { dup ->
+            val buf = ByteArray(expectedSize)
+            var offset = 0
+            while (offset < expectedSize) {
+                val n = Os.pread(dup.fileDescriptor, buf, offset, expectedSize - offset, offset.toLong())
+                if (n <= 0) break
+                offset += n
+            }
+            if (offset == expectedSize) buf else buf.copyOf(offset)
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
     private fun closeNativeResources() {
         if (resourcesClosed) return
         resourcesClosed = true
@@ -142,7 +195,7 @@ class PdfDocumentEngine private constructor(
         fun open(file: File): Result<PdfDocumentEngine> = runCatching {
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {
-                PdfDocumentEngine(pfd)
+                PdfDocumentEngine(pfd, file)
             } catch (e: Throwable) {
                 try {
                     pfd.close()
@@ -153,7 +206,7 @@ class PdfDocumentEngine private constructor(
 
         fun open(pfd: ParcelFileDescriptor): Result<PdfDocumentEngine> = runCatching {
             try {
-                PdfDocumentEngine(pfd)
+                PdfDocumentEngine(pfd, null)
             } catch (e: Throwable) {
                 try {
                     pfd.close()

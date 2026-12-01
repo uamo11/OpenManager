@@ -258,7 +258,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">双窗口对比度 (A / B)</string>
     <string name="settings_single_panel_title">一次显示一个面板</string>
-    <string name="settings_single_panel_summary">每个面板占满整个屏幕；在列表上左右滑动切换到另一个面板。在文件图标上滑动即可选择文件。</string>
+    <string name="settings_single_panel_summary">每个面板占满整个屏幕；在列表上左右滑动切换到另一个面板。点击或滑动文件图标即可选择文件。</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>标准 MT 对比度（默认）</item>
         <item>高对比度并带强调色分隔线</item>
@@ -2636,4 +2636,22 @@
     <string name="om_video_rotation_auto">旋转：自动</string>
     <string name="om_video_rotation_landscape">横屏</string>
     <string name="om_video_rotation_portrait">竖屏</string>
+    <string name="om_pdf_copy_text">复制文本</string>
+    <string name="om_pdf_copy_page">复制本页</string>
+    <string name="om_pdf_copy_all_pages">复制全部</string>
+    <string name="om_pdf_no_text_on_page">此页没有可复制的文本</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">取消全选</string>
+    <string name="om_editor_preview_html">网页预览</string>
+    <string name="om_editor_toggle_comment">切换注释</string>
+    <string name="om_editor_format_code">格式化代码</string>
+    <string name="om_editor_minify_code">压缩代码</string>
+    <string name="om_editor_comment_unsupported">当前语法不支持注释</string>
+    <string name="om_editor_format_unsupported">当前语法不支持格式化</string>
+    <string name="om_editor_format_failed">无法格式化：请检查语法</string>
+    <string name="om_html_inspect">审查元素</string>
+    <string name="om_html_inspect_console">控制台</string>
+    <string name="om_html_inspect_elements">元素</string>
+    <string name="om_html_inspect_info">信息</string>
+    <string name="om_html_inspect_console_empty">暂无控制台输出</string>
 </resources>

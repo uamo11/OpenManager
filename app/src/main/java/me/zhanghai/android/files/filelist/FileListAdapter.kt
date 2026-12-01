@@ -598,10 +598,19 @@ class FileListAdapter(
                     true
                 }
             }
-            // A tap on the icon is a tap on the row (open, or toggle while selecting), and holding
-            // it is holding the row (the file menu). Selection is only a swipe to the right
-            // (across the icon, see IconSwipeSelectHelper, or across the row).
-            iconLayout.setOnClickListener { itemLayout.performClick() }
+            // In single-panel mode tapping the icon toggles selection (horizontal row swipe switches
+            // panels); in dual-panel mode tapping the icon acts like tapping the row.
+            iconLayout.setOnClickListener {
+                val owner = bindingAdapter as? FileListAdapter ?: return@setOnClickListener
+                val bound = boundFile
+                if (!isParentItem && bound != null && Settings.SINGLE_PANEL.valueCompat &&
+                    owner.isFileSelectable(bound)
+                ) {
+                    owner.selectFile(bound)
+                } else {
+                    itemLayout.performClick()
+                }
+            }
             iconLayout.setOnLongClickListener {
                 val owner = bindingAdapter as? FileListAdapter ?: return@setOnLongClickListener false
                 if (isParentItem) return@setOnLongClickListener false

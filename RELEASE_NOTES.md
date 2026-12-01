@@ -1,3 +1,18 @@
+# OpenManager v2.0.48: Copiar Texto en PDF, Editor de Código Mejorado y Correcciones
+
+### 🛠 Correcciones y usabilidad
+- **Editor DEX (reporte de usuario):** la barra superior ahora respeta la barra de estado y los recortes de pantalla (ya no queda tapada por el reloj ni las notificaciones).
+- **Visor de PDF (reporte de usuario):** nuevo botón **Copiar texto** para leer, seleccionar y copiar el texto de la página actual o de todo el documento.
+- **Buscador de duplicados (petición de usuario):** ahora muestra la ruta completa de cada archivo sin recortarla (y mantener pulsado la copia al portapapeles).
+- **Extractor de `payload.bin` (petición de usuario):** el selector de particiones incluye buscador, resumen de tamaño seleccionado y botón **Limpiar todo / Seleccionar todo**.
+- **Un panel a la vez (petición de usuario):** también puedes seleccionar archivos tocando directamente su icono (además de deslizando sobre él).
+- **Navegación entre carpetas (petición de usuario):** transición suave al abrir carpetas sin que parpadee el círculo de carga en carpetas rápidas.
+
+### ✏️ Editor de código y vista previa HTML (peticiones de usuarios)
+- **Guías de indentación:** líneas verticales que conectan cada bloque de código y llaves por nivel.
+- **Herramientas de código (menú ⋮):** **Alternar comentario**, **Formatear código** y **Minificar código** (JSON, XML/HTML, CSS, JS, Java/Kotlin, Smali, etc.) en un solo paso reversible con Deshacer.
+- **HTML:** botón de **Vista previa web** directo desde el editor (funciona también con cambios sin guardar) y panel **Inspeccionar** (`Consola` con evaluador JS, `Elementos` DOM e `Información`) dentro del visor HTML.
+
 # OpenManager v2.0.47: Editor HEX Fluido y DEX por Carpetas
 
 ### 🛠 Estabilidad y memoria (pruebas extremas con Ultra RAM)

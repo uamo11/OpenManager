@@ -23,6 +23,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.getSystemService
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -86,9 +87,10 @@ class HexEditorActivity : AppActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityHexEditorBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        binding.toolbar.applyEdgeToEdgeInsets(applyTop = true, applyHorizontal = true)
+        binding.appBarLayout.applyEdgeToEdgeInsets(applyTop = true, applyHorizontal = true)
         binding.bottomInspectorPanel.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
 
         path = intent.extraPath ?: run {

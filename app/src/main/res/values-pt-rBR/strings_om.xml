@@ -257,7 +257,7 @@
     </string-array>
     <string name="settings_dual_panel_contrast_title">Contraste dos painéis (A / B)</string>
     <string name="settings_single_panel_title">Um painel por vez</string>
-    <string name="settings_single_panel_summary">Cada painel ocupa a tela toda; deslize para o lado na lista para ir ao outro. Para selecionar arquivos, deslize sobre o ícone deles.</string>
+    <string name="settings_single_panel_summary">Cada painel ocupa a tela toda; deslize para o lado na lista para ir ao outro. Selecione arquivos tocando ou deslizando sobre o ícone deles.</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Contraste padrão MT (padrão)</item>
         <item>Alto contraste com divisor colorido</item>
@@ -2642,4 +2642,22 @@
     <string name="om_video_rotation_auto">Rotação: automática</string>
     <string name="om_video_rotation_landscape">Paisagem</string>
     <string name="om_video_rotation_portrait">Retrato</string>
+    <string name="om_pdf_copy_text">Copiar texto</string>
+    <string name="om_pdf_copy_page">Copiar página</string>
+    <string name="om_pdf_copy_all_pages">Copiar tudo</string>
+    <string name="om_pdf_no_text_on_page">Nenhum texto selecionável encontrado nesta página</string>
+    <string name="om_payload_selected_summary">%1$d / %2$d (%3$s)</string>
+    <string name="om_payload_clear_all">Limpar tudo</string>
+    <string name="om_editor_preview_html">Prévia web</string>
+    <string name="om_editor_toggle_comment">Alternar comentário</string>
+    <string name="om_editor_format_code">Formatar código</string>
+    <string name="om_editor_minify_code">Minificar código</string>
+    <string name="om_editor_comment_unsupported">Esta sintaxe não suporta comentários</string>
+    <string name="om_editor_format_unsupported">Esta sintaxe não suporta formatação</string>
+    <string name="om_editor_format_failed">Não foi possível formatar: verifique a sintaxe</string>
+    <string name="om_html_inspect">Inspecionar</string>
+    <string name="om_html_inspect_console">Console</string>
+    <string name="om_html_inspect_elements">Elementos</string>
+    <string name="om_html_inspect_info">Informações</string>
+    <string name="om_html_inspect_console_empty">Nenhuma saída no console ainda</string>
 </resources>

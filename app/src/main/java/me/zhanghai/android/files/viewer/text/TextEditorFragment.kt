@@ -291,6 +291,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.setLineSpacing(2f, 1.1f)
         editor.setHighlightBracketPair(true)
         editor.isCursorAnimationEnabled = !PerformanceModeManager.isEnabled
+        editor.isBlockLineEnabled = !PerformanceModeManager.isEnabled
         editor.props.stickyScroll = false
         // Code: no spelling suggestions or autocorrect from the keyboard, asked the standard way.
         // sora's disallowSuggestions went further: it hid the text around the cursor and refused
@@ -388,6 +389,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.props.autoIndent = TextEditorSettings.isAutoIndent(ctx)
         editor.props.symbolPairAutoCompletion = TextEditorSettings.isAutoClosePairs(ctx)
         editor.isScalable = TextEditorSettings.isPinchToZoom(ctx)
+        editor.isBlockLineEnabled = !PerformanceModeManager.isEnabled
         applyLanguage()
     }
 
@@ -1241,6 +1243,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     viewModel.syntaxLanguage.value = selected
                     applyLanguage()
                     updateSubtitle()
+                    requireActivity().invalidateOptionsMenu()
                     showToast(getString(R.string.text_editor_syntax_changed, syntaxName(selected)))
                 }
                 dialog.dismiss()
@@ -1449,6 +1452,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         updateUndoRedoMenuItems()
         updateNavigationHistoryMenuItems()
         updateEditModeIcon()
+        menuBinding.previewHtmlItem.isVisible = isHtmlDocument()
+        menuBinding.toggleCommentItem.isEnabled = !isReadOnly
+        menuBinding.formatCodeItem.isEnabled = !isReadOnly
+        menuBinding.minifyCodeItem.isEnabled = !isReadOnly
         menuBinding.wordWrapItem.isChecked = isWordWrap
         menuBinding.lineNumbersItem.isChecked = showLineNumbers
         menuBinding.readOnlyItem.isChecked = isReadOnly
@@ -1462,6 +1469,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_save_as -> {
                 if (!refusePartialSave()) showSaveAsDialog()
+                true
+            }
+            R.id.action_preview_html -> {
+                openHtmlPreview()
                 true
             }
             R.id.action_undo -> {
@@ -1494,6 +1505,18 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_goto_line -> {
                 showGotoLineDialog()
+                true
+            }
+            R.id.action_toggle_comment -> {
+                toggleCommentSelection()
+                true
+            }
+            R.id.action_format_code -> {
+                transformCode(minify = false)
+                true
+            }
+            R.id.action_minify_code -> {
+                transformCode(minify = true)
                 true
             }
             R.id.action_word_wrap -> {
@@ -1935,14 +1958,101 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.saveItem.isEnabled = viewModel.writeFileState.value.isReady && viewModel.isTextChanged.value
     }
 
+    private fun isHtmlDocument(): Boolean {
+        if (currentLanguage == SyntaxLanguage.HTML) return true
+        val ext = argsFile.fileName?.toString()?.substringAfterLast('.', "")
+            ?.lowercase(java.util.Locale.ROOT).orEmpty()
+        return ext in me.zhanghai.android.files.viewer.html.HtmlViewerActivity.EXTENSIONS
+    }
+
+    private fun openHtmlPreview() {
+        val ctx = context ?: return
+        if (viewModel.isTextChanged.value || isDraft) {
+            val previewFile = java.io.File(ctx.cacheDir, "om_html_preview.html")
+            runCatching { previewFile.writeText(editor.text.toString(), Charsets.UTF_8) }
+                .onFailure {
+                    showToast(R.string.om_html_open_failed)
+                    return
+                }
+            val baseDirUri = if (!isDraft && argsFile.isLinuxPath) {
+                argsFile.parent?.toFile()?.let { android.net.Uri.fromFile(it).toString().trimEnd('/') + "/" }
+            } else {
+                null
+            }
+            me.zhanghai.android.files.viewer.html.HtmlViewerActivity.startPreview(
+                ctx, argsFile, previewFile.absolutePath, baseDirUri
+            )
+        } else {
+            me.zhanghai.android.files.viewer.html.HtmlViewerActivity.start(ctx, argsFile)
+        }
+    }
+
+    private fun toggleCommentSelection() {
+        if (isReadOnly || !editor.isEditable) return
+        val content = editor.text
+        val cursor = editor.cursor
+        val first = cursor.leftLine
+        val last = if (cursor.isSelected && cursor.rightColumn == 0 && cursor.rightLine > first) {
+            cursor.rightLine - 1
+        } else {
+            cursor.rightLine
+        }
+        val lines = (first..last).map { content.getLine(it).toString() }
+        val updated = CodeFormatter.toggleComment(lines, currentLanguage)
+        if (updated == null) {
+            showToast(R.string.om_editor_comment_unsupported)
+            return
+        }
+        if (updated == lines) return
+        content.beginBatchEdit()
+        try {
+            content.replace(first, 0, last, content.getColumnCount(last), updated.joinToString("\n"))
+        } finally {
+            content.endBatchEdit()
+        }
+    }
+
+    private fun transformCode(minify: Boolean) {
+        if (isReadOnly || !editor.isEditable) return
+        val supported = if (minify) {
+            CodeFormatter.supportsMinify(currentLanguage)
+        } else {
+            CodeFormatter.supportsFormat(currentLanguage)
+        }
+        if (!supported) {
+            showToast(R.string.om_editor_format_unsupported)
+            return
+        }
+        val raw = editor.text.toString()
+        val lang = currentLanguage
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                if (minify) CodeFormatter.minify(raw, lang) else CodeFormatter.format(raw, lang, OmCodeLanguage.INDENT)
+            }
+            if (!isAdded || !this@TextEditorFragment::binding.isInitialized) return@launch
+            val formatted = result.getOrElse {
+                showToast(R.string.om_editor_format_failed)
+                return@launch
+            }
+            if (formatted == raw) return@launch
+            val content = editor.text
+            content.beginBatchEdit()
+            try {
+                content.replace(0, content.length, formatted)
+            } finally {
+                content.endBatchEdit()
+            }
+        }
+    }
+
     private companion object {
         // Above this size word wrap is laid out in the background.
         const val LONG_TEXT_CHARS = 100_000
 
         // Items shown on the toolbar itself keep the toolbar's icon color.
         val TOOLBAR_ITEMS = setOf(
-            R.id.action_save, R.id.action_undo, R.id.action_redo, R.id.action_search,
-            R.id.action_toggle_edit
+            R.id.action_save, R.id.action_preview_html, R.id.action_undo, R.id.action_redo,
+            R.id.action_search, R.id.action_toggle_edit
         )
     }
 
@@ -1952,6 +2062,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private class MenuBinding private constructor(
         val menu: Menu,
         val saveItem: MenuItem,
+        val previewHtmlItem: MenuItem,
         val undoItem: MenuItem,
         val redoItem: MenuItem,
         val searchItem: MenuItem,
@@ -1959,6 +2070,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val navBackItem: MenuItem,
         val navForwardItem: MenuItem,
         val syntaxItem: MenuItem,
+        val toggleCommentItem: MenuItem,
+        val formatCodeItem: MenuItem,
+        val minifyCodeItem: MenuItem,
         val lineNumbersItem: MenuItem,
         val wordWrapItem: MenuItem,
         val readOnlyItem: MenuItem,
@@ -1974,6 +2088,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 return MenuBinding(
                     menu = menu,
                     saveItem = menu.findItem(R.id.action_save),
+                    previewHtmlItem = menu.findItem(R.id.action_preview_html),
                     undoItem = menu.findItem(R.id.action_undo),
                     redoItem = menu.findItem(R.id.action_redo),
                     searchItem = menu.findItem(R.id.action_search),
@@ -1981,6 +2096,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     navBackItem = menu.findItem(R.id.action_nav_back),
                     navForwardItem = menu.findItem(R.id.action_nav_forward),
                     syntaxItem = menu.findItem(R.id.action_syntax),
+                    toggleCommentItem = menu.findItem(R.id.action_toggle_comment),
+                    formatCodeItem = menu.findItem(R.id.action_format_code),
+                    minifyCodeItem = menu.findItem(R.id.action_minify_code),
                     lineNumbersItem = menu.findItem(R.id.action_line_numbers),
                     wordWrapItem = menu.findItem(R.id.action_word_wrap),
                     readOnlyItem = menu.findItem(R.id.action_read_only),

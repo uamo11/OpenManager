@@ -26,6 +26,14 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_preview_html"
+        android:icon="@drawable/ic_editor_preview_web_24dp"
+        android:orderInCategory="15"
+        android:title="@string/om_editor_preview_html"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_undo"
         android:icon="@drawable/ic_undo_24dp"
         android:orderInCategory="20"
@@ -81,6 +89,27 @@
         android:icon="@drawable/ic_editor_goto_line_24dp"
         android:orderInCategory="70"
         android:title="@string/text_editor_goto_line"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_toggle_comment"
+        android:icon="@drawable/ic_editor_comment_24dp"
+        android:orderInCategory="72"
+        android:title="@string/om_editor_toggle_comment"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_format_code"
+        android:icon="@drawable/ic_editor_format_code_24dp"
+        android:orderInCategory="73"
+        android:title="@string/om_editor_format_code"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_minify_code"
+        android:icon="@drawable/ic_editor_minify_code_24dp"
+        android:orderInCategory="74"
+        android:title="@string/om_editor_minify_code"
         app:showAsAction="never" />
 
     <item
