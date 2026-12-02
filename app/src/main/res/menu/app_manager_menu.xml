@@ -29,4 +29,10 @@
         android:id="@+id/action_bloat_filter"
         android:title="@string/om_apps_bloat_filter"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_only_disabled"
+        android:checkable="true"
+        android:title="@string/om_apps_only_disabled"
+        app:showAsAction="never" />
 </menu>

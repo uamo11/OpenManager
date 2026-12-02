@@ -2767,4 +2767,15 @@
     <string name="om_navigation_rename_title">Ganti nama</string>
     <string name="om_navigation_rename_reset">Nama asli</string>
     <string name="om_navigation_shown_folders">Folder yang ditampilkan…</string>
+    <string name="om_text_editor_show_invisibles">Tampilkan spasi dan tab</string>
+    <string name="om_text_editor_stats_spaces">Spasi</string>
+    <string name="om_text_editor_stats_tabs">Tab</string>
+    <string name="om_apps_selected_count">%1$d dipilih</string>
+    <string name="om_apps_batch_working">Memproses…</string>
+    <string name="om_apps_batch_done">%1$d dari %2$d selesai</string>
+    <string name="om_apps_batch_extracted">%1$d dari %2$d APK diekstrak ke %3$s</string>
+    <string name="om_apps_batch_disable_confirm">Nonaktifkan %1$d aplikasi?\n\n%2$s</string>
+    <string name="om_apps_batch_uninstall_confirm">Copot %1$d aplikasi? Aplikasi sistem dilewati (gunakan Debloat).\n\n%2$s</string>
+    <string name="om_apps_batch_no_user_apps">Hanya aplikasi sistem yang dipilih: gunakan Debloat.</string>
+    <string name="om_apps_only_disabled">Hanya aplikasi nonaktif</string>
 </resources>

@@ -3657,6 +3657,12 @@ if pos=$(wait_text 15 "payload.bin"); then
     if pos=$(find_text "Extract…"); then
         adb shell input tap $pos; sleep 2
         shot 79c_payload_choose_partitions
+        full=$(adb logcat -d -s OMPayload 2>/dev/null | grep "Partitions page full screen" | tail -1 | sed 's/.*OMPayload: //')
+        if [ -n "$full" ]; then
+            pass "the partitions to extract open as a whole page, not a small popup ($full)"
+        else
+            fail "the partitions chooser did not open full screen"
+        fi
         if node_center_by_id edit >/dev/null && find_text "Clear all" "Limpiar todo" >/dev/null; then
             pass "payload.bin selector shows search and Clear all / Select all"
         else
@@ -4234,6 +4240,198 @@ fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb logcat -d > "$OUT/logcat_installer_extras.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_installer_extras.txt"; then fail "crash hiding an app or renaming a side panel entry"; fi
+adb shell am force-stop $PKG; sleep 1
+
+log "=== Group reports: clean Toasts on a real app, cancel it, editor spaces, back highlight, apps multi-select ==="
+# a227: the clean dialog stayed on "Analyzing classes.dex…" with nothing to press (the DEX was
+# rewritten whole once per class). Now it is written once, shows progress and can be cancelled.
+tc_pkg=""
+for p in com.android.documentsui com.android.contacts com.android.calendar com.android.egg; do
+    if adb shell pm path $p 2>/dev/null | grep -q "^package:"; then tc_pkg=$p; break; fi
+done
+tc_src=$(adb shell pm path $tc_pkg | tr -d '\r' | grep "base.apk" | head -1 | sed 's/^package://')
+adb shell rm -rf /sdcard/om_toast; adb shell mkdir -p /sdcard/om_toast
+adb shell cp "$tc_src" /sdcard/om_toast/tc.apk
+log "      app: $tc_pkg ($(adb shell stat -c %s /sdcard/om_toast/tc.apk | tr -d '\r') bytes)"
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG toast_clean --es DEMO_FILE /sdcard/om_toast/tc.apk >/dev/null 2>&1
+sleep 4
+shot 88g_toast_clean_dialog
+if pos=$(wait_text 10 "Clean Toasts & Dialogs" "Limpiar Toasts y diálogos"); then
+    # The dialog's button (the last match is the button, the first the title).
+    bpos=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'class="android.widget.Button"' | grep -o 'text="[^"]*Toasts[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+    adb shell input tap ${bpos:-$pos}
+    start=$SECONDS
+    sleep 3
+    shot 88h_toast_clean_progress
+    cancel_seen=0; find_text "Cancel" "Cancelar" >/dev/null && cancel_seen=1
+    result=""
+    for _ in $(seq 1 240); do
+        result=$(adb logcat -d 2>/dev/null | grep -E "OMToastClean|No active Toast" | tail -3 | tr '\n' ' ')
+        adb shell ls /sdcard/om_toast/ | tr -d '\r' | grep -q "tc_cleaned.apk" && break
+        sleep 1
+    done
+    took=$((SECONDS - start))
+    shot 88i_toast_clean_done
+    log "      took ${took}s · $result"
+    if adb shell ls /sdcard/om_toast/ | tr -d '\r' | grep -q "tc_cleaned.apk" && [ "$took" -lt 240 ]; then
+        pass "cleaning Toasts and Dialogs of $tc_pkg finishes in ${took}s (the DEX is written once)"
+    elif printf '%s' "$result" | grep -q "No active Toast"; then
+        pass "cleaning finishes in ${took}s ($tc_pkg has nothing to clean)"
+    else
+        fail "cleaning Toasts did not finish in 240 s ($result)"
+    fi
+    [ "$cancel_seen" = 1 ] && pass "the progress has a Cancel button" || fail "no Cancel button while cleaning"
+    # Again, and Cancel: it stops and leaves no half-written APK.
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG toast_clean --es DEMO_FILE /sdcard/om_toast/tc.apk >/dev/null 2>&1
+    sleep 4
+    if pos=$(wait_text 10 "Clean Toasts & Dialogs"); then
+        bpos=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'class="android.widget.Button"' | grep -o 'text="[^"]*Toasts[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+        adb shell input tap ${bpos:-$pos}; sleep 2
+        if cpos=$(find_text "Cancel" "Cancelar"); then
+            adb shell input tap $cpos; sleep 4
+            shot 88j_toast_clean_cancelled
+            cancelled=$(adb logcat -d -s OMToastClean 2>/dev/null | grep -c "Cancelled")
+            left=$(adb shell ls /sdcard/om_toast/ | tr -d '\r' | grep -c "tc_cleaned_1.apk")
+            if [ "$cancelled" -ge 1 ] && [ "$left" = 0 ] && ! find_text "Scanning and neutralizing" "Analyzing" >/dev/null; then
+                pass "Cancel stops the cleaning and leaves no half-written APK"
+            else
+                fail "Cancel did not stop the cleaning (log=$cancelled leftover=$left)"
+            fi
+        else
+            log "      (finished before Cancel could be pressed)"
+        fi
+    fi
+else
+    fail "the Clean Toasts & Dialogs dialog did not open"
+fi
+adb logcat -d > "$OUT/logcat_toast_clean.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_toast_clean.txt"; then fail "crash cleaning Toasts"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_toast
+
+# a222/a223: spaces as dots and tabs as a line in the editor; the stats count them.
+adb shell mkdir -p /sdcard/om_editor_test
+printf '{\n    "a": 1,\n\t"b": 2,   \n  "c":  3\n}\n' > "$OUT/spaces.json"
+adb push "$OUT/spaces.json" /sdcard/om_editor_test/spaces.json >/dev/null
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/spaces.json" >/dev/null
+sleep 4
+if pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    if spos=$(find_text "Show spaces and tabs" "Mostrar espacios y tabulaciones"); then
+        adb shell input tap $spos; sleep 2
+        adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+        shot 88k_editor_spaces_tabs
+        pass "the editor menu has Show spaces and tabs (see 88k: dots and a tab line)"
+    else
+        adb shell input keyevent KEYCODE_BACK
+        fail "no Show spaces and tabs in the editor menu"
+    fi
+else
+    fail "no editor menu"
+fi
+adb shell am force-stop $PKG; sleep 1
+
+# a224: going back up, the folder we were in is briefly highlighted in its parent.
+adb shell mkdir -p /sdcard/om_back_hl/inner_folder
+for i in $(seq 1 6); do adb shell mkdir -p /sdcard/om_back_hl/folder_$i; done
+adb logcat -c
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_back_hl/inner_folder" >/dev/null; sleep 4
+adb shell input keyevent KEYCODE_BACK; sleep 1
+shot 88l_back_highlight
+hl=$(adb logcat -d -s OMFileList 2>/dev/null | grep "Highlight" | tail -1 | sed 's/.*OMFileList: //')
+log "      $hl"
+if printf '%s' "$hl" | grep -q "Highlight inner_folder keepScroll=true"; then
+    pass "going back highlights the folder we came from (inner_folder)"
+else
+    fail "the folder we came from was not highlighted (${hl:-nothing})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_back_hl
+
+# a199: several apps at once, and only disabled apps.
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" >/dev/null 2>&1
+for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
+sleep 2
+if spos=$(find_text "SYSTEM" "Sistema" "System"); then adb shell input tap $spos; sleep 2; fi
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+rows=$(adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'resource-id="[^"]*:id/appName"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -2 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+first=$(printf '%s\n' "$rows" | sed -n 1p); second=$(printf '%s\n' "$rows" | sed -n 2p)
+if [ -n "$first" ] && [ -n "$second" ]; then
+    adb shell input swipe $first $first 900; sleep 1
+    adb shell input tap $second; sleep 1
+    shot 88m_apps_multi_select
+    sel=$(adb logcat -d -s OMApps 2>/dev/null | grep "Selection" | tail -1 | sed 's/.*OMApps: //')
+    log "      $sel"
+    if printf '%s' "$sel" | grep -q "^Selection 2:" && find_text "2 selected" >/dev/null; then
+        pass "holding an app starts a selection and a tap adds another (2 selected)"
+    else
+        fail "multi-select of apps did not work (${sel:-nothing})"
+    fi
+    # Extract both APKs at once.
+    if mpos=$(find_text "More options"); then
+        adb shell input tap $mpos; sleep 1
+        if epos=$(find_text "Extract APK"); then
+            adb shell input tap $epos
+            for _ in $(seq 1 60); do
+                [ "$(adb logcat -d -s OMApps 2>/dev/null | grep -c 'Batch extract')" -ge 2 ] && break
+                sleep 1
+            done
+            sleep 1
+            shot 88n_apps_batch_extracted
+            ext=$(adb logcat -d -s OMApps 2>/dev/null | grep "Batch extract" | sed 's/.*OMApps: //')
+            log "      $(printf '%s' "$ext" | tr '\n' ' ')"
+            if [ "$(printf '%s\n' "$ext" | grep -c 'ok=true')" = 2 ]; then
+                pass "Extract APK on 2 selected apps extracts both"
+            else
+                fail "batch extraction failed ($ext)"
+            fi
+        else
+            adb shell input keyevent KEYCODE_BACK
+            fail "no Extract APK among the selection actions"
+        fi
+    else
+        fail "no selection actions menu"
+    fi
+else
+    fail "no apps in the list to select"
+fi
+# Only disabled apps: disable one with root and filter.
+adb shell "su 0 pm disable-user --user 0 com.android.egg" >/dev/null 2>&1
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" >/dev/null 2>&1
+for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
+sleep 2
+if spos=$(find_text "SYSTEM" "Sistema" "System"); then adb shell input tap $spos; sleep 2; fi
+if mpos=$(find_text "More options"); then
+    adb shell input tap $mpos; sleep 1
+    if opos=$(find_text "Only disabled apps"); then
+        adb shell input tap $opos; sleep 2
+        shot 88o_apps_only_disabled
+        od=$(adb logcat -d -s OMApps 2>/dev/null | grep "Only disabled" | tail -1 | sed 's/.*OMApps: //')
+        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        log "      $od"
+        shown=$(printf '%s' "$od" | grep -o 'shown=[0-9]*' | cut -d= -f2)
+        if adb shell cat /data/local/tmp/ui.xml | grep -q "com.android.egg" && [ "${shown:-0}" -ge 1 ] && [ "${shown:-0}" -lt 40 ]; then
+            pass "Only disabled apps lists the disabled app ($od)"
+        else
+            fail "Only disabled apps did not filter (${od:-nothing})"
+        fi
+    else
+        adb shell input keyevent KEYCODE_BACK
+        fail "no Only disabled apps in the menu"
+    fi
+fi
+adb shell "su 0 pm enable com.android.egg" >/dev/null 2>&1
+adb logcat -d > "$OUT/logcat_group_reports.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_group_reports.txt"; then fail "crash in the group report fixes"; fi
 adb shell am force-stop $PKG; sleep 1
 
 log "=== App backup and restore with root (Android-DataBackup style, owner request) ==="

@@ -19,7 +19,9 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
@@ -75,12 +77,15 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                     .setTitle(R.string.toast_dialog_clean_title)
                     .setMessage(R.string.toast_dialog_clean_progress)
                     .setCancelable(false)
+                    // A big app takes a while: it can always be stopped (a227).
+                    .setNegativeButton(android.R.string.cancel, null)
                     .create()
                     .bindToLifecycle(hostActivity)
                 progressDialog.show()
 
-                hostActivity.lifecycleScope.launch(Dispatchers.IO) {
+                val job = hostActivity.lifecycleScope.launch(Dispatchers.IO) {
                     var tempInFile: File? = null
+                    var outputApkInProgress: File? = null
                     try {
                         val inputApk: File = if (file.path.isLinuxPath) {
                             file.path.toFile()
@@ -106,6 +111,7 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                             outputApk = File(parentDir, "${baseName}_cleaned_$counter.apk")
                             counter++
                         }
+                        outputApkInProgress = outputApk
 
                         val options = ToastDialogInjectorEngine.CleanOptions(
                             cleanToasts = cleanToasts,
@@ -116,7 +122,8 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                             hostActivity,
                             inputApk,
                             outputApk,
-                            options
+                            options,
+                            checkCancelled = { ensureActive() }
                         ) { p ->
                             hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
                                 if (hostActivity.isUiAlive && progressDialog.isShowing) {
@@ -125,6 +132,7 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                             }
                         }
 
+                        outputApkInProgress = null
                         withContext(Dispatchers.Main) {
                             progressDialog.dismissSafely()
                             alertDialog.dismissSafely()
@@ -154,6 +162,10 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        outputApkInProgress?.delete()
+                        android.util.Log.d("OMToastClean", "Cancelled")
+                        throw e
                     } catch (e: Exception) {
                         e.printStackTrace()
                         withContext(Dispatchers.Main) {
@@ -169,6 +181,11 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                     } finally {
                         tempInFile?.delete()
                     }
+                }
+                progressDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+                    job.cancel()
+                    progressDialog.dismissSafely()
+                    Toast.makeText(hostActivity, R.string.apktool_cancelled, Toast.LENGTH_SHORT).show()
                 }
             }
         }

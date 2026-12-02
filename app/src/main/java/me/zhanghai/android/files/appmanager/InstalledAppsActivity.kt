@@ -20,6 +20,7 @@ import android.os.Environment
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.Menu
+import androidx.appcompat.view.ActionMode
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -264,9 +265,13 @@ class InstalledAppsActivity : AppActivity() {
     }
 
     private fun setupRecyclerView() {
-        adapter = AppsAdapter(displayedApps) { app ->
-            showAppDetails(app)
-        }
+        adapter = AppsAdapter(
+            displayedApps,
+            onClick = { app ->
+                if (selectionMode != null) toggleSelection(app) else showAppDetails(app)
+            },
+            onLongClick = { app -> toggleSelection(app) }
+        )
         adapter.setHasStableIds(true)
         binding.recyclerView.apply {
             val budget = PerformanceModeManager.currentBudget
@@ -616,6 +621,8 @@ class InstalledAppsActivity : AppActivity() {
             if (currentTab == 2) {
                 if (!isBloatShown(app)) continue
             } else if (!app.isInstalled || app.isSystem != (currentTab == 1)) {
+                continue
+            } else if (onlyDisabled && app.isEnabled) {
                 continue
             }
             if (query.isNotEmpty()) {
@@ -1368,23 +1375,8 @@ class InstalledAppsActivity : AppActivity() {
     }
 
     private fun extractApk(app: AppModel) {
-        // The folder chosen in Settings (owner request), else OM2/apks.
-        val chosen = me.zhanghai.android.files.settings.Settings.APK_EXTRACT_DIR.valueCompat.trim()
-        val baseDir = File(chosen.ifEmpty { "/storage/emulated/0/OM2/apks" })
-        baseDir.mkdirs()
-        if (chosen.isNotEmpty() && !(baseDir.isDirectory && baseDir.canWrite())) {
-            Toast.makeText(this, getString(R.string.om_apps_extract_dir_unusable, chosen), Toast.LENGTH_LONG).show()
-        }
-        val targetDir = when {
-            baseDir.exists() && baseDir.canWrite() -> baseDir
-            else -> {
-                val downloads = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OM2")
-                downloads.mkdirs()
-                if (downloads.exists() && downloads.canWrite()) downloads else (getExternalFilesDir(null) ?: filesDir)
-            }
-        }
-
-        val safeLabel = app.label.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
+        val targetDir = extractTargetDir()
+        val safeLabel = safeLabel(app)
 
         if (app.isSplit) {
             val options = arrayOf(
@@ -1401,6 +1393,27 @@ class InstalledAppsActivity : AppActivity() {
         }
 
         performExtractApp(app, targetDir, safeLabel, mergeAntiSplit = false)
+    }
+
+    private fun safeLabel(app: AppModel): String = app.label.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
+
+    private fun extractTargetDir(): File {
+        // The folder chosen in Settings (owner request), else OM2/apks.
+        val chosen = me.zhanghai.android.files.settings.Settings.APK_EXTRACT_DIR.valueCompat.trim()
+        val baseDir = File(chosen.ifEmpty { "/storage/emulated/0/OM2/apks" })
+        baseDir.mkdirs()
+        if (chosen.isNotEmpty() && !(baseDir.isDirectory && baseDir.canWrite())) {
+            Toast.makeText(this, getString(R.string.om_apps_extract_dir_unusable, chosen), Toast.LENGTH_LONG).show()
+        }
+        val targetDir: File = when {
+            baseDir.exists() && baseDir.canWrite() -> baseDir
+            else -> {
+                val downloads = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OM2")
+                downloads.mkdirs()
+                if (downloads.exists() && downloads.canWrite()) downloads else (getExternalFilesDir(null) ?: filesDir)
+            }
+        }
+        return targetDir
     }
 
     private fun performExtractApp(
@@ -1622,8 +1635,180 @@ class InstalledAppsActivity : AppActivity() {
                 showBloatFilterDialog()
                 return true
             }
+            R.id.action_only_disabled -> {
+                onlyDisabled = !onlyDisabled
+                item.isChecked = onlyDisabled
+                filterApps()
+                android.util.Log.d("OMApps", "Only disabled=$onlyDisabled tab=$currentTab shown=${displayedApps.size}")
+                return true
+            }
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    // Several apps at once (user a199): hold an app to start, tap others to add them.
+    private val selectedPackages = linkedSetOf<String>()
+    private var selectionMode: ActionMode? = null
+    private var onlyDisabled = false
+
+    private fun selectedApps(): List<AppModel> = allApps.filter { it.packageName in selectedPackages }
+
+    private fun toggleSelection(app: AppModel) {
+        if (!selectedPackages.remove(app.packageName)) selectedPackages += app.packageName
+        if (selectedPackages.isEmpty()) {
+            selectionMode?.finish()
+        } else {
+            if (selectionMode == null) selectionMode = startSupportActionMode(selectionCallback)
+            selectionMode?.title = getString(R.string.om_apps_selected_count, selectedPackages.size)
+        }
+        displayedApps.indexOf(app).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
+        android.util.Log.d("OMApps", "Selection ${selectedPackages.size}: ${selectedPackages.joinToString(",")}")
+    }
+
+    private val selectionCallback = object : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            menu.add(0, R.id.om_apps_batch_select_all, 0, R.string.select_all)
+                .setIcon(R.drawable.select_all_icon_white_24dp)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+            menu.add(0, R.id.om_apps_batch_extract, 1, R.string.om_app_extract_apk)
+            menu.add(0, R.id.om_apps_batch_force_stop, 2, R.string.om_app_force_stop_root)
+            menu.add(0, R.id.om_apps_batch_disable, 3, R.string.om_app_disable_btn)
+            menu.add(0, R.id.om_apps_batch_enable, 4, R.string.om_app_enable_btn)
+            menu.add(0, R.id.om_apps_batch_uninstall, 5, R.string.om_app_uninstall_btn)
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            val apps = selectedApps()
+            when (item.itemId) {
+                R.id.om_apps_batch_select_all -> {
+                    displayedApps.forEach { selectedPackages += it.packageName }
+                    mode.title = getString(R.string.om_apps_selected_count, selectedPackages.size)
+                    adapter.notifyDataSetChanged()
+                    return true
+                }
+                R.id.om_apps_batch_extract -> batchExtract(apps)
+                R.id.om_apps_batch_force_stop -> batchCommand(apps, confirm = null) { "am force-stop ${it.escapeShellArg()}" }
+                R.id.om_apps_batch_disable -> batchCommand(apps, confirm = R.string.om_apps_batch_disable_confirm) {
+                    "pm disable-user --user 0 ${it.escapeShellArg()}"
+                }
+                R.id.om_apps_batch_enable -> batchCommand(apps, confirm = null) { "pm enable ${it.escapeShellArg()}" }
+                R.id.om_apps_batch_uninstall -> batchUninstall(apps)
+                else -> return false
+            }
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            selectionMode = null
+            selectedPackages.clear()
+            adapter.notifyDataSetChanged()
+        }
+    }
+
+    private fun appList(apps: List<AppModel>): String = apps.joinToString("\n") { "• ${it.label}" }
+
+    /** Plain APKs (.apks for split apps) into the extraction folder, one after another. */
+    private fun batchExtract(apps: List<AppModel>) {
+        val targetDir = extractTargetDir()
+        selectionMode?.finish()
+        val progress = progressDialog(R.string.om_apps_batch_working)
+        lifecycleScope.launch(Dispatchers.IO) {
+            var done = 0
+            for (app in apps) {
+                val dest = File(targetDir, "${safeLabel(app)}_v${app.versionName}.${if (app.isSplit) "apks" else "apk"}")
+                val ok = runCatching {
+                    if (app.isSplit) extractSplitApk(app, dest) else extractSingleApk(app.sourceDir, dest)
+                }.getOrDefault(false) && dest.length() > 0
+                if (ok) done++
+                android.util.Log.d("OMApps", "Batch extract ${app.packageName} ok=$ok ${dest.path}")
+            }
+            withContext(Dispatchers.Main) {
+                progress.dismiss()
+                Snackbar.make(
+                    binding.root,
+                    getString(R.string.om_apps_batch_extracted, done, apps.size, targetDir.path),
+                    Snackbar.LENGTH_LONG
+                ).setAction(R.string.om_apps_locate_btn) {
+                    startActivity(
+                        FileListActivity.createViewIntent(Paths.get(targetDir.absolutePath))
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    )
+                    finish()
+                }.show()
+            }
+        }
+    }
+
+    /** One root or Shizuku command per app; [confirm] asks first with the list of apps. */
+    private fun batchCommand(apps: List<AppModel>, confirm: Int?, command: (String) -> String) {
+        val run = {
+            selectionMode?.finish()
+            val progress = progressDialog(R.string.om_apps_batch_working)
+            lifecycleScope.launch(Dispatchers.IO) {
+                var done = 0
+                var via = PrivilegedCommand.Via.NONE
+                for (app in apps) {
+                    val result = PrivilegedCommand.run(command(app.packageName))
+                    via = result.via
+                    if (result.isSuccess) done++
+                    android.util.Log.d("OMApps", "Batch ${command(app.packageName)} ok=${result.isSuccess}")
+                    if (via == PrivilegedCommand.Via.NONE) break
+                }
+                withContext(Dispatchers.Main) {
+                    progress.dismiss()
+                    if (via == PrivilegedCommand.Via.NONE) {
+                        Toast.makeText(this@InstalledAppsActivity, R.string.om_apps_needs_root_or_shizuku, Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(
+                            this@InstalledAppsActivity,
+                            getString(R.string.om_apps_batch_done, done, apps.size),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        loadApps(forceRefresh = true)
+                    }
+                }
+            }
+        }
+        if (confirm == null) {
+            run()
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setMessage(getString(confirm, apps.size, appList(apps)))
+                .setPositiveButton(android.R.string.ok) { _, _ -> run() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    /**
+     * User apps only (system ones go through Debloat). With root or Shizuku they go silently;
+     * otherwise Android asks for each one.
+     */
+    private fun batchUninstall(apps: List<AppModel>) {
+        val userApps = apps.filter { !it.isSystem && it.packageName != packageName }
+        if (userApps.isEmpty()) {
+            Toast.makeText(this, R.string.om_apps_batch_no_user_apps, Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setMessage(getString(R.string.om_apps_batch_uninstall_confirm, userApps.size, appList(userApps)))
+            .setPositiveButton(R.string.om_app_uninstall_btn) { _, _ ->
+                if (PrivilegedCommand.available() != PrivilegedCommand.Via.NONE) {
+                    batchCommand(userApps, confirm = null) { "pm uninstall ${it.escapeShellArg()}" }
+                } else {
+                    selectionMode?.finish()
+                    for (app in userApps) {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun formatSize(bytes: Long): String {
@@ -1640,7 +1825,8 @@ class InstalledAppsActivity : AppActivity() {
 
     inner class AppsAdapter(
         private val items: List<AppModel>,
-        private val onClick: (AppModel) -> Unit
+        private val onClick: (AppModel) -> Unit,
+        private val onLongClick: (AppModel) -> Unit
     ) : RecyclerView.Adapter<AppsAdapter.ViewHolder>() {
 
         inner class ViewHolder(val binding: InstalledAppItemBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -1731,6 +1917,17 @@ class InstalledAppsActivity : AppActivity() {
 
                 root.setOnClickListener {
                     onClick(app)
+                }
+                root.setOnLongClickListener {
+                    onLongClick(app)
+                    true
+                }
+                val selected = app.packageName in selectedPackages
+                root.isActivated = selected
+                root.foreground = if (selected) {
+                    android.graphics.drawable.ColorDrawable((p.accentColor and 0x00FFFFFF) or 0x33000000)
+                } else {
+                    null
                 }
             }
         }

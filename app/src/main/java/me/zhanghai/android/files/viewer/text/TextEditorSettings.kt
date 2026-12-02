@@ -13,6 +13,7 @@ object TextEditorSettings {
     private const val PREF_FONT_SIZE = "text_editor_font_size"
     private const val PREF_WORD_WRAP = "text_editor_word_wrap"
     private const val PREF_SHOW_LINE_NUMBERS = "text_editor_show_line_numbers"
+    private const val PREF_SHOW_INVISIBLES = "text_editor_show_invisibles"
     private const val PREF_THEME = "text_editor_theme"
     private const val PREF_SHOW_WRAP_ARROWS = "text_editor_show_wrap_arrows"
     private const val PREF_HIGHLIGHT_CURRENT_LINE = "text_editor_highlight_current_line"
@@ -59,6 +60,15 @@ object TextEditorSettings {
     fun setShowLineNumbers(context: Context, show: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_SHOW_LINE_NUMBERS, show)
+        }
+    }
+
+    fun isShowInvisibles(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_SHOW_INVISIBLES, false)
+
+    fun setShowInvisibles(context: Context, show: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_SHOW_INVISIBLES, show)
         }
     }
 

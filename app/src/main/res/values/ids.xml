@@ -3,4 +3,10 @@
     <item name="tag_palette_role" type="id" />
     <item name="om_editor_original_color" type="id" />
     <item name="om_payload_toggle_all" type="id" />
+    <item name="om_apps_batch_select_all" type="id" />
+    <item name="om_apps_batch_extract" type="id" />
+    <item name="om_apps_batch_force_stop" type="id" />
+    <item name="om_apps_batch_disable" type="id" />
+    <item name="om_apps_batch_enable" type="id" />
+    <item name="om_apps_batch_uninstall" type="id" />
 </resources>

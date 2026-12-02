@@ -447,6 +447,7 @@ $invokeInstruction
         inputApk: File,
         outputApk: File,
         options: CleanOptions,
+        checkCancelled: () -> Unit = {},
         onProgress: ((String) -> Unit)? = null
     ): CleanResult {
         val workDir = File(context.cacheDir, "clean_toasts_${System.currentTimeMillis()}").apply { mkdirs() }
@@ -459,95 +460,61 @@ $invokeInstruction
             val dexFiles = extractDexFiles(inputApk, workDir)
 
             for ((entryName, dexFile) in dexFiles) {
-                onProgress?.invoke(localizedText(R.string.om_prog_analyzing, "Analyzing %1\$s…", entryName))
+                checkCancelled()
+                val analyzing = localizedText(R.string.om_prog_analyzing, "Analyzing %1\$s…", entryName)
+                onProgress?.invoke(analyzing)
                 val dexBacked = DexFileFactory.loadDexFile(dexFile, DexEngine.defaultOpcodes)
 
                 // Scan classes for candidates
-                val candidateClasses = mutableSetOf<ClassDef>()
+                val candidateClasses = mutableListOf<ClassDef>()
                 for (cls in dexBacked.classes) {
-                    var matches = false
-                    for (m in cls.methods) {
-                        val impl = m.implementation ?: continue
-                        for (inst in impl.instructions) {
-                            if (inst is ReferenceInstruction) {
-                                val ref = inst.reference
-                                if (ref is MethodReference) {
-                                    val defClass = ref.definingClass
-                                    val name = ref.name
-                                    if (options.cleanToasts && defClass == "Landroid/widget/Toast;" && name == "show") {
-                                        matches = true
-                                        break
-                                    }
-                                    if (options.cleanDialogs && isDialogClass(defClass) && name == "show") {
-                                        matches = true
-                                        break
-                                    }
-                                }
-                            }
-                        }
-                        if (matches) break
-                    }
-                    if (matches) {
-                        candidateClasses.add(cls)
-                    }
+                    checkCancelled()
+                    if (callsShow(cls, options)) candidateClasses += cls
                 }
 
                 if (candidateClasses.isEmpty()) {
                     continue
                 }
 
-                var dexModified = false
-                for (cls in candidateClasses) {
-                    val originalSmali = DexEngine.disassembleClass(dexFile, cls.type)
-                    var smali = originalSmali
-
-                    if (options.cleanToasts) {
-                        val matcher = TOAST_PATTERN.matcher(smali)
-                        var count = 0
-                        val sb = StringBuffer()
-                        while (matcher.find()) {
-                            matcher.appendReplacement(sb, Matcher.quoteReplacement("    nop # Neutralized Toast.show"))
-                            count++
-                        }
-                        matcher.appendTail(sb)
-                        if (count > 0) {
-                            totalToasts += count
-                            smali = sb.toString()
-                        }
+                // Every class is edited in memory and the DEX is written once (it used to be read
+                // and rewritten whole for each class: minutes of a stuck dialog on big apps, a227).
+                val edited = LinkedHashMap<String, String>()
+                var lastReport = 0L
+                candidateClasses.forEachIndexed { index, cls ->
+                    checkCancelled()
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 250) {
+                        lastReport = now
+                        onProgress?.invoke("$analyzing ${index + 1}/${candidateClasses.size}")
                     }
-
-                    if (options.cleanDialogs) {
-                        val matcher = DIALOG_PATTERN.matcher(smali)
-                        var count = 0
-                        val sb = StringBuffer()
-                        while (matcher.find()) {
-                            val reg = matcher.group(1)
-                            val rep = if (reg != null) {
-                                "    nop # Neutralized Dialog.show\n    const/4 $reg, 0x0"
-                            } else {
-                                "    nop # Neutralized Dialog.show"
-                            }
-                            matcher.appendReplacement(sb, Matcher.quoteReplacement(rep))
-                            count++
-                        }
-                        matcher.appendTail(sb)
-                        if (count > 0) {
-                            totalDialogs += count
-                            smali = sb.toString()
-                        }
+                    val originalSmali = try {
+                        DexEngine.disassembleClassDef(cls)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        return@forEachIndexed
                     }
-
-                    if (smali != originalSmali) {
-                        val (success, _) = DexEngine.assembleClassSmali(context, dexFile, smali, cls.type)
-                        if (success) {
-                            dexModified = true
-                        }
+                    val (smali, toasts, dialogs) = neutralize(originalSmali, options)
+                    if (toasts + dialogs > 0) {
+                        edited[cls.type] = smali
+                        totalToasts += toasts
+                        totalDialogs += dialogs
                     }
                 }
+                if (edited.isEmpty()) continue
 
-                if (dexModified) {
-                    modifiedDexEntries[entryName] = dexFile
-                }
+                onProgress?.invoke(localizedText(R.string.om_prog_reassembling_dex, "Reassembling DEX…") +
+                    " ${edited.size}")
+                val classWork = File(workDir, "smali_${entryName.replace('/', '_')}").apply { mkdirs() }
+                val replacements = DexEngine.assembleClasses(edited, classWork, checkCancelled)
+                if (replacements.isEmpty()) continue
+                checkCancelled()
+                DexEngine.writeWithReplacedClasses(dexBacked, replacements, dexFile)
+                classWork.deleteRecursively()
+                android.util.Log.d(
+                    "OMToastClean",
+                    "$entryName candidates=${candidateClasses.size} edited=${edited.size} assembled=${replacements.size}"
+                )
+                modifiedDexEntries[entryName] = dexFile
             }
 
             if (modifiedDexEntries.isEmpty()) {
@@ -575,6 +542,53 @@ $invokeInstruction
         } finally {
             workDir.deleteRecursively()
         }
+    }
+
+    private fun callsShow(cls: ClassDef, options: CleanOptions): Boolean {
+        for (m in cls.methods) {
+            val impl = m.implementation ?: continue
+            for (inst in impl.instructions) {
+                val ref = (inst as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+                if (ref.name != "show") continue
+                if (options.cleanToasts && ref.definingClass == "Landroid/widget/Toast;") return true
+                if (options.cleanDialogs && isDialogClass(ref.definingClass)) return true
+            }
+        }
+        return false
+    }
+
+    /** The class's smali with its show() calls turned into nop, and how many of each. */
+    fun neutralize(smaliIn: String, options: CleanOptions): Triple<String, Int, Int> {
+        var smali = smaliIn
+        var toasts = 0
+        var dialogs = 0
+        if (options.cleanToasts) {
+            val matcher = TOAST_PATTERN.matcher(smali)
+            val sb = StringBuffer()
+            while (matcher.find()) {
+                matcher.appendReplacement(sb, Matcher.quoteReplacement("    nop # Neutralized Toast.show"))
+                toasts++
+            }
+            matcher.appendTail(sb)
+            if (toasts > 0) smali = sb.toString()
+        }
+        if (options.cleanDialogs) {
+            val matcher = DIALOG_PATTERN.matcher(smali)
+            val sb = StringBuffer()
+            while (matcher.find()) {
+                val reg = matcher.group(1)
+                val rep = if (reg != null) {
+                    "    nop # Neutralized Dialog.show\n    const/4 $reg, 0x0"
+                } else {
+                    "    nop # Neutralized Dialog.show"
+                }
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(rep))
+                dialogs++
+            }
+            matcher.appendTail(sb)
+            if (dialogs > 0) smali = sb.toString()
+        }
+        return Triple(smali, toasts, dialogs)
     }
 
     private fun extractDexFiles(inputApk: File, targetDir: File): Map<String, File> {

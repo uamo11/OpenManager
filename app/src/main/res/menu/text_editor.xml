@@ -131,6 +131,14 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_show_invisibles"
+        android:orderInCategory="81"
+        android:checkable="true"
+        android:checked="false"
+        android:title="@string/om_text_editor_show_invisibles"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_read_only"
         android:icon="@drawable/lock_icon_white_24dp"
         android:orderInCategory="82"

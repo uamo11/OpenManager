@@ -2772,4 +2772,15 @@
     <string name="om_navigation_rename_title">Renomear</string>
     <string name="om_navigation_rename_reset">Nome original</string>
     <string name="om_navigation_shown_folders">Pastas exibidas…</string>
+    <string name="om_text_editor_show_invisibles">Mostrar espaços e tabulações</string>
+    <string name="om_text_editor_stats_spaces">Espaços</string>
+    <string name="om_text_editor_stats_tabs">Tabulações</string>
+    <string name="om_apps_selected_count">%1$d selecionados</string>
+    <string name="om_apps_batch_working">Processando…</string>
+    <string name="om_apps_batch_done">%1$d de %2$d concluídos</string>
+    <string name="om_apps_batch_extracted">%1$d de %2$d APKs extraídos em %3$s</string>
+    <string name="om_apps_batch_disable_confirm">Desativar %1$d apps?\n\n%2$s</string>
+    <string name="om_apps_batch_uninstall_confirm">Desinstalar %1$d apps? Apps do sistema ficam de fora (use Debloat para eles).\n\n%2$s</string>
+    <string name="om_apps_batch_no_user_apps">Só há apps do sistema selecionados: use Debloat para eles.</string>
+    <string name="om_apps_only_disabled">Só apps desativados</string>
 </resources>

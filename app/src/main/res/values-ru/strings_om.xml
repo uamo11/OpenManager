@@ -2786,4 +2786,15 @@
     <string name="om_navigation_rename_title">Переименовать</string>
     <string name="om_navigation_rename_reset">Исходное имя</string>
     <string name="om_navigation_shown_folders">Показываемые папки…</string>
+    <string name="om_text_editor_show_invisibles">Показывать пробелы и табуляции</string>
+    <string name="om_text_editor_stats_spaces">Пробелы</string>
+    <string name="om_text_editor_stats_tabs">Табуляции</string>
+    <string name="om_apps_selected_count">Выбрано: %1$d</string>
+    <string name="om_apps_batch_working">Выполняется…</string>
+    <string name="om_apps_batch_done">Готово: %1$d из %2$d</string>
+    <string name="om_apps_batch_extracted">Извлечено APK: %1$d из %2$d в %3$s</string>
+    <string name="om_apps_batch_disable_confirm">Отключить приложения (%1$d)?\n\n%2$s</string>
+    <string name="om_apps_batch_uninstall_confirm">Удалить приложения (%1$d)? Системные пропускаются (для них есть Debloat).\n\n%2$s</string>
+    <string name="om_apps_batch_no_user_apps">Выбраны только системные приложения: используйте Debloat.</string>
+    <string name="om_apps_only_disabled">Только отключённые</string>
 </resources>

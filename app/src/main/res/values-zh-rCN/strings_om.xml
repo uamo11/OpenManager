@@ -2766,4 +2766,15 @@
     <string name="om_navigation_rename_title">重命名</string>
     <string name="om_navigation_rename_reset">原始名称</string>
     <string name="om_navigation_shown_folders">显示的文件夹…</string>
+    <string name="om_text_editor_show_invisibles">显示空格和制表符</string>
+    <string name="om_text_editor_stats_spaces">空格</string>
+    <string name="om_text_editor_stats_tabs">制表符</string>
+    <string name="om_apps_selected_count">已选择 %1$d 个</string>
+    <string name="om_apps_batch_working">处理中…</string>
+    <string name="om_apps_batch_done">已完成 %1$d / %2$d</string>
+    <string name="om_apps_batch_extracted">已提取 %1$d / %2$d 个 APK 到 %3$s</string>
+    <string name="om_apps_batch_disable_confirm">停用 %1$d 个应用？\n\n%2$s</string>
+    <string name="om_apps_batch_uninstall_confirm">卸载 %1$d 个应用？系统应用将被跳过（请使用精简功能）。\n\n%2$s</string>
+    <string name="om_apps_batch_no_user_apps">只选择了系统应用：请使用精简功能。</string>
+    <string name="om_apps_only_disabled">仅显示已停用的应用</string>
 </resources>

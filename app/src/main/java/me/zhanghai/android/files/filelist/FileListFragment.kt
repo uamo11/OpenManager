@@ -233,6 +233,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private var pendingSafIsObb = false
     private var lastPromptedSafPath: Path? = null
     private var pendingHighlightPath: String? = null
+    private var pendingHighlightKeepScroll = false
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var clearHighlightRunnable: Runnable? = null
     private var listPrepareJob: kotlinx.coroutines.Job? = null
@@ -1581,6 +1582,25 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
+    /**
+     * Going up: the folder (or archive) we come from is briefly highlighted in its parent, so it is
+     * easy to see where we were (user request a224). The list keeps its scroll unless it is hidden.
+     */
+    private fun markFolderWeLeave() {
+        pendingHighlightPath = try {
+            if (currentPath.isArchivePath && currentPath.parent == null) {
+                currentPath.archiveFile.toString()
+            } else if (currentPath.parentOrArchiveParent != null) {
+                currentPath.toString()
+            } else {
+                null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+        pendingHighlightKeepScroll = pendingHighlightPath != null
+    }
+
     private fun applyPendingHighlightIfReady(): Boolean {
         val target = pendingHighlightPath ?: return false
         val targetName = try {
@@ -1603,9 +1623,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return false
         }
         pendingHighlightPath = null
+        val keepScroll = pendingHighlightKeepScroll
+        pendingHighlightKeepScroll = false
         adapter.highlightedPath = matchedPath
+        android.util.Log.d("OMFileList", "Highlight ${matchedPath.fileName} keepScroll=$keepScroll")
         binding.recyclerView.post {
             if (!isAdded) return@post
+            if (keepScroll && matchedPos >= layoutManager.findFirstCompletelyVisibleItemPosition() &&
+                matchedPos <= layoutManager.findLastCompletelyVisibleItemPosition()
+            ) {
+                binding.recyclerView.invalidateItemDecorations()
+                return@post
+            }
             val offset = (binding.recyclerView.height / 3).coerceAtLeast(0)
             layoutManager.scrollToPositionWithOffset(matchedPos, offset)
             binding.recyclerView.invalidateItemDecorations()
@@ -1744,11 +1773,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             (activity as? FileListActivity)?.leaveRemote(this) ?: navigateToHome()
             return
         }
-        if (currentPath.isArchivePath && currentPath.parent == null) {
-            try {
-                pendingHighlightPath = currentPath.archiveFile.toString()
-            } catch (_: Throwable) {}
-        }
+        markFolderWeLeave()
         val state = if (::layoutManager.isInitialized) layoutManager.onSaveInstanceState() else null
         if (!viewModel.navigateUp(state)) {
             val parent = currentPath.parentOrArchiveParent
@@ -1765,11 +1790,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (isHomeOrRootPath(currentPath)) {
             return
         }
-        if (currentPath.isArchivePath && currentPath.parent == null) {
-            try {
-                pendingHighlightPath = currentPath.archiveFile.toString()
-            } catch (_: Throwable) {}
-        }
+        markFolderWeLeave()
         val state = if (::layoutManager.isInitialized) layoutManager.onSaveInstanceState() else null
         if (!viewModel.navigateUp(state)) {
             val parent = currentPath.parentOrArchiveParent

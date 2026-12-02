@@ -142,15 +142,13 @@ object PayloadInfoDialog {
             addView(toggleAllButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
-        val maxListHeight = minOf(
-            (340 * density).toInt(),
-            (context.resources.displayMetrics.heightPixels * 0.45f).toInt().coerceAtLeast((180 * density).toInt())
-        )
+        // A whole page like MT's, not a small popup (user a203): the list takes the screen left
+        // after the title, search, summary and buttons.
+        val listHeight = (context.resources.displayMetrics.heightPixels - (250 * density).toInt())
+            .coerceAtLeast((180 * density).toInt())
         val recyclerView = object : RecyclerView(context) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                val h = MeasureSpec.getSize(heightSpec)
-                val constrained = MeasureSpec.makeMeasureSpec(minOf(h, maxListHeight), MeasureSpec.AT_MOST)
-                super.onMeasure(widthSpec, constrained)
+                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(listHeight, MeasureSpec.EXACTLY))
             }
         }.apply {
             layoutManager = LinearLayoutManager(context)
@@ -256,6 +254,17 @@ object PayloadInfoDialog {
             updateSelectionSummary()
         }
         dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(
+                    com.google.android.material.color.MaterialColors.getColor(
+                        context, com.google.android.material.R.attr.colorSurface, android.graphics.Color.WHITE
+                    )
+                )
+            )
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        Log.d("OMPayload", "Partitions page full screen list=$listHeight")
     }
 
     fun show(fragment: Fragment, path: Path) {

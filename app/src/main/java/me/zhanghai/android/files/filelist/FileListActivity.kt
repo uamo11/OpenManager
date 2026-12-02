@@ -746,6 +746,8 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    private var demoFile: String? = null
+
     private fun handleDemoIntent(intent: Intent?) {
         if (!BuildConfig.DEBUG) return
         // E2E: a copy job (an extraction when the source is inside an archive), to see its dialog.
@@ -759,6 +761,7 @@ class FileListActivity : AppActivity() {
         }
         val action = intent?.getStringExtra("SHOW_DEMO_DIALOG") ?: return
         intent.removeExtra("SHOW_DEMO_DIALOG")
+        demoFile = intent.getStringExtra("DEMO_FILE")
         handleDemoAction(action)
     }
 
@@ -845,6 +848,11 @@ class FileListActivity : AppActivity() {
                             context = this,
                             path = scriptPath
                         )
+                    }
+                    "toast_clean" -> {
+                        val file = java.io.File(demoFile ?: return@postDelayed)
+                        java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)
+                            ?.let { ToastDialogCleanDialogFragment.show(it, this) }
                     }
                     "file_properties" -> {
                         if (this::fragmentA.isInitialized) {

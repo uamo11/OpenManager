@@ -54,6 +54,7 @@ import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.event.TextSizeChangeEvent
+import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.SelectionMovement
 import me.zhanghai.android.files.R
@@ -112,6 +113,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     // Display options
     private var isWordWrap = true
     private var showLineNumbers = true
+    private var showInvisibles = false
     private var isReadOnly = false
     private var currentFontSizeSp = TextEditorSettings.DEFAULT_FONT_SIZE
     private var currentTheme: EditorTheme = EditorTheme.ONE_DARK
@@ -251,6 +253,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
         showLineNumbers = TextEditorSettings.isShowLineNumbers(ctx)
         setLineNumbers(showLineNumbers)
+        setShowInvisibles(TextEditorSettings.isShowInvisibles(ctx))
 
         currentFontSizeSp = TextEditorSettings.getFontSize(ctx)
         setFontSize(currentFontSizeSp, showIndicator = false)
@@ -533,6 +536,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
         showLineNumbers = TextEditorSettings.isShowLineNumbers(ctx)
         setLineNumbers(showLineNumbers)
+        setShowInvisibles(TextEditorSettings.isShowInvisibles(ctx))
 
         currentFontSizeSp = TextEditorSettings.getFontSize(ctx)
         setFontSize(currentFontSizeSp, showIndicator = false)
@@ -1323,6 +1327,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val lineCount = content.lineCount
         val charCount = content.length
         var nonSpace = 0
+        var spaces = 0
+        var tabs = 0
         var words = 0
         var inWord = false
         for (line in 0 until lineCount) {
@@ -1330,6 +1336,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             for (i in 0 until text.length) {
                 val c = text[i]
                 if (c.isWhitespace()) {
+                    if (c == ' ') spaces++ else if (c == '\t') tabs++
                     inWord = false
                 } else {
                     nonSpace++
@@ -1356,6 +1363,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             ${getString(R.string.om_text_editor_stats_words)}: $words
             ${getString(R.string.om_text_editor_stats_chars)}: $charCount
             ${getString(R.string.om_text_editor_stats_chars_no_spaces)}: $nonSpace
+            ${getString(R.string.om_text_editor_stats_spaces)}: $spaces
+            ${getString(R.string.om_text_editor_stats_tabs)}: $tabs
         """.trimIndent()
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.text_editor_file_stats)
@@ -1367,6 +1376,22 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private fun setWordWrap(wrap: Boolean) {
         isWordWrap = wrap
         if (editor.isWordwrap != wrap) editor.isWordwrap = wrap
+    }
+
+    /**
+     * Spaces as dots and tabs as a line, line ends included (users a222/a223). Control characters
+     * (NUL, ESC…) are always drawn as their name in a box by the editor.
+     */
+    private fun setShowInvisibles(show: Boolean) {
+        showInvisibles = show
+        editor.nonPrintablePaintingFlags = if (show) {
+            CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or CodeEditor.FLAG_DRAW_WHITESPACE_INNER or
+                CodeEditor.FLAG_DRAW_WHITESPACE_TRAILING or CodeEditor.FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE or
+                CodeEditor.FLAG_DRAW_LINE_SEPARATOR or CodeEditor.FLAG_DRAW_WHITESPACE_IN_SELECTION
+        } else {
+            0
+        }
+        editor.isRenderFunctionCharacters = true
     }
 
     private fun setLineNumbers(show: Boolean) {
@@ -1458,6 +1483,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.minifyCodeItem.isEnabled = !isReadOnly
         menuBinding.wordWrapItem.isChecked = isWordWrap
         menuBinding.lineNumbersItem.isChecked = showLineNumbers
+        menuBinding.showInvisiblesItem.isChecked = showInvisibles
         menuBinding.readOnlyItem.isChecked = isReadOnly
     }
 
@@ -1529,6 +1555,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 item.isChecked = !item.isChecked
                 setLineNumbers(item.isChecked)
                 TextEditorSettings.setShowLineNumbers(requireContext(), item.isChecked)
+                true
+            }
+            R.id.action_show_invisibles -> {
+                item.isChecked = !item.isChecked
+                setShowInvisibles(item.isChecked)
+                TextEditorSettings.setShowInvisibles(requireContext(), item.isChecked)
                 true
             }
             R.id.action_read_only -> {
@@ -2074,6 +2106,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val formatCodeItem: MenuItem,
         val minifyCodeItem: MenuItem,
         val lineNumbersItem: MenuItem,
+        val showInvisiblesItem: MenuItem,
         val wordWrapItem: MenuItem,
         val readOnlyItem: MenuItem,
         val lineEndingsItem: MenuItem,
@@ -2100,6 +2133,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     formatCodeItem = menu.findItem(R.id.action_format_code),
                     minifyCodeItem = menu.findItem(R.id.action_minify_code),
                     lineNumbersItem = menu.findItem(R.id.action_line_numbers),
+                    showInvisiblesItem = menu.findItem(R.id.action_show_invisibles),
                     wordWrapItem = menu.findItem(R.id.action_word_wrap),
                     readOnlyItem = menu.findItem(R.id.action_read_only),
                     lineEndingsItem = menu.findItem(R.id.action_line_endings),

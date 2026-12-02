@@ -155,6 +155,85 @@ object DexEngine {
         }
     }
 
+    /** Smali of a class already loaded (no new read of the DEX). */
+    fun disassembleClassDef(classDef: ClassDef): String {
+        val options = BaksmaliOptions()
+        options.deodex = false
+        options.parameterRegisters = true
+        val sw = StringWriter()
+        ClassDefinition(options, classDef).writeTo(BaksmaliWriter(sw))
+        return sw.toString()
+    }
+
+    /**
+     * Assembles each class separately into [workDir] (a broken one is only skipped) and returns
+     * the new classes by type. They read from files in [workDir]: keep it until the DEX is written.
+     */
+    fun assembleClasses(
+        smaliByType: Map<String, String>,
+        workDir: File,
+        checkCancelled: () -> Unit = {}
+    ): Map<String, ClassDef> {
+        // All at once first (smali uses every core); one by one only if some class does not build.
+        runCatching {
+            val files = smaliByType.values.mapIndexed { i, smali ->
+                File(workDir, "all$i.smali").apply { writeText(smali) }.absolutePath
+            }
+            checkCancelled()
+            val outDex = File(workDir, "all.dex")
+            val options = SmaliOptions().apply {
+                apiLevel = 28
+                outputDexFile = outDex.absolutePath
+            }
+            if (Smali.assemble(options, files) && outDex.length() > 0L) {
+                val built = DexFileFactory.loadDexFile(outDex, defaultOpcodes).classes
+                    .filter { it.type in smaliByType }.associateBy { it.type }
+                if (built.size == smaliByType.size) return built
+            }
+        }.onFailure { if (it is java.util.concurrent.CancellationException) throw it }
+        val result = HashMap<String, ClassDef>()
+        var index = 0
+        for ((type, smali) in smaliByType) {
+            checkCancelled()
+            index++
+            val smaliFile = File(workDir, "c$index.smali")
+            val outDex = File(workDir, "c$index.dex")
+            try {
+                smaliFile.writeText(smali)
+                val options = SmaliOptions().apply {
+                    apiLevel = 28
+                    outputDexFile = outDex.absolutePath
+                }
+                if (!Smali.assemble(options, listOf(smaliFile.absolutePath)) || outDex.length() == 0L) continue
+                DexFileFactory.loadDexFile(outDex, defaultOpcodes).classes.firstOrNull()
+                    ?.let { result[type] = it }
+            } catch (e: Exception) {
+                if (e is java.util.concurrent.CancellationException) throw e
+                e.printStackTrace()
+            } finally {
+                smaliFile.delete()
+            }
+        }
+        return result
+    }
+
+    /** Writes [original] with [replacements] (by type) in one pass, over [target]. */
+    fun writeWithReplacedClasses(original: DexFile, replacements: Map<String, ClassDef>, target: File) {
+        val classes = LinkedHashSet<ClassDef>()
+        for (cls in original.classes) classes += replacements[cls.type] ?: cls
+        val merged = object : DexFile {
+            override fun getClasses(): Set<ClassDef> = classes
+            override fun getOpcodes(): Opcodes = original.opcodes
+        }
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        DexFileFactory.writeDexFile(temp.absolutePath, merged)
+        if (temp.length() == 0L) throw java.io.IOException("Error writing the DEX file")
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
+        }
+    }
+
     fun getClassMembers(
         dexFile: File,
         classDescriptor: String
