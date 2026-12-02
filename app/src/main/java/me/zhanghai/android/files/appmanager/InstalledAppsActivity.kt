@@ -54,6 +54,7 @@ import me.zhanghai.android.files.filelist.ApkInstallHelper
 import me.zhanghai.android.files.filelist.ApkQuickEditDialogFragment
 import me.zhanghai.android.files.filelist.ApktoolHelper
 import me.zhanghai.android.files.util.escapeShellArg
+import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.settings.PerformanceModeManager

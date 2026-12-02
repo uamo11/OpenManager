@@ -42,7 +42,7 @@ class RenameNavigationItemActivity : AppActivity() {
             // Holding a folder used to open this list: it stays one tap away.
             if (standardDirectory) {
                 addView(com.google.android.material.button.MaterialButton(
-                    context, null, com.google.android.material.R.attr.borderlessButtonStyle
+                    context, null, androidx.appcompat.R.attr.borderlessButtonStyle
                 ).apply {
                     setText(R.string.om_navigation_shown_folders)
                     setOnClickListener {
