@@ -522,7 +522,7 @@ class InstalledAppsActivity : AppActivity() {
     private fun bloatLevels(): Set<DebloatList.Removal> = bloatLevelsCache ?: run {
         val saved = appsPrefs.getStringSet(PREF_BLOAT_LEVELS, null)
         val levels = saved?.mapNotNullTo(HashSet()) { name -> DebloatList.Removal.values().firstOrNull { it.name == name } }
-            ?: DebloatList.Removal.values().toSet()
+            ?: setOf(DebloatList.Removal.RECOMMENDED)
         levels.also { bloatLevelsCache = it }
     }
 
@@ -1857,42 +1857,35 @@ class InstalledAppsActivity : AppActivity() {
             with(holder.binding) {
                 appName.text = app.label
                 appName.setTextColor(p.textPrimary)
-                appPackage.text = app.packageName
-                appPackage.setTextColor(p.textSecondary)
-                appVersion.text = "v${app.versionName} (${app.versionCode})"
-                appVersion.setTextColor(p.textSecondary)
-                appSize.text = formatSize(app.sizeBytes)
-                appSize.setTextColor(p.accentColor)
-                appSplitBadge.visibility = if (app.isSplit) View.VISIBLE else View.GONE
-                val entry = bloat[app.packageName]
-                if (entry != null) {
-                    val color = removalColor(entry.removal)
-                    appBloatBadge.text = getString(removalLabel(entry.removal))
-                    appBloatBadge.setTextColor(color)
-                    appBloatBadge.background = badgeBackground(color)
-                    appBloatBadge.visibility = View.VISIBLE
-                } else {
-                    appBloatBadge.visibility = View.GONE
-                }
+                // State first when it matters, then package, version and split marker: one quiet line.
                 val stateRes = when {
                     !app.isInstalled -> R.string.om_apps_state_uninstalled
                     !app.isEnabled -> R.string.om_apps_state_disabled
                     else -> 0
                 }
-                if (stateRes != 0) {
-                    val color = if (!app.isInstalled) 0xFFEF5350.toInt() else 0xFF9E9E9E.toInt()
-                    appStateBadge.setText(stateRes)
-                    appStateBadge.setTextColor(color)
-                    appStateBadge.background = badgeBackground(color)
-                    appStateBadge.visibility = View.VISIBLE
-                } else {
-                    appStateBadge.visibility = View.GONE
+                appName.alpha = if (stateRes != 0) 0.55f else 1f
+                appPackage.text = buildString {
+                    if (stateRes != 0) append(getString(stateRes)).append(" · ")
+                    append(app.packageName)
+                    if (app.versionName.isNotEmpty()) append(" · ").append(app.versionName)
+                    if (app.isSplit) append(" · APKS")
                 }
-
-                val minSdkStr = if (app.minSdkVersion > 0) app.minSdkVersion.toString() else "?"
-                val dateStr = formatDate(app.lastUpdateTime)
-                appMetaInfo.text = "SDK: $minSdkStr - ${app.targetSdkVersion}  •  $dateStr"
-                appMetaInfo.setTextColor(p.textSecondary)
+                appPackage.setTextColor(p.textSecondary)
+                appSize.text = formatSize(app.sizeBytes)
+                appSize.setTextColor(p.textSecondary)
+                // The removal level only where it is the point: the Bloatware tab.
+                val entry = if (currentTab == 2) bloat[app.packageName] else null
+                if (entry != null) {
+                    val color = removalColor(entry.removal)
+                    appBloatBadge.text = getString(removalLabel(entry.removal))
+                    appBloatBadge.setTextColor(color)
+                    appBloatBadge.visibility = View.VISIBLE
+                    appLevelBar.setBackgroundColor(color)
+                    appLevelBar.visibility = View.VISIBLE
+                } else {
+                    appBloatBadge.visibility = View.GONE
+                    appLevelBar.visibility = View.GONE
+                }
 
                 holder.iconJob?.cancel()
                 holder.iconJob = null

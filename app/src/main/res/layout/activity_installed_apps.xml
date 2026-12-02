@@ -41,7 +41,8 @@
             app:tabTextColor="#8E8E93"
             app:tabSelectedTextColor="#2196F3"
             app:tabIndicatorColor="#2196F3"
-            app:tabIndicatorHeight="3dp" />
+            app:tabIndicatorHeight="2dp"
+            app:tabTextAppearance="@style/OmAppsTabText" />
     </LinearLayout>
 
     <FrameLayout

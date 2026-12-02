@@ -91,4 +91,10 @@
     <style name="TextAppearance.OpenManager.CompactPopupMenu" parent="TextAppearance.AppCompat.Widget.PopupMenu.Large">
         <item name="android:textSize">14sp</item>
     </style>
+    <!-- Applications tabs: normal case so "Bloatware (351)" stays on one line. -->
+    <style name="OmAppsTabText" parent="TextAppearance.Design.Tab">
+        <item name="textAllCaps">false</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>
