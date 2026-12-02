@@ -2031,6 +2031,14 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    /** While files are selected the subtitle shows "Selected: n / m"; folder stats must not replace it. */
+    private fun keepSelectionSubtitle(): Boolean {
+        val count = activeFragment.selectedFiles.size
+        if (count == 0) return false
+        updateSelectionButtons(count)
+        return true
+    }
+
     private fun updateSelectionButtons(count: Int) {
         val isPanelA = (activePanelIndex == 0)
         val isArchive = activeFragment.currentPath.isArchivePath
@@ -2532,7 +2540,8 @@ class FileListActivity : AppActivity() {
                     isDiskStatsRefreshing = false
                     cachedDiskStats = res
                     lastDiskStatsTime = android.os.SystemClock.uptimeMillis()
-                    if (!isDestroyed && !isFinishing && ::tvStatsSubtitle.isInitialized && ::fragmentA.isInitialized && ::fragmentB.isInitialized && activeFragment.isAdded) {
+                    if (!isDestroyed && !isFinishing && ::tvStatsSubtitle.isInitialized && ::fragmentA.isInitialized && ::fragmentB.isInitialized && activeFragment.isAdded &&
+                        !keepSelectionSubtitle()) {
                         val stats = activeFragment.currentStatsSubtitle
                         // The phone's free space means nothing next to a folder on a server.
                         val disk = if (isServerPath(activeFragment.currentPath)) "" else res
@@ -2562,7 +2571,7 @@ class FileListActivity : AppActivity() {
             tvPathTitle.text = pathStr
             val stats = activeFragment.currentStatsSubtitle
             val disk = getDiskStats()
-            tvStatsSubtitle.text = when {
+            if (!keepSelectionSubtitle()) tvStatsSubtitle.text = when {
                 stats.isNotEmpty() && disk.isNotEmpty() -> "$stats  $disk"
                 stats.isNotEmpty() -> stats
                 disk.isNotEmpty() -> disk
@@ -2956,7 +2965,7 @@ class FileListActivity : AppActivity() {
                 val pathStr = path.toDisplayPath(trailingSlash = true)
                 tvPathTitle.text = pathStr
                 val disk = getDiskStats()
-                tvStatsSubtitle.text = if (disk.isNotEmpty()) "$stats  $disk" else stats
+                if (!keepSelectionSubtitle()) tvStatsSubtitle.text = if (disk.isNotEmpty()) "$stats  $disk" else stats
                 updateMainToolbarNavigationIcon()
             }
         }
@@ -2965,7 +2974,7 @@ class FileListActivity : AppActivity() {
                 val pathStr = path.toDisplayPath(trailingSlash = true)
                 tvPathTitle.text = pathStr
                 val disk = getDiskStats()
-                tvStatsSubtitle.text = if (disk.isNotEmpty()) "$stats  $disk" else stats
+                if (!keepSelectionSubtitle()) tvStatsSubtitle.text = if (disk.isNotEmpty()) "$stats  $disk" else stats
                 updateMainToolbarNavigationIcon()
             }
         }

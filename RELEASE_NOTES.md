@@ -1,3 +1,22 @@
+# OpenManager v2.0.50: Debloater y Detalles de Apps como App Manager
+
+### 🧹 Aplicaciones: debloater (petición del dueño)
+- Nueva pestaña **Bloatware** en Aplicaciones con las apps del teléfono que aparecen en la lista de **Universal Android Debloater Next Generation** (UAD-ng, GPL-3.0, más de 5.000 paquetes de fabricantes, Google, AOSP y operadoras), ordenadas por nivel:
+  - **Recomendado** (verde): se puede quitar sin riesgo.
+  - **Avanzado** (azul): puede quitar funciones que alguien use.
+  - **Experto** (naranja): solo si sabes lo que hace.
+  - **Inseguro** (rojo): puede romper el sistema o el arranque.
+- El menú ⋮ → **Niveles de bloatware** elige qué niveles se ven y si se muestran las apps ya quitadas.
+- En el detalle de una app aparece su nivel, la descripción de la lista y de qué depende o qué la necesita.
+- **Quitar para este usuario** (`pm uninstall -k --user 0`) y **Restaurar app** (`cmd package install-existing`), con root o Shizuku y con confirmación. No borra nada de la partición del sistema: la app vuelve con Restaurar o al restablecer el teléfono.
+- Las apps quitadas siguen en la pestaña Bloatware marcadas como «Quitada»; las desactivadas, como «Desactivada».
+
+### ℹ️ Detalles de una app (como App Manager)
+- Nueva sección **Información**: estado (activada, desactivada, suspendida, de sistema, actualizada…), instalador, UID, proceso, código nativo (ABI), fechas de instalación y actualización, y firma SHA-256.
+
+### 🛠 Correcciones
+- **Explorador:** con archivos seleccionados, el subtítulo «Seleccionados: N / M» a veces se cambiaba solo a «Carpetas / Archivos» al actualizarse el espacio libre del disco. Ahora el contador se mantiene mientras haya selección.
+
 # OpenManager v2.0.49: RAM Real en Apps en Ejecución
 
 ### 🛠 Correcciones
