@@ -205,6 +205,12 @@
     <bool name="pref_default_value_use_shizuku_install">false</bool>
     <string name="pref_key_install_as_play">key_install_as_play</string>
     <bool name="pref_default_value_install_as_play">false</bool>
+    <string name="pref_key_installer_package">key_installer_package</string>
+    <string name="pref_default_value_installer_package"></string>
+    <string name="pref_key_apk_extract_dir">key_apk_extract_dir</string>
+    <string name="pref_key_navigation_titles">key_navigation_titles</string>
+    <string name="pref_default_value_navigation_titles"></string>
+    <string name="pref_default_value_apk_extract_dir"></string>
     <string name="pref_key_single_panel">key_single_panel</string>
     <bool name="pref_default_value_single_panel">false</bool>
     <string name="pref_key_vibrate_on_touch">key_vibrate_on_touch</string>

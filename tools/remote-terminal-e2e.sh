@@ -4165,6 +4165,77 @@ adb logcat -d > "$OUT/logcat_background.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_background.txt"; then fail "crash in the background control"; fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Applications: hide and unhide an app (pm hide, owner request) ==="
+INFO_KT=app/src/main/java/me/zhanghai/android/files/appmanager/AppInfoDetails.kt
+hide_cmd=$(grep -oF 'if (hide) "pm hide $escaped"' "$INFO_KT" | sed 's/.*"\(pm hide\) \$escaped"/\1/')
+unhide_cmd=$(grep -oF 'else "pm unhide $escaped"' "$INFO_KT" | sed 's/.*"\(pm unhide\) \$escaped"/\1/')
+out=$(adb shell "su 0 $hide_cmd com.android.egg" | tr -d '\r')
+log "      [$hide_cmd com.android.egg]: $out"
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es package_name com.android.egg" >/dev/null 2>&1
+for _ in $(seq 1 20); do
+    adb logcat -d -s OMApps 2>/dev/null | grep -q "Info com.android.egg" && break
+    sleep 1
+done
+sleep 1
+shot 88d_app_hidden
+info=$(adb logcat -d -s OMApps 2>/dev/null | grep "Info com.android.egg" | tail -1 | sed 's/.*OMApps: //')
+log "      $info"
+if printf '%s' "$out" | grep -q "hidden state: true" && printf '%s' "$info" | grep -q "State: Hidden"; then
+    pass "a hidden app is still listed and its details say Hidden"
+else
+    fail "hiding did not work or the details do not say Hidden ($out / $info)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+out=$(adb shell "su 0 $unhide_cmd com.android.egg" | tr -d '\r')
+if printf '%s' "$out" | grep -q "hidden state: false" && adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg"; then
+    pass "unhide brings the app back ($out)"
+else
+    fail "unhide did not bring the app back ($out)"
+fi
+adb shell "su 0 pm unhide com.android.egg" >/dev/null 2>&1 || true
+adb shell am force-stop $PKG; sleep 1
+
+log "=== Side panel: rename an entry by holding it (owner request) ==="
+adb logcat -c
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 3
+demo drawer; sleep 2
+if pos=$(find_text "Applications"); then
+    adb shell input swipe $pos $pos 900; sleep 3
+    adb shell input keyevent KEYCODE_MOVE_END
+    adb shell input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 1 25))
+    adb shell input text "MyApps"; sleep 1
+    shot 88e_drawer_rename
+    pos_ok=$(find_text "OK") && adb shell input tap $pos_ok; sleep 2
+    demo drawer; sleep 2
+    shot 88f_drawer_renamed
+    renamed=$(adb logcat -d -s OMNavigation 2>/dev/null | grep "Renamed" | tail -1 | sed 's/.*OMNavigation: //')
+    log "      $renamed"
+    if find_text "MyApps" >/dev/null; then
+        pass "holding a side panel tool renames it (Applications -> MyApps)"
+    else
+        fail "the renamed entry is not in the side panel ($renamed)"
+    fi
+    # Back to the original name.
+    if pos=$(find_text "MyApps"); then
+        adb shell input swipe $pos $pos 900; sleep 3
+        pos_reset=$(find_text "Original name") && adb shell input tap $pos_reset; sleep 2
+        demo drawer; sleep 2
+        if find_text "Applications" >/dev/null; then
+            pass "Original name brings the default name back"
+        else
+            fail "the default name did not come back"
+        fi
+    fi
+else
+    fail "no Applications entry in the side panel"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb logcat -d > "$OUT/logcat_installer_extras.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_installer_extras.txt"; then fail "crash hiding an app or renaming a side panel entry"; fi
+adb shell am force-stop $PKG; sleep 1
+
 log "=== App backup and restore with root (Android-DataBackup style, owner request) ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_backup_test

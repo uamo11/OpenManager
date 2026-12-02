@@ -29,6 +29,8 @@ data class StandardDirectory internal constructor(
     val key: String
         get() = relativePath
 
+    fun getDefaultTitle(context: Context): String = context.getString(titleRes)
+
     fun getTitle(context: Context): String =
         if (!customTitle.isNullOrEmpty()) customTitle else context.getString(titleRes)
 

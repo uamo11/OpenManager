@@ -28,7 +28,6 @@ import me.zhanghai.android.files.appmanager.running.RunningAppsActivity
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.settings.SettingsActivity
-import me.zhanghai.android.files.settings.StandardDirectoryListActivity
 import me.zhanghai.android.files.storage.AddStorageDialogActivity
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.Storage
@@ -233,8 +232,16 @@ private class StandardDirectoryItem(
 
     override fun getTitle(context: Context): String = standardDirectory.getTitle(context)
 
+    /** Holding it renames it (owner request); the dialog also opens the list of shown folders. */
     override fun onLongClick(listener: Listener): Boolean {
-        listener.launchIntent(StandardDirectoryListActivity::class.createIntent())
+        val context = me.zhanghai.android.files.app.application
+        listener.launchIntent(
+            RenameNavigationItemActivity.intent(
+                context, standardDirectory.key,
+                standardDirectory.getDefaultTitle(context),
+                standardDirectory.getTitle(context), standardDirectory = true
+            )
+        )
         return true
     }
 }
@@ -392,7 +399,11 @@ private abstract class MenuItem(
     @DrawableRes override val iconRes: Int,
     @StringRes val titleRes: Int
 ) : NavigationItem() {
-    override fun getTitle(context: Context): String = context.getString(titleRes)
+    /** Stable across builds (resource ids are not): the key of a custom name. */
+    protected fun titleKey(context: Context): String = context.resources.getResourceEntryName(titleRes)
+
+    override fun getTitle(context: Context): String =
+        NavigationTitles.get(titleKey(context)) ?: context.getString(titleRes)
 }
 
 private class IntentMenuItem(
@@ -406,6 +417,18 @@ private class IntentMenuItem(
     override fun onClick(listener: Listener) {
         listener.launchIntent(intent)
         listener.closeNavigationDrawer()
+    }
+
+    /** Holding a tool renames it (owner request). */
+    override fun onLongClick(listener: Listener): Boolean {
+        val context = me.zhanghai.android.files.app.application
+        listener.launchIntent(
+            RenameNavigationItemActivity.intent(
+                context, titleKey(context), context.getString(titleRes), getTitle(context),
+                standardDirectory = false
+            )
+        )
+        return true
     }
 }
 

@@ -727,6 +727,11 @@ class InstalledAppsActivity : AppActivity() {
             dialogBinding.layoutRootActions.visibility = View.VISIBLE
             dialogBinding.tvDebloatTitle.setText(if (app.isInstalled) R.string.om_app_debloat_title else R.string.om_app_restore_title)
             dialogBinding.tvDebloatSubtitle.setText(if (app.isInstalled) R.string.om_app_debloat_desc else R.string.om_app_restore_desc)
+            val hidden = AppInfoDetails.isHidden(packageManager, app.packageName, app.isInstalled)
+            dialogBinding.btnActionHide.visibility = if (app.isInstalled) View.VISIBLE else View.GONE
+            dialogBinding.btnActionHide.tag = hidden
+            dialogBinding.tvHideTitle.setText(if (hidden) R.string.om_app_unhide_title else R.string.om_app_hide_title)
+            dialogBinding.tvHideSubtitle.setText(if (hidden) R.string.om_app_unhide_desc else R.string.om_app_hide_desc)
             dialogBinding.tvToggleEnableTitle.text = getString(
                 if (app.isEnabled) R.string.om_app_disable_root else R.string.om_apps_enable_root
             )
@@ -976,6 +981,22 @@ class InstalledAppsActivity : AppActivity() {
             if (app.isInstalled) confirmDebloat(app, bloatEntry) else runDebloatCommand(app, restore = true)
         }
 
+        // Hide / unhide (pm hide): installed but invisible, like App Manager's "Hide".
+        dialogBinding.btnActionHide.setOnClickListener {
+            dialog.dismiss()
+            val hide = dialogBinding.btnActionHide.tag != true
+            if (!hide) {
+                runHideCommand(app, hide = false)
+            } else {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.om_app_hide_title) + ": " + app.label)
+                    .setMessage(R.string.om_app_hide_confirm)
+                    .setPositiveButton(R.string.om_app_hide_title) { _, _ -> runHideCommand(app, hide = true) }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+
         dialogBinding.btnActionBackup.setOnClickListener {
             dialog.dismiss()
             acquireBackupAccess(allowShizuku = true) { via ->
@@ -1064,6 +1085,25 @@ class InstalledAppsActivity : AppActivity() {
                     result.via == PrivilegedCommand.Via.NONE -> getString(R.string.om_apps_needs_root_or_shizuku)
                     ok -> getString(if (restore) R.string.om_app_restore_done else R.string.om_app_debloat_done)
                     else -> getString(if (restore) R.string.om_app_restore_error else R.string.om_app_debloat_error) +
+                        result.output.trim().take(200).let { if (it.isEmpty()) "" else "\n$it" }
+                }
+                Toast.makeText(this@InstalledAppsActivity, message, Toast.LENGTH_LONG).show()
+                if (ok) loadApps(forceRefresh = true)
+            }
+        }
+    }
+
+    private fun runHideCommand(app: AppModel, hide: Boolean) {
+        val command = AppInfoDetails.hideCommand(app.packageName.escapeShellArg(), hide)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = PrivilegedCommand.run(command)
+            val ok = result.isSuccess && AppInfoDetails.hideSucceeded(result.output, hide)
+            android.util.Log.d("OMApps", "Hide ${app.packageName} hide=$hide via=${result.via} ok=$ok")
+            withContext(Dispatchers.Main) {
+                val message = when {
+                    result.via == PrivilegedCommand.Via.NONE -> getString(R.string.om_apps_needs_root_or_shizuku)
+                    ok -> getString(if (hide) R.string.om_app_hide_done else R.string.om_app_unhide_done, app.label)
+                    else -> getString(R.string.om_app_hide_error) +
                         result.output.trim().take(200).let { if (it.isEmpty()) "" else "\n$it" }
                 }
                 Toast.makeText(this@InstalledAppsActivity, message, Toast.LENGTH_LONG).show()
@@ -1327,8 +1367,13 @@ class InstalledAppsActivity : AppActivity() {
     }
 
     private fun extractApk(app: AppModel) {
-        val baseDir = File("/storage/emulated/0/OM2/apks")
+        // The folder chosen in Settings (owner request), else OM2/apks.
+        val chosen = me.zhanghai.android.files.settings.Settings.APK_EXTRACT_DIR.valueCompat.trim()
+        val baseDir = File(chosen.ifEmpty { "/storage/emulated/0/OM2/apks" })
         baseDir.mkdirs()
+        if (chosen.isNotEmpty() && !(baseDir.isDirectory && baseDir.canWrite())) {
+            Toast.makeText(this, getString(R.string.om_apps_extract_dir_unusable, chosen), Toast.LENGTH_LONG).show()
+        }
         val targetDir = when {
             baseDir.exists() && baseDir.canWrite() -> baseDir
             else -> {
@@ -1369,7 +1414,7 @@ class InstalledAppsActivity : AppActivity() {
         val message = if (mergeAntiSplit) {
             getString(R.string.antisplit_merging_progress)
         } else {
-            "Extrayendo ${app.label}..."
+            getString(R.string.om_apps_extracting_format, app.label, targetDir.path)
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         binding.progressBar.visibility = View.VISIBLE
@@ -1395,6 +1440,7 @@ class InstalledAppsActivity : AppActivity() {
             withContext(Dispatchers.Main) {
                 binding.progressBar.visibility = View.GONE
                 if (success && destFile.exists() && destFile.length() > 0) {
+                    android.util.Log.d("OMApps", "Extracted ${destFile.path} bytes=${destFile.length()}")
                     val snackbar = Snackbar.make(
                         binding.root,
                         getString(R.string.om_apps_extracted_format, destFile.name, formatSize(destFile.length())),

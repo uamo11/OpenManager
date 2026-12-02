@@ -116,13 +116,24 @@ object ApkInstallHelper {
         runCatching { me.zhanghai.android.files.settings.Settings.INSTALL_AS_PLAY.valueCompat }
             .getOrDefault(false)
 
-    private fun playInstallerFlag(): String = if (installAsPlay()) "-i com.android.vending " else ""
+    private val PACKAGE_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+
+    /** A package name, or null (empty or not a valid name: nothing that could break the command). */
+    fun validInstallerName(name: String?): String? = name?.trim()?.takeIf { PACKAGE_NAME.matches(it) }
+
+    /** The chosen installer name, else Google Play when "Install as Google Play" is on, else none. */
+    internal fun installerPackage(): String? =
+        validInstallerName(runCatching { me.zhanghai.android.files.settings.Settings.INSTALLER_PACKAGE.valueCompat }.getOrNull())
+            ?: if (installAsPlay()) "com.android.vending" else null
+
+    private fun playInstallerFlag(): String = installerPackage()?.let { "-i $it " } ?: ""
 
     fun buildMultiApkPmSessionScript(
         stagingDir: String,
         stagedFiles: List<Pair<String, Long>>,
         sdkInt: Int,
-        asPlay: Boolean = false
+        asPlay: Boolean = false,
+        installer: String? = null
     ): String {
         val escapedDir = stagingDir.escapeShellArg()
         if (stagedFiles.isEmpty()) {
@@ -131,7 +142,8 @@ object ApkInstallHelper {
         val normalizedDir = stagingDir.trimEnd('/')
         val grantPermFlag = if (sdkInt >= 23) " -g" else ""
         val bypassLowTargetFlag = if (sdkInt >= 34) " --bypass-low-target-sdk-block" else ""
-        val flags = "-r -d -t$grantPermFlag$bypassLowTargetFlag${if (asPlay) " -i com.android.vending" else ""}"
+        val installerName = validInstallerName(installer) ?: if (asPlay) "com.android.vending" else null
+        val flags = "-r -d -t$grantPermFlag$bypassLowTargetFlag${installerName?.let { " -i $it" } ?: ""}"
 
         return buildString {
             append("CREATE_OUT=$(pm install-create ").append(flags).append(" 2>&1)\n")
@@ -276,7 +288,8 @@ object ApkInstallHelper {
                 stagingDir = remoteStagingDir,
                 stagedFiles = stagedSizes,
                 sdkInt = Build.VERSION.SDK_INT,
-                asPlay = installAsPlay()
+                asPlay = installAsPlay(),
+                installer = installerPackage()
             )
             val fullScript = buildString {
                 append(copyCommands.joinToString(" && "))

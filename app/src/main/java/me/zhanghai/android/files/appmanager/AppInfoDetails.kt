@@ -62,9 +62,31 @@ object AppInfoDetails {
             processName = appInfo.processName ?: app.packageName,
             abis = abisInApks(listOf(app.sourceDir) + app.splitSourceDirs),
             sha256 = signatureSha256(pm, app.packageName),
-            states = states(appInfo, app.isInstalled)
+            states = states(appInfo, app.isInstalled, isHidden(pm, app.packageName, app.isInstalled))
         )
     }
+
+    /**
+     * Hidden with pm hide: still installed (it shows up with MATCH_UNINSTALLED_PACKAGES) but the
+     * package manager no longer gives it out without that flag.
+     */
+    fun isHidden(pm: PackageManager, packageName: String, installed: Boolean): Boolean {
+        if (!installed) return false
+        return try {
+            pm.getPackageInfo(packageName, 0)
+            false
+        } catch (_: PackageManager.NameNotFoundException) {
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun hideCommand(escaped: String, hide: Boolean): String = if (hide) "pm hide $escaped" else "pm unhide $escaped"
+
+    /** "Package x new hidden state: true" */
+    fun hideSucceeded(output: String, hide: Boolean): Boolean =
+        output.contains("hidden state: $hide")
 
     /** Native code ABIs packed in the APKs (lib/<abi>/...), base and splits. */
     fun abisInApks(paths: List<String>): List<String> {
@@ -87,9 +109,10 @@ object AppInfoDetails {
     }
 
     @StringRes
-    fun states(appInfo: ApplicationInfo, installed: Boolean): List<Int> {
+    fun states(appInfo: ApplicationInfo, installed: Boolean, hidden: Boolean = false): List<Int> {
         val flags = appInfo.flags
         val states = ArrayList<Int>()
+        if (hidden) states += R.string.om_app_flag_hidden
         if (!installed) states += R.string.om_apps_state_uninstalled
         states += if (appInfo.enabled) R.string.om_app_flag_running_ok else R.string.om_apps_state_disabled
         if (flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) {

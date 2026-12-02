@@ -190,6 +190,27 @@ object Settings {
         R.bool.pref_default_value_install_as_play
     )
 
+    /**
+     * Any installer package for root/Shizuku installs (`pm install -i`), e.g. the Galaxy Store;
+     * empty: [INSTALL_AS_PLAY] decides.
+     */
+    val INSTALLER_PACKAGE: SettingLiveData<String> = StringSettingLiveData(
+        R.string.pref_key_installer_package,
+        R.string.pref_default_value_installer_package
+    )
+
+    /** Where Applications → Extract APK saves; empty: OM2/apks on the storage. */
+    val APK_EXTRACT_DIR: SettingLiveData<String> = StringSettingLiveData(
+        R.string.pref_key_apk_extract_dir,
+        R.string.pref_default_value_apk_extract_dir
+    )
+
+    /** Custom names of the side panel's tools (JSON: resource name → title); see NavigationTitles. */
+    val NAVIGATION_TITLES: SettingLiveData<String> = StringSettingLiveData(
+        R.string.pref_key_navigation_titles,
+        R.string.pref_default_value_navigation_titles
+    )
+
     /** OM's own touch vibrations (selecting, long presses); see Haptics. */
     val VIBRATE_ON_TOUCH: SettingLiveData<Boolean> = BooleanSettingLiveData(
         R.string.pref_key_vibrate_on_touch,

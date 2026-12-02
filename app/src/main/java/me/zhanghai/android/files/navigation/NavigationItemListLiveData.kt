@@ -20,6 +20,7 @@ object NavigationItemListLiveData : MediatorLiveData<List<NavigationItem?>>() {
         addSource(Settings.MOVE_TO_RECYCLE_BIN_ON_DELETE) { loadValue() }
         addSource(Settings.ENABLE_RECYCLE_BIN) { loadValue() }
         addSource(Settings.SHOW_BOOKMARKS_SIDEBAR) { loadValue() }
+        addSource(Settings.NAVIGATION_TITLES) { loadValue() }
     }
 
     private fun loadValue() {

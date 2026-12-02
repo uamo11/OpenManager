@@ -2768,4 +2768,22 @@
     <string name="om_usb_show_user">Пользовательские</string>
     <string name="om_usb_installing">Установка %1$d из %2$d: %3$s</string>
     <string name="om_usb_uploading">Копирование %1$d из %2$d: %3$s</string>
+    <string name="settings_installer_package_title">Имя установщика</string>
+    <string name="settings_installer_package_message">С root или Shizuku приложения, установленные из OM, показывают это приложение как источник. Например com.android.vending (Google Play) или com.sec.android.app.samsungapps (Galaxy Store). Пусто: решает «Устанавливать как Google Play».</string>
+    <string name="settings_apk_extract_dir_title">Папка для извлечения APK</string>
+    <string name="settings_apk_extract_dir_message">Куда сохраняет Приложения → Извлечь APK. Пусто: /storage/emulated/0/OM2/apks</string>
+    <string name="om_apps_extract_dir_unusable">Нет записи в %1$s; сохраняется в папку по умолчанию</string>
+    <string name="om_apps_extracting_format">Извлечение %1$s в %2$s…</string>
+    <string name="om_app_hide_title">Скрыть приложение</string>
+    <string name="om_app_hide_desc">Остаётся установленным, но исчезает из лаунчера и системы (pm hide)</string>
+    <string name="om_app_unhide_title">Показать приложение</string>
+    <string name="om_app_unhide_desc">Скрыто: нажмите, чтобы снова показать и использовать</string>
+    <string name="om_app_hide_confirm">Приложение и его данные останутся, но оно исчезнет из лаунчера и не запустится, пока вы не покажете его здесь.</string>
+    <string name="om_app_hide_done">%1$s скрыто</string>
+    <string name="om_app_unhide_done">%1$s снова видно</string>
+    <string name="om_app_hide_error">Не удалось изменить</string>
+    <string name="om_app_flag_hidden">Скрыто</string>
+    <string name="om_navigation_rename_title">Переименовать</string>
+    <string name="om_navigation_rename_reset">Исходное имя</string>
+    <string name="om_navigation_shown_folders">Показываемые папки…</string>
 </resources>

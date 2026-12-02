@@ -2749,4 +2749,22 @@
     <string name="om_usb_show_user">Aplikasi pengguna</string>
     <string name="om_usb_installing">Memasang %1$d dari %2$d: %3$s</string>
     <string name="om_usb_uploading">Menyalin %1$d dari %2$d: %3$s</string>
+    <string name="settings_installer_package_title">Nama pemasang</string>
+    <string name="settings_installer_package_message">Dengan root atau Shizuku, aplikasi yang dipasang dari OM menampilkan aplikasi ini sebagai sumbernya. Misalnya com.android.vending (Google Play) atau com.sec.android.app.samsungapps (Galaxy Store). Kosong: ditentukan oleh \"Pasang sebagai Google Play\".</string>
+    <string name="settings_apk_extract_dir_title">Folder ekstraksi APK</string>
+    <string name="settings_apk_extract_dir_message">Tempat Aplikasi → Ekstrak APK menyimpan. Kosong: /storage/emulated/0/OM2/apks</string>
+    <string name="om_apps_extract_dir_unusable">Tidak bisa menulis ke %1$s; disimpan ke folder bawaan</string>
+    <string name="om_apps_extracting_format">Mengekstrak %1$s ke %2$s…</string>
+    <string name="om_app_hide_title">Sembunyikan aplikasi</string>
+    <string name="om_app_hide_desc">Tetap terpasang, tetapi hilang dari peluncur dan sistem (pm hide)</string>
+    <string name="om_app_unhide_title">Tampilkan aplikasi</string>
+    <string name="om_app_unhide_desc">Tersembunyi: ketuk agar terlihat dan bisa dipakai lagi</string>
+    <string name="om_app_hide_confirm">Aplikasi tetap terpasang beserta datanya, tetapi hilang dari peluncur dan tidak bisa berjalan sampai Anda menampilkannya lagi di sini.</string>
+    <string name="om_app_hide_done">%1$s disembunyikan</string>
+    <string name="om_app_unhide_done">%1$s terlihat lagi</string>
+    <string name="om_app_hide_error">Tidak bisa diubah</string>
+    <string name="om_app_flag_hidden">Tersembunyi</string>
+    <string name="om_navigation_rename_title">Ganti nama</string>
+    <string name="om_navigation_rename_reset">Nama asli</string>
+    <string name="om_navigation_shown_folders">Folder yang ditampilkan…</string>
 </resources>

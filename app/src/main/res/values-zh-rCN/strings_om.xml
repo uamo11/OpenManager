@@ -2748,4 +2748,22 @@
     <string name="om_usb_show_user">用户应用</string>
     <string name="om_usb_installing">正在安装 %1$d / %2$d：%3$s</string>
     <string name="om_usb_uploading">正在复制 %1$d / %2$d：%3$s</string>
+    <string name="settings_installer_package_title">安装来源名称</string>
+    <string name="settings_installer_package_message">使用 Root 或 Shizuku 时，从 OM 安装的应用会显示此应用为来源，例如 com.android.vending（Google Play）或 com.sec.android.app.samsungapps（Galaxy Store）。留空：由“以 Google Play 身份安装”决定。</string>
+    <string name="settings_apk_extract_dir_title">APK 提取文件夹</string>
+    <string name="settings_apk_extract_dir_message">应用 → 提取 APK 的保存位置。留空：/storage/emulated/0/OM2/apks</string>
+    <string name="om_apps_extract_dir_unusable">无法写入 %1$s，改为保存到默认文件夹</string>
+    <string name="om_apps_extracting_format">正在将 %1$s 提取到 %2$s…</string>
+    <string name="om_app_hide_title">隐藏应用</string>
+    <string name="om_app_hide_desc">仍保持安装，但会从桌面和系统中消失（pm hide）</string>
+    <string name="om_app_unhide_title">取消隐藏</string>
+    <string name="om_app_unhide_desc">已隐藏：点按以恢复显示和使用</string>
+    <string name="om_app_hide_confirm">应用及其数据仍会保留，但会从桌面消失，在此处取消隐藏之前无法运行。</string>
+    <string name="om_app_hide_done">%1$s 已隐藏</string>
+    <string name="om_app_unhide_done">%1$s 已恢复显示</string>
+    <string name="om_app_hide_error">无法更改</string>
+    <string name="om_app_flag_hidden">已隐藏</string>
+    <string name="om_navigation_rename_title">重命名</string>
+    <string name="om_navigation_rename_reset">原始名称</string>
+    <string name="om_navigation_shown_folders">显示的文件夹…</string>
 </resources>

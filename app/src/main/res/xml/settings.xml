@@ -464,6 +464,20 @@
             android:defaultValue="@bool/pref_default_value_install_as_play"
             app:iconSpaceReserved="true" />
 
+        <EditTextPreference
+            android:key="@string/pref_key_installer_package"
+            android:title="@string/settings_installer_package_title"
+            android:dialogMessage="@string/settings_installer_package_message"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="true" />
+
+        <EditTextPreference
+            android:key="@string/pref_key_apk_extract_dir"
+            android:title="@string/settings_apk_extract_dir_title"
+            android:dialogMessage="@string/settings_apk_extract_dir_message"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.IconMenuPreference
             android:key="@string/pref_key_open_apk_default_action"
             android:title="@string/settings_open_apk_default_action_title"

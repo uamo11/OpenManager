@@ -3562,4 +3562,22 @@
     <string name="om_usb_show_user">Apps de usuario</string>
     <string name="om_usb_installing">Instalando %1$d de %2$d: %3$s</string>
     <string name="om_usb_uploading">Copiando %1$d de %2$d: %3$s</string>
+    <string name="settings_installer_package_title">Nombre del instalador</string>
+    <string name="settings_installer_package_message">Con root o Shizuku, las apps instaladas desde OM muestran esta app como su origen. Por ejemplo com.android.vending (Google Play) o com.sec.android.app.samsungapps (Galaxy Store). Vacío: decide «Instalar como Google Play».</string>
+    <string name="settings_apk_extract_dir_title">Carpeta de extracción de APK</string>
+    <string name="settings_apk_extract_dir_message">Dónde guarda Aplicaciones → Extraer APK. Vacío: /storage/emulated/0/OM2/apks</string>
+    <string name="om_apps_extract_dir_unusable">No se puede escribir en %1$s; se guarda en la carpeta predeterminada</string>
+    <string name="om_apps_extracting_format">Extrayendo %1$s en %2$s…</string>
+    <string name="om_app_hide_title">Ocultar app</string>
+    <string name="om_app_hide_desc">Sigue instalada, pero desaparece del launcher y del sistema (pm hide)</string>
+    <string name="om_app_unhide_title">Mostrar app</string>
+    <string name="om_app_unhide_desc">Oculta: toca para que vuelva a verse y funcionar</string>
+    <string name="om_app_hide_confirm">La app sigue instalada con sus datos, pero desaparece del launcher y no podrá ejecutarse hasta que la muestres de nuevo aquí.</string>
+    <string name="om_app_hide_done">%1$s está oculta</string>
+    <string name="om_app_unhide_done">%1$s vuelve a verse</string>
+    <string name="om_app_hide_error">No se pudo cambiar</string>
+    <string name="om_app_flag_hidden">Oculta</string>
+    <string name="om_navigation_rename_title">Renombrar</string>
+    <string name="om_navigation_rename_reset">Nombre original</string>
+    <string name="om_navigation_shown_folders">Carpetas mostradas…</string>
 </resources>

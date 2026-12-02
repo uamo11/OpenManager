@@ -1,3 +1,19 @@
+# OpenManager v2.0.53: Instalador, Ocultar Apps y Panel Lateral
+
+### 📦 Instalador y Aplicaciones (petición del dueño)
+- **Nombre del instalador** (Ajustes, con root o Shizuku): las apps que instalas desde OM pueden figurar como instaladas por cualquier tienda, no solo Google Play. Por ejemplo `com.sec.android.app.samsungapps` (Galaxy Store).
+  - Si el campo está vacío, decide el interruptor «Instalar como Google Play».
+  - Si el nombre no es un paquete válido, se ignora.
+- **Carpeta de extracción de APK** (Ajustes): elige dónde guarda Aplicaciones → Extraer APK. Si no se puede escribir en ella, avisa y usa la carpeta predeterminada.
+- **Ocultar app / Mostrar app** (`pm hide`), desde el detalle de la app, con root o Shizuku: la app sigue instalada con sus datos, pero desaparece del launcher hasta que la muestres. En la información de la app aparece «Oculta».
+
+### 🧭 Panel lateral
+- **Renombrar accesos:** mantén pulsada una herramienta (Aplicaciones, Apps en ejecución, Ajustes…) o una carpeta (Descargas, DCIM…) para cambiarle el nombre. «Nombre original» devuelve el de siempre.
+- En las carpetas, ese mismo diálogo tiene **Carpetas mostradas…**, la lista que antes se abría al mantenerlas pulsadas.
+
+### 🛠 Correcciones
+- Aplicaciones → Extraer APK mostraba «Extrayendo…» en español en todos los idiomas. Ahora sale traducido y dice en qué carpeta guarda.
+
 # OpenManager v2.0.52: ADB USB Completo
 
 ### 🔌 Conexiones → ADB USB (otro teléfono con cable OTG, petición del grupo de MP Manager)
