@@ -4093,15 +4093,19 @@ q1=$(adb shell "su 0 cmd appops get com.android.egg RUN_ANY_IN_BACKGROUND" | tr 
 adb shell "su 0 sh -c \"$allow_cmd\"" >/dev/null 2>&1
 q2=$(adb shell "su 0 cmd appops get com.android.egg RUN_ANY_IN_BACKGROUND" | tr -d '\r')
 log "      restricted: $q1 · allowed: $q2"
-if printf '%s' "$q1" | grep -q "RUN_ANY_IN_BACKGROUND: ignore" && printf '%s' "$q2" | grep -q "RUN_ANY_IN_BACKGROUND: allow"; then
+# Allowed again reads "RUN_ANY_IN_BACKGROUND: allow" or, back at the default, "No operations. Default mode: allow".
+if printf '%s' "$q1" | grep -q "RUN_ANY_IN_BACKGROUND: ignore" && ! printf '%s' "$q2" | grep -q ": ignore"; then
     pass "restrict / allow in background set Android's RUN_ANY_IN_BACKGROUND app op"
 else
     fail "the background app op did not change ($q1 / $q2)"
 fi
 # Hibernate and close: an app left in background ends; the hibernated one is in standby.
-bg_victim=com.android.settings
+# Android never puts system apps (or battery-whitelisted ones) in standby: a user app is used,
+# OpenManager itself, sent to background.
+bg_victim=$PKG
+adb shell dumpsys deviceidle whitelist -$PKG >/dev/null 2>&1
 bg_start() {
-    adb shell monkey -p $bg_victim -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3
+    adb shell monkey -p $bg_victim -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
     adb shell input keyevent KEYCODE_HOME; sleep 3
 }
 bg_start
