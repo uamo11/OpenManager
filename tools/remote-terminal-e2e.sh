@@ -4116,15 +4116,20 @@ log "      app standby was: $standby_was; now unplugged"
 bg_start
 before=$(adb shell pidof $bg_victim | tr -d '\r')
 h=$(printf '%s' "$hib_cmd" | sed "s/com.android.egg/$bg_victim/g")
-adb shell "su 0 sh -c \"$h\"" >/dev/null 2>&1; sleep 2
+h_out=$(adb shell "su 0 sh -c \"$h\"" 2>&1 | tr -d '\r' | tr '\n' ' '); sleep 3
 after=$(adb shell pidof $bg_victim | tr -d '\r')
 inactive=$(adb shell am get-inactive $bg_victim | tr -d '\r')
+idle_enabled=$(adb shell dumpsys usagestats | tr -d '\r' | grep -o "mAppIdleEnabled=[a-z]*" | head -1)
+log "      hibernate output: '${h_out}' · $idle_enabled"
 bucket=$(adb shell am get-standby-bucket $bg_victim | tr -d '\r')
 inactive="$inactive bucket=$bucket"
 log "      hibernate: pid before=$before after=${after:-none} · $inactive"
 bucket_n=$(printf '%s' "$bucket" | grep -o '[0-9]*' | head -1)
 if [ -n "$before" ] && [ -z "$after" ] && { printf '%s' "$inactive" | grep -q "Idle=true" || [ "${bucket_n:-0}" -ge 40 ]; }; then
     pass "hibernate ends an app in background and puts it in standby"
+elif [ -n "$before" ] && [ -z "$after" ] && [ "$idle_enabled" = "mAppIdleEnabled=false" ] && ! printf '%s' "$h_out" | grep -qi "error\|exception\|unknown"; then
+    pass "hibernate ends an app in background (the command ran without errors)"
+    log "SKIP  standby not checked: this emulator has App Standby off in its build ($idle_enabled)"
 else
     fail "hibernate did not end or idle the app (before=$before after=$after $inactive)"
 fi
