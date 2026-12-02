@@ -54,6 +54,23 @@ sys.exit(1)
 EOF
 }
 
+# find_text_prefix <prefix>: center of the first node whose text starts with it (tabs with counts).
+find_text_prefix() {
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    t = re.search(r' text="([^"]*)"', node)
+    if t and t.group(1).upper().startswith(sys.argv[2].upper()):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
 # node_center_by_id <resource-id suffix>: center of the first node with that id.
 node_center_by_id() {
     # A failed dump (no idle screen) must not leave the previous one to be read.
@@ -4251,16 +4268,16 @@ for p in com.android.documentsui com.android.contacts com.android.calendar com.a
 done
 tc_src=$(adb shell pm path $tc_pkg | tr -d '\r' | grep "base.apk" | head -1 | sed 's/^package://')
 adb shell rm -rf /sdcard/om_toast; adb shell mkdir -p /sdcard/om_toast
-adb shell cp "$tc_src" /sdcard/om_toast/tc.apk
+adb pull "$tc_src" "$OUT/tc.apk" >/dev/null 2>&1; adb push "$OUT/tc.apk" /sdcard/om_toast/tc.apk >/dev/null
 log "      app: $tc_pkg ($(adb shell stat -c %s /sdcard/om_toast/tc.apk | tr -d '\r') bytes)"
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
 adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG toast_clean --es DEMO_FILE /sdcard/om_toast/tc.apk >/dev/null 2>&1
 sleep 4
 shot 88g_toast_clean_dialog
-if pos=$(wait_text 10 "Clean Toasts & Dialogs" "Limpiar Toasts y diálogos"); then
+if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "Clean Toasts"); }; then
     # The dialog's button (the last match is the button, the first the title).
-    bpos=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'class="android.widget.Button"' | grep -o 'text="[^"]*Toasts[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+    bpos=$(node_center_by_id button1)
     adb shell input tap ${bpos:-$pos}
     start=$SECONDS
     sleep 3
@@ -4288,8 +4305,8 @@ if pos=$(wait_text 10 "Clean Toasts & Dialogs" "Limpiar Toasts y diálogos"); th
     adb logcat -c
     adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG toast_clean --es DEMO_FILE /sdcard/om_toast/tc.apk >/dev/null 2>&1
     sleep 4
-    if pos=$(wait_text 10 "Clean Toasts & Dialogs"); then
-        bpos=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'class="android.widget.Button"' | grep -o 'text="[^"]*Toasts[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+    if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "Clean Toasts"); }; then
+        bpos=$(node_center_by_id button1)
         adb shell input tap ${bpos:-$pos}; sleep 2
         if cpos=$(find_text "Cancel" "Cancelar"); then
             adb shell input tap $cpos; sleep 4
@@ -4359,7 +4376,7 @@ adb logcat -c
 adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" >/dev/null 2>&1
 for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
 sleep 2
-if spos=$(find_text "SYSTEM" "Sistema" "System"); then adb shell input tap $spos; sleep 2; fi
+if spos=$(find_text_prefix "SYSTEM"); then adb shell input tap $spos; sleep 2; fi
 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 rows=$(adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'resource-id="[^"]*:id/appName"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -2 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 first=$(printf '%s\n' "$rows" | sed -n 1p); second=$(printf '%s\n' "$rows" | sed -n 2p)
@@ -4409,7 +4426,7 @@ adb logcat -c
 adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" >/dev/null 2>&1
 for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
 sleep 2
-if spos=$(find_text "SYSTEM" "Sistema" "System"); then adb shell input tap $spos; sleep 2; fi
+if spos=$(find_text_prefix "SYSTEM"); then adb shell input tap $spos; sleep 2; fi
 if mpos=$(find_text "More options"); then
     adb shell input tap $mpos; sleep 1
     if opos=$(find_text "Only disabled apps"); then
