@@ -2822,4 +2822,25 @@
     <string name="om_bg_restricted_list">Bị hạn chế chạy nền</string>
     <string name="om_bg_restricted_empty">Không có ứng dụng nào bị hạn chế chạy nền</string>
     <string name="om_bg_checking">Đang kiểm tra…</string>
+    <string name="om_usb_files">Tệp</string>
+    <string name="om_usb_apps">Ứng dụng</string>
+    <string name="om_usb_screenshot">Chụp màn hình</string>
+    <string name="om_usb_logcat">Logcat</string>
+    <string name="om_usb_upload_here">Tải lên đây</string>
+    <string name="om_usb_download">Tải về điện thoại này</string>
+    <string name="om_usb_delete">Xóa</string>
+    <string name="om_usb_delete_confirm">Xóa %1$s trên điện thoại kia?</string>
+    <string name="om_usb_saved_to">Đã lưu vào %1$s</string>
+    <string name="om_usb_empty_folder">Thư mục trống</string>
+    <string name="om_usb_app_open">Mở</string>
+    <string name="om_usb_app_force_stop">Buộc dừng</string>
+    <string name="om_usb_app_extract">Lưu APK vào điện thoại này</string>
+    <string name="om_usb_app_clear">Xóa dữ liệu</string>
+    <string name="om_usb_app_clear_confirm">Xóa toàn bộ dữ liệu của %1$s trên điện thoại kia?</string>
+    <string name="om_usb_app_uninstall">Gỡ cài đặt</string>
+    <string name="om_usb_app_uninstall_confirm">Gỡ %1$s khỏi điện thoại kia?</string>
+    <string name="om_usb_show_system">Ứng dụng hệ thống</string>
+    <string name="om_usb_show_user">Ứng dụng người dùng</string>
+    <string name="om_usb_installing">Đang cài %1$d / %2$d: %3$s</string>
+    <string name="om_usb_uploading">Đang sao chép %1$d / %2$d: %3$s</string>
 </resources>

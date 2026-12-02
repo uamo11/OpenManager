@@ -2733,4 +2733,25 @@
     <string name="om_bg_restricted_list">Restritos em segundo plano</string>
     <string name="om_bg_restricted_empty">Nenhum app está restrito em segundo plano</string>
     <string name="om_bg_checking">Verificando…</string>
+    <string name="om_usb_files">Arquivos</string>
+    <string name="om_usb_apps">Apps</string>
+    <string name="om_usb_screenshot">Captura de tela</string>
+    <string name="om_usb_logcat">Logcat</string>
+    <string name="om_usb_upload_here">Enviar para cá</string>
+    <string name="om_usb_download">Baixar para este celular</string>
+    <string name="om_usb_delete">Excluir</string>
+    <string name="om_usb_delete_confirm">Excluir %1$s no outro celular?</string>
+    <string name="om_usb_saved_to">Salvo em %1$s</string>
+    <string name="om_usb_empty_folder">Pasta vazia</string>
+    <string name="om_usb_app_open">Abrir</string>
+    <string name="om_usb_app_force_stop">Forçar parada</string>
+    <string name="om_usb_app_extract">Salvar APK neste celular</string>
+    <string name="om_usb_app_clear">Limpar dados</string>
+    <string name="om_usb_app_clear_confirm">Limpar todos os dados de %1$s no outro celular?</string>
+    <string name="om_usb_app_uninstall">Desinstalar</string>
+    <string name="om_usb_app_uninstall_confirm">Desinstalar %1$s do outro celular?</string>
+    <string name="om_usb_show_system">Apps do sistema</string>
+    <string name="om_usb_show_user">Apps do usuário</string>
+    <string name="om_usb_installing">Instalando %1$d de %2$d: %3$s</string>
+    <string name="om_usb_uploading">Copiando %1$d de %2$d: %3$s</string>
 </resources>

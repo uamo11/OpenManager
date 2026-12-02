@@ -10,16 +10,19 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -38,7 +41,9 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
+import me.zhanghai.android.files.ui.isUiAlive
 import java.io.File
+import java.io.FileOutputStream
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -64,8 +69,12 @@ class UsbToolsActivity : AppActivity() {
     private var fastboot: FastbootClient? = null
     private var device: UsbDevice? = null
 
-    private val pickApk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { installApk(it) }
+    private val pickApks = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) installApks(uris)
+    }
+    private var uploadDir = AdbRemote.START_DIR
+    private val pickUploads = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) uploadFiles(uris, uploadDir)
     }
     private val pickImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { askPartitionAndFlash(it) }
@@ -251,7 +260,11 @@ class UsbToolsActivity : AppActivity() {
                             "getprop ro.boot.slot_suffix; df -h /data | tail -1"
                     )
                 }
-                button(R.string.om_usb_install_apk) { pickApk.launch(arrayOf("application/vnd.android.package-archive")) }
+                button(R.string.om_usb_files) { browseRemote(AdbRemote.START_DIR) }
+                button(R.string.om_usb_apps) { showRemoteApps(system = false) }
+                button(R.string.om_usb_install_apk) { pickApks.launch(arrayOf("application/vnd.android.package-archive")) }
+                button(R.string.om_usb_screenshot) { takeScreenshot() }
+                button(R.string.om_usb_logcat) { saveLogcat() }
                 button(R.string.om_usb_reboot) { chooseReboot(listOf("", "bootloader", "recovery", "fastboot")) }
             }
             UsbToolMode.FASTBOOT -> {
@@ -306,15 +319,253 @@ class UsbToolsActivity : AppActivity() {
             if (it.moveToFirst()) it.getLong(0) else -1L
         } ?: -1L
 
-    private fun installApk(uri: Uri) {
+    private fun displayName(uri: Uri): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }?.takeIf { it.isNotBlank() } ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "file")
+
+    /** Several APKs in a row, one result line each. */
+    private fun installApks(uris: List<Uri>) {
         val client = adb ?: return
-        val size = sizeOf(uri)
         work {
-            contentResolver.openInputStream(uri)!!.use { input ->
-                client.install(input, size) { sent ->
-                    if (size > 0) runOnUiThread { output.text = getString(R.string.om_usb_progress, sent * 100 / size) }
+            uris.mapIndexed { index, uri ->
+                val name = displayName(uri)
+                val size = sizeOf(uri)
+                runOnUiThread { output.text = getString(R.string.om_usb_installing, index + 1, uris.size, name) }
+                val result = runCatching {
+                    contentResolver.openInputStream(uri)!!.use { input -> client.install(input, size) }
+                }.fold({ AdbRemote.installResult(it) }, { "✗ " + (it.message ?: it.javaClass.simpleName) })
+                "$name: $result"
+            }.joinToString("\n")
+        }
+    }
+
+    /** Where files from the other phone go: Download/OpenManager/ADB, else the app's own folder. */
+    private fun saveDir(): File {
+        @Suppress("DEPRECATION")
+        val public = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenManager/ADB")
+        val writable = (public.isDirectory || public.mkdirs()) &&
+            runCatching { File(public, ".om_probe").apply { writeText("") }.delete() }.getOrDefault(false)
+        if (writable) return public
+        return File(getExternalFilesDir(null) ?: filesDir, "ADB").apply { mkdirs() }
+    }
+
+    private fun newFile(dir: File, name: String): File {
+        dir.mkdirs()
+        var file = File(dir, name)
+        var n = 1
+        while (file.exists()) {
+            file = File(dir, name.substringBeforeLast('.', name) + " ($n)" +
+                (if (name.contains('.')) "." + name.substringAfterLast('.') else ""))
+            n++
+        }
+        return file
+    }
+
+    private fun stamp(): String = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
+
+    // ---- Remote file explorer ----
+
+    private fun browseRemote(dir: String) {
+        val client = adb ?: return
+        output.setText(R.string.om_usb_working)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                lock.withLock { runCatching { AdbRemote.sorted(client.list(dir)) } }
+            }
+            if (!isUiAlive) return@launch
+            result.fold({ entries ->
+                output.text = ""
+                showRemoteFolder(dir, entries)
+            }, { output.text = "✗ $dir: " + (it.message ?: it.javaClass.simpleName) })
+        }
+    }
+
+    private fun showRemoteFolder(dir: String, entries: List<AdbClient.RemoteEntry>) {
+        val labels = mutableListOf<String>()
+        val clicks = mutableListOf<() -> Unit>()
+        if (dir != "/") {
+            labels += "📁 .."
+            clicks += { browseRemote(AdbRemote.child(dir, "..")) }
+        }
+        for (entry in entries) {
+            if (entry.isDirectory || entry.isLink) {
+                labels += "📁 ${entry.name}/"
+                clicks += { browseRemote(AdbRemote.child(dir, entry.name) + "/") }
+            } else {
+                labels += "📄 ${entry.name}  ·  ${AdbRemote.formatSize(entry.size)}"
+                clicks += { remoteFileOptions(dir, entry) }
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(dir)
+            .apply {
+                if (entries.isEmpty()) setMessage(R.string.om_usb_empty_folder)
+                if (labels.isNotEmpty() && entries.isNotEmpty()) setItems(labels.toTypedArray()) { _, which -> clicks[which]() }
+            }
+            .setPositiveButton(R.string.om_usb_upload_here) { _, _ ->
+                uploadDir = dir
+                pickUploads.launch(arrayOf("*/*"))
+            }
+            .apply {
+                if (entries.isEmpty() && dir != "/") {
+                    setNeutralButton("..") { _, _ -> browseRemote(AdbRemote.child(dir, "..")) }
                 }
             }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun remoteFileOptions(dir: String, entry: AdbClient.RemoteEntry) {
+        val client = adb ?: return
+        val path = AdbRemote.child(dir, entry.name)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(entry.name)
+            .setItems(arrayOf(getString(R.string.om_usb_download), getString(R.string.om_usb_delete))) { _, which ->
+                if (which == 0) {
+                    work {
+                        val target = newFile(saveDir(), entry.name)
+                        FileOutputStream(target).use { out ->
+                            client.pull(path, out) { got ->
+                                if (entry.size > 0) runOnUiThread { output.text = getString(R.string.om_usb_progress, got * 100 / entry.size) }
+                            }
+                        }
+                        getString(R.string.om_usb_saved_to, target.path)
+                    }
+                } else {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage(getString(R.string.om_usb_delete_confirm, path))
+                        .setPositiveButton(R.string.om_usb_delete) { _, _ ->
+                            work { client.shell(AdbRemote.delete(path)).ifBlank { "✓ $path" } }
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+            .show()
+    }
+
+    private fun uploadFiles(uris: List<Uri>, dir: String) {
+        val client = adb ?: return
+        work {
+            uris.mapIndexed { index, uri ->
+                val name = displayName(uri)
+                val size = sizeOf(uri)
+                runOnUiThread { output.text = getString(R.string.om_usb_uploading, index + 1, uris.size, name) }
+                val target = AdbRemote.child(dir, name)
+                runCatching {
+                    contentResolver.openInputStream(uri)!!.use { input -> client.push(input, size, target) }
+                }.fold({ "✓ $target" }, { "✗ $name: " + (it.message ?: it.javaClass.simpleName) })
+            }.joinToString("\n")
+        }
+    }
+
+    // ---- Remote app manager ----
+
+    private fun showRemoteApps(system: Boolean) {
+        val client = adb ?: return
+        output.setText(R.string.om_usb_working)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                lock.withLock { runCatching { AdbRemote.parsePackages(client.shell(AdbRemote.listPackages(system))) } }
+            }
+            if (!isUiAlive) return@launch
+            val packages = result.getOrElse {
+                output.text = "✗ " + (it.message ?: it.javaClass.simpleName)
+                return@launch
+            }
+            output.text = ""
+            MaterialAlertDialogBuilder(this@UsbToolsActivity)
+                .setTitle(getString(R.string.om_usb_apps) + " (${packages.size})")
+                .setItems(packages.toTypedArray()) { _, which -> remoteAppOptions(packages[which]) }
+                .setNeutralButton(if (system) R.string.om_usb_show_user else R.string.om_usb_show_system) { _, _ ->
+                    showRemoteApps(!system)
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        }
+    }
+
+    private fun remoteAppOptions(pkg: String) {
+        val client = adb ?: return
+        val items = arrayOf(
+            getString(R.string.om_usb_app_open),
+            getString(R.string.om_usb_app_force_stop),
+            getString(R.string.om_usb_app_extract),
+            getString(R.string.om_usb_app_clear),
+            getString(R.string.om_usb_app_uninstall)
+        )
+        fun confirm(message: String, command: String) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(pkg)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok) { _, _ -> runCommand(command) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(pkg)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> runCommand(AdbRemote.launch(pkg))
+                    1 -> runCommand(AdbRemote.forceStop(pkg))
+                    2 -> work {
+                        val paths = AdbRemote.parseApkPaths(client.shell(AdbRemote.apkPaths(pkg)))
+                        if (paths.isEmpty()) error("pm path $pkg: no APK")
+                        // One APK: pkg.apk; split APKs: a folder named after the app with all of them.
+                        val dir = if (paths.size == 1) saveDir() else newFile(saveDir(), pkg)
+                        val saved = paths.map { remote ->
+                            val target = if (paths.size == 1) newFile(dir, "$pkg.apk") else File(dir, remote.substringAfterLast('/'))
+                            FileOutputStream(target).use { client.pull(remote, it) }
+                            target.path
+                        }
+                        getString(R.string.om_usb_saved_to, saved.joinToString("\n"))
+                    }
+                    3 -> confirm(getString(R.string.om_usb_app_clear_confirm, pkg), AdbRemote.clearData(pkg))
+                    else -> confirm(getString(R.string.om_usb_app_uninstall_confirm, pkg), AdbRemote.uninstall(pkg))
+                }
+            }
+            .show()
+    }
+
+    // ---- Screenshot and logcat ----
+
+    private fun takeScreenshot() {
+        val client = adb ?: return
+        work {
+            val target = newFile(saveDir(), "screen-${stamp()}.png")
+            FileOutputStream(target).use { client.execTo(AdbRemote.SCREENCAP, it) }
+            if (target.length() == 0L) error("screencap: empty")
+            runOnUiThread { showImage(target) }
+            getString(R.string.om_usb_saved_to, target.path)
+        }
+    }
+
+    private fun showImage(file: File) {
+        if (!isUiAlive) return
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1440 || bounds.outHeight / sample > 2560) sample *= 2
+        val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(file.name)
+            .setView(ImageView(this).apply {
+                adjustViewBounds = true
+                setImageBitmap(bitmap)
+            })
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    private fun saveLogcat() {
+        val client = adb ?: return
+        work {
+            val text = client.shell(AdbRemote.LOGCAT)
+            val target = newFile(saveDir(), "logcat-${stamp()}.txt")
+            target.writeText(text)
+            // The whole log is in the file; the screen shows its end.
+            getString(R.string.om_usb_saved_to, target.path) + "\n\n" + text.takeLast(60_000)
         }
     }
 

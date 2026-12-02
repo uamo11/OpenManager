@@ -2747,4 +2747,25 @@
     <string name="om_bg_restricted_list">Ограничены в фоне</string>
     <string name="om_bg_restricted_empty">Нет приложений, ограниченных в фоне</string>
     <string name="om_bg_checking">Проверка…</string>
+    <string name="om_usb_files">Файлы</string>
+    <string name="om_usb_apps">Приложения</string>
+    <string name="om_usb_screenshot">Снимок экрана</string>
+    <string name="om_usb_logcat">Logcat</string>
+    <string name="om_usb_upload_here">Загрузить сюда</string>
+    <string name="om_usb_download">Скачать на этот телефон</string>
+    <string name="om_usb_delete">Удалить</string>
+    <string name="om_usb_delete_confirm">Удалить %1$s на другом телефоне?</string>
+    <string name="om_usb_saved_to">Сохранено в %1$s</string>
+    <string name="om_usb_empty_folder">Пустая папка</string>
+    <string name="om_usb_app_open">Открыть</string>
+    <string name="om_usb_app_force_stop">Остановить</string>
+    <string name="om_usb_app_extract">Сохранить APK на этот телефон</string>
+    <string name="om_usb_app_clear">Очистить данные</string>
+    <string name="om_usb_app_clear_confirm">Очистить все данные %1$s на другом телефоне?</string>
+    <string name="om_usb_app_uninstall">Удалить приложение</string>
+    <string name="om_usb_app_uninstall_confirm">Удалить %1$s с другого телефона?</string>
+    <string name="om_usb_show_system">Системные</string>
+    <string name="om_usb_show_user">Пользовательские</string>
+    <string name="om_usb_installing">Установка %1$d из %2$d: %3$s</string>
+    <string name="om_usb_uploading">Копирование %1$d из %2$d: %3$s</string>
 </resources>

@@ -126,47 +126,145 @@ class AdbClient(
 
     fun shell(command: String): String = exec("shell:$command")
 
-    /** Copies [size] bytes to [remotePath] on the other phone (ADB sync protocol). */
-    fun push(input: InputStream, size: Long, remotePath: String, progress: (Long) -> Unit = {}) {
-        val (localId, remoteId) = openStream("sync:").let { it[0] to it[1] }
-        fun writeAndWait(data: ByteArray) {
-            send(AdbProtocol.write(localId, remoteId, data))
-            while (true) {
-                val message = receive()
-                if (message.arg1 != localId) continue
-                if (message.command == AdbProtocol.OKAY) return
-                if (message.command == AdbProtocol.CLSE) throw IOException("Copy refused")
-                if (message.command == AdbProtocol.WRTE) {
+    /** Runs [destination] and copies its raw output to [out] (e.g. "exec:screencap -p", binary-safe). */
+    fun execTo(destination: String, out: java.io.OutputStream, timeoutMs: Int = 60_000) {
+        val (localId, remoteId) = openStream(destination).let { it[0] to it[1] }
+        while (true) {
+            val message = receive(timeoutMs)
+            if (message.arg1 != localId) continue
+            when (message.command) {
+                AdbProtocol.WRTE -> {
+                    out.write(message.payload)
                     send(AdbProtocol.okay(localId, remoteId))
-                    throw IOException("Copy failed: " + message.payloadText.drop(8))
+                }
+                AdbProtocol.CLSE -> {
+                    send(AdbProtocol.close(localId, remoteId))
+                    return
                 }
             }
         }
-        val target = "$remotePath,${"0644".toInt(8)}".toByteArray()
-        writeAndWait(syncRequest("SEND", target.size) + target)
-        val chunk = ByteArray(minOf(64 * 1024, maxPayload - 8))
-        var sent = 0L
-        while (true) {
-            val n = input.read(chunk)
-            if (n <= 0) break
-            writeAndWait(syncRequest("DATA", n) + chunk.copyOf(n))
-            sent += n
-            progress(sent)
-        }
-        writeAndWait(syncRequest("DONE", (System.currentTimeMillis() / 1000).toInt()))
-        // The other phone answers OKAY or FAIL + reason.
-        while (true) {
+    }
+
+    /** One file or folder on the other phone, as the sync protocol lists it. */
+    data class RemoteEntry(val name: String, val mode: Int, val size: Long, val mtimeSeconds: Long) {
+        val isDirectory: Boolean get() = mode and 0xF000 == 0x4000
+        val isLink: Boolean get() = mode and 0xF000 == 0xA000
+    }
+
+    /**
+     * A sync: stream. Replies come in WRTE packets that need not match the records inside them,
+     * so incoming bytes are buffered and read back record by record.
+     */
+    private inner class SyncSession : Closeable {
+        private val ids = openStream("sync:")
+        private val localId = ids[0]
+        private val remoteId = ids[1]
+        private var incoming = ByteArray(0)
+        private var offset = 0
+        private var acked = false
+        private var closed = false
+
+        private fun pump() {
             val message = receive(60_000)
-            if (message.arg1 != localId) continue
-            if (message.command == AdbProtocol.WRTE) {
-                send(AdbProtocol.okay(localId, remoteId))
-                val status = String(message.payload, 0, 4, Charsets.ISO_8859_1)
-                send(AdbProtocol.write(localId, remoteId, syncRequest("QUIT", 0)))
-                if (status != "OKAY") throw IOException("Copy failed: " + message.payloadText.drop(8))
-                return
+            if (message.arg1 != localId) return
+            when (message.command) {
+                AdbProtocol.OKAY -> acked = true
+                AdbProtocol.WRTE -> {
+                    incoming = incoming.copyOfRange(offset, incoming.size) + message.payload
+                    offset = 0
+                    send(AdbProtocol.okay(localId, remoteId))
+                }
+                AdbProtocol.CLSE -> closed = true
             }
-            if (message.command == AdbProtocol.CLSE) return
         }
+
+        fun write(data: ByteArray) {
+            acked = false
+            send(AdbProtocol.write(localId, remoteId, data))
+            while (!acked) {
+                if (closed) throw IOException("The other phone closed the connection")
+                pump()
+            }
+        }
+
+        fun read(n: Int): ByteArray {
+            while (incoming.size - offset < n) {
+                if (closed) throw IOException("The other phone closed the connection")
+                pump()
+            }
+            val result = incoming.copyOfRange(offset, offset + n)
+            offset += n
+            return result
+        }
+
+        fun readId(): String = String(read(4), Charsets.ISO_8859_1)
+
+        fun readInt(): Int = ByteBuffer.wrap(read(4)).order(ByteOrder.LITTLE_ENDIAN).int
+
+        fun request(id: String, path: String) {
+            val bytes = path.toByteArray()
+            write(syncRequest(id, bytes.size) + bytes)
+        }
+
+        override fun close() {
+            if (closed) return
+            runCatching {
+                send(AdbProtocol.write(localId, remoteId, syncRequest("QUIT", 0)))
+                send(AdbProtocol.close(localId, remoteId))
+            }
+            closed = true
+        }
+    }
+
+    /** Lists a folder of the other phone (without "." and ".."). */
+    fun list(path: String): List<RemoteEntry> {
+        val entries = mutableListOf<RemoteEntry>()
+        SyncSession().use { sync ->
+            sync.request("LIST", path)
+            while (true) {
+                when (val id = sync.readId()) {
+                    "DENT" -> {
+                        val mode = sync.readInt()
+                        val size = sync.readInt().toLong() and 0xFFFFFFFFL
+                        val time = sync.readInt().toLong() and 0xFFFFFFFFL
+                        val name = String(sync.read(sync.readInt()), Charsets.UTF_8)
+                        if (name != "." && name != "..") entries += RemoteEntry(name, mode, size, time)
+                    }
+                    "DONE" -> {
+                        sync.read(16)
+                        break
+                    }
+                    "FAIL" -> throw IOException(String(sync.read(sync.readInt()), Charsets.UTF_8))
+                    else -> throw IOException("Unexpected sync reply $id")
+                }
+            }
+        }
+        return entries
+    }
+
+    /** Copies [remotePath] of the other phone to [out]; returns the bytes copied. */
+    fun pull(remotePath: String, out: java.io.OutputStream, progress: (Long) -> Unit = {}): Long {
+        var copied = 0L
+        SyncSession().use { sync ->
+            sync.request("RECV", remotePath)
+            while (true) {
+                when (val id = sync.readId()) {
+                    "DATA" -> {
+                        val data = sync.read(sync.readInt())
+                        out.write(data)
+                        copied += data.size
+                        progress(copied)
+                    }
+                    "DONE" -> {
+                        sync.readInt()
+                        break
+                    }
+                    "FAIL" -> throw IOException(String(sync.read(sync.readInt()), Charsets.UTF_8))
+                    else -> throw IOException("Unexpected sync reply $id")
+                }
+            }
+        }
+        return copied
     }
 
     /** Pushes an APK to /data/local/tmp and installs it with the package manager. */

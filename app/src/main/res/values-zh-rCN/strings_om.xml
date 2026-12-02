@@ -2727,4 +2727,25 @@
     <string name="om_bg_restricted_list">已限制后台运行</string>
     <string name="om_bg_restricted_empty">没有应用被限制后台运行</string>
     <string name="om_bg_checking">正在检查…</string>
+    <string name="om_usb_files">文件</string>
+    <string name="om_usb_apps">应用</string>
+    <string name="om_usb_screenshot">截屏</string>
+    <string name="om_usb_logcat">Logcat</string>
+    <string name="om_usb_upload_here">上传到此处</string>
+    <string name="om_usb_download">下载到本机</string>
+    <string name="om_usb_delete">删除</string>
+    <string name="om_usb_delete_confirm">删除另一部手机上的 %1$s？</string>
+    <string name="om_usb_saved_to">已保存到 %1$s</string>
+    <string name="om_usb_empty_folder">空文件夹</string>
+    <string name="om_usb_app_open">打开</string>
+    <string name="om_usb_app_force_stop">强行停止</string>
+    <string name="om_usb_app_extract">保存 APK 到本机</string>
+    <string name="om_usb_app_clear">清除数据</string>
+    <string name="om_usb_app_clear_confirm">清除另一部手机上 %1$s 的全部数据？</string>
+    <string name="om_usb_app_uninstall">卸载</string>
+    <string name="om_usb_app_uninstall_confirm">从另一部手机卸载 %1$s？</string>
+    <string name="om_usb_show_system">系统应用</string>
+    <string name="om_usb_show_user">用户应用</string>
+    <string name="om_usb_installing">正在安装 %1$d / %2$d：%3$s</string>
+    <string name="om_usb_uploading">正在复制 %1$d / %2$d：%3$s</string>
 </resources>

@@ -1,3 +1,20 @@
+# OpenManager v2.0.52: ADB USB Completo
+
+### 🔌 Conexiones → ADB USB (otro teléfono con cable OTG, petición del grupo de MP Manager)
+- **Archivos:** explora las carpetas del otro teléfono (empieza en `/sdcard/`).
+  - **Descargar a este teléfono:** se guarda en `Download/OpenManager/ADB`.
+  - **Eliminar** archivos del otro teléfono.
+  - **Subir aquí:** copia uno o varios archivos a la carpeta abierta.
+- **Apps:** lista las apps de usuario o las del sistema del otro teléfono. Por cada app:
+  - **Abrir**;
+  - **Forzar detención**;
+  - **Guardar APK en este teléfono:** si la app viene en varios APK (split), los guarda todos en una carpeta;
+  - **Borrar datos**, con confirmación;
+  - **Desinstalar**, con confirmación.
+- **Captura de pantalla** del otro teléfono: se muestra y se guarda en PNG.
+- **Logcat:** guarda las últimas 3.000 líneas en un archivo y muestra el final.
+- **Instalar APK:** ahora se pueden elegir varios a la vez, y da un resultado por APK.
+
 # OpenManager v2.0.51: Control del Segundo Plano
 
 ### 🌙 Apps en ejecución: segundo plano (petición del dueño)
