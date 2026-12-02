@@ -385,6 +385,7 @@ class FileListActivity : AppActivity() {
         }
 
         setupDrawerControls()
+        setupDrawerRenaming()
         observeFileJobs()
         setupBottomBarControls()
         setupBackPressedHandler()
@@ -1103,6 +1104,50 @@ class FileListActivity : AppActivity() {
     private val isDarkThemeShown: Boolean
         get() = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** The side panel's own titles, to put back when a custom name is removed. */
+    private val drawerTitleDefaults = HashMap<Int, String>()
+
+    private fun firstTextView(view: View?): TextView? {
+        if (view is TextView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) firstTextView(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    /** Holding an entry of the side panel renames it (owner request); Terminal keeps its own hold. */
+    private fun setupDrawerRenaming() {
+        val ids = intArrayOf(
+            R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads,
+            R.id.drawerItemAndroidData, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
+            R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemConnections,
+            R.id.drawerItemTerminal, R.id.drawerItemRecycleBin, R.id.drawerItemAbout
+        )
+        for (id in ids) {
+            val item = findViewById<View>(id) ?: continue
+            val title = firstTextView(item) ?: continue
+            drawerTitleDefaults[id] = title.text.toString()
+            if (id == R.id.drawerItemTerminal) continue
+            item.setOnLongClickListener {
+                startActivity(
+                    me.zhanghai.android.files.navigation.RenameNavigationItemActivity.intent(
+                        this, resources.getResourceEntryName(id), drawerTitleDefaults[id].orEmpty(),
+                        title.text.toString(), standardDirectory = false
+                    )
+                )
+                true
+            }
+        }
+        Settings.NAVIGATION_TITLES.observe(this) { applyDrawerTitles() }
+    }
+
+    private fun applyDrawerTitles() {
+        for ((id, default) in drawerTitleDefaults) {
+            val title = firstTextView(findViewById(id)) ?: continue
+            title.text = me.zhanghai.android.files.navigation.NavigationTitles.get(resources.getResourceEntryName(id)) ?: default
+        }
+    }
 
     private fun setupDrawerControls() {
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {

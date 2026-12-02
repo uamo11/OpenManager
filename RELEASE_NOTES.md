@@ -8,8 +8,7 @@
 - **Ocultar app / Mostrar app** (`pm hide`), desde el detalle de la app, con root o Shizuku: la app sigue instalada con sus datos, pero desaparece del launcher hasta que la muestres. En la información de la app aparece «Oculta».
 
 ### 🧭 Panel lateral
-- **Renombrar accesos:** mantén pulsada una herramienta (Aplicaciones, Apps en ejecución, Ajustes…) o una carpeta (Descargas, DCIM…) para cambiarle el nombre. «Nombre original» devuelve el de siempre.
-- En las carpetas, ese mismo diálogo tiene **Carpetas mostradas…**, la lista que antes se abría al mantenerlas pulsadas.
+- **Renombrar accesos:** mantén pulsada una entrada para cambiarle el nombre: Aplicaciones, Apps en ejecución, Descargas, Almacenamiento interno, Papelera, etc. «Nombre original» devuelve el de siempre. Terminal no se renombra, porque su pulsación larga abre las conexiones.
 
 ### 🛠 Correcciones
 - Aplicaciones → Extraer APK mostraba «Extrayendo…» en español en todos los idiomas. Ahora sale traducido y dice en qué carpeta guarda.

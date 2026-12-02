@@ -28,6 +28,7 @@ import me.zhanghai.android.files.appmanager.running.RunningAppsActivity
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.settings.SettingsActivity
+import me.zhanghai.android.files.settings.StandardDirectoryListActivity
 import me.zhanghai.android.files.storage.AddStorageDialogActivity
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.Storage
@@ -232,16 +233,8 @@ private class StandardDirectoryItem(
 
     override fun getTitle(context: Context): String = standardDirectory.getTitle(context)
 
-    /** Holding it renames it (owner request); the dialog also opens the list of shown folders. */
     override fun onLongClick(listener: Listener): Boolean {
-        val context = me.zhanghai.android.files.app.application
-        listener.launchIntent(
-            RenameNavigationItemActivity.intent(
-                context, standardDirectory.key,
-                standardDirectory.getDefaultTitle(context),
-                standardDirectory.getTitle(context), standardDirectory = true
-            )
-        )
+        listener.launchIntent(StandardDirectoryListActivity::class.createIntent())
         return true
     }
 }
