@@ -6,10 +6,16 @@
 package me.zhanghai.android.files.viewer.text
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint as AndroidPaint
 import android.text.InputType
 import android.util.AttributeSet
 import android.view.accessibility.AccessibilityNodeInfo
+import io.github.rosemoe.sora.graphics.Paint as SoraPaint
+import io.github.rosemoe.sora.lang.styling.CodeBlock
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorRenderer
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 
 /**
  * The sora editor with two fixes for big files:
@@ -31,6 +37,85 @@ class OmCodeEditor : CodeEditor {
     @Volatile
     var isLayingOut = false
         private set
+
+    override fun onCreateRenderer(): EditorRenderer = object : EditorRenderer(this) {
+        private val offsetBuf = FloatArray(2)
+
+        override fun drawSideBlockLine(canvas: Canvas) {
+            super.drawSideBlockLine(canvas)
+            drawWordwrapIndentGuides(canvas, paintGeneral, offsetBuf)
+        }
+    }
+
+    /**
+     * Sora's default renderer skips [drawBlockLines] when word wrap is enabled; draw nested vertical
+     * indentation guides at each block's indent column using visual row bounds.
+     */
+    private fun drawWordwrapIndentGuides(canvas: Canvas, paint: SoraPaint, offsetBuf: FloatArray) {
+        if (!isBlockLineEnabled || !isWordwrap) return
+        val blocks = styles?.blocks ?: return
+        if (blocks.isEmpty()) return
+        val lineCount = text.lineCount
+        if (lineCount <= 0) return
+
+        val firstLine = firstVisibleLine
+        val lastLine = lastVisibleLine
+        val textLeft = measureTextRegionOffset()
+        val spaceWidth = paint.spaceWidth
+        val halfWidth = (dpUnit * blockLineWidth * 0.5f).coerceAtLeast(0.5f)
+        val rowH = rowHeight.toFloat()
+        val scrollY = offsetY.toFloat()
+        val viewH = height.toFloat()
+        val viewW = width.toFloat()
+        if (spaceWidth <= 0f || rowH <= 0f || viewW <= textLeft || viewH <= 0f) return
+
+        val cursorIdx = currentCursorBlock
+        val normalColor = colorScheme.getColor(EditorColorScheme.BLOCK_LINE)
+        val activeColor = colorScheme.getColor(EditorColorScheme.BLOCK_LINE_CURRENT)
+        val layoutRef = layout
+
+        canvas.save()
+        canvas.clipRect((textLeft - halfWidth).coerceAtLeast(0f), 0f, viewW, viewH)
+        val prevStyle = paint.style
+        val prevColor = paint.color
+        paint.style = AndroidPaint.Style.FILL
+        try {
+            for (idx in blocks.indices) {
+                val block: CodeBlock? = blocks[idx]
+                if (block == null) continue
+                if (block.endLine < firstLine || block.startLine > lastLine) continue
+                if (block.startLine < 0 || block.endLine >= lineCount) continue
+                try {
+                    val startRows = layoutRef.getRowCountForLine(block.startLine).coerceAtLeast(1)
+                    layoutRef.getCharLayoutOffset(block.startLine, 0, offsetBuf)
+                    val top = (offsetBuf[0] + (startRows - 1) * rowH - scrollY).coerceAtLeast(0f)
+                    layoutRef.getCharLayoutOffset(block.endLine, 0, offsetBuf)
+                    val endFirstBottom = offsetBuf[0]
+                    val bottomRaw = if (block.toBottomOfEndLine) {
+                        val endRows = layoutRef.getRowCountForLine(block.endLine).coerceAtLeast(1)
+                        endFirstBottom + (endRows - 1) * rowH
+                    } else {
+                        endFirstBottom - rowH
+                    }
+                    val bottom = (bottomRaw - scrollY).coerceAtMost(viewH)
+                    if (bottom <= top) continue
+
+                    val indentCols = minOf(block.startColumn, block.endColumn)
+                    val centerX = textLeft - offsetX + spaceWidth * indentCols
+                    if (centerX + halfWidth < textLeft - halfWidth || centerX - halfWidth > viewW) continue
+
+                    paint.color = if (idx == cursorIdx) activeColor else normalColor
+                    canvas.drawRect(centerX - halfWidth, top, centerX + halfWidth, bottom, paint)
+                } catch (_: IndexOutOfBoundsException) {
+                    // Text/layout changed concurrently; ignore stale block until next analysis.
+                }
+            }
+        } finally {
+            paint.style = prevStyle
+            paint.color = prevColor
+            canvas.restore()
+        }
+    }
 
     override fun setLayoutBusy(busy: Boolean) {
         val finished = isLayingOut && !busy

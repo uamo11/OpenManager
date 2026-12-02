@@ -771,6 +771,7 @@ class FileListActivity : AppActivity() {
                     "close_drawer" -> drawerLayout.closeDrawer(GravityCompat.START)
                     "more_menu" -> findViewById<View>(R.id.btnMainMore)?.performClick()
                     "create_choice" -> showCreateDialog()
+                    "duplicate_finder" -> showDuplicateFinderDialog()
                     "batch_rename", "compare_files", "web_access" -> handleToolsDemo(action)
                     "update_cooldown_expire" ->
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()

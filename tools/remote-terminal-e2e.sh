@@ -2759,6 +2759,45 @@ if pos=$(node_center_by_id statusSyntaxText); then
     else
         fail "switching the syntax to Java did not color the code"
     fi
+    # With word wrap enabled, the editor still draws vertical indent guides across blocks.
+    guide_cols=$(python3 - "$OUT/syntax_after.raw" <<'PY2'
+import struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8])
+header = len(raw) - w * h * 4
+# Locate where the #1E1E1E editor body begins right of the gutter divider (#3E4451) at y=310.
+div_x = 60
+y_probe = 310
+seen_div = False
+for x in range(25, 140):
+    o = header + (y_probe * w + x) * 4
+    r, g, b = raw[o], raw[o + 1], raw[o + 2]
+    if r >= 50 and b >= 65:
+        seen_div = True
+    elif seen_div and r <= 34 and g <= 34 and b <= 34:
+        div_x = x
+        break
+# Scan lines 2..10 (to the right of gutter divider, left of col 8 text ~ div_x + 190).
+cols = []
+for x in range(div_x + 1, min(div_x + 190, w)):
+    hits = 0
+    for y in range(340, 740, 2):
+        o = header + (y * w + x) * 4
+        r, g, b = raw[o], raw[o + 1], raw[o + 2]
+        if 42 <= r <= 125 and 44 <= g <= 135 and 46 <= b <= 155 and abs(r - g) <= 22 and b >= r - 2:
+            hits += 1
+    if hits >= 80:
+        if not cols or x - cols[-1] > 4:
+            cols.append(x)
+print(len(cols), ",".join(str(c) for c in cols), "after", div_x)
+PY2
+    )
+    log "      indent guide columns detected in 66_editor_syntax_java: $guide_cols"
+    if [ "${guide_cols%% *}" -ge 2 ]; then
+        pass "code editor draws nested vertical indent guide lines with word wrap on"
+    else
+        fail "indent guide lines did not render with word wrap on ($guide_cols)"
+    fi
 else
     fail "no syntax button in the editor's status bar"
 fi
@@ -2885,6 +2924,80 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorAc
     --es DEMO_EDITOR_THEME one_dark >/dev/null
 sleep 3
 adb shell am force-stop $PKG; sleep 1
+
+log "=== Text editor: format JSON, minify JSON, and toggle comment (user request) ==="
+printf '%s' '{"alpha":1,"nested":{"beta":true,"items":[10,20]}}' > "$OUT/format_me.json"
+adb push "$OUT/format_me.json" /sdcard/om_editor_test/format_me.json >/dev/null
+printf 'int a = 1;\nint b = 2;\n' > "$OUT/SampleComment.java"
+adb push "$OUT/SampleComment.java" /sdcard/om_editor_test/SampleComment.java >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/format_me.json" >/dev/null
+sleep 4
+if pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    if fpos=$(find_text "Format code" "Formatear código"); then
+        adb shell input tap $fpos; sleep 2
+        shot 68c_editor_formatted_json
+        if spos=$(node_center_by_id action_save); then
+            adb shell input tap $spos; sleep 2
+        fi
+        fmt_lines=$(adb shell wc -l /sdcard/om_editor_test/format_me.json 2>/dev/null | awk '{print $1}' | tr -d '\r')
+        fmt_body=$(adb shell cat /sdcard/om_editor_test/format_me.json 2>/dev/null | tr -d '\r')
+        log "      after Format code: lines=${fmt_lines:-0}"
+        if [ "${fmt_lines:-0}" -ge 6 ] && printf '%s' "$fmt_body" | grep -q '"beta": true'; then
+            pass "Format code pretty-prints JSON in the editor"
+        else
+            fail "Format code did not format JSON ($fmt_body)"
+        fi
+        if pos=$(find_text "More options" "Más opciones"); then
+            adb shell input tap $pos; sleep 1
+            if mpos=$(find_text "Minify code" "Minificar código"); then
+                adb shell input tap $mpos; sleep 2
+                if spos=$(node_center_by_id action_save); then
+                    adb shell input tap $spos; sleep 2
+                fi
+                mini_body=$(adb shell cat /sdcard/om_editor_test/format_me.json 2>/dev/null | tr -d '\r')
+                log "      after Minify code: $mini_body"
+                if [ "$mini_body" = '{"alpha":1,"nested":{"beta":true,"items":[10,20]}}' ]; then
+                    pass "Minify code compacts JSON in the editor"
+                else
+                    fail "Minify code did not compact JSON ($mini_body)"
+                fi
+            else
+                fail "Minify code menu entry not found"
+            fi
+        fi
+    else
+        fail "Format code menu entry not found"
+    fi
+else
+    fail "no ⋮ button for JSON format test"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/SampleComment.java" >/dev/null
+sleep 4
+if pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    if cpos=$(find_text "Toggle comment" "Alternar comentario"); then
+        adb shell input tap $cpos; sleep 1
+        if spos=$(node_center_by_id action_save); then
+            adb shell input tap $spos; sleep 2
+        fi
+        c_first=$(adb shell head -n 1 /sdcard/om_editor_test/SampleComment.java 2>/dev/null | tr -d '\r')
+        log "      after Toggle comment: '$c_first'"
+        if printf '%s' "$c_first" | grep -q '^// int a = 1;$'; then
+            pass "Toggle comment comments the active line in Java"
+        else
+            fail "Toggle comment did not comment line 1 ('$c_first')"
+        fi
+    else
+        fail "Toggle comment menu entry not found"
+    fi
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f /sdcard/om_editor_test/format_me.json /sdcard/om_editor_test/SampleComment.java
 
 log "=== Text editor: a binary .dat shows its bytes, not an empty page (user report) ==="
 python3 -c "import os,sys; open(sys.argv[1],'wb').write(bytes([0xAF,0x1B,0xB1,0xFA]) + os.urandom(2*1024*1024))" "$OUT/global-metadata.dat"
@@ -3451,6 +3564,46 @@ fi
 adb shell rm -rf /sdcard/om_ota2
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_ota
+
+log "=== Duplicate finder: shows full multi-line file paths (user request) ==="
+adb shell rm -rf /sdcard/om_dup_test
+python3 -c "import sys; open(sys.argv[1],'wb').write(b'OPENMANAGER_DUP_SAMPLE_' * 200)" "$OUT/asset_icon_dup.bin"
+adb shell mkdir -p /sdcard/om_dup_test/pack_one_resources/drawable_xxhdpi_v4 /sdcard/om_dup_test/pack_two_resources/drawable_xxhdpi_v4
+adb push "$OUT/asset_icon_dup.bin" /sdcard/om_dup_test/pack_one_resources/drawable_xxhdpi_v4/asset_icon_dup.bin >/dev/null
+adb push "$OUT/asset_icon_dup.bin" /sdcard/om_dup_test/pack_two_resources/drawable_xxhdpi_v4/asset_icon_dup.bin >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_dup_test" >/dev/null; sleep 4
+demo duplicate_finder; sleep 2
+if pos=$(node_center_by_id btnStartScan); then
+    adb shell input tap $pos; sleep 4
+    shot 79d_duplicate_full_path
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dup.xml" 2>/dev/null
+    dup_paths=$(python3 - "$OUT/ui_dup.xml" <<'PY2'
+import html, re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+paths = []
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/tvFilePath"', n):
+        t = re.search(r' text="([^"]*)"', n)
+        if t:
+            paths.append(html.unescape(t.group(1)))
+print("|".join(paths))
+PY2
+    )
+    log "      duplicate row paths: ${dup_paths:-none}"
+    if printf '%s' "$dup_paths" | grep -q "/storage/emulated/0/om_dup_test/pack_one_resources/drawable_xxhdpi_v4/asset_icon_dup.bin" \
+        && printf '%s' "$dup_paths" | grep -q "/storage/emulated/0/om_dup_test/pack_two_resources/drawable_xxhdpi_v4/asset_icon_dup.bin"; then
+        pass "Duplicate finder shows full untruncated file paths"
+    else
+        fail "Duplicate finder truncated or missed file paths ($dup_paths)"
+    fi
+else
+    fail "Duplicate finder start button not found"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_dup_test
 
 log "=== Transparent PNG: shown over a checkerboard (user request) ==="
 python3 - "$OUT/om_transparent.png" <<'PY2'
