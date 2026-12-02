@@ -4108,19 +4108,30 @@ bg_start() {
     adb shell monkey -p $bg_victim -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4
     adb shell input keyevent KEYCODE_HOME; sleep 3
 }
+# Android ignores set-inactive while App Standby is off or the phone charges (the emulator always does).
+standby_was=$(adb shell settings get global app_standby_enabled | tr -d '\r')
+adb shell settings put global app_standby_enabled 1
+adb shell dumpsys battery unplug
+log "      app standby was: $standby_was; now unplugged"
 bg_start
 before=$(adb shell pidof $bg_victim | tr -d '\r')
 h=$(printf '%s' "$hib_cmd" | sed "s/com.android.egg/$bg_victim/g")
 adb shell "su 0 sh -c \"$h\"" >/dev/null 2>&1; sleep 2
 after=$(adb shell pidof $bg_victim | tr -d '\r')
 inactive=$(adb shell am get-inactive $bg_victim | tr -d '\r')
+bucket=$(adb shell am get-standby-bucket $bg_victim | tr -d '\r')
+inactive="$inactive bucket=$bucket"
 log "      hibernate: pid before=$before after=${after:-none} · $inactive"
-if [ -n "$before" ] && [ -z "$after" ] && printf '%s' "$inactive" | grep -q "Idle=true"; then
+bucket_n=$(printf '%s' "$bucket" | grep -o '[0-9]*' | head -1)
+if [ -n "$before" ] && [ -z "$after" ] && { printf '%s' "$inactive" | grep -q "Idle=true" || [ "${bucket_n:-0}" -ge 40 ]; }; then
     pass "hibernate ends an app in background and puts it in standby"
 else
     fail "hibernate did not end or idle the app (before=$before after=$after $inactive)"
 fi
 adb shell am set-inactive $bg_victim false >/dev/null 2>&1
+adb shell dumpsys battery reset
+[ "$standby_was" = "null" ] && adb shell settings delete global app_standby_enabled >/dev/null 2>&1 \
+    || adb shell settings put global app_standby_enabled "$standby_was"
 bg_start
 before=$(adb shell pidof $bg_victim | tr -d '\r')
 c=$(printf '%s' "$close_cmd" | sed "s/com.android.egg/$bg_victim/g")
