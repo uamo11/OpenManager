@@ -2766,7 +2766,7 @@ raw = open(sys.argv[1], "rb").read()
 w, h = struct.unpack("<II", raw[:8])
 header = len(raw) - w * h * 4
 # Locate where the #1E1E1E editor body begins right of the gutter divider (#3E4451) at y=310.
-div_x = 60
+div_x = 50
 y_probe = 310
 seen_div = False
 for x in range(25, 140):
@@ -2777,23 +2777,25 @@ for x in range(25, 140):
     elif seen_div and r <= 34 and g <= 34 and b <= 34:
         div_x = x
         break
-# Scan lines 2..10 (to the right of gutter divider, left of col 8 text ~ div_x + 190).
+# Scan lines 2..10 to the right of the divider (detect both normal gray and current blue guides).
 cols = []
-for x in range(div_x + 1, min(div_x + 190, w)):
+for x in range(div_x + 2, min(div_x + 220, w)):
     hits = 0
     for y in range(340, 740, 2):
         o = header + (y * w + x) * 4
         r, g, b = raw[o], raw[o + 1], raw[o + 2]
-        if 42 <= r <= 125 and 44 <= g <= 135 and 46 <= b <= 155 and abs(r - g) <= 22 and b >= r - 2:
+        is_gray_guide = (45 <= r <= 125 and 45 <= g <= 135 and 48 <= b <= 155 and abs(r - g) <= 22 and b >= r - 2)
+        is_active_guide = (60 <= r <= 140 and 100 <= g <= 210 and 140 <= b <= 255 and b > r + 40)
+        if is_gray_guide or is_active_guide:
             hits += 1
-    if hits >= 80:
-        if not cols or x - cols[-1] > 4:
+    if hits >= 35:
+        if not cols or x - cols[-1] > 8:
             cols.append(x)
 print(len(cols), ",".join(str(c) for c in cols), "after", div_x)
 PY2
     )
     log "      indent guide columns detected in 66_editor_syntax_java: $guide_cols"
-    if [ "${guide_cols%% *}" -ge 2 ]; then
+    if [ "${guide_cols%% *}" -ge 3 ]; then
         pass "code editor draws nested vertical indent guide lines with word wrap on"
     else
         fail "indent guide lines did not render with word wrap on ($guide_cols)"
