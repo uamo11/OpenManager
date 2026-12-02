@@ -102,6 +102,66 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Bloatware (Universal Android Debloater list): level, description and links. -->
+        <LinearLayout
+            android:id="@+id/layoutBloat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="10dp"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <TextView
+                android:id="@+id/tvBloatLevel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                tools:text="Bloatware: Recommended" />
+
+            <TextView
+                android:id="@+id/tvBloatDescription"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="12sp"
+                android:textColor="#BBBBBB"
+                android:textIsSelectable="true"
+                tools:text="Safe to remove for most people." />
+        </LinearLayout>
+
+        <!-- ==================== INFORMATION (App Manager style) ==================== -->
+        <TextView
+            android:id="@+id/tvAppInfoTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="4dp"
+            android:text="@string/om_app_cat_info"
+            android:textColor="#AB47BC"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/tvAppInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="10dp"
+            android:lineSpacingExtra="3dp"
+            android:textSize="12sp"
+            android:textColor="#BBBBBB"
+            android:textIsSelectable="true"
+            tools:text="Installer: Google Play Store" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -772,6 +832,50 @@
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.06" />
+
+            <!-- Debloat: remove for this user (pm uninstall, user 0) or restore it. -->
+            <LinearLayout
+                android:id="@+id/btnActionDebloat"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="?selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/delete_icon_white_24dp"
+                    app:tint="#EF5350" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="16dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvDebloatTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/om_app_debloat_title"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvDebloatSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/om_app_debloat_desc"
+                        android:textColor="#888888"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnActionForceStop"

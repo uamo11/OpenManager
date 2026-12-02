@@ -24,4 +24,9 @@
         android:title="@string/refresh"
         app:iconTint="?colorControlNormal"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_bloat_filter"
+        android:title="@string/om_apps_bloat_filter"
+        app:showAsAction="never" />
 </menu>

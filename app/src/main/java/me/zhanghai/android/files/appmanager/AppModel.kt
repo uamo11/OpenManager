@@ -24,7 +24,9 @@ data class AppModel(
     val isSystem: Boolean,
     val isEnabled: Boolean,
     val firstInstallTime: Long,
-    val lastUpdateTime: Long
+    val lastUpdateTime: Long,
+    /** False for an app removed for this user only (pm uninstall --user 0): its APK is kept. */
+    val isInstalled: Boolean = true
 ) {
     val isSplit: Boolean get() = splitSourceDirs.isNotEmpty()
     val splitCount: Int get() = if (splitSourceDirs.isNotEmpty()) splitSourceDirs.size + 1 else 1
@@ -44,6 +46,7 @@ data class AppModel(
         put("isEnabled", isEnabled)
         put("firstInstall", firstInstallTime)
         put("lastUpdate", lastUpdateTime)
+        put("inst", isInstalled)
     }
 
     companion object {
@@ -69,14 +72,15 @@ data class AppModel(
                 isSystem = json.optBoolean("isSys", false),
                 isEnabled = json.optBoolean("isEnabled", true),
                 firstInstallTime = json.optLong("firstInstall", 0L),
-                lastUpdateTime = json.optLong("lastUpdate", 0L)
+                lastUpdateTime = json.optLong("lastUpdate", 0L),
+                isInstalled = json.optBoolean("inst", true)
             )
         }
     }
 }
 
 object AppDiskCache {
-    private const val FILE_NAME = "installed_apps_v2.json"
+    private const val FILE_NAME = "installed_apps_v3.json"
 
     fun load(context: Context): List<AppModel>? {
         return try {

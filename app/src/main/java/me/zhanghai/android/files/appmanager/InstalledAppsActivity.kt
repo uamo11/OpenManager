@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.appmanager.debloat.DebloatList
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.compat.longVersionCodeCompat
@@ -79,7 +80,11 @@ class InstalledAppsActivity : AppActivity() {
     private val displayedApps = mutableListOf<AppModel>()
     private lateinit var adapter: AppsAdapter
 
-    private var showSystemApps = false
+    /** 0: user apps, 1: system apps, 2: bloatware (owner request, Universal Android Debloater list). */
+    private var currentTab = 0
+    private var bloat: Map<String, DebloatList.Entry> = emptyMap()
+    private var bloatJob: kotlinx.coroutines.Job? = null
+    private val appsPrefs by lazy { getSharedPreferences("om_apps_prefs", MODE_PRIVATE) }
     private var searchQuery = ""
     private var currentSortOrder = 0 // 0: Name A-Z
     private var currentPalette: OpenManagerPalette? = null
@@ -87,6 +92,11 @@ class InstalledAppsActivity : AppActivity() {
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
     companion object {
+        /** Opens the screen on the bloatware tab. */
+        const val EXTRA_SHOW_BLOATWARE = "show_bloatware"
+        private const val PREF_BLOAT_LEVELS = "bloat_levels"
+        private const val PREF_BLOAT_SHOW_REMOVED = "bloat_show_removed"
+
         @Volatile
         private var sAppCache: List<AppModel>? = null
 
@@ -123,6 +133,16 @@ class InstalledAppsActivity : AppActivity() {
                 }.onFailure { android.util.Log.e("OMBackup", "Scripts failed", it) }
                 finish()
                 return
+            }
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG && intent.getBooleanExtra("DEMO_DEBLOAT_CHECK", false)) {
+            // E2E: the bundled list must parse whole on the device.
+            lifecycleScope.launch(Dispatchers.IO) {
+                val all = runCatching {
+                    assets.open(DebloatList.ASSET).use { DebloatList.parse(java.io.InputStreamReader(it, Charsets.UTF_8), null) }
+                }.getOrDefault(emptyMap())
+                val levels = all.values.groupingBy { it.removal }.eachCount()
+                android.util.Log.d("OMDebloat", "Full list entries=${all.size} levels=$levels")
             }
         }
         binding = ActivityInstalledAppsBinding.inflate(layoutInflater)
@@ -223,12 +243,18 @@ class InstalledAppsActivity : AppActivity() {
     private fun setupTabs() {
         val tabUser = binding.tabLayout.newTab().setText(R.string.user_apps)
         val tabSystem = binding.tabLayout.newTab().setText(R.string.system_apps)
+        val tabBloat = binding.tabLayout.newTab().setText(R.string.om_apps_tab_bloat)
         binding.tabLayout.addTab(tabUser)
         binding.tabLayout.addTab(tabSystem)
+        binding.tabLayout.addTab(tabBloat)
+        if (intent.getBooleanExtra(EXTRA_SHOW_BLOATWARE, false)) {
+            currentTab = 2
+            tabBloat.select()
+        }
 
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
-                showSystemApps = (tab?.position == 1)
+                currentTab = tab?.position ?: 0
                 filterApps()
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -302,8 +328,9 @@ class InstalledAppsActivity : AppActivity() {
 
     private suspend fun scanAndEmitApps() {
         val pm = packageManager
+        // Apps removed for this user only (debloated) are kept, to restore them.
         val packages = try {
-            pm.getInstalledPackages(0)
+            pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)
         } catch (e: Exception) {
             emptyList<PackageInfo>()
         }
@@ -359,19 +386,23 @@ class InstalledAppsActivity : AppActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             val pm = packageManager
             val packages = try {
-                pm.getInstalledPackages(0)
+                pm.getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES)
             } catch (e: Exception) {
                 return@launch
             }
             if (packages.isEmpty()) return@launch
 
             // Quick check: if count and latest update time match, no need to rescan
-            val existingMap = existing.associateBy({ it.packageName }, { it.lastUpdateTime })
+            val existingMap = existing.associateBy { it.packageName }
             var hasChanges = packages.size != existing.size
             if (!hasChanges) {
                 for (pkg in packages) {
-                    val cachedTime = existingMap[pkg.packageName]
-                    if (cachedTime == null || cachedTime != pkg.lastUpdateTime) {
+                    val cached = existingMap[pkg.packageName]
+                    val installed = ((pkg.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_INSTALLED) != 0
+                    val enabled = pkg.applicationInfo?.enabled ?: true
+                    // Removing an app for this user, restoring or disabling it keeps its update time.
+                    if (cached == null || cached.lastUpdateTime != pkg.lastUpdateTime ||
+                        cached.isInstalled != installed || cached.isEnabled != enabled) {
                         hasChanges = true
                         break
                     }
@@ -427,19 +458,123 @@ class InstalledAppsActivity : AppActivity() {
             isSystem = isSystem,
             isEnabled = isEnabled,
             firstInstallTime = pkg.firstInstallTime,
-            lastUpdateTime = pkg.lastUpdateTime
+            lastUpdateTime = pkg.lastUpdateTime,
+            isInstalled = (appInfo.flags and ApplicationInfo.FLAG_INSTALLED) != 0
         )
     }
 
     private fun updateTabCounts() {
         var userCount = 0
         var systemCount = 0
+        var bloatCount = 0
         for (app in allApps) {
+            if (isBloatShown(app)) bloatCount++
+            if (!app.isInstalled) continue
             if (app.isSystem) systemCount++ else userCount++
         }
         binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.user_apps)} ($userCount)"
         binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.system_apps)} ($systemCount)"
+        binding.tabLayout.getTabAt(2)?.text = if (bloat.isEmpty()) {
+            getString(R.string.om_apps_tab_bloat)
+        } else {
+            "${getString(R.string.om_apps_tab_bloat)} ($bloatCount)"
+        }
+        refreshBloat()
     }
+
+    /** Looks the apps up in the bloatware list (only this phone's packages are kept in memory). */
+    private fun refreshBloat() {
+        val packages = allApps.mapTo(HashSet()) { it.packageName }
+        // Loaded once per set of packages (even when none of them is listed).
+        if (packages.isEmpty() || bloatJob?.isActive == true || bloatPackages == packages) return
+        bloatJob = lifecycleScope.launch(Dispatchers.IO) {
+            val started = android.os.SystemClock.elapsedRealtime()
+            val found = runCatching { DebloatList.forPackages(this@InstalledAppsActivity, packages) }
+                .getOrDefault(emptyMap())
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.d("OMDebloat", "Matched ${found.size} of ${packages.size} apps ms=${android.os.SystemClock.elapsedRealtime() - started}")
+            }
+            withContext(Dispatchers.Main) {
+                bloat = found
+                bloatPackages = packages
+                updateTabCounts()
+                filterApps()
+            }
+        }
+    }
+
+    private var bloatPackages: Set<String> = emptySet()
+
+    private var bloatLevelsCache: Set<DebloatList.Removal>? = null
+    private var bloatShowRemovedCache: Boolean? = null
+
+    private fun bloatLevels(): Set<DebloatList.Removal> = bloatLevelsCache ?: run {
+        val saved = appsPrefs.getStringSet(PREF_BLOAT_LEVELS, null)
+        val levels = saved?.mapNotNullTo(HashSet()) { name -> DebloatList.Removal.values().firstOrNull { it.name == name } }
+            ?: DebloatList.Removal.values().toSet()
+        levels.also { bloatLevelsCache = it }
+    }
+
+    private fun bloatShowRemoved(): Boolean = bloatShowRemovedCache
+        ?: appsPrefs.getBoolean(PREF_BLOAT_SHOW_REMOVED, true).also { bloatShowRemovedCache = it }
+
+    private fun isBloatShown(app: AppModel): Boolean {
+        val entry = bloat[app.packageName] ?: return false
+        if (!app.isInstalled && !bloatShowRemoved()) return false
+        return entry.removal in bloatLevels()
+    }
+
+    private fun showBloatFilterDialog() {
+        val levels = DebloatList.Removal.values()
+        val labels = levels.map { getString(removalLabel(it)) } + getString(R.string.om_apps_bloat_show_removed)
+        val chosen = bloatLevels()
+        val checked = BooleanArray(labels.size) { i ->
+            if (i < levels.size) levels[i] in chosen else bloatShowRemoved()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_apps_bloat_filter)
+            .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                appsPrefs.edit()
+                    .putStringSet(PREF_BLOAT_LEVELS, levels.filterIndexed { i, _ -> checked[i] }.mapTo(HashSet()) { it.name })
+                    .putBoolean(PREF_BLOAT_SHOW_REMOVED, checked[levels.size])
+                    .apply()
+                bloatLevelsCache = null
+                bloatShowRemovedCache = null
+                updateTabCounts()
+                filterApps()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun removalLabel(removal: DebloatList.Removal): Int = when (removal) {
+        DebloatList.Removal.RECOMMENDED -> R.string.om_bloat_level_recommended
+        DebloatList.Removal.ADVANCED -> R.string.om_bloat_level_advanced
+        DebloatList.Removal.EXPERT -> R.string.om_bloat_level_expert
+        DebloatList.Removal.UNSAFE -> R.string.om_bloat_level_unsafe
+    }
+
+    private fun removalDescription(removal: DebloatList.Removal): Int = when (removal) {
+        DebloatList.Removal.RECOMMENDED -> R.string.om_bloat_level_desc_recommended
+        DebloatList.Removal.ADVANCED -> R.string.om_bloat_level_desc_advanced
+        DebloatList.Removal.EXPERT -> R.string.om_bloat_level_desc_expert
+        DebloatList.Removal.UNSAFE -> R.string.om_bloat_level_desc_unsafe
+    }
+
+    private fun removalColor(removal: DebloatList.Removal): Int = when (removal) {
+        DebloatList.Removal.RECOMMENDED -> 0xFF43A047.toInt()
+        DebloatList.Removal.ADVANCED -> 0xFF1E88E5.toInt()
+        DebloatList.Removal.EXPERT -> 0xFFFB8C00.toInt()
+        DebloatList.Removal.UNSAFE -> 0xFFE53935.toInt()
+    }
+
+    private fun badgeBackground(color: Int, radiusDp: Float = 4f): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = radiusDp * resources.displayMetrics.density
+            setColor((color and 0x00FFFFFF) or 0x1A000000)
+            setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), (color and 0x00FFFFFF) or 0x66000000)
+        }
 
     private fun applySort() {
         when (currentSortOrder) {
@@ -471,7 +606,11 @@ class InstalledAppsActivity : AppActivity() {
         val query = searchQuery.trim().lowercase()
 
         for (app in allApps) {
-            if (app.isSystem != showSystemApps) continue
+            if (currentTab == 2) {
+                if (!isBloatShown(app)) continue
+            } else if (!app.isInstalled || app.isSystem != (currentTab == 1)) {
+                continue
+            }
             if (query.isNotEmpty()) {
                 val match = app.label.lowercase().contains(query) ||
                     app.packageName.lowercase().contains(query) ||
@@ -479,6 +618,10 @@ class InstalledAppsActivity : AppActivity() {
                 if (!match) continue
             }
             displayedApps.add(app)
+        }
+        if (currentTab == 2) {
+            // Safest first: Recommended, Advanced, Expert, Unsafe (the chosen order within each).
+            displayedApps.sortBy { bloat[it.packageName]?.removal?.ordinal ?: Int.MAX_VALUE }
         }
 
         adapter.notifyDataSetChanged()
@@ -542,6 +685,29 @@ class InstalledAppsActivity : AppActivity() {
             dialogBinding.dialogAppSplits.visibility = View.GONE
         }
 
+        val palette = OpenManagerPalette.from(this)
+        val bloatEntry = bloat[app.packageName]
+        if (bloatEntry != null) {
+            val color = removalColor(bloatEntry.removal)
+            dialogBinding.layoutBloat.visibility = View.VISIBLE
+            dialogBinding.layoutBloat.background = badgeBackground(color, 8f)
+            dialogBinding.tvBloatLevel.text = getString(R.string.om_bloat_card_title, getString(removalLabel(bloatEntry.removal)))
+            dialogBinding.tvBloatLevel.setTextColor(color)
+            dialogBinding.tvBloatDescription.text = buildString {
+                append(getString(removalDescription(bloatEntry.removal)))
+                if (bloatEntry.description.isNotBlank()) append("\n\n").append(bloatEntry.description.trim())
+                if (bloatEntry.neededBy.isNotEmpty()) {
+                    append("\n\n").append(getString(R.string.om_bloat_needed_by, bloatEntry.neededBy.joinToString(", ")))
+                }
+                if (bloatEntry.dependencies.isNotEmpty()) {
+                    append("\n").append(getString(R.string.om_bloat_depends_on, bloatEntry.dependencies.joinToString(", ")))
+                }
+                append("\n\n").append(getString(R.string.om_bloat_card_source, bloatEntry.source))
+            }
+            dialogBinding.tvBloatDescription.setTextColor(palette.textSecondary)
+        }
+        showAppInfo(app, dialogBinding.tvAppInfo, palette)
+
         val isRoot = ApkInstallHelper.isRootAvailable()
         val apkParentDir = File(app.sourceDir).parentFile?.absolutePath ?: app.sourceDir
         if (apkParentDir.isNotEmpty()) {
@@ -553,6 +719,8 @@ class InstalledAppsActivity : AppActivity() {
         // Root or Shizuku: both run these commands (PrivilegedCommand).
         if (isRoot || me.zhanghai.android.files.provider.root.ShizukuManager.ready()) {
             dialogBinding.layoutRootActions.visibility = View.VISIBLE
+            dialogBinding.tvDebloatTitle.setText(if (app.isInstalled) R.string.om_app_debloat_title else R.string.om_app_restore_title)
+            dialogBinding.tvDebloatSubtitle.setText(if (app.isInstalled) R.string.om_app_debloat_desc else R.string.om_app_restore_desc)
             dialogBinding.tvToggleEnableTitle.text = getString(
                 if (app.isEnabled) R.string.om_app_disable_root else R.string.om_apps_enable_root
             )
@@ -796,6 +964,12 @@ class InstalledAppsActivity : AppActivity() {
             }
         }
 
+        // Debloat: remove for this user only, or bring it back (owner request, like App Manager).
+        dialogBinding.btnActionDebloat.setOnClickListener {
+            dialog.dismiss()
+            if (app.isInstalled) confirmDebloat(app, bloatEntry) else runDebloatCommand(app, restore = true)
+        }
+
         dialogBinding.btnActionBackup.setOnClickListener {
             dialog.dismiss()
             acquireBackupAccess(allowShizuku = true) { via ->
@@ -811,6 +985,84 @@ class InstalledAppsActivity : AppActivity() {
         dialog.show()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             android.util.Log.d("OMApps", "Details shown ms=${android.os.SystemClock.elapsedRealtime() - detailsStart}")
+        }
+    }
+
+    /** The App Manager style facts (installer, UID, native code, signature, state), loaded off the main thread. */
+    private fun showAppInfo(app: AppModel, target: android.widget.TextView, palette: OpenManagerPalette) {
+        val fullDate = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        lifecycleScope.launch(Dispatchers.IO) {
+            val info = AppInfoDetails.load(this@InstalledAppsActivity, app)
+            withContext(Dispatchers.Main) {
+                val text = android.text.SpannableStringBuilder()
+                fun row(labelRes: Int, value: String) {
+                    if (text.isNotEmpty()) text.append('\n')
+                    val start = text.length
+                    text.append(getString(labelRes)).append(": ")
+                    text.setSpan(android.text.style.ForegroundColorSpan(palette.textSecondary), start, text.length, 0)
+                    val valueStart = text.length
+                    text.append(value)
+                    text.setSpan(android.text.style.ForegroundColorSpan(palette.textPrimary), valueStart, text.length, 0)
+                }
+                val unknown = getString(R.string.om_app_info_unknown)
+                if (info != null) {
+                    row(R.string.om_app_info_state, info.states.joinToString(" · ") { getString(it) })
+                    row(R.string.om_app_info_installer, when {
+                        info.installerPackage == null -> unknown
+                        info.installerLabel != null -> "${info.installerLabel} (${info.installerPackage})"
+                        else -> info.installerPackage
+                    })
+                    row(R.string.om_app_info_uid, info.uid.toString())
+                    row(R.string.om_app_info_process, info.processName)
+                    row(R.string.om_app_info_native, info.abis.joinToString(", ").ifEmpty { getString(R.string.om_app_info_none) })
+                }
+                row(R.string.om_app_info_installed, if (app.firstInstallTime > 0) fullDate.format(Date(app.firstInstallTime)) else unknown)
+                row(R.string.om_app_info_updated, if (app.lastUpdateTime > 0) fullDate.format(Date(app.lastUpdateTime)) else unknown)
+                if (info != null) row(R.string.om_app_info_signature, info.sha256 ?: unknown)
+                target.text = text
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMApps", "Info ${app.packageName}: ${text.toString().replace('\n', '|')}")
+                }
+            }
+        }
+    }
+
+    private fun confirmDebloat(app: AppModel, entry: DebloatList.Entry?) {
+        val levelText = if (entry != null) {
+            getString(R.string.om_bloat_card_title, getString(removalLabel(entry.removal))) + "\n" +
+                getString(removalDescription(entry.removal)) +
+                if (entry.neededBy.isNotEmpty()) "\n" + getString(R.string.om_bloat_needed_by, entry.neededBy.joinToString(", ")) else ""
+        } else {
+            getString(R.string.om_app_debloat_not_listed)
+        }
+        confirmTwice(
+            title1 = getString(R.string.om_app_debloat_confirm1_title, app.label),
+            msg1 = getString(R.string.om_app_debloat_confirm1_msg, app.label, app.packageName, levelText),
+            title2 = getString(R.string.om_app_debloat_confirm2_title),
+            msg2 = getString(R.string.om_app_debloat_confirm2_msg, app.label, app.packageName),
+            actionLabel = getString(R.string.om_app_debloat_btn)
+        ) {
+            runDebloatCommand(app, restore = false)
+        }
+    }
+
+    private fun runDebloatCommand(app: AppModel, restore: Boolean) {
+        val pkg = app.packageName.escapeShellArg()
+        val command = if (restore) DebloatList.restoreCommand(pkg) else DebloatList.uninstallCommand(pkg)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = PrivilegedCommand.run(command)
+            // pm reports some failures with exit code 0: trust its text too.
+            val ok = result.isSuccess && !result.output.contains("Failure") && !result.output.contains("Exception")
+            withContext(Dispatchers.Main) {
+                val message = when {
+                    result.via == PrivilegedCommand.Via.NONE -> getString(R.string.om_apps_needs_root_or_shizuku)
+                    ok -> getString(if (restore) R.string.om_app_restore_done else R.string.om_app_debloat_done)
+                    else -> getString(if (restore) R.string.om_app_restore_error else R.string.om_app_debloat_error) +
+                        result.output.trim().take(200).let { if (it.isEmpty()) "" else "\n$it" }
+                }
+                Toast.makeText(this@InstalledAppsActivity, message, Toast.LENGTH_LONG).show()
+                if (ok) loadApps(forceRefresh = true)
+            }
         }
     }
 
@@ -1313,6 +1565,10 @@ class InstalledAppsActivity : AppActivity() {
                 loadApps(forceRefresh = true)
                 return true
             }
+            R.id.action_bloat_filter -> {
+                showBloatFilterDialog()
+                return true
+            }
         }
         return super.onOptionsItemSelected(item)
     }
@@ -1369,6 +1625,30 @@ class InstalledAppsActivity : AppActivity() {
                 appSize.text = formatSize(app.sizeBytes)
                 appSize.setTextColor(p.accentColor)
                 appSplitBadge.visibility = if (app.isSplit) View.VISIBLE else View.GONE
+                val entry = bloat[app.packageName]
+                if (entry != null) {
+                    val color = removalColor(entry.removal)
+                    appBloatBadge.text = getString(removalLabel(entry.removal))
+                    appBloatBadge.setTextColor(color)
+                    appBloatBadge.background = badgeBackground(color)
+                    appBloatBadge.visibility = View.VISIBLE
+                } else {
+                    appBloatBadge.visibility = View.GONE
+                }
+                val stateRes = when {
+                    !app.isInstalled -> R.string.om_apps_state_uninstalled
+                    !app.isEnabled -> R.string.om_apps_state_disabled
+                    else -> 0
+                }
+                if (stateRes != 0) {
+                    val color = if (!app.isInstalled) 0xFFEF5350.toInt() else 0xFF9E9E9E.toInt()
+                    appStateBadge.setText(stateRes)
+                    appStateBadge.setTextColor(color)
+                    appStateBadge.background = badgeBackground(color)
+                    appStateBadge.visibility = View.VISIBLE
+                } else {
+                    appStateBadge.visibility = View.GONE
+                }
 
                 val minSdkStr = if (app.minSdkVersion > 0) app.minSdkVersion.toString() else "?"
                 val dateStr = formatDate(app.lastUpdateTime)

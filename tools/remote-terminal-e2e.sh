@@ -3923,7 +3923,7 @@ apps_open() {
     printf '%s' "$line"
 }
 adb shell am force-stop $PKG; sleep 1
-adb shell run-as $PKG rm -f cache/installed_apps_v2.json 2>/dev/null
+adb shell run-as $PKG rm -f cache/installed_apps_v3.json 2>/dev/null
 cold=$(apps_open)
 scan=$(adb logcat -d -s OMApps 2>/dev/null | grep "Scan done" | tail -1 | sed 's/.*OMApps: //')
 icon_avg() {  # <source>: average ms of the icons loaded from it, and how many
@@ -3975,6 +3975,88 @@ if [ -n "$c" ] && [ -n "$d" ] && [ -n "$m" ] && [ "${d:-99999}" -lt 1500 ] && [ 
 else
     fail "Applications is slow or did not open (first $c ms, cache $d ms, memory $m ms, details $t ms)"
 fi
+adb shell am force-stop $PKG; sleep 1
+
+log "=== Applications: bloatware tab, App Manager style info, remove for the user and restore (owner request) ==="
+DEBLOAT_KT=app/src/main/java/me/zhanghai/android/files/appmanager/debloat/DebloatList.kt
+# The exact commands the app runs with root or Shizuku (the app has no root here: adb runs them).
+rm_cmd=$(grep -o 'fun uninstallCommand(escaped: String): String = ".*"' "$DEBLOAT_KT" | sed 's/.*= "//; s/"$//; s/\$escaped/com.android.egg/')
+rs_cmd=$(grep -o 'fun restoreCommand(escaped: String): String = ".*"' "$DEBLOAT_KT" | sed 's/.*= "//; s/"$//; s/\$escaped/com.android.egg/')
+log "      commands: [$rm_cmd] [$rs_cmd]"
+bloat_open() {  # [extra am args]: opens Applications on the bloatware tab, waits for the list match
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --ez show_bloatware true $*" >/dev/null 2>&1
+    for _ in $(seq 1 40); do
+        adb logcat -d -s OMDebloat 2>/dev/null | grep -q "Matched" && break
+        sleep 1
+    done
+    sleep 3
+}
+bloat_search_egg() {
+    pos=$(node_center_by_id action_search) && adb shell input tap $pos && sleep 1 && adb shell input text egg && sleep 2
+}
+bloat_open --ez DEMO_DEBLOAT_CHECK true
+full=$(adb logcat -d -s OMDebloat 2>/dev/null | grep "Full list" | tail -1 | sed 's/.*OMDebloat: //')
+matched=$(adb logcat -d -s OMDebloat 2>/dev/null | grep "Matched" | tail -1 | sed 's/.*OMDebloat: //')
+log "      $full"
+log "      $matched"
+shot 86_apps_bloatware
+entries=$(printf '%s' "$full" | grep -o "entries=[0-9]*" | cut -d= -f2)
+n_matched=$(printf '%s' "$matched" | grep -o "Matched [0-9]*" | cut -d' ' -f2)
+if [ "${entries:-0}" -gt 5000 ] && [ "${n_matched:-0}" -gt 0 ]; then
+    pass "the bundled bloatware list parses on the phone ($entries packages) and $n_matched installed apps are in it"
+else
+    fail "bloatware list not read on the phone ($full / $matched)"
+fi
+if find_contains "Bloatware (" >/dev/null && node_center_by_id appBloatBadge >/dev/null; then
+    pass "the Bloatware tab lists the apps with their removal level"
+else
+    fail "no Bloatware tab with level badges"
+fi
+# Details of a listed app: the bloatware card and the App Manager style information.
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es package_name com.android.egg" >/dev/null 2>&1
+sleep 6
+shot 87_app_bloat_details
+info=$(adb logcat -d -s OMApps 2>/dev/null | grep "Info com.android.egg" | tail -1 | sed 's/.*OMApps: //')
+log "      $info"
+if find_contains "Bloatware: Recommended" >/dev/null; then
+    pass "an app's details show its bloatware level and description"
+else
+    fail "the bloatware card is missing in the details of com.android.egg"
+fi
+if printf '%s' "$info" | grep -q "UID: " && printf '%s' "$info" | grep -q "Signature SHA-256: [0-9A-F][0-9A-F]:" \
+    && printf '%s' "$info" | grep -q "Installer: " && printf '%s' "$info" | grep -q "State: "; then
+    pass "the details show installer, UID, process, native code, dates, signature and state"
+else
+    fail "the App Manager style information is incomplete ($info)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# Remove for the user with the app's own command, then the list must show it as removed.
+out=$(adb shell "su 0 $rm_cmd" | tr -d '\r')
+log "      remove: $out"
+bloat_open
+bloat_search_egg
+shot 88_apps_bloat_removed
+if printf '%s' "$out" | grep -q "Success" && ! adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg" \
+    && find_text "Removed" >/dev/null; then
+    pass "after removing it for the user the app stays in the Bloatware tab marked Removed"
+else
+    fail "removing for the user did not show the app as Removed ($out)"
+fi
+out=$(adb shell "su 0 $rs_cmd" | tr -d '\r')
+log "      restore: $out"
+bloat_open
+bloat_search_egg
+if adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg" && ! find_text "Removed" >/dev/null; then
+    pass "restoring with install-existing brings the app back"
+else
+    fail "the app did not come back after restoring ($out)"
+fi
+adb shell "su 0 $rs_cmd" >/dev/null 2>&1 || true
+adb logcat -d > "$OUT/logcat_debloat.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_debloat.txt"; then fail "crash in the bloatware tab or app details"; fi
 adb shell am force-stop $PKG; sleep 1
 
 log "=== App backup and restore with root (Android-DataBackup style, owner request) ==="

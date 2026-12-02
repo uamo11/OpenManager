@@ -55,6 +55,40 @@
                     android:ellipsize="end"
                     tools:text="WhatsApp" />
 
+                <!-- Bloatware level and state (disabled / removed for this user), coloured in code. -->
+                <TextView
+                    android:id="@+id/appStateBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
+                    android:paddingTop="1dp"
+                    android:paddingBottom="1dp"
+                    android:maxLines="1"
+                    android:visibility="gone"
+                    tools:text="Disabled"
+                    tools:visibility="visible" />
+
+                <!-- Bloatware level and state (disabled / removed for this user), coloured in code. -->
+                <TextView
+                    android:id="@+id/appBloatBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
+                    android:paddingTop="1dp"
+                    android:paddingBottom="1dp"
+                    android:maxLines="1"
+                    android:visibility="gone"
+                    tools:text="Recommended"
+                    tools:visibility="visible" />
+
                 <TextView
                     android:id="@+id/appSplitBadge"
                     android:layout_width="wrap_content"
