@@ -1670,6 +1670,8 @@ class InstalledAppsActivity : AppActivity() {
 
     private val selectionCallback = object : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            // The bar is shorter than this toolbar: hide what would peek out under it.
+            binding.toolbar.visibility = View.INVISIBLE
             menu.add(0, R.id.om_apps_batch_select_all, 0, R.string.select_all)
                 .setIcon(R.drawable.select_all_icon_white_24dp)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
@@ -1706,6 +1708,7 @@ class InstalledAppsActivity : AppActivity() {
 
         override fun onDestroyActionMode(mode: ActionMode) {
             selectionMode = null
+            binding.toolbar.visibility = View.VISIBLE
             selectedPackages.clear()
             adapter.notifyDataSetChanged()
         }

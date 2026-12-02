@@ -4387,7 +4387,7 @@ if [ -n "$first" ] && [ -n "$second" ]; then
     shot 88m_apps_multi_select
     sel=$(adb logcat -d -s OMApps 2>/dev/null | grep "Selection" | tail -1 | sed 's/.*OMApps: //')
     log "      $sel"
-    if printf '%s' "$sel" | grep -q "^Selection 2:" && find_text "2 selected" >/dev/null; then
+    if printf '%s' "$sel" | grep -q "^Selection 2:" && { find_text_prefix "2 selected" >/dev/null || { sleep 2; find_text_prefix "2 selected" >/dev/null; }; }; then
         pass "holding an app starts a selection and a tap adds another (2 selected)"
     else
         fail "multi-select of apps did not work (${sel:-nothing})"

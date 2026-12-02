@@ -132,8 +132,10 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                             }
                         }
 
-                        outputApkInProgress = null
                         withContext(Dispatchers.Main) {
+                            // Cancelled right at the end still means cancelled: nothing is left.
+                            ensureActive()
+                            outputApkInProgress = null
                             progressDialog.dismissSafely()
                             alertDialog.dismissSafely()
                             if (!hostActivity.isUiAlive) return@withContext
