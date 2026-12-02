@@ -148,6 +148,9 @@ class InstalledAppsActivity : AppActivity() {
             }
         }
         binding = ActivityInstalledAppsBinding.inflate(layoutInflater)
+        // The selection bar covers the toolbar instead of pushing the list down, so a tap lands on
+        // the row that was under the finger.
+        runCatching { supportRequestWindowFeature(android.view.Window.FEATURE_ACTION_MODE_OVERLAY) }
         setContentView(binding.root)
 
         // 2. Query status bar height directly from framework dimensions

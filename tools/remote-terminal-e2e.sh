@@ -4068,7 +4068,7 @@ bloat_open
 bloat_search_egg
 shot 88_apps_bloat_removed
 if printf '%s' "$out" | grep -q "Success" && ! adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg" \
-    && find_text "Removed" >/dev/null; then
+    && find_text_prefix "Removed" >/dev/null; then
     pass "after removing it for the user the app stays in the Bloatware tab marked Removed"
 else
     fail "removing for the user did not show the app as Removed ($out)"
@@ -4077,7 +4077,7 @@ out=$(adb shell "su 0 $rs_cmd" | tr -d '\r')
 log "      restore: $out"
 bloat_open
 bloat_search_egg
-if adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg" && ! find_text "Removed" >/dev/null; then
+if adb shell pm list packages | tr -d '\r' | grep -qx "package:com.android.egg" && ! find_text_prefix "Removed" >/dev/null; then
     pass "restoring with install-existing brings the app back"
 else
     fail "the app did not come back after restoring ($out)"
@@ -4266,10 +4266,11 @@ tc_pkg=""
 for p in com.android.documentsui com.android.contacts com.android.calendar com.android.egg; do
     if adb shell pm path $p 2>/dev/null | grep -q "^package:"; then tc_pkg=$p; break; fi
 done
-tc_src=$(adb shell pm path $tc_pkg | tr -d '\r' | grep "base.apk" | head -1 | sed 's/^package://')
+# System apps live at /system/.../Name.apk, not base.apk: take the first (main) path.
+tc_src=$(adb shell pm path $tc_pkg | tr -d '\r' | grep "^package:" | head -1 | sed 's/^package://')
 adb shell rm -rf /sdcard/om_toast; adb shell mkdir -p /sdcard/om_toast
 adb pull "$tc_src" "$OUT/tc.apk" >/dev/null 2>&1; adb push "$OUT/tc.apk" /sdcard/om_toast/tc.apk >/dev/null
-log "      app: $tc_pkg ($(adb shell stat -c %s /sdcard/om_toast/tc.apk | tr -d '\r') bytes)"
+log "      app: $tc_pkg from $tc_src ($(adb shell stat -c %s /sdcard/om_toast/tc.apk | tr -d '\r') bytes)"
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
 adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG toast_clean --es DEMO_FILE /sdcard/om_toast/tc.apk >/dev/null 2>&1
