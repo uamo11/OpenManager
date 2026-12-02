@@ -29,6 +29,8 @@ data class RunningAppModel(
     val isApp: Boolean = true,
     val isSystem: Boolean = false,
     val memoryBytes: Long = 0L,
+    /** [memoryBytes] is PSS (shared pages split among their users), not RSS (shared counted in full). */
+    val memoryIsPss: Boolean = false,
     val cpuPercent: Float = 0f,
     val state: String = "R", // R: Running, S: Sleeping, D: Disk Sleep, Z: Zombie
     val threadCount: Int = 1,

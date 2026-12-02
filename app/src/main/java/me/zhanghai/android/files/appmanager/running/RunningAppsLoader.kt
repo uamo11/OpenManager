@@ -209,6 +209,7 @@ object RunningAppsLoader {
      * Discovers all running processes and apps using multi-tier strategy (App Manager Style).
      */
     fun loadRunningProcesses(context: Context): List<RunningAppModel> {
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) debugCheckRecordedPss(context)
         val pm = context.packageManager
         // Querying every installed package costs 100-300 ms of binder work; doing it on every
         // 2.5 s refresh is what made this screen report OpenManager itself at 50%+ CPU.
@@ -412,10 +413,18 @@ object RunningAppsLoader {
             )
         }
 
-        // Without root/Shizuku: our own processes (the app and the scripts it runs) show their
-        // real memory, PSS (shared pages split between the processes using them), instead of RSS,
-        // which counts every shared library in full and overstates the use.
-        if (!hasElevatedAccess()) {
+        // Every process shows its real memory, PSS (shared pages split between the processes
+        // using them), instead of RSS, which counts the whole Zygote, framework and every shared
+        // library in full: with RSS nearly every app read 70-300 MB (user report). With root or
+        // Shizuku all processes are sampled in the background; without them only our own
+        // processes (the app and the scripts it runs) are visible.
+        if (hasElevatedAccess()) {
+            val pss = pssByPid()
+            for ((pid, model) in processMap) {
+                val value = pss[pid] ?: continue
+                if (value > 0L) processMap[pid] = model.copy(memoryBytes = value, memoryIsPss = true)
+            }
+        } else {
             val myUid = android.os.Process.myUid()
             for ((pid, model) in processMap) {
                 if (pid <= 0 || model.uid != myUid) continue
@@ -423,7 +432,7 @@ object RunningAppsLoader {
                 if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                     android.util.Log.d("OMRunning", "self pid=$pid ${model.processName} pss=$pss rss=${model.memoryBytes}")
                 }
-                processMap[pid] = model.copy(memoryBytes = pss)
+                processMap[pid] = model.copy(memoryBytes = pss, memoryIsPss = true)
             }
         }
 
@@ -777,6 +786,124 @@ object RunningAppsLoader {
             return runCatching { android.os.Debug.getPss() * 1024L }.getOrNull()?.takeIf { it > 0 }
         }
         return null
+    }
+
+    /** PSS of every process at once: one grep over all smaps_rollup files (root). */
+    internal const val ROLLUP_PSS_COMMAND = "grep -H '^Pss:' /proc/[0-9]*/smaps_rollup 2>/dev/null"
+    /** The shell user (Shizuku) can't open other apps' smaps; system_server measures them for dumpsys. */
+    internal const val MEMINFO_COMMAND = "dumpsys meminfo"
+    private const val ROLLUP_TTL_MS = 10_000L
+    private const val MEMINFO_TTL_MS = 30_000L
+    private const val FIRST_PSS_WAIT_MS = 2_500L
+
+    private val ROLLUP_PSS_LINE = Regex("""^/proc/(\d+)/smaps_rollup:Pss:\s+(\d+)""")
+    private val MEMINFO_PROCESS_LINE = Regex("""^\s*([\d,]+)\s*K(?:B)?:\s.*\(pid\s+(\d+)""", RegexOption.IGNORE_CASE)
+
+    /** Pids to PSS in bytes from the output of [ROLLUP_PSS_COMMAND]. */
+    fun parseRollupPss(lines: List<String>): Map<Int, Long> {
+        val map = HashMap<Int, Long>()
+        for (line in lines) {
+            val match = ROLLUP_PSS_LINE.find(line.trim()) ?: continue
+            val pid = match.groupValues[1].toIntOrNull() ?: continue
+            val kb = match.groupValues[2].toLongOrNull() ?: continue
+            map[pid] = kb * 1024L
+        }
+        return map
+    }
+
+    /**
+     * Pids to PSS in bytes from the "Total PSS by process" section of `dumpsys meminfo` (the
+     * RSS and OOM sections around it list the same pids with other numbers).
+     */
+    fun parseMeminfoPss(lines: List<String>): Map<Int, Long> {
+        val map = HashMap<Int, Long>()
+        var inSection = false
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (!inSection) {
+                if (trimmed.startsWith("Total PSS by process", ignoreCase = true)) inSection = true
+                continue
+            }
+            if (trimmed.isEmpty() || trimmed.startsWith("Total ", ignoreCase = true)) {
+                if (map.isNotEmpty() || trimmed.startsWith("Total ", ignoreCase = true)) break
+                continue
+            }
+            val match = MEMINFO_PROCESS_LINE.find(line) ?: continue
+            val kb = match.groupValues[1].replace(",", "").toLongOrNull() ?: continue
+            val pid = match.groupValues[2].toIntOrNull() ?: continue
+            map[pid] = kb * 1024L
+        }
+        return map
+    }
+
+    private class PssSample(val byPid: Map<Int, Long>, val atMs: Long, val ttlMs: Long)
+
+    @Volatile
+    private var pssSample: PssSample? = null
+    private val pssLock = Any()
+    private var pssThread: Thread? = null
+
+    /**
+     * Latest PSS of all processes. Reading it walks every process's page tables (root) or makes
+     * system_server measure them (dumpsys), too slow for every 2.5 s refresh: it is sampled in
+     * the background and reused for a while; only the first load waits for it.
+     */
+    private fun pssByPid(): Map<Int, Long> {
+        val sample = pssSample
+        if (sample != null && System.currentTimeMillis() - sample.atMs < sample.ttlMs) return sample.byPid
+        val thread = synchronized(pssLock) {
+            pssThread?.takeIf { it.isAlive } ?: Thread({
+                val started = System.currentTimeMillis()
+                val (map, ttl) = readAllPss()
+                pssSample = PssSample(map, System.currentTimeMillis(), ttl)
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMRunning", "pss sample pids=${map.size} ms=${System.currentTimeMillis() - started}")
+                }
+            }, "OMPssSampler").apply {
+                isDaemon = true
+                priority = Thread.MIN_PRIORITY
+                start()
+            }.also { pssThread = it }
+        }
+        if (sample == null) {
+            try { thread.join(FIRST_PSS_WAIT_MS) } catch (_: InterruptedException) {}
+        }
+        return pssSample?.byPid ?: sample?.byPid ?: emptyMap()
+    }
+
+    private fun readAllPss(): Pair<Map<Int, Long>, Long> {
+        if (isRootGranted()) {
+            val rollup = parseRollupPss(runCatching { Shell.cmd(ROLLUP_PSS_COMMAND).exec().out }.getOrDefault(emptyList()))
+            if (rollup.isNotEmpty()) return rollup to ROLLUP_TTL_MS
+            // Kernels before 4.14 have no smaps_rollup.
+            val meminfo = runCatching { Shell.cmd(MEMINFO_COMMAND).exec().out }.getOrDefault(emptyList())
+            return parseMeminfoPss(meminfo) to MEMINFO_TTL_MS
+        }
+        if (isShizukuReady()) {
+            val res = runCatching { ShizukuShell.exec(MEMINFO_COMMAND, 60) }.getOrNull()
+            val lines = if (res != null && res.isSuccess) res.out.lines() else emptyList()
+            return parseMeminfoPss(lines) to MEMINFO_TTL_MS
+        }
+        return emptyMap<Int, Long>() to ROLLUP_TTL_MS
+    }
+
+    /**
+     * Debug builds: the E2E records the real outputs of [ROLLUP_PSS_COMMAND] (as root) and
+     * [MEMINFO_COMMAND] (as the shell user, like Shizuku) on the emulator, where the app itself
+     * has no root, and leaves them in files/; they are parsed once and the result logged.
+     */
+    private fun debugCheckRecordedPss(context: Context) {
+        for ((name, parse) in listOf<Pair<String, (List<String>) -> Map<Int, Long>>>(
+            "om_debug_pss_rollup.txt" to ::parseRollupPss,
+            "om_debug_pss_meminfo.txt" to ::parseMeminfoPss
+        )) {
+            val file = File(context.filesDir, name)
+            if (!file.exists()) continue
+            val map = runCatching { parse(file.readLines()) }.getOrDefault(emptyMap())
+            val top = map.entries.sortedByDescending { it.value }.take(3).joinToString(" ") { "${it.key}:${it.value}" }
+            android.util.Log.d("OMRunning", "recorded $name pids=${map.size} top=$top")
+            file.delete()
+        }
     }
 
     internal fun parseKb(line: String): Long =
@@ -1253,6 +1380,7 @@ object RunningAppsLoader {
             val main = members.firstOrNull { it.processName == pkg } ?: members.maxByOrNull { it.memoryBytes }!!
             result += main.copy(
                 memoryBytes = members.sumOf { it.memoryBytes },
+                memoryIsPss = members.all { it.memoryIsPss },
                 cpuPercent = members.sumOf { it.cpuPercent.toDouble() }.toFloat().coerceAtMost(100f),
                 state = if (members.any { it.state == "R" }) "R" else main.state,
                 processCount = members.size,

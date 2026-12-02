@@ -133,7 +133,8 @@ class RunningAppsAdapter(
         holder.tvUser.text = item.user
 
         val memStr = if (item.memoryBytes > 0) {
-            Formatter.formatFileSize(context, item.memoryBytes)
+            // RSS (shared pages counted in full) only when PSS could not be read: say so.
+            Formatter.formatFileSize(context, item.memoryBytes) + if (item.memoryIsPss) "" else " RSS"
         } else {
             "- RAM"
         }

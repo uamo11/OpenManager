@@ -680,7 +680,7 @@ class RunningAppsActivity : AppActivity() {
         dialogBinding.dialogProcessState.text = "${getString(R.string.om_proc_state_format, item.state, typeLabel)} • $cpuStr"
         dialogBinding.dialogTvPidPpid.text = "${item.pid} / ${item.ppid}"
         val memStr = if (item.memoryBytes > 0) Formatter.formatFileSize(this, item.memoryBytes) else getString(R.string.unknown)
-        dialogBinding.dialogTvMemory.text = "$memStr (VmRSS)"
+        dialogBinding.dialogTvMemory.text = "$memStr (${if (item.memoryIsPss) "PSS" else "RSS"})"
         dialogBinding.dialogTvUidUser.text = "${item.uid} (${item.user})"
         dialogBinding.dialogTvThreads.text = getString(R.string.om_proc_threads_format, item.threadCount)
         dialogBinding.dialogTvSelinux.text = if (item.selinuxContext.isNotEmpty()) item.selinuxContext else "u:r:default:s0"

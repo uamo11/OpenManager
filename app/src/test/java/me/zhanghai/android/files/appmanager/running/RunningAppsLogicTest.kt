@@ -303,4 +303,61 @@ class RunningAppsLogicTest {
         val shizukuKill = loader.substringAfter("if (isShizukuReady()) {\n            // Without root").substringBefore("}")
         assertTrue(shizukuKill.contains("ShizukuShell.exec(cmd).isSuccess"))
     }
+
+    @Test
+    fun `smaps_rollup grep gives the PSS of every readable process`() {
+        val lines = listOf(
+            "/proc/1/smaps_rollup:Pss:                1234 kB",
+            "/proc/812/smaps_rollup:Pss:             98765 kB",
+            "/proc/2045/smaps_rollup:Pss:            41210 kB",
+            "grep: /proc/77/smaps_rollup: Permission denied",
+            ""
+        )
+        val map = RunningAppsLoader.parseRollupPss(lines)
+        assertEquals(3, map.size)
+        assertEquals(98765L * 1024, map[812])
+        assertEquals(41210L * 1024, map[2045])
+    }
+
+    @Test
+    fun `dumpsys meminfo PSS is read only from its PSS by process section`() {
+        val lines = """
+            Applications Memory Usage (in Kilobytes):
+            Uptime: 1234567 Realtime: 1234567
+
+            Total RSS by process:
+                312,456K: system (pid 812)
+                180,000K: com.android.systemui (pid 2045 / activities)
+
+            Total PSS by process:
+                120,456K: system (pid 812)
+                 61,210K: com.android.systemui (pid 2045 / activities)
+                  8,302K: surfaceflinger (pid 501)
+
+            Total PSS by OOM adjustment:
+                120,456K: Native
+                    99,999K: surfaceflinger (pid 501)
+        """.trimIndent().lines()
+        val map = RunningAppsLoader.parseMeminfoPss(lines)
+        assertEquals(3, map.size)
+        assertEquals(120456L * 1024, map[812])
+        assertEquals(61210L * 1024, map[2045])
+        assertEquals(8302L * 1024, map[501])
+    }
+
+    @Test
+    fun `meminfo without a PSS section gives nothing`() {
+        assertTrue(RunningAppsLoader.parseMeminfoPss(listOf("Total RSS by process:", "  1,000K: a (pid 3)")).isEmpty())
+    }
+
+    @Test
+    fun `a grouped app is PSS only when all its processes are`() {
+        val main = RunningAppModel(pid = 10, processName = "com.a", packageName = "com.a", label = "A",
+            memoryBytes = 40, memoryIsPss = true)
+        val pss = RunningAppsLoader.groupProcessesByApp(listOf(main, main.copy(pid = 11, processName = "com.a:x", memoryBytes = 2)))
+        assertEquals(42L, pss.single().memoryBytes)
+        assertTrue(pss.single().memoryIsPss)
+        val mixed = RunningAppsLoader.groupProcessesByApp(listOf(main, main.copy(pid = 11, processName = "com.a:x", memoryIsPss = false)))
+        assertFalse(mixed.single().memoryIsPss)
+    }
 }

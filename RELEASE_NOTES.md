@@ -1,3 +1,10 @@
+# OpenManager v2.0.49: RAM Real en Apps en Ejecución
+
+### 🛠 Correcciones
+- **Apps en ejecución (reporte):** con root o Shizuku casi todas las apps aparecían usando 70–300 MB. Se mostraba RSS, que cuenta completa la memoria que todas las apps comparten (Zygote, el sistema y sus librerías), y al agrupar una app se sumaba esa memoria compartida una vez por cada proceso. Ahora se muestra **PSS**, la memoria real de cada proceso (la compartida se reparte entre quienes la usan), como en Ajustes → Memoria y `dumpsys meminfo`.
+  - Con root se lee de `smaps_rollup` de todos los procesos en una sola llamada; con Shizuku, de `dumpsys meminfo`. Se mide en segundo plano cada 10–30 s para no gastar CPU en cada refresco.
+  - Si un proceso no se pudo medir con PSS, la fila lo indica con «RSS», y el detalle del proceso dice qué medida es.
+
 # OpenManager v2.0.48: Copiar Texto en PDF, Editor de Código Mejorado y Correcciones
 
 ### 🛠 Correcciones y usabilidad

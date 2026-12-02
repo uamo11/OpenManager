@@ -2306,6 +2306,69 @@ else
     fail "could not open Running Apps for the heat card"
 fi
 adb shell run-as $PKG rm -f files/om_debug_demo_heat
+
+log "=== Running apps with root/Shizuku: PSS of every process instead of RSS (real outputs) ==="
+# User report: nearly every app showed 70-300 MB because RSS counts Zygote, the framework and
+# shared libraries in full. The app has no root here, so the exact commands it runs are recorded
+# on the emulator (grep as root; dumpsys as the shell user, which is what Shizuku runs as) and
+# handed to the debug build, which parses them with its own code and logs the result.
+LOADER_KT=app/src/main/java/me/zhanghai/android/files/appmanager/running/RunningAppsLoader.kt
+rollup_cmd=$(grep -o 'ROLLUP_PSS_COMMAND = ".*"' "$LOADER_KT" | sed 's/^ROLLUP_PSS_COMMAND = "//; s/"$//')
+meminfo_cmd=$(grep -o 'MEMINFO_COMMAND = ".*"' "$LOADER_KT" | sed 's/^MEMINFO_COMMAND = "//; s/"$//')
+log "      commands: [$rollup_cmd] [$meminfo_cmd]"
+echo "$rollup_cmd" > "$OUT/pss_rollup.sh"
+adb push "$OUT/pss_rollup.sh" /data/local/tmp/om_pss_rollup.sh >/dev/null
+adb shell su 0 sh /data/local/tmp/om_pss_rollup.sh | tr -d '\r' > "$OUT/pss_rollup.txt" 2>/dev/null || true
+adb shell "$meminfo_cmd" | tr -d '\r' > "$OUT/pss_meminfo.txt" 2>/dev/null || true
+rollup_n=$(grep -cE '^/proc/[0-9]+/smaps_rollup:Pss:' "$OUT/pss_rollup.txt" || true)
+meminfo_n=$(awk '/Total PSS by process/{f=1;next} f&&/^[[:space:]]*Total /{exit} f&&/^[[:space:]]*$/{if(n)exit;next} f&&/\(pid [0-9]+/{n++} END{print n+0}' "$OUT/pss_meminfo.txt")
+log "      recorded: smaps_rollup pids=$rollup_n, dumpsys PSS pids=$meminfo_n"
+put_app_file() {
+    adb push "$1" "/data/local/tmp/$2" >/dev/null
+    adb shell chmod 644 "/data/local/tmp/$2"
+    adb shell run-as $PKG cp "/data/local/tmp/$2" "files/$2" 2>/dev/null \
+        || adb shell su 0 sh -c "'cp /data/local/tmp/$2 /data/data/$PKG/files/$2 && chown \$(stat -c %u /data/data/$PKG) /data/data/$PKG/files/$2'"
+    adb shell rm -f "/data/local/tmp/$2"
+}
+put_app_file "$OUT/pss_rollup.txt" om_debug_pss_rollup.txt
+put_app_file "$OUT/pss_meminfo.txt" om_debug_pss_meminfo.txt
+adb logcat -c
+if open_running_apps; then
+    sleep 5
+    adb logcat -d -s OMRunning > "$OUT/running_pss.txt" 2>/dev/null || true
+    grep "recorded" "$OUT/running_pss.txt" | head -2 | while read -r l; do log "      $l"; done
+    app_rollup=$(grep -m1 "recorded om_debug_pss_rollup.txt" "$OUT/running_pss.txt" | grep -o "pids=[0-9]*" | cut -d= -f2)
+    app_meminfo=$(grep -m1 "recorded om_debug_pss_meminfo.txt" "$OUT/running_pss.txt" | grep -o "pids=[0-9]*" | cut -d= -f2)
+    if [ "${rollup_n:-0}" -ge 30 ] && [ "$app_rollup" = "$rollup_n" ]; then
+        pass "the app reads the PSS of all $rollup_n processes from the root grep of smaps_rollup"
+    else
+        fail "smaps_rollup PSS not read (recorded=$rollup_n app=$app_rollup)"
+    fi
+    if [ "${meminfo_n:-0}" -ge 10 ] && [ "$app_meminfo" = "$meminfo_n" ]; then
+        pass "the app reads the PSS of all $meminfo_n processes from dumpsys meminfo (Shizuku path)"
+    else
+        fail "dumpsys meminfo PSS not read (recorded=$meminfo_n app=$app_meminfo)"
+    fi
+    if adb shell run-as $PKG ls files 2>/dev/null | grep -q om_debug_pss; then
+        fail "the recorded PSS files were not consumed"
+    fi
+else
+    fail "could not open Running Apps for the PSS check"
+fi
+# The point of the change, on real numbers: PSS well under RSS for the big processes.
+for proc in system_server com.android.systemui; do
+    pid=$(adb shell pidof $proc | tr -d '\r' | awk '{print $1}')
+    [ -n "$pid" ] || continue
+    rss_kb=$(adb shell su 0 cat /proc/$pid/status | tr -d '\r' | awk '/^VmRSS:/{print $2}')
+    pss_kb=$(grep "^/proc/$pid/smaps_rollup:Pss:" "$OUT/pss_rollup.txt" | awk '{print $2}')
+    mi_kb=$(awk -v pid="$pid" '/Total PSS by process/{f=1;next} f&&/^[[:space:]]*$/{if(n)exit;next} f{n++} f&&index($0,"(pid " pid)>0{gsub(/[,K:]/,"",$1); print $1; exit}' "$OUT/pss_meminfo.txt")
+    log "      $proc pid=$pid RSS=${rss_kb}K PSS(smaps)=${pss_kb}K PSS(dumpsys)=${mi_kb}K"
+    if [ -n "$rss_kb" ] && [ -n "$pss_kb" ] && [ "$pss_kb" -gt 0 ] && [ "$pss_kb" -lt "$rss_kb" ]; then
+        pass "$proc: PSS $((pss_kb / 1024)) MB instead of RSS $((rss_kb / 1024)) MB"
+    else
+        fail "$proc: PSS not below RSS (pss=$pss_kb rss=$rss_kb)"
+    fi
+done
 adb logcat -d > "$OUT/logcat_running.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_running.txt"; then fail "crash in Running Apps"; fi
 adb shell am force-stop $PKG; sleep 1
