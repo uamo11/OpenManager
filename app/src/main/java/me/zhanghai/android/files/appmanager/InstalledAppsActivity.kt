@@ -485,8 +485,10 @@ class InstalledAppsActivity : AppActivity() {
     /** Looks the apps up in the bloatware list (only this phone's packages are kept in memory). */
     private fun refreshBloat() {
         val packages = allApps.mapTo(HashSet()) { it.packageName }
-        // Loaded once per set of packages (even when none of them is listed).
-        if (packages.isEmpty() || bloatJob?.isActive == true || bloatPackages == packages) return
+        // Once per set of packages (even when none is listed); a newer set replaces a pending load.
+        if (packages.isEmpty() || packages == bloatPackages || packages == bloatLoadingFor) return
+        bloatJob?.cancel()
+        bloatLoadingFor = packages
         bloatJob = lifecycleScope.launch(Dispatchers.IO) {
             val started = android.os.SystemClock.elapsedRealtime()
             val found = runCatching { DebloatList.forPackages(this@InstalledAppsActivity, packages) }
@@ -495,8 +497,10 @@ class InstalledAppsActivity : AppActivity() {
                 android.util.Log.d("OMDebloat", "Matched ${found.size} of ${packages.size} apps ms=${android.os.SystemClock.elapsedRealtime() - started}")
             }
             withContext(Dispatchers.Main) {
+                if (bloatLoadingFor != packages) return@withContext
                 bloat = found
                 bloatPackages = packages
+                bloatLoadingFor = null
                 updateTabCounts()
                 filterApps()
             }
@@ -504,6 +508,7 @@ class InstalledAppsActivity : AppActivity() {
     }
 
     private var bloatPackages: Set<String> = emptySet()
+    private var bloatLoadingFor: Set<String>? = null
 
     private var bloatLevelsCache: Set<DebloatList.Removal>? = null
     private var bloatShowRemovedCache: Boolean? = null
@@ -592,7 +597,8 @@ class InstalledAppsActivity : AppActivity() {
     private var hasCheckedInitialTarget = false
 
     private fun checkInitialTargetPackage() {
-        if (hasCheckedInitialTarget) return
+        // Wait for the bloatware lookup, so the details show the app's level.
+        if (hasCheckedInitialTarget || bloatPackages.isEmpty()) return
         val targetPkg = intent.getStringExtra("package_name") ?: return
         hasCheckedInitialTarget = true
         val found = allApps.find { it.packageName == targetPkg }

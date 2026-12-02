@@ -4015,9 +4015,14 @@ else
     fail "no Bloatware tab with level badges"
 fi
 # Details of a listed app: the bloatware card and the App Manager style information.
+adb shell am force-stop $PKG; sleep 1
 adb logcat -c
 adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es package_name com.android.egg" >/dev/null 2>&1
-sleep 6
+for _ in $(seq 1 20); do
+    adb logcat -d -s OMApps 2>/dev/null | grep -q "Info com.android.egg" && break
+    sleep 1
+done
+sleep 2
 shot 87_app_bloat_details
 info=$(adb logcat -d -s OMApps 2>/dev/null | grep "Info com.android.egg" | tail -1 | sed 's/.*OMApps: //')
 log "      $info"
