@@ -2728,4 +2728,23 @@
     <string name="om_app_flag_suspended">Приостановлено</string>
     <string name="om_app_flag_no_code">Без кода</string>
     <string name="om_app_flag_running_ok">Включено</string>
+    <string name="om_bg_restrict_title">Ограничить в фоне</string>
+    <string name="om_bg_allow_title">Разрешить в фоне</string>
+    <string name="om_bg_restrict_desc">Не сможет работать в фоне, пока вы его не откроете (фоновое ограничение Android)</string>
+    <string name="om_bg_allow_desc">Ограничено: работает только во время использования. Нажмите, чтобы снова разрешить</string>
+    <string name="om_bg_restricted_done">%1$s больше не может работать в фоне</string>
+    <string name="om_bg_allowed_done">%1$s снова может работать в фоне</string>
+    <string name="om_bg_failed">Не удалось изменить. Нужен root или Shizuku</string>
+    <string name="om_proc_hibernate">Усыпить</string>
+    <string name="om_proc_hibernate_desc">Завершает его фоновые процессы и переводит в режим ожидания до открытия</string>
+    <string name="om_proc_hibernate_done">%1$s усыплено</string>
+    <string name="om_bg_close_all">Закрыть фоновые приложения</string>
+    <string name="om_bg_close_confirm">Закрыть %1$d фоновых приложений? Приложения на экране или воспроизводящие звук, лаунчер, клавиатура и исключённые продолжат работу.</string>
+    <string name="om_bg_close_done">Закрыто %1$d из %2$d приложений</string>
+    <string name="om_bg_close_none">Нет фоновых приложений для закрытия</string>
+    <string name="om_bg_exclusions">Никогда не закрывать</string>
+    <string name="om_bg_exclusions_empty">Нет запущенных приложений для выбора</string>
+    <string name="om_bg_restricted_list">Ограничены в фоне</string>
+    <string name="om_bg_restricted_empty">Нет приложений, ограниченных в фоне</string>
+    <string name="om_bg_checking">Проверка…</string>
 </resources>

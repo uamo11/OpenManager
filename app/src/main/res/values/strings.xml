@@ -3625,4 +3625,23 @@
     <string name="om_app_flag_suspended">Suspended</string>
     <string name="om_app_flag_no_code">No code</string>
     <string name="om_app_flag_running_ok">Enabled</string>
+    <string name="om_bg_restrict_title">Restrict in background</string>
+    <string name="om_bg_allow_title">Allow in background</string>
+    <string name="om_bg_restrict_desc">It can\'t run in background until you open it (Android\'s background restriction)</string>
+    <string name="om_bg_allow_desc">Restricted: it can only run while you use it. Tap to allow it again</string>
+    <string name="om_bg_restricted_done">%1$s can no longer run in background</string>
+    <string name="om_bg_allowed_done">%1$s can run in background again</string>
+    <string name="om_bg_failed">Could not change it. Needs root or Shizuku</string>
+    <string name="om_proc_hibernate">Hibernate</string>
+    <string name="om_proc_hibernate_desc">Ends its background processes and puts it in standby until you open it</string>
+    <string name="om_proc_hibernate_done">%1$s is hibernating</string>
+    <string name="om_bg_close_all">Close background apps</string>
+    <string name="om_bg_close_confirm">Close %1$d apps running in background? Apps on screen or playing, the launcher, the keyboard and the apps you excluded keep running.</string>
+    <string name="om_bg_close_done">Closed %1$d of %2$d apps</string>
+    <string name="om_bg_close_none">No background apps to close</string>
+    <string name="om_bg_exclusions">Apps never closed</string>
+    <string name="om_bg_exclusions_empty">No running apps to choose from</string>
+    <string name="om_bg_restricted_list">Restricted in background</string>
+    <string name="om_bg_restricted_empty">No app is restricted in background</string>
+    <string name="om_bg_checking">Checking…</string>
 </resources>

@@ -2709,4 +2709,23 @@
     <string name="om_app_flag_suspended">Ditangguhkan</string>
     <string name="om_app_flag_no_code">Tanpa kode</string>
     <string name="om_app_flag_running_ok">Aktif</string>
+    <string name="om_bg_restrict_title">Batasi di latar belakang</string>
+    <string name="om_bg_allow_title">Izinkan di latar belakang</string>
+    <string name="om_bg_restrict_desc">Tidak bisa berjalan di latar belakang sampai Anda membukanya (pembatasan latar belakang Android)</string>
+    <string name="om_bg_allow_desc">Dibatasi: hanya berjalan saat Anda menggunakannya. Ketuk untuk mengizinkan lagi</string>
+    <string name="om_bg_restricted_done">%1$s tidak bisa lagi berjalan di latar belakang</string>
+    <string name="om_bg_allowed_done">%1$s bisa berjalan di latar belakang lagi</string>
+    <string name="om_bg_failed">Tidak bisa diubah. Perlu root atau Shizuku</string>
+    <string name="om_proc_hibernate">Hibernasi</string>
+    <string name="om_proc_hibernate_desc">Mengakhiri proses latar belakangnya dan membuatnya siaga sampai Anda membukanya</string>
+    <string name="om_proc_hibernate_done">%1$s sedang hibernasi</string>
+    <string name="om_bg_close_all">Tutup aplikasi latar belakang</string>
+    <string name="om_bg_close_confirm">Tutup %1$d aplikasi di latar belakang? Aplikasi di layar atau yang memutar media, peluncur, keyboard, dan yang Anda kecualikan tetap berjalan.</string>
+    <string name="om_bg_close_done">%1$d dari %2$d aplikasi ditutup</string>
+    <string name="om_bg_close_none">Tidak ada aplikasi latar belakang untuk ditutup</string>
+    <string name="om_bg_exclusions">Aplikasi yang tidak pernah ditutup</string>
+    <string name="om_bg_exclusions_empty">Tidak ada aplikasi berjalan untuk dipilih</string>
+    <string name="om_bg_restricted_list">Dibatasi di latar belakang</string>
+    <string name="om_bg_restricted_empty">Tidak ada aplikasi yang dibatasi di latar belakang</string>
+    <string name="om_bg_checking">Memeriksa…</string>
 </resources>

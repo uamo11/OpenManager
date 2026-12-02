@@ -2803,4 +2803,23 @@
     <string name="om_app_flag_suspended">Đã tạm ngưng</string>
     <string name="om_app_flag_no_code">Không có mã</string>
     <string name="om_app_flag_running_ok">Đang bật</string>
+    <string name="om_bg_restrict_title">Hạn chế chạy nền</string>
+    <string name="om_bg_allow_title">Cho phép chạy nền</string>
+    <string name="om_bg_restrict_desc">Không thể chạy nền cho đến khi bạn mở nó (hạn chế nền của Android)</string>
+    <string name="om_bg_allow_desc">Đã hạn chế: chỉ chạy khi bạn dùng. Chạm để cho phép lại</string>
+    <string name="om_bg_restricted_done">%1$s không còn chạy nền được nữa</string>
+    <string name="om_bg_allowed_done">%1$s có thể chạy nền trở lại</string>
+    <string name="om_bg_failed">Không thể thay đổi. Cần root hoặc Shizuku</string>
+    <string name="om_proc_hibernate">Ngủ đông</string>
+    <string name="om_proc_hibernate_desc">Kết thúc các tiến trình nền và đưa nó vào chế độ chờ cho đến khi bạn mở</string>
+    <string name="om_proc_hibernate_done">%1$s đang ngủ đông</string>
+    <string name="om_bg_close_all">Đóng ứng dụng chạy nền</string>
+    <string name="om_bg_close_confirm">Đóng %1$d ứng dụng đang chạy nền? Ứng dụng trên màn hình hoặc đang phát, trình chạy, bàn phím và các ứng dụng bạn loại trừ vẫn tiếp tục chạy.</string>
+    <string name="om_bg_close_done">Đã đóng %1$d / %2$d ứng dụng</string>
+    <string name="om_bg_close_none">Không có ứng dụng chạy nền để đóng</string>
+    <string name="om_bg_exclusions">Ứng dụng không bao giờ đóng</string>
+    <string name="om_bg_exclusions_empty">Không có ứng dụng đang chạy để chọn</string>
+    <string name="om_bg_restricted_list">Bị hạn chế chạy nền</string>
+    <string name="om_bg_restricted_empty">Không có ứng dụng nào bị hạn chế chạy nền</string>
+    <string name="om_bg_checking">Đang kiểm tra…</string>
 </resources>

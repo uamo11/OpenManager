@@ -38,6 +38,8 @@
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:ignore="RequestInstallPackagesPolicy" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Background control: restrictions the user set are applied again after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -702,6 +704,15 @@
         <receiver
             android:name="me.zhanghai.android.files.filelist.SplitApkInstallReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name="me.zhanghai.android.files.appmanager.running.BackgroundControl$BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name="me.zhanghai.android.files.app.CrashReportActivity"

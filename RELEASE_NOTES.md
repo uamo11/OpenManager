@@ -1,3 +1,18 @@
+# OpenManager v2.0.51: Control del Segundo Plano
+
+### 🌙 Apps en ejecución: segundo plano (petición del dueño)
+Necesita root o Shizuku.
+- **Restringir en segundo plano:** desde el detalle de una app en ejecución. Usa la misma restricción que Android (`RUN_ANY_IN_BACKGROUND`): la app solo funciona mientras la usas. **Permitir en segundo plano** la quita.
+  - OpenManager recuerda las apps restringidas y vuelve a aplicar la restricción al reiniciar el teléfono o al actualizarse, porque algunas ROM la olvidan.
+  - ⋮ → **Restringidas en segundo plano** lista esas apps; desmarca una para permitirla de nuevo.
+- **Hibernar:** cierra los procesos de la app que están en segundo plano y la deja en reposo hasta que la abras (`am kill` + `am set-inactive`). Es más suave que «Forzar detención».
+- ⋮ → **Cerrar apps en segundo plano:** cierra de una vez las apps de usuario en segundo plano y dice cuántas se cerraron. Nunca toca:
+  - las apps en pantalla o reproduciendo;
+  - el launcher;
+  - el teclado;
+  - OpenManager;
+  - las apps de ⋮ → **Apps que nunca se cierran**.
+
 # OpenManager v2.0.50: Debloater y Detalles de Apps como App Manager
 
 ### 🧹 Aplicaciones: debloater (petición del dueño)

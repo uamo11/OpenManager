@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import me.zhanghai.android.files.util.escapeShellArg
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,6 +139,34 @@ class RunningAppsActivity : AppActivity() {
 
         checkAndPromptElevatedPermissions()
         loadProcesses()
+        debugBackgroundCheck()
+    }
+
+    /**
+     * Debug builds: logs the exact background commands (the E2E runs them with adb su, since the
+     * CI emulator gives apps no root) and opens the details of [EXTRA_DEMO_BG_PKG] like a running app.
+     */
+    private fun debugBackgroundCheck() {
+        if (!me.zhanghai.android.files.BuildConfig.DEBUG) return
+        val pkg = intent.getStringExtra(EXTRA_DEMO_BG_PKG) ?: return
+        val restricted = BackgroundControl.restricted(this)
+        android.util.Log.d(
+            "OMBackground",
+            "Commands restrict=[${BackgroundControl.restrictCommand(pkg, true)}] " +
+                "allow=[${BackgroundControl.restrictCommand(pkg, false)}] " +
+                "hibernate=[${BackgroundControl.hibernateCommand(pkg)}] " +
+                "close=[${BackgroundControl.closeCommand(listOf(pkg))}] " +
+                "remembered=${restricted.sorted()}"
+        )
+        val label = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        val uid = runCatching { packageManager.getApplicationInfo(pkg, 0).uid }.getOrDefault(10000)
+        binding.root.postDelayed({
+            showProcessDetails(
+                RunningAppModel(pid = 99999, uid = uid, processName = pkg, packageName = pkg, label = label)
+            )
+        }, 1500L)
     }
 
     private fun observeVisualTheme() {
@@ -727,6 +756,10 @@ class RunningAppsActivity : AppActivity() {
             dialogBinding.btnDialogAppDetails.visibility = View.VISIBLE
             dialogBinding.btnDialogAppSettings.visibility = View.VISIBLE
             dialogBinding.btnDialogLaunchApp.visibility = View.VISIBLE
+            // Background control is for other apps (ending or restricting OpenManager makes no sense).
+            if (item.isApp && item.packageName != packageName) {
+                bindBackgroundRows(dialogBinding, item.packageName)
+            }
         } else {
             dialogBinding.dialogProcessIcon.setImageResource(RunningAppsAdapter.iconResForProcess(item))
             dialogBinding.btnDialogForceStop.visibility = View.GONE
@@ -790,6 +823,40 @@ class RunningAppsActivity : AppActivity() {
         dialogBinding.btnDialogForceStop.setOnClickListener {
             dialog.dismiss()
             forceStopProcess(item)
+        }
+
+        dialogBinding.btnDialogHibernate.setOnClickListener {
+            dialog.dismiss()
+            hibernateApp(item)
+        }
+
+        dialogBinding.btnDialogBackground.setOnClickListener {
+            val pkg = item.packageName ?: return@setOnClickListener
+            if (!RunningAppsLoader.hasElevatedAccess()) {
+                dialog.dismiss()
+                showElevationChoiceDialog()
+                return@setOnClickListener
+            }
+            val restrict = dialogBinding.btnDialogBackground.tag != true
+            dialogBinding.btnDialogBackground.isEnabled = false
+            dialogBinding.tvBackgroundTitle.setText(R.string.om_bg_checking)
+            lifecycleScope.launch(Dispatchers.IO) {
+                val ok = BackgroundControl.setRestricted(applicationContext, pkg, restrict)
+                withContext(Dispatchers.Main) {
+                    if (!isUiAlive) return@withContext
+                    dialogBinding.btnDialogBackground.isEnabled = true
+                    showBackgroundState(dialogBinding, if (ok) restrict else !restrict)
+                    Toast.makeText(
+                        this@RunningAppsActivity,
+                        when {
+                            !ok -> getString(R.string.om_bg_failed)
+                            restrict -> getString(R.string.om_bg_restricted_done, item.label)
+                            else -> getString(R.string.om_bg_allowed_done, item.label)
+                        },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
 
         // 3. App Details
@@ -1005,6 +1072,194 @@ class RunningAppsActivity : AppActivity() {
         }
     }
 
+    private fun bindBackgroundRows(dialogBinding: DialogProcessDetailsBinding, pkg: String) {
+        dialogBinding.btnDialogHibernate.visibility = View.VISIBLE
+        dialogBinding.tvHibernateTitle.setText(R.string.om_proc_hibernate)
+        dialogBinding.tvHibernateSubtitle.setText(R.string.om_proc_hibernate_desc)
+        dialogBinding.btnDialogBackground.visibility = View.VISIBLE
+        // Until root or Shizuku answers, the remembered state is the best guess.
+        showBackgroundState(dialogBinding, pkg in BackgroundControl.restricted(this))
+        if (!RunningAppsLoader.hasElevatedAccess()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val restricted = BackgroundControl.isRestricted(pkg) ?: return@launch
+            withContext(Dispatchers.Main) {
+                if (isUiAlive && dialogBinding.btnDialogBackground.isEnabled) {
+                    showBackgroundState(dialogBinding, restricted)
+                }
+            }
+        }
+    }
+
+    private fun showBackgroundState(dialogBinding: DialogProcessDetailsBinding, restricted: Boolean) {
+        dialogBinding.btnDialogBackground.tag = restricted
+        dialogBinding.tvBackgroundTitle.setText(
+            if (restricted) R.string.om_bg_allow_title else R.string.om_bg_restrict_title
+        )
+        dialogBinding.tvBackgroundSubtitle.setText(
+            if (restricted) R.string.om_bg_allow_desc else R.string.om_bg_restrict_desc
+        )
+        android.util.Log.d("OMBackground", "Details row restricted=$restricted title=${dialogBinding.tvBackgroundTitle.text}")
+    }
+
+    private fun hibernateApp(item: RunningAppModel) {
+        val pkg = item.packageName ?: return
+        if (!RunningAppsLoader.hasElevatedAccess()) {
+            showElevationChoiceDialog()
+            return
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = BackgroundControl.hibernate(pkg)
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                Toast.makeText(
+                    this@RunningAppsActivity,
+                    if (ok) getString(R.string.om_proc_hibernate_done, item.label) else getString(R.string.om_bg_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (ok) loadProcesses()
+            }
+        }
+    }
+
+    /** This app, the launcher and the keyboard are never closed in bulk. */
+    private fun protectedPackages(): Set<String> {
+        val result = mutableSetOf(packageName)
+        runCatching {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.let { result += it }
+        }
+        runCatching {
+            Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.substringBefore('/')?.takeIf { it.isNotBlank() }?.let { result += it }
+        }
+        return result
+    }
+
+    private fun appLabel(pkg: String): String =
+        allProcesses.firstOrNull { it.packageName == pkg && it.isApp }?.label
+            ?: runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+
+    private fun closeBackgroundApps() {
+        if (!RunningAppsLoader.hasElevatedAccess()) {
+            showElevationChoiceDialog()
+            return
+        }
+        val candidates = BackgroundControl.closeCandidates(
+            allProcesses.toList(), BackgroundControl.excluded(this), protectedPackages()
+        )
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, R.string.om_bg_close_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!isUiAlive) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_bg_close_all)
+            .setMessage(getString(R.string.om_bg_close_confirm, candidates.size))
+            .setPositiveButton(R.string.om_bg_close_all) { _, _ -> runCloseBackgroundApps(candidates) }
+            .setNeutralButton(R.string.om_bg_exclusions) { _, _ -> showCloseExclusions() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .bindToLifecycle(this)
+            .show()
+    }
+
+    private fun runCloseBackgroundApps(candidates: List<String>) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            BackgroundControl.close(candidates)
+            delay(800L)
+            // Apps whose main process is still there kept running (on screen, playing, a service).
+            val check = candidates.joinToString("; ") {
+                val p = it.escapeShellArg()
+                "pidof $p >/dev/null && echo $p"
+            }
+            val alive = me.zhanghai.android.files.appmanager.PrivilegedCommand.run(check).output
+                .lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            val closed = candidates.count { it !in alive }
+            android.util.Log.d("OMBackground", "Closed $closed of ${candidates.size} still=${alive.sorted()}")
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                Toast.makeText(
+                    this@RunningAppsActivity,
+                    getString(R.string.om_bg_close_done, closed, candidates.size),
+                    Toast.LENGTH_SHORT
+                ).show()
+                loadProcesses()
+            }
+        }
+    }
+
+    private fun showCloseExclusions() {
+        val excluded = BackgroundControl.excluded(this)
+        val running = allProcesses.asSequence()
+            .filter { it.isApp && !it.isSystem && it.uid >= 10000 }
+            .mapNotNull { it.packageName }
+            .filter { it != packageName }
+        val packages = (running + excluded.asSequence()).distinct()
+            .map { it to appLabel(it) }
+            .sortedBy { it.second.lowercase() }
+            .toList()
+        if (!isUiAlive) return
+        if (packages.isEmpty()) {
+            Toast.makeText(this, R.string.om_bg_exclusions_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val checked = BooleanArray(packages.size) { packages[it].first in excluded }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_bg_exclusions)
+            .setMultiChoiceItems(packages.map { it.second }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                BackgroundControl.setExcluded(
+                    this, packages.filterIndexed { i, _ -> checked[i] }.map { it.first }.toSet()
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .bindToLifecycle(this)
+            .show()
+    }
+
+    private fun showRestrictedApps() {
+        val restricted = BackgroundControl.restricted(this)
+        if (!isUiAlive) return
+        if (restricted.isEmpty()) {
+            Toast.makeText(this, R.string.om_bg_restricted_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val packages = restricted.map { it to appLabel(it) }.sortedBy { it.second.lowercase() }
+        val checked = BooleanArray(packages.size) { true }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_bg_restricted_list)
+            .setMultiChoiceItems(packages.map { it.second }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            // Unchecked apps may run in background again.
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val allow = packages.filterIndexed { i, _ -> !checked[i] }
+                if (allow.isEmpty()) return@setPositiveButton
+                if (!RunningAppsLoader.hasElevatedAccess()) {
+                    showElevationChoiceDialog()
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ok = allow.all { BackgroundControl.setRestricted(applicationContext, it.first, false) }
+                    withContext(Dispatchers.Main) {
+                        if (isUiAlive && !ok) {
+                            Toast.makeText(this@RunningAppsActivity, R.string.om_bg_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .bindToLifecycle(this)
+            .show()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_running_apps, menu)
         menu.add(Menu.NONE, MENU_GROUP_BY_APP, 50, R.string.om_proc_group_by_app).apply {
@@ -1041,6 +1296,18 @@ class RunningAppsActivity : AppActivity() {
             }
             R.id.action_refresh -> {
                 loadProcesses()
+                true
+            }
+            R.id.action_close_background -> {
+                closeBackgroundApps()
+                true
+            }
+            R.id.action_close_excluded -> {
+                showCloseExclusions()
+                true
+            }
+            R.id.action_background_restricted -> {
+                showRestrictedApps()
                 true
             }
             MENU_GROUP_BY_APP -> {
@@ -1086,6 +1353,8 @@ class RunningAppsActivity : AppActivity() {
         private const val MENU_GROUP_BY_APP = 0x6701
         private const val PREFS = "running_apps_prefs"
         private const val KEY_GROUP_BY_APP = "group_by_app"
+        /** Debug builds: logs the background commands and opens this package's details. */
+        const val EXTRA_DEMO_BG_PKG = "DEMO_BG_PKG"
 
     }
 }

@@ -3522,4 +3522,23 @@
     <string name="om_app_flag_suspended">Suspendida</string>
     <string name="om_app_flag_no_code">Sin código</string>
     <string name="om_app_flag_running_ok">Activada</string>
+    <string name="om_bg_restrict_title">Restringir en segundo plano</string>
+    <string name="om_bg_allow_title">Permitir en segundo plano</string>
+    <string name="om_bg_restrict_desc">No podrá ejecutarse en segundo plano hasta que la abras (restricción de segundo plano de Android)</string>
+    <string name="om_bg_allow_desc">Restringida: solo funciona mientras la usas. Toca para permitirla de nuevo</string>
+    <string name="om_bg_restricted_done">%1$s ya no puede ejecutarse en segundo plano</string>
+    <string name="om_bg_allowed_done">%1$s puede volver a ejecutarse en segundo plano</string>
+    <string name="om_bg_failed">No se pudo cambiar. Necesita root o Shizuku</string>
+    <string name="om_proc_hibernate">Hibernar</string>
+    <string name="om_proc_hibernate_desc">Cierra sus procesos en segundo plano y la deja en reposo hasta que la abras</string>
+    <string name="om_proc_hibernate_done">%1$s está hibernando</string>
+    <string name="om_bg_close_all">Cerrar apps en segundo plano</string>
+    <string name="om_bg_close_confirm">¿Cerrar %1$d apps en segundo plano? Las apps en pantalla o reproduciendo, el launcher, el teclado y las que excluiste siguen funcionando.</string>
+    <string name="om_bg_close_done">Se cerraron %1$d de %2$d apps</string>
+    <string name="om_bg_close_none">No hay apps en segundo plano que cerrar</string>
+    <string name="om_bg_exclusions">Apps que nunca se cierran</string>
+    <string name="om_bg_exclusions_empty">No hay apps en ejecución para elegir</string>
+    <string name="om_bg_restricted_list">Restringidas en segundo plano</string>
+    <string name="om_bg_restricted_empty">Ninguna app está restringida en segundo plano</string>
+    <string name="om_bg_checking">Comprobando…</string>
 </resources>

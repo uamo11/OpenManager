@@ -2708,4 +2708,23 @@
     <string name="om_app_flag_suspended">已暂停</string>
     <string name="om_app_flag_no_code">无代码</string>
     <string name="om_app_flag_running_ok">已启用</string>
+    <string name="om_bg_restrict_title">限制后台运行</string>
+    <string name="om_bg_allow_title">允许后台运行</string>
+    <string name="om_bg_restrict_desc">在你打开它之前无法在后台运行（Android 的后台限制）</string>
+    <string name="om_bg_allow_desc">已限制：只能在使用时运行。点按以重新允许</string>
+    <string name="om_bg_restricted_done">%1$s 已无法在后台运行</string>
+    <string name="om_bg_allowed_done">%1$s 可以重新在后台运行</string>
+    <string name="om_bg_failed">无法更改，需要 Root 或 Shizuku</string>
+    <string name="om_proc_hibernate">休眠</string>
+    <string name="om_proc_hibernate_desc">结束其后台进程并让它待机，直到你打开它</string>
+    <string name="om_proc_hibernate_done">%1$s 正在休眠</string>
+    <string name="om_bg_close_all">关闭后台应用</string>
+    <string name="om_bg_close_confirm">关闭 %1$d 个后台应用？正在显示或播放的应用、桌面、输入法以及你排除的应用会继续运行。</string>
+    <string name="om_bg_close_done">已关闭 %1$d / %2$d 个应用</string>
+    <string name="om_bg_close_none">没有可关闭的后台应用</string>
+    <string name="om_bg_exclusions">永不关闭的应用</string>
+    <string name="om_bg_exclusions_empty">没有可选择的运行中应用</string>
+    <string name="om_bg_restricted_list">已限制后台运行</string>
+    <string name="om_bg_restricted_empty">没有应用被限制后台运行</string>
+    <string name="om_bg_checking">正在检查…</string>
 </resources>

@@ -4064,6 +4064,87 @@ adb logcat -d > "$OUT/logcat_debloat.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_debloat.txt"; then fail "crash in the bloatware tab or app details"; fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Running apps: restrict in background, hibernate, close background apps (owner request) ==="
+adb shell am force-stop $PKG; sleep 1
+# A remembered restriction (as after the user restricted it), to check the boot reapply and the row.
+adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && echo \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><set name=\\\"restricted\\\"><string>com.android.egg</string></set></map>\" > shared_prefs/om_background_prefs.xml'"
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.running.RunningAppsActivity --es DEMO_BG_PKG com.android.egg" >/dev/null 2>&1
+for _ in $(seq 1 20); do
+    adb logcat -d -s OMBackground 2>/dev/null | grep -q "Details row" && break
+    sleep 1
+done
+sleep 2
+shot 88c_running_background
+cmds=$(adb logcat -d -s OMBackground 2>/dev/null | grep "Commands " | tail -1 | sed 's/.*OMBackground: //')
+log "      $cmds"
+bg_cmd() { printf '%s' "$cmds" | sed "s/.*$1=\[\([^]]*\)\].*/\1/"; }
+restrict_cmd=$(bg_cmd restrict); allow_cmd=$(bg_cmd allow); hib_cmd=$(bg_cmd hibernate); close_cmd=$(bg_cmd close)
+if printf '%s' "$cmds" | grep -q "remembered=\[com.android.egg\]" && find_contains "Hibernate" >/dev/null \
+    && find_contains "Allow in background" >/dev/null; then
+    pass "a running app's details offer Hibernate and show it as restricted in background (remembered)"
+else
+    fail "no Hibernate / background rows in a running app's details ($cmds)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# The restriction with the app's exact commands (the app has no root here: adb runs them).
+adb shell "su 0 sh -c \"$restrict_cmd\"" >/dev/null 2>&1
+q1=$(adb shell "su 0 cmd appops get com.android.egg RUN_ANY_IN_BACKGROUND" | tr -d '\r')
+adb shell "su 0 sh -c \"$allow_cmd\"" >/dev/null 2>&1
+q2=$(adb shell "su 0 cmd appops get com.android.egg RUN_ANY_IN_BACKGROUND" | tr -d '\r')
+log "      restricted: $q1 · allowed: $q2"
+if printf '%s' "$q1" | grep -q "RUN_ANY_IN_BACKGROUND: ignore" && printf '%s' "$q2" | grep -q "RUN_ANY_IN_BACKGROUND: allow"; then
+    pass "restrict / allow in background set Android's RUN_ANY_IN_BACKGROUND app op"
+else
+    fail "the background app op did not change ($q1 / $q2)"
+fi
+# Hibernate and close: an app left in background ends; the hibernated one is in standby.
+bg_victim=com.android.settings
+bg_start() {
+    adb shell monkey -p $bg_victim -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3
+    adb shell input keyevent KEYCODE_HOME; sleep 3
+}
+bg_start
+before=$(adb shell pidof $bg_victim | tr -d '\r')
+h=$(printf '%s' "$hib_cmd" | sed "s/com.android.egg/$bg_victim/g")
+adb shell "su 0 sh -c \"$h\"" >/dev/null 2>&1; sleep 2
+after=$(adb shell pidof $bg_victim | tr -d '\r')
+inactive=$(adb shell am get-inactive $bg_victim | tr -d '\r')
+log "      hibernate: pid before=$before after=${after:-none} · $inactive"
+if [ -n "$before" ] && [ -z "$after" ] && printf '%s' "$inactive" | grep -q "Idle=true"; then
+    pass "hibernate ends an app in background and puts it in standby"
+else
+    fail "hibernate did not end or idle the app (before=$before after=$after $inactive)"
+fi
+adb shell am set-inactive $bg_victim false >/dev/null 2>&1
+bg_start
+before=$(adb shell pidof $bg_victim | tr -d '\r')
+c=$(printf '%s' "$close_cmd" | sed "s/com.android.egg/$bg_victim/g")
+adb shell "su 0 sh -c \"$c\"" >/dev/null 2>&1; sleep 2
+after=$(adb shell pidof $bg_victim | tr -d '\r')
+log "      close: pid before=$before after=${after:-none}"
+if [ -n "$before" ] && [ -z "$after" ]; then
+    pass "Close background apps ends an app in background"
+else
+    fail "closing did not end the background app (before=$before after=$after)"
+fi
+# After a reboot the remembered restrictions are applied again (here: no root for the app, so it says so).
+adb logcat -c
+adb shell "su 0 am broadcast -a android.intent.action.BOOT_COMPLETED -n $PKG/me.zhanghai.android.files.appmanager.running.BackgroundControl\\\$BootReceiver" >/dev/null 2>&1
+sleep 4
+boot=$(adb logcat -d -s OMBackground 2>/dev/null | grep -E "reapply" | tail -1 | sed 's/.*OMBackground: //')
+log "      boot: ${boot:-nothing logged}"
+if printf '%s' "$boot" | grep -q "reapply"; then
+    pass "at boot the remembered background restrictions are applied again"
+else
+    fail "the boot receiver did not reapply the restrictions"
+fi
+adb shell am force-stop $PKG
+adb shell "run-as $PKG rm -f shared_prefs/om_background_prefs.xml"
+adb logcat -d > "$OUT/logcat_background.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_background.txt"; then fail "crash in the background control"; fi
+adb shell am force-stop $PKG; sleep 1
+
 log "=== App backup and restore with root (Android-DataBackup style, owner request) ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_backup_test
