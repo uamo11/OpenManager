@@ -267,6 +267,49 @@ class AdbClient(
         return copied
     }
 
+    /** Copies [size] bytes to [remotePath] on the other phone (ADB sync protocol). */
+    fun push(input: InputStream, size: Long, remotePath: String, progress: (Long) -> Unit = {}) {
+        val (localId, remoteId) = openStream("sync:").let { it[0] to it[1] }
+        fun writeAndWait(data: ByteArray) {
+            send(AdbProtocol.write(localId, remoteId, data))
+            while (true) {
+                val message = receive()
+                if (message.arg1 != localId) continue
+                if (message.command == AdbProtocol.OKAY) return
+                if (message.command == AdbProtocol.CLSE) throw IOException("Copy refused")
+                if (message.command == AdbProtocol.WRTE) {
+                    send(AdbProtocol.okay(localId, remoteId))
+                    throw IOException("Copy failed: " + message.payloadText.drop(8))
+                }
+            }
+        }
+        val target = "$remotePath,${"0644".toInt(8)}".toByteArray()
+        writeAndWait(syncRequest("SEND", target.size) + target)
+        val chunk = ByteArray(minOf(64 * 1024, maxPayload - 8))
+        var sent = 0L
+        while (true) {
+            val n = input.read(chunk)
+            if (n <= 0) break
+            writeAndWait(syncRequest("DATA", n) + chunk.copyOf(n))
+            sent += n
+            progress(sent)
+        }
+        writeAndWait(syncRequest("DONE", (System.currentTimeMillis() / 1000).toInt()))
+        // The other phone answers OKAY or FAIL + reason.
+        while (true) {
+            val message = receive(60_000)
+            if (message.arg1 != localId) continue
+            if (message.command == AdbProtocol.WRTE) {
+                send(AdbProtocol.okay(localId, remoteId))
+                val status = String(message.payload, 0, 4, Charsets.ISO_8859_1)
+                send(AdbProtocol.write(localId, remoteId, syncRequest("QUIT", 0)))
+                if (status != "OKAY") throw IOException("Copy failed: " + message.payloadText.drop(8))
+                return
+            }
+            if (message.command == AdbProtocol.CLSE) return
+        }
+    }
+
     /** Pushes an APK to /data/local/tmp and installs it with the package manager. */
     fun install(input: InputStream, size: Long, progress: (Long) -> Unit = {}): String {
         val remote = "/data/local/tmp/openmanager_install.apk"
