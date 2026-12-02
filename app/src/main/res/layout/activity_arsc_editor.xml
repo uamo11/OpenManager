@@ -16,6 +16,8 @@
         android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
         android:background="#2C2C2C"
+        android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar"
+        app:popupTheme="@style/ThemeOverlay.MaterialComponents.Dark"
         app:titleTextColor="#FFFFFF"
         app:subtitleTextColor="#AAAAAA"
         app:navigationIcon="@drawable/arrow_back_icon_white_24dp"

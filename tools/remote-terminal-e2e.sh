@@ -1402,6 +1402,57 @@ else
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
+# 5. Light theme: the ARSC editor's dark toolbar must show its search and save icons light
+#    (user report a221: they were dark grey on dark grey).
+python3 - "$APK" "$OUT/resources.arsc" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    open(sys.argv[2], "wb").write(z.read("resources.arsc"))
+PY
+adb shell rm -rf /sdcard/om_arsc; adb shell mkdir -p /sdcard/om_arsc
+adb push "$OUT/resources.arsc" /sdcard/om_arsc/resources.arsc >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.arsc.ArscEditorActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_arsc/resources.arsc" >/dev/null 2>&1
+sleep 8
+shot 45_light_arsc_toolbar
+adb exec-out screencap > "$OUT/light_arsc.raw" 2>/dev/null
+adb shell rm -f /data/local/tmp/ui.xml
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_arsc.xml" 2>/dev/null
+arsc_icons=$(python3 - "$OUT/light_arsc.raw" "$OUT/ui_arsc.xml" action_search action_save <<'PY'
+import re, struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8])
+header = len(raw) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+out = []
+for rid in sys.argv[3:]:
+    light = -1
+    for node in re.findall(r"<node [^>]*>", xml):
+        if re.search(r'resource-id="[^"]*:id/%s"' % rid, node):
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            light = 0
+            # The bar is #2C2C2C (luma 44): light icon pixels stand out, the old dark grey ones did not.
+            for y in range(max(0, y1), min(h, y2)):
+                for x in range(max(0, x1), min(w, x2)):
+                    o = header + (y * w + x) * 4
+                    if 0.299 * raw[o] + 0.587 * raw[o + 1] + 0.114 * raw[o + 2] > 90:
+                        light += 1
+            break
+    out.append("%s=%d" % (rid, light))
+print(" ".join(out))
+PY
+)
+log "      light icon pixels on the ARSC toolbar (light theme): $arsc_icons"
+if echo "$arsc_icons" | grep -qE "action_search=([3-9][0-9]|[0-9]{3,})" && echo "$arsc_icons" | grep -qE "action_save=([3-9][0-9]|[0-9]{3,})"; then
+    pass "the ARSC editor's search and save icons are light on its dark toolbar in the light theme"
+else
+    fail "the ARSC editor's toolbar icons are not visible in the light theme ($arsc_icons)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_arsc
+
 # Back to the defaults used by the rest of the run.
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n $SETTINGS --es DEMO_MD3 off --es DEMO_THEME_COLOR color_primary --es DEMO_THEME dark >/dev/null 2>&1; sleep 4
