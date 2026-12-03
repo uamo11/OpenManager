@@ -1721,16 +1721,22 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 updateUndoRedoMenuItems()
                 updateSubtitle()
                 if (me.zhanghai.android.files.BuildConfig.DEBUG) {
-                    // E2E: how the text is laid out (wrapped rows per line).
-                    editor.postDelayed({
-                        if (this::binding.isInitialized) {
-                            android.util.Log.d(
-                                "OMEditor",
-                                "layout lines=${editor.text.lineCount} rows=${editor.layout.rowCount} " +
-                                    "wrap=${editor.isWordwrap} width=${editor.width}"
-                            )
-                        }
-                    }, 1500)
+                    // E2E: how the text is laid out (wrapped rows per line), and later for long
+                    // texts whose wrapped layout is built in the background.
+                    val shownAt = android.os.SystemClock.uptimeMillis()
+                    for (delay in longArrayOf(1500, 5000, 15000)) {
+                        editor.postDelayed({
+                            if (this::binding.isInitialized) {
+                                android.util.Log.d(
+                                    "OMEditor",
+                                    "layout lines=${editor.text.lineCount} rows=${editor.layout.rowCount} " +
+                                        "wrap=${editor.isWordwrap} width=${editor.width} " +
+                                        "chars=${editor.text.length} layingOut=${editor.isLayingOut} " +
+                                        "t=${android.os.SystemClock.uptimeMillis() - shownAt}"
+                                )
+                            }
+                        }, delay)
+                    }
                 }
             }
             is DataState.Error -> {

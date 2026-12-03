@@ -2866,6 +2866,41 @@ else
 fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Text editor: a 750 KB one-line JSON (a238; measured, not judged yet) ==="
+# Like the user's webapp document: one line, CJK names, nested arrays (generated: user files never
+# leave the bot's inbox).
+python3 - "$OUT/om_big_oneline.json" <<'PY'
+import json, sys
+items = []
+i = 0
+while len(json.dumps(items, ensure_ascii=False).encode()) < 750_000:
+    items.append({"manifest": {"id": 1562781669 + i, "type": 2, "name": "帮助文档-插件管理%d" % i,
+                  "home": "meta:help/webapp", "version": "1.%d" % i},
+                  "files": [{"path": "page%d.html" % j, "size": 1000 + j, "md5": "%032x" % (i * 31 + j)} for j in range(6)],
+                  "desc": "这是一个用于测试自动换行的长文本内容，包含中文和 English words " * 2})
+    i += 1
+json.dump({"type": "webapp", "array": items}, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+PY
+log "      big one-line JSON: $(wc -c < "$OUT/om_big_oneline.json") bytes, $(wc -l < "$OUT/om_big_oneline.json") newlines"
+adb push "$OUT/om_big_oneline.json" /sdcard/om_editor_test/om_big_oneline.json >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_big_oneline.json" >/dev/null
+sleep 17
+shot 63b_editor_big_json
+adb logcat -d -s OMEditor 2>/dev/null | grep "layout lines=" | sed 's/.*OMEditor *: /      /' | tee -a "$REPORT"
+# Scroll down a few times: is the editor responsive and is the text wrapped on screen?
+for _ in 1 2 3; do adb shell input swipe 500 1500 500 600 200; sleep 1; done
+shot 63c_editor_big_json_scrolled
+adb shell dumpsys gfxinfo $PKG 2>/dev/null | grep -E "Total frames rendered|Janky frames|99th percentile|Number Slow UI thread" | sed 's/^/      gfx: /' | tee -a "$REPORT"
+adb logcat -d > "$OUT/logcat_big_json.txt" 2>/dev/null
+anr=$(grep -E "ANR in $PKG|Application Not Responding" "$OUT/logcat_big_json.txt" | head -2)
+log "      ANR: ${anr:-none} · crash: $(app_crashed "$OUT/logcat_big_json.txt" && echo yes || echo no)"
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f /sdcard/om_editor_test/om_big_oneline.json
+
 # raw_stats <raw screencap> <x1> <y1> <x2> <y2>: "saturated dark light" pixel counts in a box.
 raw_stats() {
     python3 - "$@" <<'PY'
