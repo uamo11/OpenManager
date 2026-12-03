@@ -49,7 +49,7 @@ done
 adb logcat -c
 adb shell am start -n "$APPS" --es DEMO_ABX_FILES "$list" >/dev/null 2>&1
 sleep 8
-adb pull /sdcard/om_abx "$OUT/files" >/dev/null 2>&1
+mkdir -p "$OUT/files"; adb pull /sdcard/om_abx "$OUT/files/" >/dev/null 2>&1
 adb logcat -d -s OMAbx > "$OUT/abx_log.txt" 2>/dev/null
 for f in $files; do
     name=$(echo "$f" | tr '/' '_' | sed 's/^_//')
@@ -89,6 +89,11 @@ PY
 done
 
 log "=== settings_ssaid.xml read only: the app's own ANDROID_ID, no userkey ==="
+# The file appears once an app asks for its ANDROID_ID: OM asks, SettingsProvider writes it (<2 s).
+adb shell am start -n "$APPS" --es DEMO_SSAID_FILE /sdcard/om_abx/none.xml >/dev/null 2>&1
+for _ in $(seq 1 15); do [ -n "$(sush 'ls /data/system/users/0/settings_ssaid.xml 2>/dev/null')" ] && break; sleep 1; done
+adb shell am force-stop $PKG; sleep 3
+log "      $(sush 'ls -lZ /data/system/users/0/settings_ssaid.xml') · header $(sush 'head -c 3 /data/system/users/0/settings_ssaid.xml')"
 sush "cp /data/system/users/0/settings_ssaid.xml /sdcard/om_abx/ssaid.xml && chmod 644 /sdcard/om_abx/ssaid.xml"
 adb logcat -c
 adb shell am start -n "$APPS" --es DEMO_SSAID_FILE /sdcard/om_abx/ssaid.xml >/dev/null 2>&1

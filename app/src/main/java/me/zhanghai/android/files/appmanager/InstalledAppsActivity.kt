@@ -136,6 +136,12 @@ class InstalledAppsActivity : AppActivity() {
             }
             // E2E: the real settings_ssaid.xml (copied by the test with su) read by our ABX parser.
             intent.getStringExtra("DEMO_SSAID_FILE")?.let { path ->
+                // Asked first: SettingsProvider creates the app's SSAID on the first query.
+                @android.annotation.SuppressLint("HardwareIds")
+                val real = android.provider.Settings.Secure.getString(
+                    contentResolver, android.provider.Settings.Secure.ANDROID_ID
+                )
+                android.util.Log.d("OMSsaid", "Asked real=$real")
                 runCatching {
                     val bytes = File(path).readBytes()
                     val entries = Ssaid.parse(bytes)
@@ -144,15 +150,11 @@ class InstalledAppsActivity : AppActivity() {
                         me.zhanghai.android.files.file.AbxXml.parse(bytes)
                     ).contentEquals(bytes)
                     val own = entries.firstOrNull { it.packageName == packageName }?.value
-                    @android.annotation.SuppressLint("HardwareIds")
-                    val real = android.provider.Settings.Secure.getString(
-                        contentResolver, android.provider.Settings.Secure.ANDROID_ID
-                    )
                     android.util.Log.d("OMSsaid", "Parsed abx=$abx entries=${entries.size} roundtrip=$same " +
                         "userkeyShown=${entries.any { it.uid == "userkey" }}")
                     android.util.Log.d("OMSsaid", "Own file=$own real=$real")
                     entries.forEach { android.util.Log.d("OMSsaid", "Entry ${it.packageName}=${it.value}") }
-                }.onFailure { android.util.Log.e("OMSsaid", "Parse failed", it) }
+                }.onFailure { android.util.Log.e("OMSsaid", "Parse failed: $it") }
             }
             // E2E: write the backup and restore scripts of a package, to run them with su.
             intent.getStringExtra("DEMO_BACKUP_SCRIPTS")?.let { pkg ->
