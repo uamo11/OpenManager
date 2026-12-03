@@ -176,12 +176,15 @@ for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP
 sleep 3
 shot 03_fingerprint_page
 fp=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=FP " | tail -1 | sed 's/.*Title=//')
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/fingerprint_ui.xml" 2>/dev/null
-if grep -q 'text="Browser fingerprint"' "$OUT/fingerprint_ui.xml" && grep -q 'text="User-Agent"' "$OUT/fingerprint_ui.xml"; then
-    pass "the fingerprint page is computed and shown on Android 12 (${fp:-no title})"
+# WebView text is not in the accessibility tree: count bright pixels in the content area.
+adb exec-out screencap > "$OUT/screen.raw" 2>/dev/null
+fp_px=$(python3 tools/content-pixels.py "$OUT/screen.raw")
+rm -f "$OUT/screen.raw"
+log "      $fp · $fp_px bright pixels in the content area · WebView $(adb shell dumpsys package com.android.webview 2>/dev/null | grep -m1 versionName | tr -d '\r ')"
+if [ -n "$fp" ] && [ "${fp_px:-0}" -gt 2000 ] 2>/dev/null; then
+    pass "the fingerprint page is computed and painted on Android 12 ($fp, $fp_px bright pixels, see 03)"
 else
-    fail "the fingerprint page is blank on Android 12 (${fp:-no title}, see 03)"
+    fail "the fingerprint page is not painted on Android 12 (${fp:-no title}, ${fp_px:-?} bright pixels, see 03)"
 fi
 adb shell am force-stop $PKG
 
