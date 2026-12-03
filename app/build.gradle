@@ -94,13 +94,6 @@ android {
                     '/META-INF/DEPENDENCIES',
                     '/META-INF/INDEX.LIST',
                     'META-INF/*.version',
-                    // ARSCLib: only the framework tables of Android 14-16 (the newest is used).
-                    'frameworks/android/android-23.apk', 'frameworks/android/android-24.apk',
-                    'frameworks/android/android-25.apk', 'frameworks/android/android-26.apk',
-                    'frameworks/android/android-27.apk', 'frameworks/android/android-28.apk',
-                    'frameworks/android/android-29.apk', 'frameworks/android/android-30.apk',
-                    'frameworks/android/android-31.apk', 'frameworks/android/android-32.apk',
-                    'frameworks/android/android-33.apk',
             ]
             pickFirsts += [
                     '**/*.txt',
@@ -142,8 +135,6 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Code editor engine (LGPL-2.1): draws only the visible lines, fast on huge files.
     implementation 'io.github.Rosemoe.sora-editor:editor:0.23.6'
-    // Binary XML (AXML) encoder for edited project XMLs (Apache-2.0).
-    implementation 'io.github.reandroid:ARSCLib:1.4.0'
 
     // kotlinx-coroutines-android depends on kotlin-stdlib-jdk8
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlin_version"

@@ -14,7 +14,7 @@ import java.io.IOException
 
 /**
  * Compiles an edited text XML of a decompiled project (AndroidManifest.xml, the XML files in res) into
- * Android's binary XML with ARSCLib (Apache-2.0). Without it an edited manifest went into the APK
+ * Android's binary XML with ARSCLib (Apache-2.0, bundled in libs/APKEditor). Without it an edited manifest went into the APK
  * as plain text and Android refused to install it (a237/a243).
  *
  * References resolve against the project's own resources.arsc (@string/app_name, @mipmap/…) and
