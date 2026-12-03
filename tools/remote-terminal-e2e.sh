@@ -2808,6 +2808,36 @@ PY
     esac
     drafts=$(adb shell run-as $PKG ls files/editor_drafts 2>/dev/null | tr -d '\r' | grep -c "untitled-" || true)
     if [ "${drafts:-0}" -eq 0 ]; then pass "the scratch file of the new document is removed"; else fail "$drafts scratch files left behind"; fi
+    # Leaving with unsaved changes: the dialog offers Save too, which writes and closes (users only
+    # saw Keep editing and Discard; a236/a237).
+    pos=$(node_center_by_id codeEditor) && adb shell input tap $pos; sleep 1
+    adb shell input keyevent KEYCODE_MOVE_END
+    adb shell input text "%sedited"; sleep 1
+    if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    shot 61b_editor_close_dialog
+    if pos=$(find_text "SAVE" "GUARDAR" "Save" "Guardar"); then
+        keep=$(find_text "KEEP EDITING" "Keep editing" "CONTINUAR EDITANDO" "Continuar editando" >/dev/null && echo yes || echo no)
+        discard=$(find_text "DISCARD" "Discard" "DESCARTAR" "Descartar" >/dev/null && echo yes || echo no)
+        log "      close dialog: Save · Keep editing=$keep · Discard=$discard"
+        adb shell input tap $pos; sleep 3
+        saved=$(adb shell cat /sdcard/om_editor_test/om_note.txt 2>/dev/null | tr -d '\r')
+        top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
+        log "      after Save in the close dialog: file=$(printf '%s' "$saved" | tr '\n' '|') · on top: ${top:-nothing}"
+        if printf '%s' "$saved" | grep -q " edited" && printf '%s' "$saved" | grep -q "second line" && [ "$keep" = yes ] && [ "$discard" = yes ]; then
+            pass "leaving with unsaved changes offers Save (with Keep editing and Discard) and Save writes the file"
+        else
+            fail "Save in the close dialog did not write the change (file '$saved', keep=$keep, discard=$discard)"
+        fi
+        case "$top" in
+            *TextEditorActivity) fail "the editor stayed open after Save in the close dialog" ;;
+            *) pass "after Save in the close dialog the editor closes" ;;
+        esac
+    else
+        fail "the close dialog has no Save button (see 61b)"
+    fi
 fi
 
 log "=== Text editor: word wrap folds a one-line JSON (user report) ==="

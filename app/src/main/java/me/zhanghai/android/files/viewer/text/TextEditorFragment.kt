@@ -1854,6 +1854,16 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         viewModel.reload()
     }
 
+    /** Set by Save in the close dialog: leave once the file is written (not on an error). */
+    private var closeAfterSave = false
+
+    override fun saveAndClose() {
+        // A draft goes through Save as and then continues in the new file, as with Save.
+        closeAfterSave = !isDraft
+        save()
+        if (viewModel.writeFileState.value !is ActionState.Running) closeAfterSave = false
+    }
+
     private fun save() {
         if (refusePartialSave()) return
         if (isDraft) {
@@ -1989,8 +1999,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 viewModel.finishWritingFile()
                 viewModel.isTextChanged.value = false
                 updateSubtitle()
+                if (closeAfterSave) {
+                    closeAfterSave = false
+                    finish()
+                }
             }
             is ActionState.Error -> {
+                closeAfterSave = false
                 me.zhanghai.android.files.app.CrashHandler.logHandledException(state.throwable, "TextEditorSave")
                 showToast(getString(R.string.om_text_editor_save_permission_denied))
                 viewModel.finishWritingFile()
