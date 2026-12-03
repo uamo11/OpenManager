@@ -40,6 +40,18 @@ content_pixels() {
     python3 tools/content-pixels.py "$OUT/screen.raw"; rm -f "$OUT/screen.raw"
 }
 
+# cpu_pct <seconds>: the app's main process CPU use (all cores, % of one core) over that time.
+cpu_pct() {
+    local pid t1 t2
+    pid=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
+    [ -n "$pid" ] || { echo "-"; return; }
+    t1=$(adb shell cat /proc/$pid/stat 2>/dev/null | awk '{print $14+$15}')
+    sleep "$1"
+    t2=$(adb shell cat /proc/$pid/stat 2>/dev/null | awk '{print $14+$15}')
+    [ -n "$t1" ] && [ -n "$t2" ] || { echo "-"; return; }
+    echo $(( (t2 - t1) * 100 / (100 * $1) ))
+}
+
 find_text() {
     adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
@@ -724,11 +736,28 @@ adb logcat -c
 demo remote_ssh; sleep 10
 if find_text "⋮" >/dev/null; then
     adb shell input keyevent KEYCODE_HOME; sleep 2
+    om_notifs() {
+        adb shell dumpsys notification --noredact 2>/dev/null | python3 -c '
+import re, sys
+text = sys.stdin.read()
+for rec in re.split(r"\n\s*NotificationRecord\(", text)[1:]:
+    if "pkg=com.y.om" not in rec.split("\n", 1)[0]:
+        continue
+    keys = re.findall(r"android\.(title|text|subText)=\w+ \((.*?)\)\s*$", rec, re.M)
+    if keys:
+        print(" | ".join("%s=%s" % k for k in keys))
+'
+    }
+    log "      notifications with the VPS session alive: $(om_notifs | tr '\n' ' ')"
+    log "      CPU of the app in the background with the VPS session alive: $(cpu_pct 15)% over 15 s (owner saw 31%)"
     # The server ends the session while the app is in the background.
     # OpenSSH 9.8+ names the per-session process "sshd-session: omtest…" (older: "sshd: omtest…").
     sudo pkill -KILL -f "sshd(-session)?: omtest" || true
     sudo pkill -KILL -u omtest || true
     sleep 5
+    vps_notif_after=$(om_notifs | tr '\n' ' ')
+    log "      CPU of the app in the background after the VPS died: $(cpu_pct 10)% over 10 s"
+    log "      notifications after the VPS link died (owner report: it turned into 'terminal'): $vps_notif_after"
     # Back the way a user returns: Recents, then the app's card (the most recent one, centered).
     adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
     shot 09e0_recents

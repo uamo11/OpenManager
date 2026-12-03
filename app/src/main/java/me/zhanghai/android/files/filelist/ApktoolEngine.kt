@@ -370,6 +370,21 @@ object ApktoolEngine {
         try { countFiles(projectDir) } catch (_: Throwable) {}
 
         // 3. Packaging into output APK
+        // An edited AndroidManifest.xml or res XML is text: compile it to binary XML (it used to go
+        // in as text and the APK did not install, a243). The table loads once, on the first one.
+        var xmlTable: com.reandroid.arsc.chunk.TableBlock? = null
+        fun compiledXmlOrRaw(relPath: String, bytes: ByteArray): ByteArray {
+            if (!XmlCompiler.isCompiledXmlPath(relPath) || !XmlCompiler.isTextXml(bytes)) return bytes
+            try {
+                val table = xmlTable ?: XmlCompiler.loadTable(projectDir).also { xmlTable = it }
+                val compiled = XmlCompiler.compile(String(bytes, StandardCharsets.UTF_8), table)
+                listener?.onLog("I: Compiled $relPath to binary XML (${compiled.size} bytes)")
+                return compiled
+            } catch (t: Throwable) {
+                // Never an APK with a text XML inside: Android would refuse to install it.
+                throw java.io.IOException("Cannot compile $relPath: ${t.message ?: t.javaClass.simpleName}", t)
+            }
+        }
         var currentFile = 0
         val baseCanonical = projectDir.canonicalPath
         FileOutputStream(outputApk).use { outStream ->
@@ -408,10 +423,10 @@ object ApktoolEngine {
                                 dataBytes = if (currentText == origText || origText == null) {
                                     origBytes
                                 } else {
-                                    file.readBytes()
+                                    compiledXmlOrRaw(relPath, file.readBytes())
                                 }
                             } else {
-                                dataBytes = file.readBytes()
+                                dataBytes = compiledXmlOrRaw(relPath, file.readBytes())
                             }
 
                             val entry = ZipEntry(relPath)

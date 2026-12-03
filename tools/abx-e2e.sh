@@ -198,6 +198,37 @@ else
 fi
 adb shell am force-stop $PKG
 
+log "=== Apktool: an edited manifest is compiled back to binary XML and the APK installs (a243) ==="
+# The second test app: decompiled by OM, its versionName edited as text, recompiled and signed.
+adb push apk-to-test/ssaid-probe.apk /sdcard/om_apktool_in.apk >/dev/null
+adb shell rm -f /sdcard/om_apktool_out.apk
+adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
+adb logcat -c
+adb shell am start -n "$APPS" --es DEMO_APKTOOL_EDIT /sdcard/om_apktool_in.apk \
+    --es DEMO_APKTOOL_OUT /sdcard/om_apktool_out.apk --es DEMO_APKTOOL_VERSION 9.9-om-edited >/dev/null 2>&1
+for _ in $(seq 1 90); do adb logcat -d -s OMApktool 2>/dev/null | grep -q "Edited " && break; sleep 1; done
+ed=$(adb logcat -d -s OMApktool 2>/dev/null | grep "Edited " | tail -1 | sed 's/.*OMApktool *: //')
+log "      $ed"
+adb pull /sdcard/om_apktool_out.apk "$OUT/om_apktool_out.apk" >/dev/null 2>&1 || true
+head=$(python3 -c "
+import zipfile, sys
+try:
+    b = zipfile.ZipFile(sys.argv[1]).read('AndroidManifest.xml')
+    print('binary' if b[:2] == bytes([3, 0]) else 'text:' + b[:20].decode('latin-1'))
+except Exception as e:
+    print('error ' + str(e))
+" "$OUT/om_apktool_out.apk")
+inst=$(adb install -r "$OUT/om_apktool_out.apk" 2>&1 | tr -d '\r' | tail -1)
+vn=$(adb shell dumpsys package com.om.ssaidprobe 2>/dev/null | grep -m1 versionName | tr -d '\r ' )
+log "      manifest in the rebuilt APK: $head · install: $inst · $vn"
+if [ "$head" = binary ] && [ "$inst" = Success ] && [ "$vn" = "versionName=9.9-om-edited" ]; then
+    pass "a manifest edited as text is compiled back, the rebuilt APK installs and shows the edit (versionName 9.9-om-edited)"
+else
+    fail "the rebuilt APK with an edited manifest: manifest $head, install '$inst', $vn"
+fi
+adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/om_apktool_in.apk /sdcard/om_apktool_out.apk
+
 log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
 DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
 F=/data/system/users/0/settings_ssaid.xml

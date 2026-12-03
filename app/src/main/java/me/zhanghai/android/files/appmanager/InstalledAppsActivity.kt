@@ -123,6 +123,47 @@ class InstalledAppsActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            // E2E (a243): decompile an APK, edit its manifest's versionName as text, recompile and
+            // sign it; the test installs the result (an edited manifest used to go in as text).
+            intent.getStringExtra("DEMO_APKTOOL_EDIT")?.let { input ->
+                val out = intent.getStringExtra("DEMO_APKTOOL_OUT") ?: return@let
+                val versionName = intent.getStringExtra("DEMO_APKTOOL_VERSION") ?: "9.9-edited"
+                Thread {
+                    runCatching {
+                        val work = File(cacheDir, "apktool_e2e").apply { deleteRecursively(); mkdirs() }
+                        val project = File(work, "project")
+                        me.zhanghai.android.files.filelist.ApktoolEngine.decompileApk(
+                            File(input), project,
+                            me.zhanghai.android.files.filelist.ApktoolEngine.DecompileOptions(forceOverwrite = true)
+                        )
+                        val manifest = File(project, "AndroidManifest.xml")
+                        val text = manifest.readText()
+                        val edited = Regex("android:versionName=\"[^\"]*\"")
+                            .replace(text, "android:versionName=\"$versionName\"")
+                        manifest.writeText(edited)
+                        val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+                        val unsigned = File(work, "unsigned.apk")
+                        val t0 = android.os.SystemClock.elapsedRealtime()
+                        me.zhanghai.android.files.filelist.ApktoolEngine.recompileApk(
+                            project, unsigned,
+                            me.zhanghai.android.files.filelist.ApktoolEngine.RecompileOptions(forceOverwrite = true),
+                            listener = object : me.zhanghai.android.files.filelist.ApktoolEngine.ApktoolListener {
+                                override fun onProgress(message: String, detail: String, percentage: Int) {}
+                                override fun onLog(message: String) { logs += message }
+                            }
+                        )
+                        val buildMs = android.os.SystemClock.elapsedRealtime() - t0
+                        me.zhanghai.android.files.filelist.ApkSignerHelper.signFileDirect(unsigned, File(out))
+                        File(out).setReadable(true, false)
+                        android.util.Log.d(
+                            "OMApktool",
+                            "Edited changed=${edited != text} " +
+                                "compiled=${logs.any { it.contains("Compiled AndroidManifest.xml") }} " +
+                                "buildMs=$buildMs out=$out bytes=${File(out).length()}"
+                        )
+                    }.onFailure { android.util.Log.e("OMApktool", "Edited failed", it) }
+                }.start()
+            }
             // E2E: real ABX files of /data/system (copied by the test with su): read, shown as XML
             // next to them for the test to compare with abx2xml, and written back byte for byte.
             intent.getStringExtra("DEMO_ABX_FILES")?.split(',')?.forEach { path ->
