@@ -1671,6 +1671,10 @@ class InstalledAppsActivity : AppActivity() {
                 showBloatFilterDialog()
                 return true
             }
+            R.id.action_detections -> {
+                startActivity(Intent(this, me.zhanghai.android.files.appmanager.detections.DetectionsActivity::class.java))
+                return true
+            }
             R.id.action_only_disabled -> {
                 onlyDisabled = !onlyDisabled
                 item.isChecked = onlyDisabled

@@ -431,6 +431,12 @@
             android:theme="@style/Theme.MaterialFiles" />
 
         <activity
+            android:name="me.zhanghai.android.files.appmanager.detections.DetectionsActivity"
+            android:exported="false"
+            android:label="@string/om_det_title"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.appmanager.running.RunningAppsActivity"
             android:exported="false"
             android:label="@string/navigation_running_apps"

@@ -35,4 +35,9 @@
         android:checkable="true"
         android:title="@string/om_apps_only_disabled"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_detections"
+        android:title="@string/om_det_title"
+        app:showAsAction="never" />
 </menu>

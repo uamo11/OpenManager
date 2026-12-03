@@ -4452,6 +4452,124 @@ adb logcat -d > "$OUT/logcat_group_reports.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_group_reports.txt"; then fail "crash in the group report fixes"; fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Applications > ⋮ > Detections: counters, trackers in every classes*.dex, app ops, leftover folders, browser ==="
+DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
+# A fake APK with two DEX files (multidex): Firebase Analytics in classes.dex, AppsFlyer in classes2.dex.
+python3 - "$OUT/det_fake.apk" <<'PY'
+import struct, sys, zipfile
+def dex(names):
+    strings = names + ["unrelated"]
+    sids, tids = 0x70, 0x70 + 4 * len(strings)
+    data_off = tids + 4 * len(names)
+    data, offs = b"", []
+    for s in strings:
+        offs.append(data_off + len(data)); b = s.encode(); data += bytes([len(b)]) + b + b"\0"
+    h = bytearray(0x70); h[0:8] = b"dex\n035\0"
+    struct.pack_into("<IIII", h, 0x38, len(strings), sids, len(names), tids)
+    return bytes(h) + b"".join(struct.pack("<I", o) for o in offs) + b"".join(struct.pack("<I", i) for i in range(len(names))) + data
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("AndroidManifest.xml", b"\0")
+    z.writestr("classes.dex", dex(["Lcom/google/firebase/analytics/FirebaseAnalytics;", "Lcom/example/Main;"]))
+    z.writestr("classes2.dex", dex(["Lcom/appsflyer/AppsFlyerLib;", "Lcom/example/Other;"]))
+PY
+adb shell rm -rf /sdcard/om_det /sdcard/com.om.leftover.test /sdcard/Android/media/com.om.gone.app
+adb shell mkdir -p /sdcard/om_det /sdcard/com.om.leftover.test /sdcard/Android/media/com.om.gone.app
+adb push "$OUT/det_fake.apk" /sdcard/om_det/fake.apk >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -n $DET --es DEMO_DET_APK /sdcard/om_det/fake.apk --es DEMO_DET_PKG com.android.egg --ez DEMO_DET_RESIDUAL true >/dev/null 2>&1
+for _ in $(seq 1 20); do adb logcat -d -s OMDetections 2>/dev/null | grep -q "Residual /" && break; sleep 1; done
+sleep 2
+shot 88p_detections_residual
+det=$(adb logcat -d -s OMDetections 2>/dev/null | sed 's/.*OMDetections *: //')
+log "      $(printf '%s\n' "$det" | grep -E "^Loaded|^Counters|^Apk|^Residual" | tr '\n' ' ')"
+if printf '%s' "$det" | grep -q "Apk trackers=\[AppsFlyer, Google Firebase Analytics\]"; then
+    pass "the tracker scan reads every classes*.dex of an APK (Firebase in classes.dex, AppsFlyer in classes2.dex)"
+else
+    fail "the tracker scan missed a DEX ($(printf '%s' "$det" | grep '^Apk'))"
+fi
+if printf '%s' "$det" | grep "^Residual" | grep -q "com.om.leftover.test" && printf '%s' "$det" | grep "^Residual" | grep -q "com.om.gone.app"; then
+    pass "leftover folders of apps that are not installed are found (top of storage and Android/media)"
+else
+    fail "leftover folders not found ($(printf '%s' "$det" | grep '^Residual'))"
+fi
+if pos=$(find_text "Delete" "DELETE"); then
+    adb shell input tap $pos; sleep 2
+    shot 88q_detections_residual_deleted
+    left=$(adb shell "ls -d /sdcard/com.om.leftover.test /sdcard/Android/media/com.om.gone.app 2>/dev/null" | tr -d '\r' | wc -l)
+    if [ "$left" = 0 ] && adb logcat -d -s OMDetections 2>/dev/null | grep -qE "Residual deleted ([0-9]+) of \1$"; then
+        pass "Delete removes the leftover folders"
+    else
+        fail "leftover folders were not deleted ($left left)"
+    fi
+else
+    fail "no Delete button for the leftover folders"
+fi
+cnt=$(adb logcat -d -s OMDetections 2>/dev/null | grep "Counters" | tail -1 | sed 's/.*OMDetections *: //')
+log "      $cnt"
+if printf '%s' "$cnt" | grep -q "trackers=[0-9]* scanned=[0-9]*/[0-9]* permissions=[0-9]* residual=0"; then
+    pass "the screen shows real counters (no score), residual back to 0 after deleting"
+else
+    fail "counters not shown as expected ($cnt)"
+fi
+# App ops: the logged commands, run with su (the app has no root here), block and restore.
+cmds=$(adb logcat -d -s OMDetections 2>/dev/null | grep "Commands block=" | tail -1)
+block=$(printf '%s' "$cmds" | sed -n 's/.*block=\[\([^]]*\)\].*/\1/p')
+restore=$(printf '%s' "$cmds" | sed -n 's/.*restore=\[\([^]]*\)\].*/\1/p')
+query=$(printf '%s' "$cmds" | sed -n 's/.*query=\[\([^]]*\)\].*/\1/p')
+log "      [$block] [$restore] [$query]"
+adb shell "su 0 $block" >/dev/null 2>&1
+after_block=$(adb shell "su 0 $query" | tr -d '\r')
+adb shell "su 0 $restore" >/dev/null 2>&1
+after_restore=$(adb shell "su 0 $query" | tr -d '\r')
+log "      blocked: $after_block · restored: $after_restore"
+if printf '%s' "$after_block" | grep -q "ignore" && ! printf '%s' "$after_restore" | grep -q "ignore"; then
+    pass "an identity permission is blocked with cmd appops … ignore and restored with default"
+else
+    fail "app ops block/restore did not work ($after_block / $after_restore)"
+fi
+adb shell am force-stop $PKG; sleep 1
+# The browser fingerprint opens in OM's own HTML viewer (no new browser).
+adb logcat -c
+adb shell am start -n $DET --ez DEMO_DET_BROWSER true >/dev/null 2>&1
+for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP " && break; sleep 1; done
+sleep 1
+shot 88r_detections_browser
+fp=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=FP " | tail -1 | sed 's/.*Title=//')
+log "      $fp"
+if [ -n "$fp" ]; then
+    pass "the browser fingerprint page runs in the HTML viewer and computes its values ($fp)"
+else
+    fail "the fingerprint page did not finish"
+fi
+adb shell am force-stop $PKG; sleep 1
+# From Applications > ⋮ > Detections.
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" >/dev/null 2>&1
+for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
+sleep 2
+if mpos=$(find_text "More options"); then
+    adb shell input tap $mpos; sleep 1
+    if dpos=$(find_text "Detections"); then
+        adb shell input tap $dpos; sleep 4
+        shot 88s_detections_screen
+        if adb logcat -d -s OMDetections 2>/dev/null | grep -q "Loaded apps="; then
+            pass "Applications > ⋮ > Detections opens the screen ($(adb logcat -d -s OMDetections 2>/dev/null | grep 'Loaded' | tail -1 | sed 's/.*OMDetections *: //'))"
+        else
+            fail "Detections did not open from the menu"
+        fi
+    else
+        adb shell input keyevent KEYCODE_BACK
+        fail "no Detections in the Applications menu"
+    fi
+else
+    fail "no menu in Applications"
+fi
+adb logcat -d > "$OUT/logcat_detections.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_detections.txt"; then fail "crash in Detections"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_det
+
 log "=== App backup and restore with root (Android-DataBackup style, owner request) ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_backup_test

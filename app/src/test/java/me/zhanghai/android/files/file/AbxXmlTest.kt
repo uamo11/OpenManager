@@ -53,7 +53,7 @@ class AbxXmlTest {
         assertEquals("10123", settings[0].attribute("name")!!.text)
         assertEquals("0123456789abcdef", settings[0].attribute("value")!!.text)
         assertEquals("com.example", settings[0].attribute("package")!!.text)
-        assertEquals("0AFF", settings[0].attribute("key")!!.text)
+        assertEquals("0aff", settings[0].attribute("key")!!.text)
         assertEquals("true", settings[0].attribute("defaultSysSet")!!.text)
         assertEquals("userkey", settings[1].attribute("name")!!.text)
         assertEquals("false", settings[1].attribute("defaultSysSet")!!.text)
@@ -65,7 +65,7 @@ class AbxXmlTest {
         assertTrue(xml, xml.contains("<settings version=\"-1\">\n"))
         assertTrue(xml, xml.contains(
             "    <setting id=\"5\" name=\"10123\" value=\"0123456789abcdef\" package=\"com.example\" " +
-                "key=\"0AFF\" defaultSysSet=\"true\" />\n"
+                "key=\"0aff\" defaultSysSet=\"true\" />\n"
         ))
         assertTrue(xml, xml.endsWith("</settings>\n"))
     }

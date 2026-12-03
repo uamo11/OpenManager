@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fingerprint</title>
+<style>
+  body { font-family: sans-serif; margin: 12px; background: #121212; color: #e0e0e0; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { font-size: 13px; color: #9e9e9e; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td { border-bottom: 1px solid #333; padding: 6px 4px; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #90caf9; width: 34%; word-break: normal; }
+  .hash { font: bold 20px monospace; color: #ffcc80; margin: 8px 0 12px; }
+</style>
+</head>
+<body>
+<!-- Local page, no network: what any web page can read without cookies. Values that stay the
+     same after clearing the browser's data are what lets a site recognise the device again. -->
+<h1>Browser fingerprint</h1>
+<p>Everything below is computed on this device; nothing is sent anywhere. Clearing cookies and site
+data does not change these values.</p>
+<div class="hash" id="hash">…</div>
+<table id="t"></table>
+<script>
+(function () {
+  var rows = [];
+  function add(k, v) { rows.push([k, v === undefined || v === null || v === "" ? "—" : String(v)]); }
+  // cyrb53: a small 53-bit hash, enough to compare two runs (crypto.subtle needs https).
+  function hash(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) {
+      ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  }
+  var n = navigator;
+  add("User-Agent", n.userAgent);
+  if (n.userAgentData) {
+    add("Client Hints", n.userAgentData.brands.map(function (b) { return b.brand + " " + b.version; }).join(", ") +
+      " · " + n.userAgentData.platform + (n.userAgentData.mobile ? " · mobile" : ""));
+  } else {
+    add("Client Hints", "not supported");
+  }
+  add("Languages", (n.languages || [n.language]).join(", "));
+  try { add("Time zone", Intl.DateTimeFormat().resolvedOptions().timeZone + " (UTC" +
+    (-new Date().getTimezoneOffset() / 60) + ")"); } catch (e) { add("Time zone", "?"); }
+  add("Screen", screen.width + "×" + screen.height + " · DPR " + window.devicePixelRatio + " · " + screen.colorDepth + " bit");
+  add("CPU cores", n.hardwareConcurrency);
+  add("Memory (GB)", n.deviceMemory);
+  add("Touch points", n.maxTouchPoints);
+  add("Platform", n.platform);
+  add("Do Not Track", n.doNotTrack);
+  // Canvas: text and shapes drawn the same way render slightly differently per GPU and fonts.
+  try {
+    var c = document.createElement("canvas"); c.width = 240; c.height = 60;
+    var x = c.getContext("2d");
+    x.textBaseline = "top"; x.font = "16px Arial"; x.fillStyle = "#f60"; x.fillRect(100, 1, 62, 20);
+    x.fillStyle = "#069"; x.fillText("OpenManager ¿ñ? 😀", 2, 15);
+    x.fillStyle = "rgba(102,204,0,0.7)"; x.fillText("OpenManager ¿ñ? 😀", 4, 17);
+    add("Canvas", hash(c.toDataURL()));
+  } catch (e) { add("Canvas", "blocked"); }
+  // WebGL: the GPU's name and driver.
+  try {
+    var g = document.createElement("canvas").getContext("webgl");
+    var dbg = g && g.getExtension("WEBGL_debug_renderer_info");
+    add("WebGL", g ? (dbg ? g.getParameter(dbg.UNMASKED_VENDOR_WEBGL) + " · " + g.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+      : g.getParameter(g.VENDOR) + " · " + g.getParameter(g.RENDERER)) : "not available");
+  } catch (e) { add("WebGL", "blocked"); }
+  // Fonts: a font is installed when text in it is wider or narrower than in the fallback.
+  try {
+    var probe = ["Roboto", "Noto Sans", "Droid Sans", "Samsung Sans", "SamsungOne", "MiSans", "HarmonyOS Sans",
+      "OPPOSans", "Google Sans", "Product Sans", "Arial", "Times New Roman", "Courier New", "Comic Sans MS"];
+    var m = document.createElement("canvas").getContext("2d"), s = "mmmmmmmmmmlli10OO";
+    m.font = "32px monospace"; var base = m.measureText(s).width;
+    var found = probe.filter(function (f) { m.font = "32px '" + f + "', monospace"; return m.measureText(s).width !== base; });
+    add("Fonts found", found.length + " of " + probe.length + ": " + found.join(", "));
+  } catch (e) { add("Fonts found", "?"); }
+  function finish(audio) {
+    add("Audio", audio);
+    var t = document.getElementById("t");
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td></td><td></td>";
+      tr.children[0].textContent = r[0]; tr.children[1].textContent = r[1];
+      t.appendChild(tr);
+    });
+    var all = hash(rows.map(function (r) { return r[0] + "=" + r[1]; }).join("|"));
+    document.getElementById("hash").textContent = all;
+    document.title = "FP " + all + " · " + rows.length + " values";
+  }
+  // Audio: the same tone processed by this device's audio stack.
+  try {
+    var A = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!A) { finish("not available"); return; }
+    var ac = new A(1, 5000, 44100), o = ac.createOscillator(), comp = ac.createDynamicsCompressor();
+    o.type = "triangle"; o.frequency.value = 10000; o.connect(comp); comp.connect(ac.destination); o.start(0);
+    var done = false;
+    setTimeout(function () { if (!done) { done = true; finish("timeout"); } }, 2000);
+    ac.startRendering().then(function (buf) {
+      if (done) return; done = true;
+      var d = buf.getChannelData(0), sum = 0;
+      for (var i = 4500; i < 5000; i++) sum += Math.abs(d[i]);
+      finish(sum.toFixed(6));
+    }, function () { if (!done) { done = true; finish("blocked"); } });
+  } catch (e) { finish("blocked"); }
+})();
+</script>
+</body>
+</html>

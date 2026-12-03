@@ -62,8 +62,8 @@ object AbxXml {
         /** The value as abx2xml prints it. */
         val text: String
             get() = when (type) {
-                // AOSP's HexDump.toHexString: upper case.
-                TYPE_BYTES_HEX -> (value as ByteArray).joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+                // Lower case, as abx2xml prints it (checked on Android 12).
+                TYPE_BYTES_HEX -> (value as ByteArray).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
                 TYPE_BYTES_BASE64 -> Base64.getEncoder().encodeToString(value as ByteArray)
                 TYPE_INT_HEX -> Integer.toHexString(value as Int)
                 TYPE_LONG_HEX -> java.lang.Long.toHexString(value as Long)

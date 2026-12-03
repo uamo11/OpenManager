@@ -57,7 +57,10 @@ for f in $files; do
     cmp=$(python3 - "$OUT/files/om_abx/$name.ours.xml" "$OUT/files/om_abx/$name.abx2xml.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 def load(p):
-    return ET.parse(p).getroot()
+    # settings_*.xml hold two top elements (<settings> and <namespaceHashes>): wrap them.
+    import re
+    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", open(p, encoding="utf-8").read())
+    return ET.fromstring("<root>" + text + "</root>")
 def walk(a, b, path):
     if a.tag != b.tag: return f"tag {path}: {a.tag} != {b.tag}"
     if a.attrib != b.attrib:
@@ -102,7 +105,8 @@ adb shell am force-stop $PKG; sleep 1
 # The first query created the app's SSAID; SettingsProvider writes it within 2 s.
 sleep 3
 sush "cp /data/system/users/0/settings_ssaid.xml /sdcard/om_abx/ssaid.xml && chmod 644 /sdcard/om_abx/ssaid.xml"
-sush "abx2xml /data/system/users/0/settings_ssaid.xml -" > "$OUT/ssaid_abx2xml.xml"
+sush "abx2xml /data/system/users/0/settings_ssaid.xml /data/local/tmp/ssaid_abx2xml.xml && chmod 644 /data/local/tmp/ssaid_abx2xml.xml"
+adb pull /data/local/tmp/ssaid_abx2xml.xml "$OUT/ssaid_abx2xml.xml" >/dev/null 2>&1
 adb logcat -c
 adb shell am start -n "$APPS" --es DEMO_SSAID_FILE /sdcard/om_abx/ssaid.xml >/dev/null 2>&1
 sleep 6
@@ -133,7 +137,7 @@ if [ -n "$file_id" ] && [ "$file_id" = "$real_id" ]; then
 else
     fail "own ANDROID_ID file=$file_id real=$real_id"
 fi
-if grep -qi "userkey" "$OUT/ssaid_log.txt"; then fail "the userkey reached the log"; else pass "the userkey is never shown"; fi
+if sed 's/userkeyShown=[a-z]*//' "$OUT/ssaid_log.txt" | grep -qi "userkey"; then fail "the userkey reached the log"; else pass "the userkey is never shown"; fi
 
 log "=== Text editor: an ABX file opens as read-only XML ==="
 adb logcat -c
