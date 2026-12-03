@@ -1729,11 +1729,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         return
                     }
                     val newText = loaded?.text ?: state.data
-                    // A line of hundreds of thousands of characters (minified JSON, a238): no
-                    // coloring for this file, or every frame redoes its spans and the wrapped
-                    // layout never finishes.
+                    // A line of hundreds of thousands of characters (minified JSON, a238): sora's
+                    // basic display mode measures it char by char (the normal mode re-measures the
+                    // rest of the line for every wrapped row, so wrapping never finished), and no
+                    // coloring for this file.
                     val longest = longestLine(newText)
                     val huge = longest > HUGE_LINE_CHARS
+                    if (editor.isBasicDisplayMode != huge) editor.isBasicDisplayMode = huge
                     if (huge != hasHugeLine) {
                         hasHugeLine = huge
                         applyLanguage()

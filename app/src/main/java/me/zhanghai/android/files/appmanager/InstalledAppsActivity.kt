@@ -161,7 +161,13 @@ class InstalledAppsActivity : AppActivity() {
                                 "compiled=${logs.any { it.contains("Compiled AndroidManifest.xml") }} " +
                                 "buildMs=$buildMs out=$out bytes=${File(out).length()}"
                         )
-                    }.onFailure { android.util.Log.e("OMApktool", "Edited failed", it) }
+                    }.onFailure {
+                        android.util.Log.e("OMApktool", "Edited failed", it)
+                        runCatching {
+                            File("$out.err.txt").writeText(android.util.Log.getStackTraceString(it))
+                            File("$out.err.txt").setReadable(true, false)
+                        }
+                    }
                 }.start()
             }
             // E2E: real ABX files of /data/system (copied by the test with su): read, shown as XML

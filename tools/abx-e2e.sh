@@ -210,8 +210,9 @@ for _ in $(seq 1 90); do adb logcat -d -s OMApktool 2>/dev/null | grep -q "Edite
 ed=$(adb logcat -d -s OMApktool 2>/dev/null | grep "Edited " | tail -1 | sed 's/.*OMApktool *: //')
 log "      $ed"
 if printf '%s' "$ed" | grep -q "failed"; then
-    adb logcat -d -s OMApktool 2>/dev/null | grep -v "^---" | sed 's/^[^:]*OMApktool *: /        /' | head -25 | tee -a "$REPORT"
+    adb shell cat /sdcard/om_apktool_out.apk.err.txt 2>/dev/null | tr -d '\r' | head -30 | sed 's/^/        /' | tee -a "$REPORT"
 fi
+adb shell rm -f /sdcard/om_apktool_out.apk.err.txt
 # The hook leaves the Applications screen open: the next am start must create it again.
 adb shell am force-stop $PKG; sleep 1
 adb pull /sdcard/om_apktool_out.apk "$OUT/om_apktool_out.apk" >/dev/null 2>&1 || true

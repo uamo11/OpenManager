@@ -2965,7 +2965,7 @@ fi
 adb shell rm -rf /sdcard/om_jump
 adb shell am force-stop $PKG; sleep 1
 
-log "=== Text editor: a 750 KB one-line JSON (a238; measured, not judged yet) ==="
+log "=== Text editor: a 750 KB one-line JSON wraps and scrolls (a238) ==="
 # Like the user's webapp document: one line, CJK names, nested arrays (generated: user files never
 # leave the bot's inbox).
 python3 - "$OUT/om_big_oneline.json" <<'PY'
@@ -2990,6 +2990,14 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorAc
 sleep 17
 shot 63b_editor_big_json
 adb logcat -d -s OMEditor 2>/dev/null | grep -E "layout lines=|longest line=" | sed 's/.*OMEditor *: /      /' | tee -a "$REPORT"
+big_layout=$(adb logcat -d -s OMEditor 2>/dev/null | grep "layout lines=" | grep "chars=6" | tail -1)
+big_rows=$(printf '%s' "$big_layout" | sed -n 's/.*rows=\([0-9]*\).*/\1/p')
+big_t=$(printf '%s' "$big_layout" | sed -n 's/.* t=\([0-9]*\).*/\1/p')
+if printf '%s' "$big_layout" | grep -q "layingOut=false" && [ "${big_rows:-0}" -ge 1000 ]; then
+    pass "a 600,000-character line is wrapped into ${big_rows} rows (seen at ${big_t} ms; it never finished before)"
+else
+    fail "the 600,000-character line is still not wrapped (${big_layout#*OMEditor: })"
+fi
 # Scroll down a few times: is the editor responsive and is the text wrapped on screen?
 for _ in 1 2 3; do adb shell input swipe 500 1500 500 600 200; sleep 1; done
 shot 63c_editor_big_json_scrolled
