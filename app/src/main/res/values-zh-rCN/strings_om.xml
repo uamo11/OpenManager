@@ -2812,4 +2812,16 @@
     <string name="om_det_attribution">追踪器列表：Exodus Privacy，ODbL 1.0</string>
     <string name="om_det_none">无</string>
     <string name="om_det_deleted">已删除 %1$d 个</string>
+    <string name="om_det_ssaid_change">更改 ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">当前：%1$s\n原始（备份）：%2$s\n\n使用新 ID 后，%3$s 会把这部手机当作新设备。需要 root；更改后手机会立即重启。</string>
+    <string name="om_det_ssaid_new">新的随机 ID</string>
+    <string name="om_det_ssaid_restore">恢复原始 ID</string>
+    <string name="om_det_ssaid_confirm1">%1$s 将获得新的 ANDROID_ID。它可能会退出登录、要求重新验证，或丢失与这部手机绑定的内容。更改前会先备份 settings_ssaid.xml。</string>
+    <string name="om_det_ssaid_confirm2">最后确认：%3$s 的 %1$s → %2$s。更改后手机会立即重启。</string>
+    <string name="om_det_ssaid_restore_confirm">将 %1$s 的 ANDROID_ID 恢复为原始值（%2$s）？更改后手机会立即重启。</string>
+    <string name="om_det_ssaid_apply">更改并重启</string>
+    <string name="om_det_ssaid_failed">ANDROID_ID 未更改：%1$s</string>
+    <string name="om_det_ssaid_no_entry">此应用还没有 ANDROID_ID：它从未请求过。</string>
+    <string name="om_det_ssaid_needs_root">更改 ANDROID_ID 需要 root。</string>
+    <string name="om_det_ssaid_restarting">ANDROID_ID 已更改，正在重启…</string>
 </resources>

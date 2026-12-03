@@ -3626,4 +3626,16 @@
     <string name="om_det_attribution">Lista de trackers: Exodus Privacy, ODbL 1.0</string>
     <string name="om_det_none">Ninguno</string>
     <string name="om_det_deleted">%1$d borradas</string>
+    <string name="om_det_ssaid_change">Cambiar ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">Actual: %1$s\nOriginal (copia): %2$s\n\nCon un ID nuevo, %3$s ve este teléfono como un dispositivo nuevo. Necesita root; el teléfono se reinicia justo después del cambio.</string>
+    <string name="om_det_ssaid_new">Nuevo ID aleatorio</string>
+    <string name="om_det_ssaid_restore">Restaurar original</string>
+    <string name="om_det_ssaid_confirm1">%1$s recibirá un ANDROID_ID nuevo. Puede cerrar tu sesión, pedirte verificar de nuevo o perder lo que tenía ligado a este teléfono. Antes se guarda una copia de settings_ssaid.xml.</string>
+    <string name="om_det_ssaid_confirm2">Última comprobación: %1$s → %2$s para %3$s. El teléfono se reinicia justo después del cambio.</string>
+    <string name="om_det_ssaid_restore_confirm">¿Devolver a %1$s su ANDROID_ID original (%2$s)? El teléfono se reinicia justo después del cambio.</string>
+    <string name="om_det_ssaid_apply">Cambiar y reiniciar</string>
+    <string name="om_det_ssaid_failed">No se cambió el ANDROID_ID: %1$s</string>
+    <string name="om_det_ssaid_no_entry">Esta app aún no tiene ANDROID_ID: nunca lo ha pedido.</string>
+    <string name="om_det_ssaid_needs_root">Cambiar el ANDROID_ID necesita root.</string>
+    <string name="om_det_ssaid_restarting">ANDROID_ID cambiado. Reiniciando…</string>
 </resources>

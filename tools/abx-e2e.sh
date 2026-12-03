@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Android Binary XML (ABX) on Android 12 (API 31): our pure Kotlin parser against the system's own
 # abx2xml on the real files of /data/system, a byte-for-byte round trip, settings_ssaid.xml read
-# only (userkey never shown, the app's own ANDROID_ID matching the file), and the text editor
-# showing ABX as read-only XML.
+# only (userkey never shown, the app's own ANDROID_ID matching the file), the text editor
+# showing ABX as read-only XML, and the ANDROID_ID reset through the 5-step protocol (round trip in
+# /data/local/tmp against abx2xml, metadata after the atomic write, ID before, reboot, ID after).
 set -u
 PKG=com.y.om
 MAIN=$PKG/me.zhanghai.android.files.filelist.FileListActivity
@@ -167,5 +168,171 @@ after=$(sush "md5sum /sdcard/om_abx/ssaid.xml" | cut -d' ' -f1)
 if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then fail "crash"; adb logcat -d > "$OUT/logcat.txt"; fi
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_abx
+
+log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
+DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
+F=/data/system/users/0/settings_ssaid.xml
+SSAID_FAILED=0
+step_fail() { fail "$*"; SSAID_FAILED=1; }
+# Root for every adb shell after a reboot too: adb root again, su as a fallback.
+reroot() {
+    adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
+    if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
+        sush() { adb shell "sh -c '$1'" 2>/dev/null | tr -d '\r'; }
+    else
+        sush() { adb shell "su 0 sh -c '$1'" 2>/dev/null | tr -d '\r'; }
+    fi
+}
+# Another app's ANDROID_ID: the shell's (com.android.shell, uid 2000) through Settings.Secure.
+shell_id() {
+    local id
+    id=$(adb shell "su 2000 settings get secure android_id" 2>/dev/null | tr -d '\r' | grep -E '^[0-9a-f]{16}$')
+    if [ -z "$id" ]; then
+        adb unroot >/dev/null 2>&1; adb wait-for-device; sleep 3
+        id=$(adb shell settings get secure android_id 2>/dev/null | tr -d '\r' | grep -E '^[0-9a-f]{16}$')
+        reroot
+    fi
+    echo "$id"
+}
+om_id() {
+    adb logcat -c
+    adb shell am start -n "$APPS" --es DEMO_SSAID_FILE /sdcard/om_ssaid/none.xml >/dev/null 2>&1
+    for _ in $(seq 1 15); do adb logcat -d -s OMSsaid 2>/dev/null | grep -q "Asked real=" && break; sleep 1; done
+    adb logcat -d -s OMSsaid 2>/dev/null | grep "Asked real=" | tail -1 | sed 's/.*Asked real=//' | tr -d '\r '
+    adb shell am force-stop $PKG
+}
+adb shell rm -rf /sdcard/om_ssaid; adb shell mkdir -p /sdcard/om_ssaid
+
+# Step 3 first (it also makes sure both apps have an entry in the file): the IDs before the change.
+om_before=$(om_id)
+sh_before=$(shell_id)
+sleep 4   # SettingsProvider writes the file within 2 s
+log "      step 3: Settings.Secure.ANDROID_ID before: com.y.om=$om_before · com.android.shell=$sh_before"
+if printf '%s' "$om_before" | grep -qE '^[0-9a-f]{16}$' && printf '%s' "$sh_before" | grep -qE '^[0-9a-f]{16}$'; then
+    pass "step 3: ANDROID_ID before the change recorded (com.y.om=$om_before, com.android.shell=$sh_before)"
+else
+    step_fail "step 3: could not read the ANDROID_ID before the change (om=$om_before shell=$sh_before)"
+fi
+
+# Step 1: round trip in /data/local/tmp, the change made by our ABX serializer, diff of abx2xml.
+sush "cp $F /data/local/tmp/ssaid_orig.xml && cp $F /sdcard/om_ssaid/in.xml && chmod 644 /sdcard/om_ssaid/in.xml"
+adb logcat -c
+sush "am start -n $DET --es DEMO_SSAID_RESET_IN /sdcard/om_ssaid/in.xml --es DEMO_SSAID_RESET_OUT /sdcard/om_ssaid/new.xml --es DEMO_SSAID_RESET_PKG $PKG" >/dev/null
+for _ in $(seq 1 30); do adb logcat -d -s OMDetections 2>/dev/null | grep -q "Ssaid reset" && break; sleep 1; done
+reset_log=$(adb logcat -d -s OMDetections 2>/dev/null | grep "Ssaid reset" | tail -1 | sed 's/.*OMDetections *: //')
+adb shell am force-stop $PKG
+log "      step 1: $reset_log"
+new_id=$(printf '%s' "$reset_log" | sed -n 's/.* new=\([0-9a-f]*\) .*/\1/p')
+sush "cp /sdcard/om_ssaid/new.xml /data/local/tmp/ssaid_new.xml && chown system:system /data/local/tmp/ssaid_new.xml && chmod 600 /data/local/tmp/ssaid_new.xml"
+sush "abx2xml /data/local/tmp/ssaid_orig.xml /data/local/tmp/ssaid_orig.txt && abx2xml /data/local/tmp/ssaid_new.xml /data/local/tmp/ssaid_new.txt && chmod 644 /data/local/tmp/ssaid_orig.txt /data/local/tmp/ssaid_new.txt"
+adb pull /data/local/tmp/ssaid_orig.txt "$OUT/ssaid_orig_abx2xml.txt" >/dev/null 2>&1
+adb pull /data/local/tmp/ssaid_new.txt "$OUT/ssaid_new_abx2xml.txt" >/dev/null 2>&1
+# -U0: only the changed lines (no context, so the userkey line never reaches the report).
+diff -U0 "$OUT/ssaid_orig_abx2xml.txt" "$OUT/ssaid_new_abx2xml.txt" | grep -v '^@@' > "$OUT/ssaid_diff.txt"
+log "      diff of abx2xml (original → ours):"
+while IFS= read -r line; do log "        $line"; done < "$OUT/ssaid_diff.txt"
+step1=$(python3 - "$OUT/ssaid_orig_abx2xml.txt" "$OUT/ssaid_new_abx2xml.txt" "$PKG" "$new_id" <<'PY'
+import re, sys
+a = open(sys.argv[1], encoding="utf-8").read().splitlines()
+b = open(sys.argv[2], encoding="utf-8").read().splitlines()
+pkg, new = sys.argv[3], sys.argv[4]
+if not a or len(a) != len(b):
+    print("DIFF line count %d/%d" % (len(a), len(b))); sys.exit()
+changed = [i for i in range(len(a)) if a[i] != b[i]]
+if len(changed) != 1:
+    print("DIFF %d lines changed" % len(changed)); sys.exit()
+old, cur = a[changed[0]], b[changed[0]]
+if 'package="%s"' % pkg not in cur or 'name="userkey"' in cur:
+    print("DIFF wrong entry changed"); sys.exit()
+attrs = lambda s: dict(re.findall(r'(\w+)="([^"]*)"', s))
+oa, na = attrs(old), attrs(cur)
+diff_keys = sorted(k for k in set(oa) | set(na) if oa.get(k) != na.get(k))
+if diff_keys != ["defaultValue", "value"]:
+    print("DIFF attributes %s" % diff_keys); sys.exit()
+if not re.fullmatch(r"[0-9a-f]{16}", na["value"]) or na["value"] != new or na["defaultValue"] != new:
+    print("DIFF value %s" % na["value"]); sys.exit()
+uk = [l for l in a if 'name="userkey"' in l]
+print("SAME except %s value/defaultValue %s -> %s; userkey and %d other lines untouched" % (pkg, oa["value"], new, len(a) - 1 if uk else -1))
+PY
+)
+log "      $step1"
+if [ -n "$new_id" ] && printf '%s' "$step1" | grep -q "^SAME except"; then
+    pass "step 1: in /data/local/tmp only $PKG's value/defaultValue changed (16 lower-case hex), userkey and the other apps intact"
+else
+    step_fail "step 1: the round trip changed more than the target ($step1)"
+fi
+
+# Step 2: the app's atomic write (.om-new, owner, mode, context, rename), then ls -lZ.
+meta() { sush "ls -lZ $F" | awk '{print $1, $3, $4, $5}'; }
+before_meta=$(meta)
+same_src=$( [ "$(sush "sha256sum $F" | cut -d' ' -f1)" = "$(sush 'sha256sum /sdcard/om_ssaid/in.xml' | cut -d' ' -f1)" ] && echo yes || echo no)
+log "      step 2: before: $(sush "ls -lZ $F") · file unchanged since the copy: $same_src"
+w_out=$(sush "sh /sdcard/om_ssaid/new.xml.sh")
+after_meta=$(meta)
+log "      step 2: write: $w_out"
+log "      step 2: after:  $(sush "ls -lZ $F") · leftovers: $(sush "ls $F.om-new $F.bak 2>/dev/null")"
+mode=$(sush "stat -c %a $F")
+if printf '%s' "$w_out" | grep -q OM_SSAID_OK && [ -n "$before_meta" ] && [ "$before_meta" = "$after_meta" ] && [ "$mode" = 600 ] \
+    && [ -z "$(sush "ls $F.om-new 2>/dev/null")" ]; then
+    pass "step 2: after the atomic write owner, mode (0600) and SELinux context match the original ($after_meta)"
+else
+    step_fail "step 2: metadata after the write differ or the write failed (before: $before_meta / after: $after_meta / mode $mode / $w_out)"
+fi
+
+# Step 4: full reboot, SettingsProvider must read settings_ssaid.xml without errors.
+log "      step 4: adb reboot"
+adb reboot
+# wait-for-device can return before the old system is down.
+sleep 20
+adb wait-for-device
+boot_end=$((SECONDS + 300))
+while [ $SECONDS -lt $boot_end ]; do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    sleep 3
+done
+booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+sleep 10
+reroot
+adb logcat -d -b all > "$OUT/logcat_after_reboot.txt" 2>/dev/null
+grep -E " (SettingsProvider|SettingsState|SettingsBackupAgent|SettingsToPropertiesMapper) *:" "$OUT/logcat_after_reboot.txt" > "$OUT/settingsprovider_after_reboot.txt"
+sp_errors=$(grep -E " [EWF] (SettingsProvider|SettingsState) *:" "$OUT/logcat_after_reboot.txt" | grep -iE "exception|error|fail|corrupt|wtf|ssaid" | head -5)
+ssaid_lines=$(grep -i "settings_ssaid" "$OUT/logcat_after_reboot.txt" | head -5)
+sys_crash=$(grep -E "FATAL EXCEPTION IN SYSTEM PROCESS|\*\*\* FATAL EXCEPTION IN SYSTEM|Failed parsing settings" "$OUT/logcat_after_reboot.txt" | head -3)
+log "      step 4: boot_completed=$booted · SettingsProvider/SettingsState lines: $(wc -l < "$OUT/settingsprovider_after_reboot.txt") · first log line: $(head -1 "$OUT/logcat_after_reboot.txt" | cut -c1-60)"
+log "      step 4: errors: ${sp_errors:-none} · lines about settings_ssaid: ${ssaid_lines:-none} · system crash: ${sys_crash:-none}"
+if [ "$booted" = 1 ] && [ -z "$sp_errors" ] && [ -z "$sys_crash" ] && [ -z "$ssaid_lines" ]; then
+    pass "step 4: after adb reboot SettingsProvider starts without errors or exceptions reading settings_ssaid.xml"
+else
+    step_fail "step 4: SettingsProvider logged errors after the reboot (boot_completed=$booted; ${sp_errors}${sys_crash}${ssaid_lines})"
+fi
+
+# Step 5: the IDs after the reboot.
+adb shell mkdir -p /sdcard/om_ssaid
+om_after=$(om_id)
+sh_after=$(shell_id)
+sush "abx2xml $F /data/local/tmp/ssaid_after.txt && chmod 644 /data/local/tmp/ssaid_after.txt"
+adb pull /data/local/tmp/ssaid_after.txt "$OUT/ssaid_after_abx2xml.txt" >/dev/null 2>&1
+file_om=$(grep "package=\"$PKG\"" "$OUT/ssaid_after_abx2xml.txt" | sed -n 's/.* value="\([0-9a-f]*\)".*/\1/p')
+file_sh=$(grep 'package="com.android.shell"' "$OUT/ssaid_after_abx2xml.txt" | sed -n 's/.* value="\([0-9a-f]*\)".*/\1/p')
+log "      step 5: Settings.Secure.ANDROID_ID after: com.y.om=$om_after (written $new_id, before $om_before) · com.android.shell=$sh_after (before $sh_before)"
+log "      step 5: in the file after the reboot: com.y.om=$file_om · com.android.shell=$file_sh"
+if [ -n "$new_id" ] && [ "$om_after" = "$new_id" ] && [ "$om_after" != "$om_before" ]; then
+    pass "step 5: after the reboot $PKG gets the new ANDROID_ID ($om_before → $om_after)"
+else
+    step_fail "step 5: $PKG's ANDROID_ID after the reboot is $om_after, written $new_id (before $om_before)"
+fi
+if [ -n "$sh_before" ] && [ "$sh_after" = "$sh_before" ]; then
+    pass "step 5: another app's ANDROID_ID did not change (com.android.shell $sh_after)"
+else
+    step_fail "step 5: another app's ANDROID_ID changed ($sh_before → $sh_after)"
+fi
+if [ "$SSAID_FAILED" = 0 ]; then
+    log "      ANDROID_ID reset: all 5 steps passed"
+else
+    log "      ANDROID_ID reset: a step failed, the change stays read only"
+fi
+if adb logcat -d 2>/dev/null | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then fail "crash after the reboot"; fi
+adb shell rm -rf /sdcard/om_ssaid
+sush "rm -f /data/local/tmp/ssaid_orig.xml /data/local/tmp/ssaid_new.xml /data/local/tmp/ssaid_orig.txt /data/local/tmp/ssaid_new.txt /data/local/tmp/ssaid_after.txt"
 
 if [ "$FAILED" = 0 ]; then log "RESULT: ALL PASSED"; else log "RESULT: FAILURES"; exit 1; fi

@@ -2832,4 +2832,16 @@
     <string name="om_det_attribution">Список трекеров: Exodus Privacy, ODbL 1.0</string>
     <string name="om_det_none">Нет</string>
     <string name="om_det_deleted">Удалено: %1$d</string>
+    <string name="om_det_ssaid_change">Изменить ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">Текущий: %1$s\nИсходный (копия): %2$s\n\nС новым ID %3$s видит этот телефон как новое устройство. Нужен root; телефон перезагрузится сразу после изменения.</string>
+    <string name="om_det_ssaid_new">Новый случайный ID</string>
+    <string name="om_det_ssaid_restore">Вернуть исходный</string>
+    <string name="om_det_ssaid_confirm1">%1$s получит новый ANDROID_ID. Приложение может выйти из аккаунта, попросить повторную проверку или потерять то, что было привязано к этому телефону. Сначала сохраняется копия settings_ssaid.xml.</string>
+    <string name="om_det_ssaid_confirm2">Последняя проверка: %1$s → %2$s для %3$s. Телефон перезагрузится сразу после изменения.</string>
+    <string name="om_det_ssaid_restore_confirm">Вернуть %1$s исходный ANDROID_ID (%2$s)? Телефон перезагрузится сразу после изменения.</string>
+    <string name="om_det_ssaid_apply">Изменить и перезагрузить</string>
+    <string name="om_det_ssaid_failed">ANDROID_ID не изменён: %1$s</string>
+    <string name="om_det_ssaid_no_entry">У этого приложения ещё нет ANDROID_ID: оно его ни разу не запрашивало.</string>
+    <string name="om_det_ssaid_needs_root">Для изменения ANDROID_ID нужен root.</string>
+    <string name="om_det_ssaid_restarting">ANDROID_ID изменён. Перезагрузка…</string>
 </resources>

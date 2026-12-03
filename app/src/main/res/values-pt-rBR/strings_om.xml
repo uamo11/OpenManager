@@ -2818,4 +2818,16 @@
     <string name="om_det_attribution">Lista de rastreadores: Exodus Privacy, ODbL 1.0</string>
     <string name="om_det_none">Nenhum</string>
     <string name="om_det_deleted">%1$d apagadas</string>
+    <string name="om_det_ssaid_change">Alterar ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">Atual: %1$s\nOriginal (backup): %2$s\n\nCom um ID novo, %3$s vê este telefone como um aparelho novo. Requer root; o telefone reinicia logo após a alteração.</string>
+    <string name="om_det_ssaid_new">Novo ID aleatório</string>
+    <string name="om_det_ssaid_restore">Restaurar original</string>
+    <string name="om_det_ssaid_confirm1">%1$s receberá um ANDROID_ID novo. Pode encerrar sua sessão, pedir nova verificação ou perder o que estava ligado a este telefone. Antes é salvo um backup de settings_ssaid.xml.</string>
+    <string name="om_det_ssaid_confirm2">Última verificação: %1$s → %2$s para %3$s. O telefone reinicia logo após a alteração.</string>
+    <string name="om_det_ssaid_restore_confirm">Devolver a %1$s o ANDROID_ID original (%2$s)? O telefone reinicia logo após a alteração.</string>
+    <string name="om_det_ssaid_apply">Alterar e reiniciar</string>
+    <string name="om_det_ssaid_failed">O ANDROID_ID não foi alterado: %1$s</string>
+    <string name="om_det_ssaid_no_entry">Este app ainda não tem ANDROID_ID: nunca o pediu.</string>
+    <string name="om_det_ssaid_needs_root">Alterar o ANDROID_ID requer root.</string>
+    <string name="om_det_ssaid_restarting">ANDROID_ID alterado. Reiniciando…</string>
 </resources>

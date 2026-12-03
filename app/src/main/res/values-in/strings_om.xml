@@ -2813,4 +2813,16 @@
     <string name="om_det_attribution">Daftar pelacak: Exodus Privacy, ODbL 1.0</string>
     <string name="om_det_none">Tidak ada</string>
     <string name="om_det_deleted">%1$d dihapus</string>
+    <string name="om_det_ssaid_change">Ubah ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">Saat ini: %1$s\nAsli (cadangan): %2$s\n\nDengan ID baru, %3$s melihat ponsel ini sebagai perangkat baru. Perlu root; ponsel dimulai ulang segera setelah perubahan.</string>
+    <string name="om_det_ssaid_new">ID acak baru</string>
+    <string name="om_det_ssaid_restore">Pulihkan asli</string>
+    <string name="om_det_ssaid_confirm1">%1$s akan mendapat ANDROID_ID baru. Aplikasi bisa mengeluarkan Anda, meminta verifikasi ulang, atau kehilangan apa yang terikat ke ponsel ini. Cadangan settings_ssaid.xml disimpan lebih dulu.</string>
+    <string name="om_det_ssaid_confirm2">Pemeriksaan terakhir: %1$s → %2$s untuk %3$s. Ponsel dimulai ulang segera setelah perubahan.</string>
+    <string name="om_det_ssaid_restore_confirm">Kembalikan ANDROID_ID asli %1$s (%2$s)? Ponsel dimulai ulang segera setelah perubahan.</string>
+    <string name="om_det_ssaid_apply">Ubah dan mulai ulang</string>
+    <string name="om_det_ssaid_failed">ANDROID_ID tidak diubah: %1$s</string>
+    <string name="om_det_ssaid_no_entry">Aplikasi ini belum punya ANDROID_ID: belum pernah memintanya.</string>
+    <string name="om_det_ssaid_needs_root">Mengubah ANDROID_ID perlu root.</string>
+    <string name="om_det_ssaid_restarting">ANDROID_ID diubah. Memulai ulang…</string>
 </resources>

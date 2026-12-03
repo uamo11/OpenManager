@@ -37,6 +37,7 @@ import me.zhanghai.android.files.appmanager.InstalledAppsActivity
 import me.zhanghai.android.files.appmanager.PrivilegedCommand
 import me.zhanghai.android.files.appmanager.Ssaid
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
+import me.zhanghai.android.files.util.escapeShellArg
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -343,6 +344,9 @@ class DetectionsActivity : AppActivity() {
             if (blockable.isNotEmpty() && via != PrivilegedCommand.Via.NONE) {
                 builder.setPositiveButton(R.string.om_det_block_title) { _, _ -> chooseBlocked(app, blockable, blocked) }
             }
+            if (ssaid != null) {
+                builder.setNegativeButton(R.string.om_det_ssaid_change) { _, _ -> chooseSsaid(app, ssaid) }
+            }
             builder.show()
         }
     }
@@ -372,6 +376,107 @@ class DetectionsActivity : AppActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    // --- ANDROID_ID (SSAID) ------------------------------------------------------------------
+
+    private val userId: Int get() = android.os.Process.myUid() / 100000
+
+    private fun backupDir() = File(filesDir, "ssaid_backups")
+
+    /** The file as it was before OM changed anything, in OM's private folder (it holds the userkey). */
+    private fun saveBackup(bytes: ByteArray): File {
+        val dir = backupDir().apply { mkdirs() }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
+        return File(dir, "settings_ssaid_u${userId}_$stamp.xml").apply { writeBytes(bytes) }
+    }
+
+    /** The app's ID in the oldest backup: the one it had before OM first changed it. */
+    private fun originalSsaid(packageName: String): String? =
+        backupDir().listFiles { f -> f.name.startsWith("settings_ssaid_u${userId}_") }.orEmpty()
+            .sortedBy { it.name }
+            .firstNotNullOfOrNull { f ->
+                runCatching { Ssaid.parse(f.readBytes()) }.getOrNull()?.firstOrNull { it.packageName == packageName }?.value
+            }
+
+    private fun chooseSsaid(app: AppEntry, current: String) {
+        if (via != PrivilegedCommand.Via.ROOT) {
+            Toast.makeText(this, R.string.om_det_ssaid_needs_root, Toast.LENGTH_LONG).show()
+            return
+        }
+        lifecycleScope.launch {
+            val original = withContext(Dispatchers.IO) { originalSsaid(app.packageName) }
+            val builder = MaterialAlertDialogBuilder(this@DetectionsActivity)
+                .setTitle(R.string.om_det_ssaid_change)
+                .setMessage(getString(R.string.om_det_ssaid_dialog, current, original ?: current, app.label))
+                .setPositiveButton(R.string.om_det_ssaid_new) { _, _ -> confirmNewSsaid(app, current) }
+                .setNegativeButton(android.R.string.cancel, null)
+            if (original != null && original != current) {
+                builder.setNeutralButton(R.string.om_det_ssaid_restore) { _, _ ->
+                    MaterialAlertDialogBuilder(this@DetectionsActivity)
+                        .setTitle(R.string.om_det_ssaid_restore)
+                        .setMessage(getString(R.string.om_det_ssaid_restore_confirm, app.label, original))
+                        .setPositiveButton(R.string.om_det_ssaid_apply) { _, _ -> applySsaid(app, original) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+            builder.show()
+        }
+    }
+
+    /** Two confirmations: what the app may do with a new ID, then the values and the restart. */
+    private fun confirmNewSsaid(app: AppEntry, current: String) {
+        val newValue = Ssaid.newValue()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_det_ssaid_change)
+            .setMessage(getString(R.string.om_det_ssaid_confirm1, app.label))
+            .setPositiveButton(R.string.om_det_ssaid_new) { _, _ ->
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.om_det_ssaid_change)
+                    .setMessage(getString(R.string.om_det_ssaid_confirm2, current, newValue, app.label))
+                    .setPositiveButton(R.string.om_det_ssaid_apply) { _, _ -> applySsaid(app, newValue) }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * Backup, change only this app's entry, replace the file atomically as root, restart. The
+     * restart is part of it: SettingsProvider holds the file in memory and would write its own
+     * copy back otherwise.
+     */
+    private fun applySsaid(app: AppEntry, newValue: String) {
+        lifecycleScope.launch {
+            val error: String? = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = Ssaid.readBytes(userId) ?: return@runCatching getString(R.string.om_det_ssaid_needs_root)
+                    val entry = Ssaid.parse(bytes).firstOrNull { it.packageName == app.packageName }
+                        ?: return@runCatching getString(R.string.om_det_ssaid_no_entry)
+                    val backup = saveBackup(bytes)
+                    val changed = Ssaid.withValue(bytes, entry.uid, newValue)
+                    val source = File(cacheDir, "settings_ssaid.om-new").apply { writeBytes(changed) }
+                    PrivilegedCommand.run("am force-stop ${app.packageName.escapeShellArg()}")
+                    val result = PrivilegedCommand.run(Ssaid.writeCommand(userId, source.path, Ssaid.sha256(changed)))
+                    source.delete()
+                    Log.d(TAG, "Ssaid ${app.packageName} uid=${entry.uid} backup=${backup.name} " +
+                        "ok=${result.output.contains("OM_SSAID_OK")}")
+                    if (!result.output.contains("OM_SSAID_OK")) {
+                        return@runCatching result.output.lines().firstOrNull { it.startsWith("OM_SSAID_ERR") }
+                            ?: result.output.take(200)
+                    }
+                    null
+                }.getOrElse { it.message ?: it.toString() }
+            }
+            if (error != null) {
+                Toast.makeText(this@DetectionsActivity, getString(R.string.om_det_ssaid_failed, error), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            Toast.makeText(this@DetectionsActivity, R.string.om_det_ssaid_restarting, Toast.LENGTH_LONG).show()
+            withContext(Dispatchers.IO) { PrivilegedCommand.run("svc power reboot || reboot") }
+        }
     }
 
     // --- Leftover folders --------------------------------------------------------------------
@@ -456,6 +561,23 @@ class DetectionsActivity : AppActivity() {
             lifecycleScope.launch {
                 val found = withContext(Dispatchers.IO) { TrackerScanner.scanApks(listOf(apk), index) }
                 Log.d(TAG, "Apk trackers=${found.mapNotNull { index.byId[it]?.name }.sorted()}")
+            }
+        }
+        intent.getStringExtra("DEMO_SSAID_RESET_IN")?.let { input ->
+            val output = intent.getStringExtra("DEMO_SSAID_RESET_OUT") ?: return@let
+            val pkg = intent.getStringExtra("DEMO_SSAID_RESET_PKG") ?: return@let
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val bytes = File(input).readBytes()
+                    val entry = Ssaid.parse(bytes).first { it.packageName == pkg }
+                    val backup = saveBackup(bytes)
+                    val newValue = intent.getStringExtra("DEMO_SSAID_RESET_VALUE") ?: Ssaid.newValue()
+                    val changed = Ssaid.withValue(bytes, entry.uid, newValue)
+                    File(output).writeBytes(changed)
+                    File(output + ".sh").writeText(Ssaid.writeCommand(userId, output, Ssaid.sha256(changed)) + "\n")
+                    Log.d(TAG, "Ssaid reset pkg=$pkg uid=${entry.uid} old=${entry.value} new=$newValue " +
+                        "bytes=${bytes.size}->${changed.size} backup=${backup.name} same=${backup.readBytes().contentEquals(bytes)}")
+                }.onFailure { Log.e(TAG, "Ssaid reset failed: ${it.message}") }
             }
         }
         if (intent.getBooleanExtra("DEMO_DET_SCAN", false)) scanTrackers()

@@ -2907,4 +2907,16 @@
     <string name="om_det_attribution">Danh sách trình theo dõi: Exodus Privacy, ODbL 1.0</string>
     <string name="om_det_none">Không có</string>
     <string name="om_det_deleted">Đã xóa %1$d</string>
+    <string name="om_det_ssaid_change">Đổi ANDROID_ID</string>
+    <string name="om_det_ssaid_dialog">Hiện tại: %1$s\nGốc (bản sao lưu): %2$s\n\nVới ID mới, %3$s coi điện thoại này là thiết bị mới. Cần root; điện thoại khởi động lại ngay sau khi đổi.</string>
+    <string name="om_det_ssaid_new">ID ngẫu nhiên mới</string>
+    <string name="om_det_ssaid_restore">Khôi phục ID gốc</string>
+    <string name="om_det_ssaid_confirm1">%1$s sẽ nhận ANDROID_ID mới. Ứng dụng có thể đăng xuất bạn, yêu cầu xác minh lại hoặc mất những gì gắn với điện thoại này. Bản sao lưu settings_ssaid.xml được lưu trước.</string>
+    <string name="om_det_ssaid_confirm2">Kiểm tra lần cuối: %1$s → %2$s cho %3$s. Điện thoại khởi động lại ngay sau khi đổi.</string>
+    <string name="om_det_ssaid_restore_confirm">Trả lại ANDROID_ID gốc cho %1$s (%2$s)? Điện thoại khởi động lại ngay sau khi đổi.</string>
+    <string name="om_det_ssaid_apply">Đổi và khởi động lại</string>
+    <string name="om_det_ssaid_failed">Chưa đổi ANDROID_ID: %1$s</string>
+    <string name="om_det_ssaid_no_entry">Ứng dụng này chưa có ANDROID_ID: nó chưa từng yêu cầu.</string>
+    <string name="om_det_ssaid_needs_root">Đổi ANDROID_ID cần root.</string>
+    <string name="om_det_ssaid_restarting">Đã đổi ANDROID_ID. Đang khởi động lại…</string>
 </resources>

@@ -182,7 +182,7 @@ jobs:
   abx-e2e:
     name: ABX and ANDROID_ID on Android 12
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
     - uses: actions/checkout@v4
       with:
