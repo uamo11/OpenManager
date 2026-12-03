@@ -1,3 +1,26 @@
+# OpenManager v2.0.54: Reportes del Grupo
+
+### 📱 Aplicaciones
+- **Selección múltiple:** mantén pulsada una app para empezar a seleccionar y toca otras para añadirlas. Con varias seleccionadas puedes:
+  - **Extraer APK** de todas a la vez;
+  - **Forzar detención**, **Desactivar** o **Activar** (con root o Shizuku);
+  - **Desinstalar**, con confirmación.
+- **Solo desactivadas** (⋮): lista únicamente las apps desactivadas.
+- **Filas más limpias:** nombre arriba, paquete y versión abajo. El nivel de bloatware sale como una palabra de color solo en su pestaña, que ahora abre en «Recomendado». Las pestañas caben en una línea.
+
+### 🧹 Limpiar Toasts y Diálogos
+- **Mucho más rápido:** cada DEX se reescribe una sola vez en lugar de una vez por clase. Muestra el progreso («Analizando… i/n»).
+- **Botón Cancelar** en el progreso: detiene la limpieza y no deja un APK a medio escribir.
+
+### 📝 Editor de texto
+- **Mostrar espacios y tabulaciones** (⋮): los espacios salen como puntos y las tabulaciones como una línea. Las estadísticas cuentan espacios y tabulaciones.
+
+### 📁 Explorador
+- Al subir de carpeta, se resalta la carpeta de la que vienes y la lista no salta.
+
+### 🛠 Correcciones
+- **Payload → elegir particiones:** ahora ocupa la pantalla completa, así que se ven todas las particiones sin tener que desplazar una ventana pequeña.
+
 # OpenManager v2.0.53: Instalador, Ocultar Apps y Panel Lateral
 
 ### 📦 Instalador y Aplicaciones (petición del dueño)
