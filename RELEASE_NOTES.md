@@ -1,3 +1,32 @@
+# OpenManager v2.0.55: Detecciones y Lector ABX
+
+### 🕵️ Aplicaciones → ⋮ → Detecciones (privacidad)
+- **Contadores reales**, sin puntaje inventado: apps con trackers (y cuántas se escanearon), apps con permisos de identidad y carpetas residuales.
+- **Dispositivo (solo lectura):** modelo, huella de compilación, ID de Widevine (solo su hash), cuentas con el nombre enmascarado (root o Shizuku), otros perfiles y apps de aislamiento (Shelter, Island, Insular).
+- **Escanear trackers:** busca en el código de cada app, en todos sus `classes*.dex` (APK base y splits), las firmas de 428 trackers de Exodus Privacy (lista con licencia ODbL 1.0). El resultado se guarda y solo se vuelve a escanear cuando la app se actualiza.
+- **Permisos de identidad:** desde el detalle de una app (root o Shizuku) puedes bloquear con app ops el estado del teléfono, cuentas, ubicación, portapapeles y almacenamiento (`cmd appops set … ignore`), y devolverlos a su valor por defecto.
+- **Carpetas residuales:** encuentra en el almacenamiento, `Android/data`, `media` y `obb` las carpetas de apps que ya no están instaladas, y las borra con confirmación.
+- **Huella del navegador:** una página local, sin red, que se abre en el visor HTML de OM y muestra lo que cualquier web puede leer sin cookies (User-Agent, pantalla, fuentes, Canvas, WebGL, audio…).
+
+### 🆔 Cambiar el ANDROID_ID de una app (root)
+- En Detecciones → app → **Cambiar ANDROID_ID**:
+  - **Nuevo ID aleatorio**;
+  - **Restaurar original**.
+- **Copia de seguridad automática:** antes de tocar nada se guarda `settings_ssaid.xml` en la carpeta privada de OM.
+- **Doble confirmación** antes de aplicar el cambio.
+- **Qué se cambia:** solo el `value` y el `defaultValue` de esa app. El `userkey` y el resto de apps no se tocan.
+- **Escritura atómica:** el archivo se reemplaza conservando el mismo dueño, los mismos permisos y el mismo contexto SELinux que el original.
+- **Reinicio:** el teléfono se reinicia justo después del cambio, porque Android guarda el archivo en memoria.
+- **Probado en un emulador con Android 12:**
+  - el `diff` con `abx2xml` muestra que solo cambia esa app;
+  - los metadatos son idénticos tras la escritura;
+  - SettingsProvider arranca sin errores después del reinicio;
+  - la app recibe el ID nuevo y otra app conserva el suyo.
+
+### 📝 Editor de texto: archivos ABX
+- Los XML binarios de Android 12+ (ABX, como `/data/system/packages.xml` o `settings_*.xml`) se abren como XML legible e indentado, en **solo lectura** (`[ABX · Read only]`).
+- Probado con los archivos reales del sistema: da el mismo resultado que `abx2xml` y el archivo se reescribe idéntico byte a byte.
+
 # OpenManager v2.0.54: Reportes del Grupo
 
 ### 📱 Aplicaciones
