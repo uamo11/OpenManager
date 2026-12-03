@@ -2613,6 +2613,7 @@
     <string name="om_long_press_button_back">Voltar</string>
     <string name="om_long_press_button_forward">Avançar</string>
     <string name="om_long_press_button_add">Novo</string>
+    <string name="om_sync_panels">Sincronizar painéis</string>
     <string name="om_long_press_button_swap">Trocar painéis</string>
     <string name="om_long_press_button_home">Início</string>
     <string name="om_long_press_no_search">Nenhuma pesquisa ainda</string>

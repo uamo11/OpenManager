@@ -210,7 +210,7 @@
                     android:layout_weight="1"
                     android:background="?selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_mt_swap"
-                    android:contentDescription="@string/om_action_swap_panels_title"
+                    android:contentDescription="@string/om_sync_panels"
                     app:tint="@android:color/white" />
 
                 <ImageButton

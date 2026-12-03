@@ -3421,6 +3421,7 @@
     <string name="om_long_press_button_back">Atrás</string>
     <string name="om_long_press_button_forward">Adelante</string>
     <string name="om_long_press_button_add">Nuevo</string>
+    <string name="om_sync_panels">Sincronizar paneles</string>
     <string name="om_long_press_button_swap">Intercambiar paneles</string>
     <string name="om_long_press_button_home">Inicio</string>
     <string name="om_long_press_no_search">Todavía no hay búsqueda</string>

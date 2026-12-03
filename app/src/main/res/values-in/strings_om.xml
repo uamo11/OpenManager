@@ -2608,6 +2608,7 @@
     <string name="om_long_press_button_back">Kembali</string>
     <string name="om_long_press_button_forward">Maju</string>
     <string name="om_long_press_button_add">Baru</string>
+    <string name="om_sync_panels">Sinkronkan panel</string>
     <string name="om_long_press_button_swap">Tukar panel</string>
     <string name="om_long_press_button_home">Beranda</string>
     <string name="om_long_press_no_search">Belum ada pencarian</string>

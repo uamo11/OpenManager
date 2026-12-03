@@ -4039,26 +4039,51 @@ if pos=$(wait_text 15 "one.txt"); then
 else
     fail "om_bk not listed"
 fi
-# Long press on ⇄ with nothing assigned asks what it should do; then it does it.
+# ⇄ as in MT Manager (a241): a tap sends the other panel to this folder, holding it filters.
+adb logcat -c
 if pos=$(node_center_by_id btnBottomSwap); then
+    adb shell input tap $pos; sleep 2
+    sync=$(adb logcat -d -s OMBottomBar 2>/dev/null | grep "Sync active=" | tail -1 | sed 's/.*Sync //')
+    log "      ⇄ tap: ${sync:-no log}"
+    a_path=$(printf '%s' "$sync" | sed -n 's/^active=\(.*\) other=.*/\1/p')
+    o_path=$(printf '%s' "$sync" | sed -n 's/.* other=\(.*\)$/\1/p')
+    if [ -n "$a_path" ] && [ "$a_path" = "$o_path" ]; then
+        pass "tapping ⇄ sends the other panel to the active panel's folder ($a_path)"
+    else
+        fail "tapping ⇄ did not sync the panels (${sync:-no log})"
+    fi
+    pos=$(node_center_by_id btnBottomSwap) && adb shell input swipe $pos $pos 1000; sleep 2
+    shot 83_long_press_swap_filter
+    ran=$(adb logcat -d -s OMBottomBar 2>/dev/null | grep -c "Long press action quick_filter" || true)
+    if [ "${ran:-0}" -ge 1 ] && node_center_by_id etQuickFilter >/dev/null; then
+        pass "holding ⇄ opens the filter by default (MT Manager)"
+    else
+        fail "holding ⇄ did not open the filter (ran=$ran)"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "no ⇄ button"
+fi
+# Holding a button with nothing assigned (+) asks what it should do; then it does it.
+if pos=$(node_center_by_id btnBottomAdd); then
     adb shell input swipe $pos $pos 1000; sleep 2
-    shot 83_long_press_choose
-    if pos2=$(find_text "Filter" "Filtro"); then
+    shot 83b_long_press_choose
+    if pos2=$(find_text "Refresh" "Actualizar" "Refrescar"); then
         adb shell input tap $pos2; sleep 1
-        pos=$(node_center_by_id btnBottomSwap) && adb shell input swipe $pos $pos 1000; sleep 2
-        ran=$(adb logcat -d -s OMBottomBar 2>/dev/null | grep -c "Long press action quick_filter" || true)
-        if [ "${ran:-0}" -ge 1 ] && node_center_by_id etQuickFilter >/dev/null; then
-            pass "holding ⇄ runs the action chosen for it (quick filter)"
+        adb logcat -c
+        pos=$(node_center_by_id btnBottomAdd) && adb shell input swipe $pos $pos 1000; sleep 2
+        ran=$(adb logcat -d -s OMBottomBar 2>/dev/null | grep -c "Long press action refresh" || true)
+        if [ "${ran:-0}" -ge 1 ]; then
+            pass "holding + runs the action chosen for it (refresh)"
         else
-            fail "holding ⇄ did not run the chosen action (ran=$ran)"
+            fail "holding + did not run the chosen action (ran=$ran)"
         fi
-        adb shell input keyevent KEYCODE_BACK; sleep 1
-        adb shell input keyevent KEYCODE_BACK; sleep 1
     else
         fail "holding an unassigned bottom button did not ask what it should do"
     fi
 else
-    fail "no ⇄ button"
+    fail "no + button"
 fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_bk

@@ -2702,6 +2702,7 @@
     <string name="om_long_press_button_back">Quay lại</string>
     <string name="om_long_press_button_forward">Tiến</string>
     <string name="om_long_press_button_add">Mới</string>
+    <string name="om_sync_panels">Đồng bộ khung</string>
     <string name="om_long_press_button_swap">Đổi bảng</string>
     <string name="om_long_press_button_home">Trang chủ</string>
     <string name="om_long_press_no_search">Chưa có tìm kiếm</string>

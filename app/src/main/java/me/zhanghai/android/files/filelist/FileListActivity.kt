@@ -1828,7 +1828,7 @@ class FileListActivity : AppActivity() {
                     true
                 }
                 R.id.mt_menu_swap_windows -> {
-                    btnBottomSwap.performClick()
+                    swapPanels()
                     true
                 }
                 R.id.mt_menu_export_file_list -> {
@@ -1945,16 +1945,9 @@ class FileListActivity : AppActivity() {
             showCreateDialog()
         }
 
-        btnBottomSwap.setOnClickListener {
-            try {
-                val pathA = fragmentA.currentPath
-                val pathB = fragmentB.currentPath
-                fragmentA.navigateTo(pathB)
-                fragmentB.navigateTo(pathA)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        // ⇄: the other panel goes to the active panel's folder (MT Manager's sync; users expected
+        // it, a241). Swapping both panels stays in the ⋮ menu and as a long-press action.
+        btnBottomSwap.setOnClickListener { syncOtherPanel() }
 
         // Home of the active panel: the VPS home on a VPS, else that panel's start folder (the
         // phone's storage by default). Going up one folder stays in the top bar's arrow.
@@ -3107,6 +3100,35 @@ class FileListActivity : AppActivity() {
         updateTopBarInfo()
     }
 
+    private fun swapPanels() {
+        try {
+            val pathA = fragmentA.currentPath
+            val pathB = fragmentB.currentPath
+            fragmentA.navigateTo(pathB)
+            fragmentB.navigateTo(pathA)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun syncOtherPanel() {
+        try {
+            val other = if (activeFragment === fragmentA) fragmentB else fragmentA
+            val path = activeFragment.currentPath
+            if (other.currentPath != path) other.navigateTo(path)
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                window.decorView.postDelayed({
+                    android.util.Log.d(
+                        "OMBottomBar",
+                        "Sync active=${activeFragment.currentPath} other=${other.currentPath}"
+                    )
+                }, 800)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     private fun runBottomBarAction(action: BottomBarLongPress.Action) {
         if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.d("OMBottomBar", "Long press action ${action.id}")
         when (action) {
@@ -3126,6 +3148,7 @@ class FileListActivity : AppActivity() {
             BottomBarLongPress.Action.HIDDEN_FILES ->
                 Settings.FILE_LIST_SHOW_HIDDEN_FILES.putValue(!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat)
             BottomBarLongPress.Action.SORT -> activeFragment.showSortOptionsDialog()
+            BottomBarLongPress.Action.SWAP_PANELS -> swapPanels()
         }
     }
 

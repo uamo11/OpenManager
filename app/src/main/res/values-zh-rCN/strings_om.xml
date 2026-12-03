@@ -2607,6 +2607,7 @@
     <string name="om_long_press_button_back">后退</string>
     <string name="om_long_press_button_forward">前进</string>
     <string name="om_long_press_button_add">新建</string>
+    <string name="om_sync_panels">同步窗口</string>
     <string name="om_long_press_button_swap">交换面板</string>
     <string name="om_long_press_button_home">主页</string>
     <string name="om_long_press_no_search">还没有搜索</string>
