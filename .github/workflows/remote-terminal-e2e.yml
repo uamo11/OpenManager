@@ -180,9 +180,22 @@ jobs:
         retention-days: 7
 
   abx-e2e:
-    name: ABX and ANDROID_ID on Android 12
+    name: ABX and ANDROID_ID on Android ${{ matrix.android }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: '12'
+            api-level: '31'
+            target: default
+          - android: '16'
+            api-level: '36'
+            target: google_apis
+          - android: '17'
+            api-level: '37.0'
+            target: google_apis
     steps:
     - uses: actions/checkout@v4
       with:
@@ -204,13 +217,16 @@ jobs:
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
-    - name: ABX files and settings_ssaid.xml on Android 12
+    - name: ABX files and settings_ssaid.xml on Android ${{ matrix.android }}
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 31
-        target: default
+        api-level: ${{ matrix.api-level }}
+        target: ${{ matrix.target }}
         arch: x86_64
         profile: pixel_6
+        ram-size: 4096M
+        disk-size: 8G
+        emulator-boot-timeout: 900
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
         script: bash tools/abx-e2e.sh
@@ -218,7 +234,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: abx-e2e
+        name: abx-e2e-android-${{ matrix.android }}
         path: abx-e2e/
         retention-days: 7
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Android Binary XML (ABX) on Android 12 (API 31): our pure Kotlin parser against the system's own
+# Android Binary XML (ABX) on Android 12, 16 and 17 (API 31, 36, 37): our pure Kotlin parser against the system's own
 # abx2xml on the real files of /data/system, a byte-for-byte round trip, settings_ssaid.xml read
 # only (userkey never shown, the app's own ANDROID_ID matching the file), the text editor
 # showing ABX as read-only XML, and the ANDROID_ID reset through the 5-step protocol (round trip in
@@ -26,7 +26,8 @@ else
     sush() { adb shell "su 0 sh -c '$1'" 2>/dev/null | tr -d '\r'; }
 fi
 
-log "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')) · binary_xml=$(adb shell getprop persist.sys.binary_xml | tr -d '\r')"
+AVER=$(adb shell getprop ro.build.version.release | tr -d '\r')
+log "Android $AVER (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')) · binary_xml=$(adb shell getprop persist.sys.binary_xml | tr -d '\r')"
 adb install -r -d -t apk-to-test/app-debug.apk
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
@@ -169,7 +170,7 @@ if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then fail "crash"; adb
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_abx
 
-log "=== Browser fingerprint page on Android 12 (newer WebView than the API 29 job) ==="
+log "=== Browser fingerprint page on Android $AVER (newer WebView than the API 29 job) ==="
 adb logcat -c
 sush "am start -n $PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity --ez DEMO_DET_BROWSER true" >/dev/null
 for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP " && break; sleep 1; done
@@ -180,11 +181,11 @@ fp=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=FP " | tail -1 | sed 's/.
 adb exec-out screencap > "$OUT/screen.raw" 2>/dev/null
 fp_px=$(python3 tools/content-pixels.py "$OUT/screen.raw")
 rm -f "$OUT/screen.raw"
-log "      $fp · $fp_px bright pixels in the content area · WebView $(adb shell dumpsys package com.android.webview 2>/dev/null | grep -m1 versionName | tr -d '\r ')"
+log "      $fp · $fp_px bright pixels in the content area · WebView $(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 'Current WebView package' | tr -d '\r ')"
 if [ -n "$fp" ] && [ "${fp_px:-0}" -gt 2000 ] 2>/dev/null; then
-    pass "the fingerprint page is computed and painted on Android 12 ($fp, $fp_px bright pixels, see 03)"
+    pass "the fingerprint page is computed and painted on Android $AVER ($fp, $fp_px bright pixels, see 03)"
 else
-    fail "the fingerprint page is not painted on Android 12 (${fp:-no title}, ${fp_px:-?} bright pixels, see 03)"
+    fail "the fingerprint page is not painted on Android $AVER (${fp:-no title}, ${fp_px:-?} bright pixels, see 03)"
 fi
 adb shell am force-stop $PKG
 
