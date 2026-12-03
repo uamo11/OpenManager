@@ -2797,4 +2797,6 @@
     <string name="om_apps_batch_uninstall_confirm">Удалить приложения (%1$d)? Системные пропускаются (для них есть Debloat).\n\n%2$s</string>
     <string name="om_apps_batch_no_user_apps">Выбраны только системные приложения: используйте Debloat.</string>
     <string name="om_apps_only_disabled">Только отключённые</string>
+    <string name="om_text_editor_abx_tag">ABX · Только чтение</string>
+    <string name="om_text_editor_abx_read_only">Двоичный XML Android показан как текст: здесь его нельзя изменить или сохранить.</string>
 </resources>

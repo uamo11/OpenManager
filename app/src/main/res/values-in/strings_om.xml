@@ -2778,4 +2778,6 @@
     <string name="om_apps_batch_uninstall_confirm">Copot %1$d aplikasi? Aplikasi sistem dilewati (gunakan Debloat).\n\n%2$s</string>
     <string name="om_apps_batch_no_user_apps">Hanya aplikasi sistem yang dipilih: gunakan Debloat.</string>
     <string name="om_apps_only_disabled">Hanya aplikasi nonaktif</string>
+    <string name="om_text_editor_abx_tag">ABX · Hanya baca</string>
+    <string name="om_text_editor_abx_read_only">XML biner Android ditampilkan sebagai teks: tidak dapat diedit atau disimpan di sini.</string>
 </resources>

@@ -2777,4 +2777,6 @@
     <string name="om_apps_batch_uninstall_confirm">卸载 %1$d 个应用？系统应用将被跳过（请使用精简功能）。\n\n%2$s</string>
     <string name="om_apps_batch_no_user_apps">只选择了系统应用：请使用精简功能。</string>
     <string name="om_apps_only_disabled">仅显示已停用的应用</string>
+    <string name="om_text_editor_abx_tag">ABX · 只读</string>
+    <string name="om_text_editor_abx_read_only">Android 二进制 XML 以文本显示：此处无法编辑或保存。</string>
 </resources>

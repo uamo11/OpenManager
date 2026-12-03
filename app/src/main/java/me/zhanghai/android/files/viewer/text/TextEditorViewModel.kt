@@ -23,6 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.file.AbxXml
 import me.zhanghai.android.files.file.AxmlDecoder
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.provider.common.getLastModifiedTime
@@ -92,6 +93,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
      * init block below, which already starts loading.
      */
     val isPartial = MutableStateFlow(false)
+
+    /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
+    val isAbx = MutableStateFlow(false)
 
     private var loadJob: Job? = null
     private var reloadJob: Job? = null
@@ -180,7 +184,23 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                         _textState.value = _textState.value.toLoading()
                         try {
                             val highlighted = withContext(Dispatchers.Default) {
-                                val rawText = if (AxmlDecoder.isAxml(data)) {
+                                // ABX (Android 12+ /data/system files): decoded here, no abx2xml.
+                                val abxText = if (AbxXml.isAbx(data)) {
+                                    try {
+                                        AbxXml.decodeToXml(data).also {
+                                            android.util.Log.d("OMAbx", "Decoded ${data.size} bytes to ${it.length} chars")
+                                        }
+                                    } catch (e: Exception) {
+                                        android.util.Log.w("OMAbx", "Not decodable, shown as is", e)
+                                        null
+                                    }
+                                } else {
+                                    null
+                                }
+                                isAbx.value = abxText != null
+                                val rawText = if (abxText != null) {
+                                    abxText
+                                } else if (AxmlDecoder.isAxml(data)) {
                                     try {
                                         AxmlDecoder.decode(data)
                                     } catch (e: Exception) {

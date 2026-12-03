@@ -3694,4 +3694,6 @@
     <string name="om_apps_batch_uninstall_confirm">Uninstall %1$d apps? System apps are left out (use Debloat for them).\n\n%2$s</string>
     <string name="om_apps_batch_no_user_apps">Only system apps are selected: use Debloat for them.</string>
     <string name="om_apps_only_disabled">Only disabled apps</string>
+    <string name="om_text_editor_abx_tag">ABX · Read only</string>
+    <string name="om_text_editor_abx_read_only">Android Binary XML is shown as text: it cannot be edited or saved here.</string>
 </resources>

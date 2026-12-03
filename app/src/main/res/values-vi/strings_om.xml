@@ -2872,4 +2872,6 @@
     <string name="om_apps_batch_uninstall_confirm">Gỡ %1$d ứng dụng? Ứng dụng hệ thống được bỏ qua (dùng Debloat).\n\n%2$s</string>
     <string name="om_apps_batch_no_user_apps">Chỉ chọn ứng dụng hệ thống: hãy dùng Debloat.</string>
     <string name="om_apps_only_disabled">Chỉ ứng dụng đã tắt</string>
+    <string name="om_text_editor_abx_tag">ABX · Chỉ đọc</string>
+    <string name="om_text_editor_abx_read_only">XML nhị phân Android được hiển thị dạng văn bản: không thể sửa hoặc lưu tại đây.</string>
 </resources>

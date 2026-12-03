@@ -653,7 +653,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             fileSize > 0 -> " (${Formatter.formatFileSize(requireContext(), fileSize)})"
             else -> ""
         }
-        binding.statusFileNameText.text = "${if (changed) "*" else ""}$fileName$formattedSize"
+        val abxTag = if (viewModel.isAbx.value) " [" + getString(R.string.om_text_editor_abx_tag) + "]" else ""
+        binding.statusFileNameText.text = "${if (changed) "*" else ""}$fileName$formattedSize$abxTag"
         binding.statusFileNameText.setTextColor(if (changed) currentTheme.typeColor else currentTheme.textColor)
 
         binding.statusCursorPosText.text = "$currentCursorLine:$currentCursorCol"
@@ -1681,6 +1682,15 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 binding.editorContainer.visibility = View.VISIBLE
                 binding.codeEditor.fadeInUnsafe()
                 if (viewModel.isPartial.value && !isReadOnly) setReadOnly(true)
+                if (viewModel.isAbx.value) {
+                    if (!isReadOnly) setReadOnly(true)
+                    if (currentLanguage != SyntaxLanguage.XML) {
+                        currentLanguage = SyntaxLanguage.XML
+                        viewModel.syntaxLanguage.value = SyntaxLanguage.XML
+                        applyLanguage()
+                    }
+                    updateSubtitle()
+                }
                 val retained = viewModel.retainedContent as? io.github.rosemoe.sora.text.Content
                 if (retained != null) {
                     // Same document after a rotation: keep the edits and the undo history.
@@ -1767,6 +1777,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     /** Saving a partial view would cut the file, so it is refused. */
     private fun refusePartialSave(): Boolean {
+        if (viewModel.isAbx.value) {
+            // Saved as text it would no longer be the binary file Android reads.
+            showToast(R.string.om_text_editor_abx_read_only)
+            return true
+        }
         if (!viewModel.isPartial.value) return false
         showToast(R.string.om_text_editor_partial_read_only)
         return true

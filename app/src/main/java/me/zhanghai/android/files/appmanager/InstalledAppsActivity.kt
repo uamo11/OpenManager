@@ -123,6 +123,37 @@ class InstalledAppsActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            // E2E: real ABX files of /data/system (copied by the test with su): read, shown as XML
+            // next to them for the test to compare with abx2xml, and written back byte for byte.
+            intent.getStringExtra("DEMO_ABX_FILES")?.split(',')?.forEach { path ->
+                runCatching {
+                    val bytes = File(path).readBytes()
+                    val doc = me.zhanghai.android.files.file.AbxXml.parse(bytes)
+                    File("$path.ours.xml").writeText(me.zhanghai.android.files.file.AbxXml.toXml(doc))
+                    val same = me.zhanghai.android.files.file.AbxXml.write(doc).contentEquals(bytes)
+                    android.util.Log.d("OMAbx", "File $path bytes=${bytes.size} roundtrip=$same")
+                }.onFailure { android.util.Log.e("OMAbx", "File $path failed", it) }
+            }
+            // E2E: the real settings_ssaid.xml (copied by the test with su) read by our ABX parser.
+            intent.getStringExtra("DEMO_SSAID_FILE")?.let { path ->
+                runCatching {
+                    val bytes = File(path).readBytes()
+                    val entries = Ssaid.parse(bytes)
+                    val abx = me.zhanghai.android.files.file.AbxXml.isAbx(bytes)
+                    val same = !abx || me.zhanghai.android.files.file.AbxXml.write(
+                        me.zhanghai.android.files.file.AbxXml.parse(bytes)
+                    ).contentEquals(bytes)
+                    val own = entries.firstOrNull { it.packageName == packageName }?.value
+                    @android.annotation.SuppressLint("HardwareIds")
+                    val real = android.provider.Settings.Secure.getString(
+                        contentResolver, android.provider.Settings.Secure.ANDROID_ID
+                    )
+                    android.util.Log.d("OMSsaid", "Parsed abx=$abx entries=${entries.size} roundtrip=$same " +
+                        "userkeyShown=${entries.any { it.uid == "userkey" }}")
+                    android.util.Log.d("OMSsaid", "Own file=$own real=$real")
+                    entries.forEach { android.util.Log.d("OMSsaid", "Entry ${it.packageName}=${it.value}") }
+                }.onFailure { android.util.Log.e("OMSsaid", "Parse failed", it) }
+            }
             // E2E: write the backup and restore scripts of a package, to run them with su.
             intent.getStringExtra("DEMO_BACKUP_SCRIPTS")?.let { pkg ->
                 runCatching {
