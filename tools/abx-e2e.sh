@@ -169,6 +169,22 @@ if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then fail "crash"; adb
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_abx
 
+log "=== Browser fingerprint page on Android 12 (newer WebView than the API 29 job) ==="
+adb logcat -c
+sush "am start -n $PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity --ez DEMO_DET_BROWSER true" >/dev/null
+for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP " && break; sleep 1; done
+sleep 3
+shot 03_fingerprint_page
+fp=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=FP " | tail -1 | sed 's/.*Title=//')
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/fingerprint_ui.xml" 2>/dev/null
+if grep -q 'text="Browser fingerprint"' "$OUT/fingerprint_ui.xml" && grep -q 'text="User-Agent"' "$OUT/fingerprint_ui.xml"; then
+    pass "the fingerprint page is computed and shown on Android 12 (${fp:-no title})"
+else
+    fail "the fingerprint page is blank on Android 12 (${fp:-no title}, see 03)"
+fi
+adb shell am force-stop $PKG
+
 log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
 DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
 F=/data/system/users/0/settings_ssaid.xml

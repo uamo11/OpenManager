@@ -4357,6 +4357,15 @@ else
     fail "no editor menu"
 fi
 adb shell am force-stop $PKG; sleep 1
+# a223: ASCII control characters (SOH, BEL, ESC, DEL) are drawn as their names in the editor.
+printf 'soh:\001 bel:\007 esc:\033 del:\177 end\n' > "$OUT/controls.txt"
+adb push "$OUT/controls.txt" /sdcard/om_editor_test/controls.txt >/dev/null
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/controls.txt" >/dev/null
+sleep 4
+shot 88k2_editor_control_chars
+log "      control characters file opened (see 88k2: SOH, BEL, ESC and DEL drawn as names)"
+adb shell am force-stop $PKG; sleep 1
 
 # a224: going back up, the folder we were in is briefly highlighted in its parent.
 adb shell mkdir -p /sdcard/om_back_hl/inner_folder
@@ -4555,6 +4564,36 @@ if find_text "Browser fingerprint" >/dev/null && find_text "User-Agent" >/dev/nu
     pass "the fingerprint page is shown (heading and the User-Agent row on screen, see 88r)"
 else
     fail "the fingerprint page is blank on screen (see 88r)"
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml > "$OUT/88r_ui.xml" 2>/dev/null
+    # Diagnosis: the same page without its script and without each probe, to see what keeps it blank.
+    mkdir -p "$OUT/om_fp"
+    python3 - app/src/main/assets/fingerprint.html "$OUT/om_fp" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+def cut(a, b):
+    i, j = s.index(a), s.index(b)
+    return s[:i] + s[j:]
+variants = {
+    "noscript": re.sub(r"<script>.*?</script>", "", s, flags=re.S),
+    "nocanvas": cut("  // Canvas:", "  // WebGL:"),
+    "nowebgl": cut("  // WebGL:", "  // Fonts:"),
+    "nofonts": cut("  // Fonts:", "  function finish"),
+    "noaudio": s[:s.index("  // Audio:")] + '  finish("off");\n})();\n</script>\n</body>\n</html>\n',
+}
+for name, text in variants.items():
+    open("%s/fp_%s.html" % (sys.argv[2], name), "w", encoding="utf-8").write(text)
+PY
+    adb shell rm -rf /sdcard/om_fp; adb push "$OUT/om_fp" /sdcard/ >/dev/null
+    for v in noscript nocanvas nowebgl nofonts noaudio; do
+        adb shell am force-stop $PKG; sleep 1
+        adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.html.HtmlViewerActivity \
+            --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_fp/fp_$v.html" >/dev/null 2>&1
+        sleep 6
+        shot "88r_fp_$v"
+        if find_text "Browser fingerprint" >/dev/null; then seen=visible; else seen=blank; fi
+        log "      fingerprint page diagnosis: fp_$v.html is $seen"
+    done
+    adb shell rm -rf /sdcard/om_fp
 fi
 adb shell am force-stop $PKG; sleep 1
 # From Applications > ⋮ > Detections.
