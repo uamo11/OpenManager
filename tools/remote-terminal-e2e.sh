@@ -4541,7 +4541,7 @@ adb shell am force-stop $PKG; sleep 1
 adb logcat -c
 adb shell "su 0 am start -n $DET --ez DEMO_DET_BROWSER true" >/dev/null 2>&1
 for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP " && break; sleep 1; done
-sleep 1
+sleep 3
 shot 88r_detections_browser
 fp=$(adb logcat -d -s OMHtml 2>/dev/null | grep "Title=FP " | tail -1 | sed 's/.*Title=//')
 log "      $fp"
@@ -4549,6 +4549,12 @@ if [ -n "$fp" ]; then
     pass "the browser fingerprint page runs in the HTML viewer and computes its values ($fp)"
 else
     fail "the fingerprint page did not finish"
+fi
+# The page must be on screen, not only computed (it once stayed blank): its text and a row.
+if find_text "Browser fingerprint" >/dev/null && find_text "User-Agent" >/dev/null; then
+    pass "the fingerprint page is shown (heading and the User-Agent row on screen, see 88r)"
+else
+    fail "the fingerprint page is blank on screen (see 88r)"
 fi
 adb shell am force-stop $PKG; sleep 1
 # From Applications > ⋮ > Detections.

@@ -69,6 +69,9 @@ data does not change these values.</p>
     var dbg = g && g.getExtension("WEBGL_debug_renderer_info");
     add("WebGL", g ? (dbg ? g.getParameter(dbg.UNMASKED_VENDOR_WEBGL) + " · " + g.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
       : g.getParameter(g.VENDOR) + " · " + g.getParameter(g.RENDERER)) : "not available");
+    // Let the context go at once: a live WebGL context left the page blank on software GPUs.
+    var lose = g && g.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
   } catch (e) { add("WebGL", "blocked"); }
   // Fonts: a font is installed when text in it is wider or narrower than in the fallback.
   try {
