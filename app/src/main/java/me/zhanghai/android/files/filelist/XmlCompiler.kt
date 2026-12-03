@@ -47,12 +47,10 @@ object XmlCompiler {
     @Throws(IOException::class)
     fun loadTable(projectDir: File): TableBlock {
         val arsc = File(projectDir, TableBlock.FILE_NAME)
-        val table = if (arsc.isFile) {
-            TableBlock.load(arsc)
-        } else {
-            // No resources: framework references still work, an @string/… of the app cannot.
-            TableBlock.createEmpty().apply { newPackage(0x7f, "app") }
-        }
+        val table = if (arsc.isFile) TableBlock.load(arsc) else TableBlock.createEmpty()
+        // No resources (or a resources.arsc without a package, as aapt2 makes for an app with
+        // none): framework references still work, an @string/… of the app cannot.
+        if (table.pickOne() == null) table.newPackage(0x7f, "app")
         return table.apply { addFramework(framework()) }
     }
 
