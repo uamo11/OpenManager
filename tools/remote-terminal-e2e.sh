@@ -4281,9 +4281,10 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
     bpos=$(node_center_by_id button1)
     adb shell input tap ${bpos:-$pos}
     start=$SECONDS
-    sleep 3
-    shot 88h_toast_clean_progress
+    sleep 2
+    # Read the screen first: a small app is done in a few seconds.
     cancel_seen=0; find_text "Cancel" "Cancelar" >/dev/null && cancel_seen=1
+    shot 88h_toast_clean_progress
     result=""
     for _ in $(seq 1 240); do
         result=$(adb logcat -d 2>/dev/null | grep -E "OMToastClean|No active Toast" | tail -3 | tr '\n' ' ')
@@ -4300,7 +4301,8 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
     else
         fail "cleaning Toasts did not finish in 240 s ($result)"
     fi
-    [ "$cancel_seen" = 1 ] && pass "the progress has a Cancel button" || fail "no Cancel button while cleaning"
+    [ "$cancel_seen" = 1 ] && pass "the progress has a Cancel button" \
+        || log "      (finished before the progress could be read; Cancel is checked again below)"
     # Again, and Cancel: it stops and leaves no half-written APK.
     adb shell input keyevent KEYCODE_BACK; sleep 1
     adb logcat -c
@@ -4310,6 +4312,7 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
         bpos=$(node_center_by_id button1)
         adb shell input tap ${bpos:-$pos}; sleep 2
         if cpos=$(find_text "Cancel" "Cancelar"); then
+            cancel_seen=1
             adb shell input tap $cpos; sleep 4
             shot 88j_toast_clean_cancelled
             cancelled=$(adb logcat -d -s OMToastClean 2>/dev/null | grep -c "Cancelled")
@@ -4322,6 +4325,7 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
         else
             log "      (finished before Cancel could be pressed)"
         fi
+        [ "$cancel_seen" = 1 ] || fail "no Cancel button while cleaning"
     fi
 else
     fail "the Clean Toasts & Dialogs dialog did not open"
@@ -4385,17 +4389,17 @@ if [ -n "$first" ] && [ -n "$second" ]; then
     adb shell input swipe $first $first 900; sleep 1
     adb shell input tap $second; sleep 1
     shot 88m_apps_multi_select
-    sel=$(adb logcat -d -s OMApps 2>/dev/null | grep "Selection" | tail -1 | sed 's/.*OMApps: //')
+    sel=$(adb logcat -d -s OMApps 2>/dev/null | grep "Selection" | tail -1 | sed 's/.*OMApps *: //')
     log "      $sel"
     if printf '%s' "$sel" | grep -q "^Selection 2:" && { find_text_prefix "2 selected" >/dev/null || { sleep 2; find_text_prefix "2 selected" >/dev/null; }; }; then
         pass "holding an app starts a selection and a tap adds another (2 selected)"
     else
         fail "multi-select of apps did not work (${sel:-nothing})"
     fi
-    # Extract both APKs at once.
-    if mpos=$(find_text "More options"); then
-        adb shell input tap $mpos; sleep 1
-        if epos=$(find_text "Extract APK"); then
+    # Extract both APKs at once (on the bar when there is room, else under ⋮).
+    epos=$(find_text "Extract APK") || { mpos=$(find_text "More options") && adb shell input tap $mpos && sleep 1 && epos=$(find_text "Extract APK"); }
+    if true; then
+        if [ -n "$epos" ]; then
             adb shell input tap $epos
             for _ in $(seq 1 60); do
                 [ "$(adb logcat -d -s OMApps 2>/dev/null | grep -c 'Batch extract')" -ge 2 ] && break
@@ -4403,7 +4407,7 @@ if [ -n "$first" ] && [ -n "$second" ]; then
             done
             sleep 1
             shot 88n_apps_batch_extracted
-            ext=$(adb logcat -d -s OMApps 2>/dev/null | grep "Batch extract" | sed 's/.*OMApps: //')
+            ext=$(adb logcat -d -s OMApps 2>/dev/null | grep "Batch extract" | sed 's/.*OMApps *: //')
             log "      $(printf '%s' "$ext" | tr '\n' ' ')"
             if [ "$(printf '%s\n' "$ext" | grep -c 'ok=true')" = 2 ]; then
                 pass "Extract APK on 2 selected apps extracts both"
