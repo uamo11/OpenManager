@@ -52,7 +52,14 @@ for f in $files; do
 done
 adb logcat -c
 adb shell am start -n "$APPS" --es DEMO_ABX_FILES "$list" >/dev/null 2>&1
-sleep 8
+# One log line per file, read in order on the main thread: wait for all of them (packages.xml took
+# more than 8 s on a slow Android 16 emulator), not a fixed time.
+want=$(echo $files | wc -w)
+for _ in $(seq 1 90); do
+    [ "$(adb logcat -d -s OMAbx 2>/dev/null | grep -c "File /sdcard/om_abx/")" -ge "$want" ] && break
+    sleep 1
+done
+sleep 1
 mkdir -p "$OUT/files"; adb pull /sdcard/om_abx "$OUT/files/" >/dev/null 2>&1
 adb logcat -d -s OMAbx > "$OUT/abx_log.txt" 2>/dev/null
 for f in $files; do
