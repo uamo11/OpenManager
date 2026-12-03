@@ -45,7 +45,9 @@ list=""
 for f in $files; do
     name=$(echo "$f" | tr '/' '_' | sed 's/^_//')
     sush "cp $f /sdcard/om_abx/$name && chmod 644 /sdcard/om_abx/$name"
-    sush "abx2xml $f /sdcard/om_abx/$name.abx2xml.xml && chmod 644 /sdcard/om_abx/$name.abx2xml.xml"
+    # abx2xml decodes the same copy: the system can rewrite the live file in between (Android 17
+    # rewrote settings_secure.xml right after boot).
+    sush "abx2xml /sdcard/om_abx/$name /sdcard/om_abx/$name.abx2xml.xml && chmod 644 /sdcard/om_abx/$name.abx2xml.xml"
     list="${list:+$list,}/sdcard/om_abx/$name"
 done
 adb logcat -c
