@@ -117,7 +117,9 @@ log "      $parsed"
 log "      $own"
 check=$(python3 - "$OUT/ssaid_abx2xml.xml" "$OUT/ssaid_log.txt" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
+text = re.sub(r"^<\?xml[^>]*\?>", "", open(sys.argv[1], encoding="utf-8").read().strip())
+# Two top-level elements (<settings> and <namespaceHashes/>): parse them under one root.
+root = ET.fromstring("<root>" + text + "</root>")
 want = {s.get("package"): s.get("value") for s in root.iter("setting") if s.get("name") != "userkey"}
 got = dict(re.findall(r"Entry (\S+)=(\S+)", open(sys.argv[2], errors="replace").read()))
 bad = [p for p in want if got.get(p) != want[p]]

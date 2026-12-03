@@ -4481,7 +4481,7 @@ adb shell mkdir -p /sdcard/om_det /sdcard/com.om.leftover.test /sdcard/Android/m
 adb push "$OUT/det_fake.apk" /sdcard/om_det/fake.apk >/dev/null
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
-adb shell am start -n $DET --es DEMO_DET_APK /sdcard/om_det/fake.apk --es DEMO_DET_PKG com.android.egg --ez DEMO_DET_RESIDUAL true >/dev/null 2>&1
+adb shell "su 0 am start -n $DET --es DEMO_DET_APK /sdcard/om_det/fake.apk --es DEMO_DET_PKG com.android.egg --ez DEMO_DET_RESIDUAL true" >/dev/null 2>&1
 for _ in $(seq 1 20); do adb logcat -d -s OMDetections 2>/dev/null | grep -q "Residual /" && break; sleep 1; done
 sleep 2
 shot 88p_detections_residual
@@ -4522,10 +4522,14 @@ block=$(printf '%s' "$cmds" | sed -n 's/.*block=\[\([^]]*\)\].*/\1/p')
 restore=$(printf '%s' "$cmds" | sed -n 's/.*restore=\[\([^]]*\)\].*/\1/p')
 query=$(printf '%s' "$cmds" | sed -n 's/.*query=\[\([^]]*\)\].*/\1/p')
 log "      [$block] [$restore] [$query]"
-adb shell "su 0 $block" >/dev/null 2>&1
-after_block=$(adb shell "su 0 $query" | tr -d '\r')
-adb shell "su 0 $restore" >/dev/null 2>&1
-after_restore=$(adb shell "su 0 $query" | tr -d '\r')
+# An empty command would leave "su 0" waiting for input until the job times out.
+after_block=""; after_restore=""
+if [ -n "$block" ] && [ -n "$restore" ] && [ -n "$query" ]; then
+    timeout 20 adb shell "su 0 $block" </dev/null >/dev/null 2>&1
+    after_block=$(timeout 20 adb shell "su 0 $query" </dev/null | tr -d '\r')
+    timeout 20 adb shell "su 0 $restore" </dev/null >/dev/null 2>&1
+    after_restore=$(timeout 20 adb shell "su 0 $query" </dev/null | tr -d '\r')
+fi
 log "      blocked: $after_block · restored: $after_restore"
 if printf '%s' "$after_block" | grep -q "ignore" && ! printf '%s' "$after_restore" | grep -q "ignore"; then
     pass "an identity permission is blocked with cmd appops … ignore and restored with default"
@@ -4535,7 +4539,7 @@ fi
 adb shell am force-stop $PKG; sleep 1
 # The browser fingerprint opens in OM's own HTML viewer (no new browser).
 adb logcat -c
-adb shell am start -n $DET --ez DEMO_DET_BROWSER true >/dev/null 2>&1
+adb shell "su 0 am start -n $DET --ez DEMO_DET_BROWSER true" >/dev/null 2>&1
 for _ in $(seq 1 20); do adb logcat -d -s OMHtml 2>/dev/null | grep -q "Title=FP " && break; sleep 1; done
 sleep 1
 shot 88r_detections_browser

@@ -38,7 +38,7 @@ jobs:
     name: SSH & Telnet against real servers
     runs-on: ubuntu-latest
     # The suite grows with every round (it was ~42 min in v2.0.43).
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
     - uses: actions/checkout@v4
       with:
