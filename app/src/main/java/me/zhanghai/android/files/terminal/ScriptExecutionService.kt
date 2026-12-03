@@ -174,6 +174,25 @@ class ScriptExecutionService : Service() {
             stopSelf()
             return
         }
+        val remote = ScriptExecutionManager.activeRemoteProfile
+        if (remote != null) {
+            // A VPS session ended (dropped link or logout): say so, not "script finished" (owner
+            // report: after a Wi-Fi drop it looked like the VPS had turned into a local terminal).
+            val openIntent = createOpenTerminalPendingIntent()
+            val dismissIntent = createActionPendingIntent(ACTION_DISMISS, 98)
+            val notification = scriptExecutionNotificationTemplate.createBuilder(this)
+                .setContentTitle(getString(R.string.om_remote_notif_disconnected, remote.displayName))
+                .setContentText(getString(R.string.om_remote_notif_tap_reconnect))
+                .setSubText(remote.protocol.label)
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .setContentIntent(openIntent)
+                .addAction(R.drawable.close_icon_white_24dp, getString(R.string.script_exec_notification_dismiss), dismissIntent)
+                .build()
+            stopForeground(false)
+            NotificationManagerCompat.from(this).notify(NotificationIds.SCRIPT_EXECUTION, notification)
+            return
+        }
         val scriptName = ScriptExecutionManager.activeScriptName.ifEmpty { "Script" }
         val title = if (exitCode == 0) {
             getString(R.string.script_exec_completed_success)
@@ -218,6 +237,26 @@ class ScriptExecutionService : Service() {
         }
 
         val running = ScriptExecutionManager.runningCount
+        val remote = ScriptExecutionManager.activeRemoteProfile
+        if (remote != null) {
+            // An SSH/Telnet session: "Connected to <server>", not "Running script" with a local
+            // shell's PID and "Sistema (sh)".
+            val remoteTitle = getString(R.string.om_remote_notif_connected, remote.displayName)
+            return scriptExecutionNotificationTemplate.createBuilder(this)
+                .setContentTitle(
+                    if (running > 1) {
+                        getString(R.string.script_exec_notification_running_many, remoteTitle, running - 1)
+                    } else {
+                        remoteTitle
+                    }
+                )
+                .setContentText(getString(R.string.om_remote_notif_tap_open))
+                .setSubText(remote.protocol.label + " · " + remote.username.ifEmpty { "?" } + "@" + remote.host)
+                .setOngoing(true)
+                .setContentIntent(openIntent)
+                .addAction(R.drawable.close_icon_white_24dp, getString(R.string.om_conn_disconnect), killIntent)
+                .build()
+        }
         val title = if (running > 1) {
             getString(R.string.script_exec_notification_running_many, scriptName, running - 1)
         } else {

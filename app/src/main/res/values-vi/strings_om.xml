@@ -2702,6 +2702,10 @@
     <string name="om_long_press_button_back">Quay lại</string>
     <string name="om_long_press_button_forward">Tiến</string>
     <string name="om_long_press_button_add">Mới</string>
+    <string name="om_remote_notif_connected">Đã kết nối tới %1$s</string>
+    <string name="om_remote_notif_disconnected">Đã ngắt kết nối khỏi %1$s</string>
+    <string name="om_remote_notif_tap_open">Nhấn để mở phiên</string>
+    <string name="om_remote_notif_tap_reconnect">Nhấn để kết nối lại hoặc xem đầu ra</string>
     <string name="om_sync_panels">Đồng bộ khung</string>
     <string name="om_long_press_button_swap">Đổi bảng</string>
     <string name="om_long_press_button_home">Trang chủ</string>

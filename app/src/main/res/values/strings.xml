@@ -3524,6 +3524,10 @@
     <string name="om_long_press_button_back">Back</string>
     <string name="om_long_press_button_forward">Forward</string>
     <string name="om_long_press_button_add">New</string>
+    <string name="om_remote_notif_connected">Connected to %1$s</string>
+    <string name="om_remote_notif_disconnected">Disconnected from %1$s</string>
+    <string name="om_remote_notif_tap_open">Tap to open the session</string>
+    <string name="om_remote_notif_tap_reconnect">Tap to reconnect or see the output</string>
     <string name="om_sync_panels">Sync panels</string>
     <string name="om_long_press_button_swap">Swap panels</string>
     <string name="om_long_press_button_home">Home</string>

@@ -2608,6 +2608,10 @@
     <string name="om_long_press_button_back">Kembali</string>
     <string name="om_long_press_button_forward">Maju</string>
     <string name="om_long_press_button_add">Baru</string>
+    <string name="om_remote_notif_connected">Terhubung ke %1$s</string>
+    <string name="om_remote_notif_disconnected">Terputus dari %1$s</string>
+    <string name="om_remote_notif_tap_open">Ketuk untuk membuka sesi</string>
+    <string name="om_remote_notif_tap_reconnect">Ketuk untuk menyambung ulang atau melihat output</string>
     <string name="om_sync_panels">Sinkronkan panel</string>
     <string name="om_long_press_button_swap">Tukar panel</string>
     <string name="om_long_press_button_home">Beranda</string>

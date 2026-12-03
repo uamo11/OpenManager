@@ -209,6 +209,11 @@ adb shell am start -n "$APPS" --es DEMO_APKTOOL_EDIT /sdcard/om_apktool_in.apk \
 for _ in $(seq 1 90); do adb logcat -d -s OMApktool 2>/dev/null | grep -q "Edited " && break; sleep 1; done
 ed=$(adb logcat -d -s OMApktool 2>/dev/null | grep "Edited " | tail -1 | sed 's/.*OMApktool *: //')
 log "      $ed"
+if printf '%s' "$ed" | grep -q "failed"; then
+    adb logcat -d -s OMApktool 2>/dev/null | grep -v "^---" | sed 's/^[^:]*OMApktool *: /        /' | head -25 | tee -a "$REPORT"
+fi
+# The hook leaves the Applications screen open: the next am start must create it again.
+adb shell am force-stop $PKG; sleep 1
 adb pull /sdcard/om_apktool_out.apk "$OUT/om_apktool_out.apk" >/dev/null 2>&1 || true
 head=$(python3 -c "
 import zipfile, sys

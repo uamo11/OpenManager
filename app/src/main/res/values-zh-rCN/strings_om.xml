@@ -2607,6 +2607,10 @@
     <string name="om_long_press_button_back">后退</string>
     <string name="om_long_press_button_forward">前进</string>
     <string name="om_long_press_button_add">新建</string>
+    <string name="om_remote_notif_connected">已连接到 %1$s</string>
+    <string name="om_remote_notif_disconnected">已与 %1$s 断开连接</string>
+    <string name="om_remote_notif_tap_open">点按打开会话</string>
+    <string name="om_remote_notif_tap_reconnect">点按重新连接或查看输出</string>
     <string name="om_sync_panels">同步窗口</string>
     <string name="om_long_press_button_swap">交换面板</string>
     <string name="om_long_press_button_home">主页</string>

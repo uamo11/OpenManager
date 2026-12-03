@@ -748,7 +748,13 @@ for rec in re.split(r"\n\s*NotificationRecord\(", text)[1:]:
         print(" | ".join("%s=%s" % k for k in keys))
 '
     }
-    log "      notifications with the VPS session alive: $(om_notifs | tr '\n' ' ')"
+    vps_notif_alive=$(om_notifs | tr '\n' ' ')
+    log "      notifications with the VPS session alive: $vps_notif_alive"
+    if printf '%s' "$vps_notif_alive" | grep -qE "title=(Connected to|Conectado a) "; then
+        pass "a live VPS session's notification says it is connected to the server (not 'Running script')"
+    else
+        fail "the live VPS session's notification does not say it is connected ($vps_notif_alive)"
+    fi
     log "      CPU of the app in the background with the VPS session alive: $(cpu_pct 15)% over 15 s (owner saw 31%)"
     # The server ends the session while the app is in the background.
     # OpenSSH 9.8+ names the per-session process "sshd-session: omtest…" (older: "sshd: omtest…").
@@ -758,6 +764,11 @@ for rec in re.split(r"\n\s*NotificationRecord\(", text)[1:]:
     vps_notif_after=$(om_notifs | tr '\n' ' ')
     log "      CPU of the app in the background after the VPS died: $(cpu_pct 10)% over 10 s"
     log "      notifications after the VPS link died (owner report: it turned into 'terminal'): $vps_notif_after"
+    if printf '%s' "$vps_notif_after" | grep -qE "title=(Disconnected from|Desconectado de) "; then
+        pass "when the VPS link dies the notification says disconnected (not 'Script finished')"
+    else
+        fail "after the VPS link died the notification does not say disconnected ($vps_notif_after)"
+    fi
     # Back the way a user returns: Recents, then the app's card (the most recent one, centered).
     adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
     shot 09e0_recents
@@ -2899,7 +2910,7 @@ log "=== Jump to path: every shortcut visible as a tile, no sideways swipe (owne
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 demo jump_to_path; sleep 3
-adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1   # the keyboard over the tiles
+# The keyboard over the tiles: one Back hides it (Escape would close the dialog).
 if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
     adb shell input keyevent KEYCODE_BACK; sleep 1
 fi
@@ -2978,7 +2989,7 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorAc
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_big_oneline.json" >/dev/null
 sleep 17
 shot 63b_editor_big_json
-adb logcat -d -s OMEditor 2>/dev/null | grep "layout lines=" | sed 's/.*OMEditor *: /      /' | tee -a "$REPORT"
+adb logcat -d -s OMEditor 2>/dev/null | grep -E "layout lines=|longest line=" | sed 's/.*OMEditor *: /      /' | tee -a "$REPORT"
 # Scroll down a few times: is the editor responsive and is the text wrapped on screen?
 for _ in 1 2 3; do adb shell input swipe 500 1500 500 600 200; sleep 1; done
 shot 63c_editor_big_json_scrolled

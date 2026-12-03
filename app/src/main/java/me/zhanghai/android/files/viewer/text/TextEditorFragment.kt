@@ -396,6 +396,22 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         applyLanguage()
     }
 
+    /** The file has a line longer than [HUGE_LINE_CHARS]: shown without coloring. */
+    private var hasHugeLine = false
+
+    private fun longestLine(text: CharSequence?): Int {
+        if (text == null) return 0
+        var longest = 0
+        var start = 0
+        for (i in 0 until text.length) {
+            if (text[i] == '\n') {
+                if (i - start > longest) longest = i - start
+                start = i + 1
+            }
+        }
+        return maxOf(longest, text.length - start)
+    }
+
     /** Coloring and indentation for [currentLanguage] in [currentTheme], done by the editor. */
     private fun applyLanguage() {
         val ctx = context ?: return
@@ -404,7 +420,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             OmCodeLanguage(
                 currentLanguage,
                 currentTheme,
-                TextEditorSettings.isSyntaxHighlighting(ctx),
+                TextEditorSettings.isSyntaxHighlighting(ctx) && !hasHugeLine,
                 TextEditorSettings.isAutoClosePairs(ctx)
             )
         )
@@ -1712,7 +1728,20 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         viewModel.reload()
                         return
                     }
-                    setText(loaded?.text ?: state.data)
+                    val newText = loaded?.text ?: state.data
+                    // A line of hundreds of thousands of characters (minified JSON, a238): no
+                    // coloring for this file, or every frame redoes its spans and the wrapped
+                    // layout never finishes.
+                    val longest = longestLine(newText)
+                    val huge = longest > HUGE_LINE_CHARS
+                    if (huge != hasHugeLine) {
+                        hasHugeLine = huge
+                        applyLanguage()
+                    }
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
+                    }
+                    setText(newText)
                     // The editor copied it: the bytes and the decoded text are not needed any more.
                     viewModel.releaseLoaded()
                     pendingRestore?.let { restoreSelection(it[0], it[1]) }
@@ -2121,6 +2150,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private companion object {
         // Above this size word wrap is laid out in the background.
         const val LONG_TEXT_CHARS = 100_000
+        const val HUGE_LINE_CHARS = 20_000
 
         // Items shown on the toolbar itself keep the toolbar's icon color.
         val TOOLBAR_ITEMS = setOf(

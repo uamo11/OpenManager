@@ -62,6 +62,12 @@ object ScriptExecutionManager {
     val activeScriptName: String
         get() = focused?.name.orEmpty()
 
+    /** The focused session is an SSH/Telnet connection: its profile, else null. */
+    val activeRemoteProfile: me.zhanghai.android.files.terminal.remote.RemoteProfile?
+        get() = focused?.session?.takeIf { it.isRemote }?.let {
+            (it.remoteTransport as? me.zhanghai.android.files.terminal.remote.ProfileTransport)?.profile
+        }
+
     val activeScriptPath: String?
         get() = focused?.scriptPath
 
