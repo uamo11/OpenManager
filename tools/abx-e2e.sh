@@ -194,6 +194,33 @@ shell_id() {
     fi
     echo "$id"
 }
+# The second test app (tools/ssaid-probe): it logs the ANDROID_ID Settings.Secure gives it.
+PROBE=com.om.ssaidprobe
+probe_id() {
+    adb logcat -c
+    adb shell am start -n $PROBE/.Probe >/dev/null 2>&1
+    for _ in $(seq 1 15); do adb logcat -d -s OMProbe 2>/dev/null | grep -q "id=" && break; sleep 1; done
+    adb logcat -d -s OMProbe 2>/dev/null | grep "id=" | tail -1 | sed 's/.*id=//' | tr -d '\r '
+}
+# reboot_and_collect <name>: adb reboot, wait for the boot, keep the whole logcat and the
+# SettingsProvider/SettingsState lines without time and pid (to compare two boots).
+reboot_and_collect() {
+    adb reboot
+    # wait-for-device can return before the old system is down.
+    sleep 20
+    adb wait-for-device
+    local end=$((SECONDS + 300))
+    while [ $SECONDS -lt $end ]; do
+        [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+        sleep 3
+    done
+    booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+    sleep 10
+    reroot
+    adb logcat -d -b all > "$OUT/logcat_$1.txt" 2>/dev/null
+    grep -E " (SettingsProvider|SettingsState) *:" "$OUT/logcat_$1.txt" > "$OUT/settingsprovider_$1.txt"
+    sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' "$OUT/settingsprovider_$1.txt" | sort -u > "$OUT/settingsprovider_$1.norm"
+}
 om_id() {
     adb logcat -c
     adb shell am start -n "$APPS" --es DEMO_SSAID_FILE /sdcard/om_ssaid/none.xml >/dev/null 2>&1
@@ -202,17 +229,29 @@ om_id() {
     adb shell am force-stop $PKG
 }
 adb shell rm -rf /sdcard/om_ssaid; adb shell mkdir -p /sdcard/om_ssaid
+adb install -r -t apk-to-test/ssaid-probe.apk >/dev/null 2>&1 || step_fail "the second test app (ssaid-probe) did not install"
 
-# Step 3 first (it also makes sure both apps have an entry in the file): the IDs before the change.
+# Step 3 first (it also gives both apps an entry in the file): the IDs before the change.
 om_before=$(om_id)
+probe_before=$(probe_id)
 sh_before=$(shell_id)
 sleep 4   # SettingsProvider writes the file within 2 s
-log "      step 3: Settings.Secure.ANDROID_ID before: com.y.om=$om_before · com.android.shell=$sh_before"
-if printf '%s' "$om_before" | grep -qE '^[0-9a-f]{16}$' && printf '%s' "$sh_before" | grep -qE '^[0-9a-f]{16}$'; then
-    pass "step 3: ANDROID_ID before the change recorded (com.y.om=$om_before, com.android.shell=$sh_before)"
+log "      step 3: Settings.Secure.ANDROID_ID before: com.y.om=$om_before · $PROBE=$probe_before · com.android.shell=$sh_before (global ID, not in the file)"
+if printf '%s' "$om_before" | grep -qE '^[0-9a-f]{16}$' && printf '%s' "$probe_before" | grep -qE '^[0-9a-f]{16}$'; then
+    pass "step 3: ANDROID_ID before the change recorded (com.y.om=$om_before, $PROBE=$probe_before)"
 else
-    step_fail "step 3: could not read the ANDROID_ID before the change (om=$om_before shell=$sh_before)"
+    step_fail "step 3: could not read the ANDROID_ID before the change (om=$om_before probe=$probe_before)"
 fi
+
+# A reboot with the file untouched: what SettingsProvider logs on any boot of this image.
+log "      baseline: adb reboot with settings_ssaid.xml untouched"
+reboot_and_collect baseline
+log "      baseline: boot_completed=$booted · SettingsProvider/SettingsState lines: $(wc -l < "$OUT/settingsprovider_baseline.txt")"
+om_base=$(om_id); probe_base=$(probe_id)
+if [ "$om_base" != "$om_before" ] || [ "$probe_base" != "$probe_before" ]; then
+    step_fail "the IDs changed on a reboot without any change (om $om_before → $om_base, probe $probe_before → $probe_base)"
+fi
+adb shell mkdir -p /sdcard/om_ssaid
 
 # Step 1: round trip in /data/local/tmp, the change made by our ABX serializer, diff of abx2xml.
 sush "cp $F /data/local/tmp/ssaid_orig.xml && cp $F /sdcard/om_ssaid/in.xml && chmod 644 /sdcard/om_ssaid/in.xml"
@@ -256,7 +295,9 @@ print("SAME except %s value/defaultValue %s -> %s; userkey and %d other lines un
 PY
 )
 log "      $step1"
-if [ -n "$new_id" ] && printf '%s' "$step1" | grep -q "^SAME except"; then
+probe_line_before=$(grep "package=\"$PROBE\"" "$OUT/ssaid_orig_abx2xml.txt")
+[ -n "$probe_line_before" ] || step1="$step1 (no $PROBE entry in the file)"
+if [ -n "$new_id" ] && [ -n "$probe_line_before" ] && printf '%s' "$step1" | grep -q "^SAME except"; then
     pass "step 1: in /data/local/tmp only $PKG's value/defaultValue changed (16 lower-case hex), userkey and the other apps intact"
 else
     step_fail "step 1: the round trip changed more than the target ($step1)"
@@ -281,51 +322,45 @@ fi
 
 # Step 4: full reboot, SettingsProvider must read settings_ssaid.xml without errors.
 log "      step 4: adb reboot"
-adb reboot
-# wait-for-device can return before the old system is down.
-sleep 20
-adb wait-for-device
-boot_end=$((SECONDS + 300))
-while [ $SECONDS -lt $boot_end ]; do
-    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-    sleep 3
-done
-booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-sleep 10
-reroot
-adb logcat -d -b all > "$OUT/logcat_after_reboot.txt" 2>/dev/null
-grep -E " (SettingsProvider|SettingsState|SettingsBackupAgent|SettingsToPropertiesMapper) *:" "$OUT/logcat_after_reboot.txt" > "$OUT/settingsprovider_after_reboot.txt"
-sp_errors=$(grep -E " [EWF] (SettingsProvider|SettingsState) *:" "$OUT/logcat_after_reboot.txt" | grep -iE "exception|error|fail|corrupt|wtf|ssaid" | head -5)
+reboot_and_collect after_reboot
+new_lines=$(comm -13 "$OUT/settingsprovider_baseline.norm" "$OUT/settingsprovider_after_reboot.norm")
+# Errors only count when a boot without the change did not log them too.
+sp_errors=$(printf '%s\n' "$new_lines" | grep -E "^[EWF] " | grep -iE "exception|error|fail|corrupt|wtf" | head -5)
 ssaid_lines=$(grep -i "settings_ssaid" "$OUT/logcat_after_reboot.txt" | head -5)
-sys_crash=$(grep -E "FATAL EXCEPTION IN SYSTEM PROCESS|\*\*\* FATAL EXCEPTION IN SYSTEM|Failed parsing settings" "$OUT/logcat_after_reboot.txt" | head -3)
-log "      step 4: boot_completed=$booted · SettingsProvider/SettingsState lines: $(wc -l < "$OUT/settingsprovider_after_reboot.txt") · first log line: $(head -1 "$OUT/logcat_after_reboot.txt" | cut -c1-60)"
-log "      step 4: errors: ${sp_errors:-none} · lines about settings_ssaid: ${ssaid_lines:-none} · system crash: ${sys_crash:-none}"
-if [ "$booted" = 1 ] && [ -z "$sp_errors" ] && [ -z "$sys_crash" ] && [ -z "$ssaid_lines" ]; then
-    pass "step 4: after adb reboot SettingsProvider starts without errors or exceptions reading settings_ssaid.xml"
+sys_crash=$(grep -E "FATAL EXCEPTION IN SYSTEM PROCESS|Failed parsing settings" "$OUT/logcat_after_reboot.txt" | head -3)
+log "      step 4: boot_completed=$booted · SettingsProvider/SettingsState lines: $(wc -l < "$OUT/settingsprovider_after_reboot.txt") (baseline $(wc -l < "$OUT/settingsprovider_baseline.txt"))"
+log "      step 4: lines not in the baseline boot: ${new_lines:-none}"
+log "      step 4: E/W with exception/error: ${sp_errors:-none} · lines about settings_ssaid: ${ssaid_lines:-none} · system crash: ${sys_crash:-none}"
+if [ "$booted" = 1 ] && [ -z "$new_lines" ] && [ -z "$sp_errors" ] && [ -z "$sys_crash" ] && [ -z "$ssaid_lines" ]; then
+    pass "step 4: after adb reboot SettingsProvider starts without errors reading settings_ssaid.xml (same log as a boot without the change)"
 else
-    step_fail "step 4: SettingsProvider logged errors after the reboot (boot_completed=$booted; ${sp_errors}${sys_crash}${ssaid_lines})"
+    step_fail "step 4: SettingsProvider logged something new after the reboot (boot_completed=$booted; ${new_lines}${sp_errors}${sys_crash}${ssaid_lines})"
 fi
 
 # Step 5: the IDs after the reboot.
 adb shell mkdir -p /sdcard/om_ssaid
 om_after=$(om_id)
+probe_after=$(probe_id)
 sh_after=$(shell_id)
 sush "abx2xml $F /data/local/tmp/ssaid_after.txt && chmod 644 /data/local/tmp/ssaid_after.txt"
 adb pull /data/local/tmp/ssaid_after.txt "$OUT/ssaid_after_abx2xml.txt" >/dev/null 2>&1
 file_om=$(grep "package=\"$PKG\"" "$OUT/ssaid_after_abx2xml.txt" | sed -n 's/.* value="\([0-9a-f]*\)".*/\1/p')
-file_sh=$(grep 'package="com.android.shell"' "$OUT/ssaid_after_abx2xml.txt" | sed -n 's/.* value="\([0-9a-f]*\)".*/\1/p')
-log "      step 5: Settings.Secure.ANDROID_ID after: com.y.om=$om_after (written $new_id, before $om_before) · com.android.shell=$sh_after (before $sh_before)"
-log "      step 5: in the file after the reboot: com.y.om=$file_om · com.android.shell=$file_sh"
+probe_line_after=$(grep "package=\"$PROBE\"" "$OUT/ssaid_after_abx2xml.txt")
+file_probe=$(printf '%s' "$probe_line_after" | sed -n 's/.* value="\([0-9a-f]*\)".*/\1/p')
+log "      step 5: Settings.Secure.ANDROID_ID after: com.y.om=$om_after (written $new_id, before $om_before) · $PROBE=$probe_after (before $probe_before) · com.android.shell=$sh_after (before $sh_before)"
+log "      step 5: in the file after the reboot: com.y.om=$file_om · $PROBE=$file_probe (entry byte-identical to before: $([ "$probe_line_after" = "$probe_line_before" ] && echo yes || echo no))"
 if [ -n "$new_id" ] && [ "$om_after" = "$new_id" ] && [ "$om_after" != "$om_before" ]; then
     pass "step 5: after the reboot $PKG gets the new ANDROID_ID ($om_before → $om_after)"
 else
     step_fail "step 5: $PKG's ANDROID_ID after the reboot is $om_after, written $new_id (before $om_before)"
 fi
-if [ -n "$sh_before" ] && [ "$sh_after" = "$sh_before" ]; then
-    pass "step 5: another app's ANDROID_ID did not change (com.android.shell $sh_after)"
+if [ -n "$probe_before" ] && [ "$probe_after" = "$probe_before" ] && [ "$file_probe" = "$probe_before" ] \
+    && [ "$probe_line_after" = "$probe_line_before" ]; then
+    pass "step 5: another app's ANDROID_ID did not change ($PROBE $probe_after, its entry in the file identical)"
 else
-    step_fail "step 5: another app's ANDROID_ID changed ($sh_before → $sh_after)"
+    step_fail "step 5: another app's ANDROID_ID changed ($PROBE $probe_before → $probe_after, file $file_probe)"
 fi
+if [ -n "$sh_before" ] && [ "$sh_after" != "$sh_before" ]; then step_fail "step 5: the device-wide ID (shell) changed"; fi
 if [ "$SSAID_FAILED" = 0 ]; then
     log "      ANDROID_ID reset: all 5 steps passed"
 else
@@ -333,6 +368,7 @@ else
 fi
 if adb logcat -d 2>/dev/null | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then fail "crash after the reboot"; fi
 adb shell rm -rf /sdcard/om_ssaid
+adb uninstall $PROBE >/dev/null 2>&1
 sush "rm -f /data/local/tmp/ssaid_orig.xml /data/local/tmp/ssaid_new.xml /data/local/tmp/ssaid_orig.txt /data/local/tmp/ssaid_new.txt /data/local/tmp/ssaid_after.txt"
 
 if [ "$FAILED" = 0 ]; then log "RESULT: ALL PASSED"; else log "RESULT: FAILURES"; exit 1; fi

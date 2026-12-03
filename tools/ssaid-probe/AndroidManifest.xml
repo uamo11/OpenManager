@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A second app for the ANDROID_ID reset E2E: it asks for its own ANDROID_ID and logs it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.om.ssaidprobe"
+    android:versionCode="1"
+    android:versionName="1">
+    <application android:label="SSAID probe">
+        <activity android:name=".Probe" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
