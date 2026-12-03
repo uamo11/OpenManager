@@ -2866,6 +2866,65 @@ else
 fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Jump to path: every shortcut visible as a tile, no sideways swipe (owner request) ==="
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+demo jump_to_path; sleep 3
+adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1   # the keyboard over the tiles
+if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+fi
+shot 69_jump_to_path_tiles
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_jump_to_path.xml" 2>/dev/null
+tiles=$(python3 - "$OUT/ui_jump_to_path.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+width = max(int(x) for x in re.findall(r'bounds="\[\d+,\d+\]\[(\d+),\d+\]"', xml))
+labels = ["Copy", "Copiar", "Paste", "Pegar", "Internal", "Interna", "Download", "Descargas", "Downloads",
+          "Android/data", "Root (/)", "Raíz (/)", "+ Storage", "+ Almacenamiento"]
+seen = []
+for n in re.findall(r"<node [^>]*>", xml):
+    t = re.search(r' text="([^"]*)"', n)
+    if t and t.group(1) in labels:
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        seen.append((t.group(1), x1, x2, y1, y2))
+inside = [s for s in seen if s[1] >= 0 and s[2] <= width and s[2] - s[1] > 0]
+rows = len(set(s[3] for s in inside))
+scroll = "HorizontalScrollView" in xml
+print(len(seen), len(inside), rows, "scroll" if scroll else "noscroll", "|".join(s[0] for s in inside))
+PY
+)
+log "      jump to path tiles: found/on screen/rows/scroll: $tiles"
+set -- $tiles
+if [ "${1:-0}" -ge 7 ] && [ "$1" = "$2" ] && [ "${3:-0}" -ge 2 ] && [ "$4" = noscroll ]; then
+    pass "Jump to path shows all $1 shortcuts as tiles on screen, in $3 rows, without a sideways scroll"
+else
+    fail "Jump to path shortcuts are not all on screen as tiles ($tiles, see 69)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# A file's path: its folder opens with the file scrolled into view and marked (like MT Manager).
+adb shell "rm -rf /sdcard/om_jump; mkdir -p /sdcard/om_jump; for i in \$(seq -w 1 80); do echo \$i > /sdcard/om_jump/f\$i.txt; done"
+adb logcat -c
+demo jump_to_path; sleep 3
+adb shell input keyevent KEYCODE_MOVE_END
+adb shell input keyevent --longpress KEYCODE_DEL >/dev/null 2>&1
+for _ in $(seq 1 40); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text "/sdcard/om_jump/f77.txt"; sleep 1
+pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos
+sleep 4
+shot 69b_jump_to_file
+hl=$(adb logcat -d -s OMFileList 2>/dev/null | grep "Highlight " | tail -1 | sed 's/.*OMFileList *: //')
+on_screen=$(find_text "f77.txt" >/dev/null && echo yes || echo no)
+log "      jump to a file: ${hl:-no highlight} · f77.txt on screen: $on_screen"
+if printf '%s' "$hl" | grep -q "Highlight f77.txt" && [ "$on_screen" = yes ]; then
+    pass "a file's path in Jump to path opens its folder with the file in view and marked"
+else
+    fail "jumping to a file did not show and mark it (${hl:-no highlight}, on screen: $on_screen, see 69b)"
+fi
+adb shell rm -rf /sdcard/om_jump
+adb shell am force-stop $PKG; sleep 1
+
 log "=== Text editor: a 750 KB one-line JSON (a238; measured, not judged yet) ==="
 # Like the user's webapp document: one line, CJK names, nested arrays (generated: user files never
 # leave the bot's inbox).

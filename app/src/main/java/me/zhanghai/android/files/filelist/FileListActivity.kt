@@ -776,6 +776,7 @@ class FileListActivity : AppActivity() {
                     "more_menu" -> findViewById<View>(R.id.btnMainMore)?.performClick()
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
+                    "jump_to_path" -> showJumpToPathDialog()
                     "batch_rename", "compare_files", "web_access" -> handleToolsDemo(action)
                     "update_cooldown_expire" ->
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
@@ -2718,9 +2719,12 @@ class FileListActivity : AppActivity() {
             setPadding(pad, pad / 2, pad, pad / 2)
             addView(editText)
 
-            val buttonBar = android.widget.LinearLayout(context).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+            // Every shortcut at once in square tiles, 4 per row (a row that had to be swiped
+            // sideways hid most of them).
+            val density = resources.displayMetrics.density
+            val buttonBar = android.widget.GridLayout(context).apply {
+                columnCount = 4
+                setPadding(0, (8 * density).toInt(), 0, 0)
             }
 
             fun createChip(
@@ -2732,22 +2736,24 @@ class FileListActivity : AppActivity() {
             ): android.widget.TextView {
                 return android.widget.TextView(context).apply {
                     this.text = text
+                    contentDescription = text
                     setTextColor(if (palette.isDark) chipTextColor else palette.textPrimary)
-                    textSize = 12f
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    val padH = (10 * resources.displayMetrics.density).toInt()
-                    val padV = (6 * resources.displayMetrics.density).toInt()
-                    setPadding(padH, padV, padH, padV)
+                    textSize = 11f
+                    gravity = android.view.Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    val pad = (4 * density).toInt()
+                    setPadding(pad, (8 * density).toInt(), pad, (6 * density).toInt())
                     if (iconRes != null) {
-                        val iconSize = (16 * resources.displayMetrics.density).toInt()
+                        val iconSize = (22 * density).toInt()
                         val drawable = androidx.core.content.ContextCompat.getDrawable(context, iconRes)?.mutate()
                         if (drawable != null) {
                             if (iconTint != null) {
                                 androidx.core.graphics.drawable.DrawableCompat.setTint(drawable, iconTint)
                             }
                             drawable.setBounds(0, 0, iconSize, iconSize)
-                            setCompoundDrawables(drawable, null, null, null)
-                            compoundDrawablePadding = (6 * resources.displayMetrics.density).toInt()
+                            setCompoundDrawables(null, drawable, null, null)
+                            compoundDrawablePadding = (4 * density).toInt()
                         }
                     }
                     background = android.graphics.drawable.GradientDrawable().apply {
@@ -2757,14 +2763,22 @@ class FileListActivity : AppActivity() {
                             else -> 0xFF262626.toInt()
                         }
                         setColor(chipBg)
-                        cornerRadius = 8 * resources.displayMetrics.density
-                        setStroke((1 * resources.displayMetrics.density).toInt(), palette.dividerLineColor)
+                        cornerRadius = 10 * density
+                        setStroke((1 * density).toInt(), palette.dividerLineColor)
                     }
-                    val params = android.widget.LinearLayout.LayoutParams(
-                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() }
-                    layoutParams = params
+                    // Equal columns: width 0 with weight 1; a minimum height keeps them square-ish
+                    // and a two-line name still fits.
+                    minHeight = (64 * density).toInt()
+                    val m = (3 * density).toInt()
+                    layoutParams = android.widget.GridLayout.LayoutParams(
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                    ).apply {
+                        width = 0
+                        height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        setGravity(android.view.Gravity.FILL)
+                        setMargins(m, m, m, m)
+                    }
                     setOnClickListener { onClick() }
                 }
             }
@@ -2855,11 +2869,7 @@ class FileListActivity : AppActivity() {
                 startActivity(AddStorageDialogActivity::class.createIntent())
             })
 
-            val hsv = android.widget.HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                addView(buttonBar)
-            }
-            addView(hsv)
+            addView(buttonBar)
         }
 
         val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
@@ -2962,12 +2972,9 @@ class FileListActivity : AppActivity() {
                     } else if (isRegularFile) {
                         val parent = resolved.parent
                         if (parent != null) {
-                            activeFragment.navigateTo(parent)
-                            android.widget.Toast.makeText(
-                                this@FileListActivity,
-                                getString(R.string.om_file_in_path_format, parent.toDisplayPath()),
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            // A file: open its folder with the file scrolled into view and marked,
+                            // so it is found at once (owner request, like MT Manager).
+                            activeFragment.navigateToAndHighlight(parent, resolved.toString())
                         } else {
                             activeFragment.navigateTo(resolved)
                         }

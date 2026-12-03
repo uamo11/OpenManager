@@ -653,8 +653,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             fileSize > 0 -> " (${Formatter.formatFileSize(requireContext(), fileSize)})"
             else -> ""
         }
-        val abxTag = if (viewModel.isAbx.value) " [" + getString(R.string.om_text_editor_abx_tag) + "]" else ""
-        binding.statusFileNameText.text = "${if (changed) "*" else ""}$fileName$formattedSize$abxTag"
+        // ABX: the tag first and the end cut, so a long name never hides it (the name is in the
+        // toolbar too); otherwise the middle of a long name is cut.
+        val isAbx = viewModel.isAbx.value
+        binding.statusFileNameText.ellipsize =
+            if (isAbx) android.text.TextUtils.TruncateAt.END else android.text.TextUtils.TruncateAt.MIDDLE
+        val abxTag = if (isAbx) "[" + getString(R.string.om_text_editor_abx_tag) + "] " else ""
+        binding.statusFileNameText.text = "$abxTag${if (changed) "*" else ""}$fileName$formattedSize"
         binding.statusFileNameText.setTextColor(if (changed) currentTheme.typeColor else currentTheme.textColor)
 
         binding.statusCursorPosText.text = "$currentCursorLine:$currentCursorCol"
