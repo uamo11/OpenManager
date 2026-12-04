@@ -20,6 +20,7 @@ import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.provider.root.ShizukuManager
 import me.zhanghai.android.files.provider.root.ShizukuShell
+import me.zhanghai.android.files.util.valueCompat
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
 
