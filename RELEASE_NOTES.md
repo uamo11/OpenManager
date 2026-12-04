@@ -7,7 +7,7 @@
 - Probado en Android 12, 16 y 17: se descompila una APK, se cambia su `versionName` como texto, se recompila, se firma, se instala y muestra la versión nueva.
 
 ### 📝 Editor de texto
-- **Guardar al salir:** si sales con cambios sin guardar, el aviso ofrece **Guardar** (guarda y cierra), además de Seguir editando y Descartar.
+- **Guardar al salir:** si sales con cambios sin guardar, el aviso ofrece **Guardar** (guarda y cierra), además de Continuar editando y Descartar.
 - **Líneas gigantes:** un archivo con una línea de cientos de miles de caracteres (JSON minificado) ya se ajusta y se puede desplazar; antes el ajuste de línea no terminaba nunca. Esos archivos se muestran sin colores.
 - La etiqueta `[ABX · Solo lectura]` va delante del nombre en la barra de estado, para que no se corte.
 
@@ -17,7 +17,7 @@
 - **Ruta de un archivo:** si escribes la ruta de un archivo, se abre su carpeta con el archivo a la vista y marcado.
 
 ### 🖥️ Conexiones (VPS)
-- La notificación de una sesión SSH/Telnet dice **Conectado a** <servidor> (protocolo · usuario@host) y, si la conexión se cae, **Desconectado de** <servidor> · Toca para reconectar. Antes decía "Script terminado correctamente", como si fuera una terminal local.
+- La notificación de una sesión SSH/Telnet dice **Conectado a** <servidor> (protocolo · usuario@host) y, si la conexión se cae, **Desconectado de** <servidor> · Toca para reconectar. Antes decía "Script finalizado exitosamente (código 0)", como si fuera una terminal local.
 
 # OpenManager v2.0.55: Detecciones y Lector ABX
 
