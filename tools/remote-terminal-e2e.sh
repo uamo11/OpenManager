@@ -962,6 +962,29 @@ case "$inside" in
 esac
 adb shell su 0 rm -f /system/om_belt_probe 2>/dev/null
 
+log "--- om-sentinel (Rust, seccomp + ptrace) on the same kernel ---"
+apk_dir=$(adb shell pm path $PKG | head -n 1 | tr -d '\r' | sed 's/^package://; s|/[^/]*$||')
+abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+sentinel="$apk_dir/lib/${abi%%-*}/libomsentinel.so"
+[ "$abi" = "arm64-v8a" ] && sentinel="$apk_dir/lib/arm64/libomsentinel.so"
+log "      sentinel: $(adb shell su 0 "$sentinel" --version 2>&1 | tr -d '\r') ($sentinel)"
+s32=""
+if unzip -l "$APK" lib/x86/libomsentinel.so >/dev/null 2>&1 && [ "$abi" = "x86_64" ]; then
+    unzip -p "$APK" lib/x86/libomsentinel.so > "$OUT/om_sentinel32"
+    adb push "$OUT/om_sentinel32" /data/local/tmp/om_sentinel32 >/dev/null && adb shell chmod 755 /data/local/tmp/om_sentinel32
+    s32=/data/local/tmp/om_sentinel32
+fi
+adb push tools/sentinel-e2e-device.sh /data/local/tmp/om_sentinel_e2e.sh >/dev/null
+adb shell su 0 sh /data/local/tmp/om_sentinel_e2e.sh "$sentinel" "$s32" /data/local/tmp/om_seatbelt.sh 2>&1 | tr -d '\r' > "$OUT/sentinel_e2e.txt"
+sentinel_pass=$(grep -c "^SENTINEL PASS" "$OUT/sentinel_e2e.txt"); sentinel_fail=$(grep -c "^SENTINEL FAIL" "$OUT/sentinel_e2e.txt")
+grep "^SENTINEL" "$OUT/sentinel_e2e.txt" | while read -r l; do log "      ${l#SENTINEL }"; done
+if [ "$sentinel_fail" = 0 ] && [ "$sentinel_pass" -ge 10 ]; then
+    pass "om-sentinel refuses hidden deletions, writes, mv, chmod and disk writes on Android ($sentinel_pass checks, 32-bit included)"
+else
+    fail "om-sentinel: $sentinel_fail failed, $sentinel_pass passed (see sentinel_e2e.txt)"
+fi
+adb shell rm -f /data/local/tmp/om_sentinel32 /data/local/tmp/om_sentinel_e2e.sh
+
 log "=== Two scripts at the same time ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f /sdcard/om_guard_test/multi_a.log /sdcard/om_guard_test/multi_b.log

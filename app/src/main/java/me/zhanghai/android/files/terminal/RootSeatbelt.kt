@@ -38,12 +38,21 @@ object RootSeatbelt {
         |# OpenManager root seatbelt (see RootSeatbelt.kt). Usage: sh om_seatbelt.sh <program> [args...]
         |# OM_SEATBELT_REQUIRED=1: refuse to run (exit $EXIT_UNAVAILABLE) when isolation is not possible.
         |
+        |# OM_SENTINEL_BIN / OM_SENTINEL_FLAGS: run the program under om-sentinel (seccomp + ptrace), which
+        |# refuses the syscalls that would wipe or rewrite the OS whatever the program hides.
+        |_om_run() {
+        |    if [ -n "${'$'}{OM_SENTINEL_BIN:-}" ] && "${'$'}OM_SENTINEL_BIN" --version >/dev/null 2>&1; then
+        |        exec "${'$'}OM_SENTINEL_BIN" ${'$'}{OM_SENTINEL_FLAGS:-} -- "${'$'}@"
+        |    fi
+        |    exec "${'$'}@"
+        |}
+        |
         |_om_fail() {
         |    echo "[OpenManager] ${'$'}1" >&2
         |    shift
         |    if [ "${'$'}{OM_SEATBELT_REQUIRED:-0}" = "1" ]; then exit $EXIT_UNAVAILABLE; fi
         |    echo "[OpenManager] Running without isolation (the command guard still applies)." >&2
-        |    exec "${'$'}@"
+        |    _om_run "${'$'}@"
         |}
         |
         |if [ "${'$'}1" = "--om-inside" ]; then
@@ -72,7 +81,7 @@ object RootSeatbelt {
         |        [ -d "${'$'}_om_p" ] && mount -o remount,bind,ro "${'$'}_om_p" 2>/dev/null
         |    done
         |    export OM_SEATBELT=1
-        |    exec "${'$'}@"
+        |    _om_run "${'$'}@"
         |fi
         |
         |# Real uid from the kernel (no external tool needed).
@@ -80,8 +89,8 @@ object RootSeatbelt {
         |while read -r _om_k _om_v _om_rest; do
         |    if [ "${'$'}_om_k" = "Uid:" ]; then _om_uid="${'$'}_om_v"; break; fi
         |done < /proc/self/status
-        |[ "${'$'}_om_uid" = "0" ] || exec "${'$'}@"
-        |[ "${'$'}{OM_SEATBELT:-0}" = "1" ] && exec "${'$'}@"
+        |[ "${'$'}_om_uid" = "0" ] || _om_run "${'$'}@"
+        |[ "${'$'}{OM_SEATBELT:-0}" = "1" ] && _om_run "${'$'}@"
         |OM_BB=""
         |for _om_b in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /system/xbin/busybox; do
         |    if [ -x "${'$'}_om_b" ]; then OM_BB="${'$'}_om_b"; break; fi
@@ -109,10 +118,19 @@ object RootSeatbelt {
         return file
     }
 
-    /** `sh '<seatbelt>' <command>`: [command] is already shell-quoted. */
-    fun wrap(context: Context, command: String, required: Boolean): String {
+    /**
+     * `sh '<seatbelt>' <command>`: [command] is already shell-quoted. With [deadMan] or [dfroot] the
+     * command runs under om-sentinel too (when this build has it for the phone's CPU).
+     */
+    fun wrap(context: Context, command: String, required: Boolean, deadMan: Boolean = false, dfroot: Boolean = false): String {
         val script = ensureScript(context).absolutePath.replace("'", "'\\''")
-        val env = if (required) "OM_SEATBELT_REQUIRED=1 " else ""
+        val env = StringBuilder()
+        if (required) env.append("OM_SEATBELT_REQUIRED=1 ")
+        val sentinel = OmSentinel.path(context)
+        if (sentinel != null && (deadMan || dfroot)) {
+            env.append("OM_SENTINEL_BIN='").append(sentinel.replace("'", "'\\''")).append("' ")
+            env.append("OM_SENTINEL_FLAGS='").append(OmSentinel.flags(context, deadMan, dfroot)).append("' ")
+        }
         return "${env}/system/bin/sh '$script' $command"
     }
 

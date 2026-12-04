@@ -203,5 +203,9 @@ class GuardV2Test {
         assertTrue(script.indexOf("shared:") < script.indexOf("mount -t tmpfs"))
         assertTrue(script.contains("/proc/self/status"))
         assertTrue(script.contains("exit ${RootSeatbelt.EXIT_UNAVAILABLE}"))
+        // Inside the belt (or without it) the program runs under om-sentinel when it is there,
+        // and only after checking that it starts: a missing sentinel never stops the script.
+        assertTrue(script.contains("\"\$OM_SENTINEL_BIN\" --version >/dev/null 2>&1"))
+        assertEquals(4, Regex("_om_run \"\\$@\"").findAll(script).count())
     }
 }

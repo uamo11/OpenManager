@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 173
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '2.0.59'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 174
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '2.0.60'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -114,6 +114,68 @@ repositories {
         url 'https://jitpack.io'
     }
 }
+// om-sentinel (native/om-sentinel, Rust): the root sentinel that runs protected scripts and
+// binaries under seccomp + ptrace. Built for every ABI with the NDK's clang as linker and packaged
+// as lib/<abi>/libomsentinel.so, so Android installs it executable in nativeLibraryDir.
+interface OmSentinelServices {
+    @javax.inject.Inject
+    org.gradle.process.ExecOperations getExecOps()
+
+    @javax.inject.Inject
+    org.gradle.api.file.FileSystemOperations getFs()
+}
+def omSentinelServices = objects.newInstance(OmSentinelServices)
+def omSentinelOut = layout.buildDirectory.dir('generated/omSentinel/jniLibs')
+android.sourceSets.main.jniLibs.srcDirs += omSentinelOut
+tasks.register('buildOmSentinel') {
+    def crateDir = rootProject.file('native/om-sentinel')
+    inputs.dir(new File(crateDir, 'src'))
+    inputs.file(new File(crateDir, 'Cargo.toml'))
+    inputs.file(new File(crateDir, 'Cargo.lock'))
+    outputs.dir(omSentinelOut)
+    doLast {
+        def abis = [
+                'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],
+                'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
+                'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
+                'x86'        : ['i686-linux-android', 'i686-linux-android'],
+        ]
+        def home = System.getProperty('user.home')
+        def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
+        def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
+        def ndk = android.ndkDirectory
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
+        def api = android.defaultConfig.minSdk
+        omSentinelServices.execOps.exec {
+            commandLine([rustup, 'target', 'add'] + abis.values().collect { it[0] })
+        }
+        abis.each { abi, t ->
+            def triple = t[0]
+            def envName = triple.toUpperCase().replace('-', '_')
+            omSentinelServices.execOps.exec {
+                workingDir crateDir
+                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
+                environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
+                commandLine cargo, 'build', '--release', '--locked', '--target', triple
+            }
+            def outDir = omSentinelOut.get().dir(abi).asFile
+            outDir.mkdirs()
+            omSentinelServices.fs.copy {
+                from new File(crateDir, "target/${triple}/release/om-sentinel")
+                into outDir
+                rename { 'libomsentinel.so' }
+            }
+        }
+    }
+}
+// Only the APK needs it (unit tests do not): before the native libraries are merged.
+tasks.configureEach { task ->
+    if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
+        task.dependsOn 'buildOmSentinel'
+    }
+}
+
 dependencies {
     // We need
     // https://github.com/bitfireAT/dav4jvm/commit/c1bc14348831bcdb00f3a6eec4859b81c7dc3728 , but we

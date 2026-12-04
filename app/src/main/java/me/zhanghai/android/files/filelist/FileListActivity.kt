@@ -661,7 +661,7 @@ class FileListActivity : AppActivity() {
                     val path = java8.nio.file.Paths.get(file.path)
                     val report = ScriptRunnerHelper.auditScriptText(file.readText(), file.path)
                     val launch = me.zhanghai.android.files.provider.root.DeadManProtectionManager
-                        .containsDangerousSystemCommand(ScriptRunnerHelper.rootScriptCommand(this, file.path, "sh", guarded = true))
+                        .containsDangerousSystemCommand(ScriptRunnerHelper.rootScriptCommand(this, file.path, "sh", deadMan = true, dfroot = true))
                     return "${file.name} pre=${ScriptRunnerHelper.dfrootRefusesBeforeRunning(path)} launch=$launch " +
                         "risks=${report.totalFindings} storage=${report.storageChanges.size}"
                 }

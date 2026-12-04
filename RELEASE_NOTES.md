@@ -1,3 +1,15 @@
+# OpenManager v2.0.60: DFRoot y Dead Man vigilan la ejecución real de los scripts
+
+### 🛡️ om-sentinel: protección en tiempo real, no solo leyendo el texto
+- Con root y **DFRoot** o **Dead Man** activos, los scripts y binarios se ejecutan ahora bajo **om-sentinel**, un supervisor nativo (Rust, seccomp + ptrace) que vigila **las llamadas al kernel que hace el programa de verdad**, no el texto del script.
+- Da igual cómo esté escrita la orden: comillas (`r'm'`), variables, base64 + `eval`, código descargado, Python, Perl, un binario compilado, un proceso en segundo plano o un enlace de `/sdcard` a `/system`. Lo que cuenta es la ruta real (con la carpeta actual y los enlaces resueltos).
+- **DFRoot**: se rechaza borrar, escribir, mover, cambiar permisos o crear archivos en el sistema y el arranque, escribir particiones, montar, reiniciar y cargar módulos del kernel.
+- **Dead Man**: se rechaza borrar el sistema y escribir particiones; modificar un archivo del sistema sigue permitido.
+- Los atajos para saltárselo (`io_uring`, `ptrace`, escribir en la memoria de otro proceso) también se rechazan.
+- El programa recibe «Operation not permitted» y sigue; en la terminal aparece `[OpenManager] Blocked unlinkat /system/… (DFRoot)` una vez por cosa. Lo que pasa en tu almacenamiento no se toca ni se ralentiza de forma apreciable.
+- Funciona en ARM de 64 y 32 bits (y en x86 para emuladores), también con programas de 32 bits en teléfonos de 64. Si el supervisor no puede arrancar, el script se ejecuta como antes con la guarda y el cinturón.
+- La auditoría estática queda como **información** antes de ejecutar; quien decide es lo que el script hace.
+
 # OpenManager v2.0.59: Scripts sin falsas alarmas de DirtyFlag e iconos de carpetas de apps
 
 ### 🛡️ DirtyFlag / DFRoot ya no salta con scripts normales

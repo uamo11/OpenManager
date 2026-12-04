@@ -1213,14 +1213,16 @@ object ScriptRunnerHelper {
         }.getOrDefault(false)
     }
 
-    /** What the terminal is given to run a script as root (with Dead Man / DFRoot: guarded and in the seatbelt). */
-    fun rootScriptCommand(context: Context, scriptPath: String, shell: String, guarded: Boolean): String {
+    /**
+     * What the terminal is given to run a script as root. With Dead Man / DFRoot: the guard (asks
+     * about the script's commands), the seatbelt (partitions hidden, OS read-only) and om-sentinel
+     * (refuses the real syscalls, whatever the script hides).
+     */
+    fun rootScriptCommand(context: Context, scriptPath: String, shell: String, deadMan: Boolean, dfroot: Boolean): String {
         val prep = "chmod 777 ${scriptPath.escapeShellArg()} 2>/dev/null"
-        return if (guarded) {
-            // The guard sees the script's commands; the belt also covers what it cannot
-            // see (redirections into /dev/block, binaries the script starts).
+        return if (deadMan || dfroot) {
             val inner = "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}"
-            "$prep; ${RootSeatbelt.wrap(context, inner, required = false)}"
+            "$prep; ${RootSeatbelt.wrap(context, inner, required = false, deadMan = deadMan, dfroot = dfroot)}"
         } else {
             "$prep; $shell ${scriptPath.escapeShellArg()}"
         }
@@ -1308,7 +1310,7 @@ object ScriptRunnerHelper {
                 }
                 // Dead Man / DFRoot: the binary runs with partitions hidden and the OS read-only.
                 val run = if (plan.isolate) {
-                    RootSeatbelt.wrap(activity, target.escapeShellArg(), plan.isolationRequired)
+                    RootSeatbelt.wrap(activity, target.escapeShellArg(), plan.isolationRequired, deadMan, dfroot)
                 } else {
                     target.escapeShellArg()
                 }
@@ -1351,7 +1353,7 @@ object ScriptRunnerHelper {
         } else {
             val shell = if (isBashUsable) "bash" else "sh"
             execCmd = if (withRoot) {
-                rootScriptCommand(activity, scriptPath, shell, guarded = deadMan || dfroot)
+                rootScriptCommand(activity, scriptPath, shell, deadMan, dfroot)
             } else {
                 "$shell ${scriptPath.escapeShellArg()}"
             }
