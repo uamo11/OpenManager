@@ -1,3 +1,28 @@
+# OpenManager v2.0.57: Guardar dentro de APKs, Firma .pk8 y Apps en ejecución
+
+### 💾 Editar archivos dentro de una APK o ZIP
+- Un archivo abierto **dentro de una APK, ZIP, JAR o AAR** (por ejemplo `AndroidManifest.xml` sin descompilar) ya se guarda dentro del archivo. Antes fallaba ("UnsupportedOperationException: WRITE") y el aviso decía que no había permiso.
+- Un XML binario (el manifest, un XML de `res/`) se compila desde el texto editado con los recursos de la propia APK.
+- Las demás entradas se copian tal cual (mismos bytes, misma compresión) y con el alineado de una APK.
+- Al guardar dentro de una APK aparece **APK modificada · Firmar**: la firma anterior ya no coincide.
+- Si un guardado falla, el aviso dice el motivo.
+
+### 🔑 Firma con un .pk8 (como MP Manager)
+- Toca un `.pk8` (o su `.x509.pem`) en el explorador → **Importar firma**: se comprueba que la clave y el certificado son pareja.
+- Desde entonces, al firmar aparece **Firma importada: <nombre>** ya elegida, sin keystore, alias ni contraseñas.
+
+### 📊 Apps en ejecución
+- Solo se cargan y miden los procesos de la pestaña que estás viendo (en **Usuario**, tus apps y las de OpenManager, en lugar de los ~800 procesos del sistema); los contadores de cada pestaña siguen siendo los reales.
+- Al cambiar de pestaña se recarga al momento.
+- Más estable: un comando root que se queda colgado ya no congela la pantalla (8 s como máximo) y una lectura fallida mantiene la última lista en vez de cerrar la pantalla.
+
+### 🌐 FTP anónimo
+- Si dejas vacío el nombre de usuario se entra como **anónimo**, como en X-plore (issue #4); lo indica el texto bajo el campo.
+
+### 🛠️ Apktool
+- Descompilar y compilar ya no cargan en memoria entera cada entrada grande (`.dex`, `.so`, assets): se copian por partes, lo que evitaba cierres por falta de memoria con APKs grandes.
+- Ya no se cierra al elegir una APK estando en la carpeta raíz.
+
 # OpenManager v2.0.56: Compilar XML editados y Reportes del Grupo
 
 ### 🛠️ Apktool: el manifest editado ya se compila

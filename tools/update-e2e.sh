@@ -3,6 +3,13 @@
 # GitHub, download it from the update dialog, accept Android's installer and verify the result.
 set -u
 PKG=com.y.om
+# open_app: the launcher intent, as tapping the app icon does (monkey adds a random touch or key
+# after it, which now and then closed the installer the app had just opened).
+open_app() {
+    local launcher
+    launcher=$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PKG 2>/dev/null | tr -d '\r' | tail -1)
+    adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$launcher" >/dev/null 2>&1
+}
 OUT=update-e2e
 mkdir -p "$OUT"
 REPORT="$OUT/report.txt"; : > "$REPORT"
@@ -98,7 +105,7 @@ if [ $BRANCH_BUILD -eq 1 ] && pos=$(find_text "Later" "LATER" "Más tarde" "MÁS
     sleep 2
     adb shell input keyevent KEYCODE_HOME
     sleep 2
-    adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    open_app
     if wait_text 10 "Download & Install" "Descargar e instalar" >/dev/null; then
         shot 01b_asked_right_away
         fail "the dialog came back right after Later"
@@ -110,7 +117,7 @@ if [ $BRANCH_BUILD -eq 1 ] && pos=$(find_text "Later" "LATER" "Más tarde" "MÁS
     # As if the pause had passed (a release published meanwhile).
     adb shell am broadcast -a me.zhanghai.android.files.action.DEMO --es action update_cooldown_expire >/dev/null
     sleep 3
-    adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    open_app
     if wait_text 60 "Download & Install" "Descargar e instalar" >/dev/null; then
         shot 01c_warm_reopen
         pass "reopening the app from memory checks again and offers the update"
@@ -149,8 +156,9 @@ if pos=$(find_text "Download & Install" "Descargar e instalar"); then
         else
             fail "no 'Update downloaded' notification after a background download"
         fi
-        # Back to the app: Android's installer opens now.
-        adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+        # Back to the app the way its icon does: Android's installer opens now. (monkey added a
+        # random touch or key after the launch, which now and then dismissed the installer.)
+        open_app
     else
         adb shell input tap $pos
     fi
