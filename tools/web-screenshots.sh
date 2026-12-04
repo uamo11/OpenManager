@@ -61,8 +61,10 @@ settings_appearance() {
 
 APK=$(find apk-to-test -name "*.apk" | head -n 1)
 adb install -r -d -t "$APK" >/dev/null
-# OpenManager follows the system theme by default; these checks and captures expect the dark one.
-adb shell cmd uimode night yes >/dev/null 2>&1 || true
+# OpenManager follows the system theme by default (2.0.62); these checks and captures expect the
+# dark theme it used to start with.
+adb shell am start -W -n com.y.om/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_THEME dark >/dev/null 2>&1; sleep 3
+adb shell am force-stop com.y.om
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do
     adb shell pm grant $PKG android.permission.$p 2>/dev/null || true
 done

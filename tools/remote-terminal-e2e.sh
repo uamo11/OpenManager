@@ -139,8 +139,28 @@ adb wait-for-device
 while [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != "1" ]; do sleep 3; done
 APK=$(find apk-to-test -name "*.apk" | head -n 1)
 adb install -r -d -t "$APK"
-# OpenManager follows the system theme by default; these checks and captures expect the dark one.
-adb shell cmd uimode night yes >/dev/null 2>&1 || true
+# OpenManager follows the system theme by default (2.0.62); the checks below were written for the
+# dark theme it used to start with, so it is chosen here, with the emulator's system left light.
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_THEME dark >/dev/null 2>&1; sleep 3
+adb shell am force-stop $PKG
+# system_night yes|no: the system's dark theme. Android 10 may wait for the screen to turn off
+# before it applies it, so the screen goes off and on until the configuration shows it.
+system_night() {
+    local want cur
+    want=$([ "$1" = yes ] && echo night || echo nonight)
+    adb shell cmd uimode night "$1" >/dev/null 2>&1 || true
+    for _ in 1 2 3; do
+        sleep 2
+        # Configuration prints " night" when dark and nothing when light.
+        if adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -q ' night'; then cur=night; else cur=nonight; fi
+        [ "$cur" = "$want" ] && return 0
+        adb shell input keyevent KEYCODE_SLEEP; sleep 2
+        adb shell input keyevent KEYCODE_WAKEUP; sleep 1
+        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    done
+    log "      (the system did not switch to night=$1: configuration says '${cur:-?}')"
+    return 1
+}
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
@@ -1439,7 +1459,7 @@ if tile=$(node_attr tileThemeAmoled selected); then
 else
     fail "AMOLED tile not found in Appearance"
 fi
-adb shell cmd uimode night yes >/dev/null 2>&1 || true
+adb shell cmd uimode night no >/dev/null 2>&1 || true
 
 # 2. Material 3 + a theme color: the color used to be ignored (Material 3 took the wallpaper's).
 adb shell am force-stop $PKG; sleep 1
@@ -3056,9 +3076,14 @@ fi
 # Owner report (Android 11): a phone in light mode got OpenManager dark (MT Manager was light).
 # With no theme chosen, OpenManager follows the system, like MT.
 adb shell am force-stop $PKG; sleep 1
-adb shell run-as $PKG sed -i '/name="key_night_mode"/d; /name="key_black_night_mode"/d' shared_prefs/${PKG}_preferences.xml 2>/dev/null || true
+PREFS=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+adb shell "run-as $PKG cp $PREFS $PREFS.e2e" 2>/dev/null || true
+# One string: adb shell parses it again on the device (quotes and ";" must reach that shell).
+adb shell "run-as $PKG sed -i -e '/key_night_mode/d' -e '/key_black_night_mode/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml" 2>/dev/null || true
+log "      theme prefs left: '$(adb shell run-as $PKG cat /data/data/$PKG/shared_prefs/${PKG}_preferences.xml 2>/dev/null | grep -o 'key_[a-z_]*night_mode"[^<]*' | tr '\n' ' ')'"
 for mode in no yes; do
-    adb shell cmd uimode night $mode >/dev/null 2>&1 || true
+    system_night $mode || true
+    log "      system: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') · config $(adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -o ' night' || echo ' light')"
     adb shell am force-stop $PKG; sleep 1
     adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
     adb exec-out screencap > "$OUT/theme_default_$mode.raw" 2>/dev/null
@@ -3074,7 +3099,7 @@ else
 fi
 # Same report: APK icons in the list had a black (light theme) or white border. That was the
 # dark frame behind photo thumbnails showing through the icon's transparent edges.
-adb shell cmd uimode night no >/dev/null 2>&1 || true
+system_night no || true
 adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons
 adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1
 adb shell am force-stop $PKG; sleep 1
@@ -3108,8 +3133,10 @@ else
     fail "APK icon still framed: edge lum ${edge:--1} (see 41e)"
 fi
 adb shell rm -rf /sdcard/om_icons
-adb shell cmd uimode night yes >/dev/null 2>&1 || true
 adb shell am force-stop $PKG; sleep 1
+# Back to the theme the rest of the run had before.
+adb shell "run-as $PKG cp $PREFS.e2e $PREFS" 2>/dev/null || true
+adb shell "run-as $PKG rm -f $PREFS.e2e" 2>/dev/null || true
 demo drawer; sleep 2
 # User request: Exit and About pinned at the bottom, on screen without scrolling.
 if find_text "Exit" "Salir" >/dev/null && find_text "About" "Acerca de" >/dev/null; then
