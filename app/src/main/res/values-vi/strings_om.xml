@@ -2120,6 +2120,8 @@
     <string name="om_audit2_view_code">Xem mã có tô sáng</string>
     <string name="om_audit2_syscalls">Syscall (lấy mẫu)</string>
     <string name="om_audit2_syscalls_none">Chưa có mẫu</string>
+    <string name="om_audit2_syscalls_exact_title">Syscall (đã chặn, chính xác)</string>
+    <string name="om_audit2_syscalls_exact">%1$d lệnh gọi thay đổi tệp, om-sentinel thấy trong mọi tiến trình của tập lệnh (kể cả tệp nhị phân tĩnh)</string>
     <string name="om_audit2_copy">Sao chép báo cáo</string>
     <string name="om_audit2_clear">Xóa</string>
     <string name="om_audit2_event_blocked">ĐÃ CHẶN · %1$s</string>
@@ -2229,6 +2231,9 @@
     <string name="om_action_home_dir">Trang chủ</string>
     <string name="om_guard_reason_kernel_mismatch">Mô-đun không hợp với kernel này: %1$s</string>
     <string name="om_guard_reason_unprivileged">Không có root, Android sẽ bảo vệ hệ thống</string>
+    <string name="om_guard_reason_no_policy">Tập lệnh này không có quy tắc xóa</string>
+    <string name="om_guard_reason_ordinary_change">Thay đổi tệp mà không xóa hay thay thế tệp nào</string>
+    <string name="om_guard_reason_sentinel_escape">Sẽ vượt qua lớp bảo vệ của OpenManager (io_uring, ptrace hoặc bộ nhớ của tiến trình khác)</string>
     <string name="om_guard_mass_title_many">Xóa hơn %1$d tệp?</string>
     <string name="om_guard_mass_title_storage">Xóa cả một thư mục bộ nhớ?</string>
     <string name="om_guard_mass_note">Thao tác này xóa một phần lớn tệp của bạn cùng lúc và không thể hoàn tác.</string>

@@ -2122,6 +2122,8 @@
     <string name="om_audit2_view_code">Ver código com destaques</string>
     <string name="om_audit2_syscalls">Syscalls (amostragem)</string>
     <string name="om_audit2_syscalls_none">Nenhuma amostra ainda</string>
+    <string name="om_audit2_syscalls_exact_title">Syscalls (interceptadas, exatas)</string>
+    <string name="om_audit2_syscalls_exact">%1$d chamadas que alteram arquivos, vistas pelo om-sentinel em todos os processos do script (binários estáticos incluídos)</string>
     <string name="om_audit2_copy">Copiar relatório</string>
     <string name="om_audit2_clear">Limpar</string>
     <string name="om_audit2_event_blocked">BLOQUEADO · %1$s</string>
@@ -2233,6 +2235,9 @@
     <string name="om_action_home_dir">Início</string>
     <string name="om_guard_reason_kernel_mismatch">O módulo não serve para este kernel: %1$s</string>
     <string name="om_guard_reason_unprivileged">Sem root, o Android protege o sistema</string>
+    <string name="om_guard_reason_no_policy">Este script não tem regra de exclusão</string>
+    <string name="om_guard_reason_ordinary_change">Altera arquivos sem excluir nem substituir nenhum</string>
+    <string name="om_guard_reason_sentinel_escape">Contornaria a proteção do OpenManager (io_uring, ptrace ou a memória de outro processo)</string>
     <string name="om_guard_mass_title_many">Excluir mais de %1$d arquivos?</string>
     <string name="om_guard_mass_title_storage">Excluir uma pasta inteira do armazenamento?</string>
     <string name="om_guard_mass_note">Isso remove grande parte dos seus arquivos de uma vez e não pode ser desfeito.</string>

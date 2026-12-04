@@ -47,6 +47,16 @@ object CommandGuardServer {
     /** "Allow all (this session)" from the prompt; cleared when a new session starts. */
     private val sessionAllowAll = AtomicBoolean(false)
 
+    /**
+     * Deletions allowed in this session (paths, and folders allowed recursively): om-sentinel asks
+     * again for each file a command removes, and an allowed command must not ask twice.
+     */
+    private val allowedPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val allowedFolders = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun isUnder(path: String, root: String) =
+        path == root || path.startsWith(if (root.endsWith("/")) root else "$root/")
+
     fun guardDir(context: Context): File = File(context.filesDir, DIR_NAME)
 
     /** Starts watching (idempotent) and returns the directory shells must use. */
@@ -84,6 +94,8 @@ object CommandGuardServer {
 
     fun onNewSession() {
         sessionAllowAll.set(false)
+        allowedPaths.clear()
+        allowedFolders.clear()
     }
 
     private fun handle(request: File) {
@@ -96,7 +108,14 @@ object CommandGuardServer {
         if (!request.delete() && request.exists()) return
         var fields = String(bytes, Charsets.UTF_8).split('\u0000').dropLastWhile { it.isEmpty() }
         var simulatedRoot = false
-        if (fields.firstOrNull() == "@om2") {
+        // om-sentinel: "@om3", mode, cwd, what the program did, then a command line with that meaning.
+        var sentinelMode: String? = null
+        var sentinelDisplay: String? = null
+        if (fields.firstOrNull() == "@om3" && fields.size >= 5) {
+            sentinelMode = fields[1]
+            sentinelDisplay = fields[3]
+            fields = listOf(fields[2]) + fields.drop(4)
+        } else if (fields.firstOrNull() == "@om2") {
             // "@om2", simulated-root flag (debug builds only, for the emulator test), cwd, argv...
             simulatedRoot = BuildConfig.DEBUG && fields.getOrNull(1) == "1"
             fields = fields.drop(2)
@@ -110,21 +129,39 @@ object CommandGuardServer {
         val privilege = if (ownerUid == 0 || simulatedRoot) CommandGuard.Privilege.ROOT else CommandGuard.Privilege.USER
         // Interactive terminals carry their start folder here, not a script: only files count.
         val scriptPath = ScriptExecutionManager.activeScriptPath?.takeIf { runCatching { File(it).isFile }.getOrDefault(false) }
-        val tracerOn = ScriptTracerPreferences.isTracerEnabled(context, scriptPath)
         val policy = when {
             sessionAllowAll.get() -> CommandGuard.Policy.ALLOW
             // Typed commands, or scripts without their own setting: only the automatic protections.
-            scriptPath.isNullOrEmpty() || !tracerOn ||
-                !ScriptTracerPreferences.hasDeletionPolicy(context, scriptPath) -> CommandGuard.Policy.DEFAULT
-            else -> when (ScriptTracerPreferences.getDeletionPolicy(context, scriptPath)) {
+            else -> when (ScriptTracerPreferences.scriptRule(context, scriptPath)) {
+                null -> CommandGuard.Policy.DEFAULT
                 ScriptTracerPreferences.DeletionPolicy.ASK -> CommandGuard.Policy.ASK
                 ScriptTracerPreferences.DeletionPolicy.BLOCK_ALL -> CommandGuard.Policy.BLOCK
                 ScriptTracerPreferences.DeletionPolicy.ALLOW_ALL -> CommandGuard.Policy.ALLOW
             }
         }
         // Real filesystem path as well: a symlink in user storage may point into /system.
-        val analysis = CommandGuard.analyze(cwd, argv) { path ->
-            runCatching { File(path).canonicalPath }.getOrNull()?.takeIf { it != path }
+        var analysis = CommandGuard.analyze(
+            cwd, argv,
+            resolver = { path -> runCatching { File(path).canonicalPath }.getOrNull()?.takeIf { it != path } },
+            existing = { path ->
+                val f = File(path)
+                when {
+                    f.isDirectory -> CommandGuard.Existing.DIR
+                    f.exists() -> CommandGuard.Existing.FILE
+                    else -> CommandGuard.Existing.NONE
+                }
+            }
+        )
+        if (sentinelMode != null) {
+            // The sentinel saw the file exist (as root the app may not be able to look).
+            if (analysis.command == "truncate" && analysis.overwrites.isEmpty()) {
+                analysis = analysis.copy(overwrites = analysis.targets)
+            }
+            if (analysis.targets.isEmpty() && argv.size >= 2) {
+                analysis = analysis.copy(targets = listOf(CommandGuard.classifyArg(cwd, argv.last())))
+            }
+            handleSentinel(context, id, sentinelMode, sentinelDisplay.orEmpty(), cwd, analysis, policy, privilege)
+            return
         }
         val deletedCount = if (analysis.destructive && analysis.kind == CommandGuard.Kind.DELETE && analysis.recursive) {
             countFiles(analysis.targets.map { it.path })
@@ -175,6 +212,7 @@ object CommandGuardServer {
         }
         val reasonText = reasonText(context, finalReason, allowed, moduleCheck?.problem)
         answer(context, id, allowed, reasonText)
+        if (allowed && analysis.losesData) rememberAllowed(analysis)
         // The activity log keeps what matters: anything asked, blocked, or done as root.
         if (decision.verdict != CommandGuard.Verdict.ALLOW || privilege == CommandGuard.Privilege.ROOT) {
             BinaryTracerEngine.recordGuardDecision(commandLine, cwd, analysis, allowed, finalReason, reasonText)
@@ -185,6 +223,76 @@ object CommandGuardServer {
             GuardPrompter.notifyProtectionBlocked(context, first, commandLine, finalReason)
         }
         Log.i(TAG, "${if (allowed) "allow" else "block"} [$finalReason] ${privilege.name.lowercase()} $commandLine (cwd=$cwd)")
+    }
+
+    private fun rememberAllowed(analysis: CommandGuard.Analysis) {
+        for (t in analysis.targets + analysis.overwrites) {
+            if (analysis.recursive) allowedFolders += t.path else allowedPaths += t.path
+        }
+    }
+
+    /**
+     * om-sentinel saw a program delete or replace a file (whatever command or binary it was).
+     * "ask": the script's rule decides, asking the user; "block-*": already refused, only logged.
+     */
+    private fun handleSentinel(
+        context: Context,
+        id: String,
+        mode: String,
+        display: String,
+        cwd: String,
+        analysis: CommandGuard.Analysis,
+        policy: CommandGuard.Policy,
+        privilege: CommandGuard.Privilege
+    ) {
+        val path = (analysis.overwrites.firstOrNull() ?: analysis.targets.firstOrNull())?.path.orEmpty()
+        if (mode != "ask") {
+            val reason = when (mode) {
+                "block-dfroot" -> CommandGuard.Reason.DFROOT
+                "block-deadman" -> CommandGuard.Reason.DEAD_MAN
+                else -> CommandGuard.Reason.POLICY_BLOCK
+            }
+            val text = if (mode == "block-escape") {
+                context.getString(R.string.om_guard_reason_sentinel_escape)
+            } else {
+                reasonText(context, reason, false)
+            }
+            BinaryTracerEngine.recordGuardDecision(display, cwd, analysis, false, reason, text)
+            if (reason in PROTECTION_REASONS) GuardPrompter.notifyProtectionBlocked(context, path, display, reason)
+            Log.i(TAG, "sentinel $mode ${privilege.name.lowercase()} $display")
+            return
+        }
+        val folder = allowedFolders.firstOrNull { isUnder(path, it) }
+        if (sessionAllowAll.get() || folder != null || path in allowedPaths) {
+            // Already allowed (the command that does it, or "allow all"): no second question.
+            answerText(context, id, if (folder != null) "allow under $folder" else "allow")
+            return
+        }
+        val decision = CommandGuard.decide(
+            analysis, policy,
+            deadMan = false, dfroot = false, privilege = privilege
+        )
+        var allowed = decision.verdict == CommandGuard.Verdict.ALLOW
+        var finalReason = decision.reason
+        if (decision.verdict == CommandGuard.Verdict.ASK) {
+            when (GuardPrompter.ask(context, display, cwd, analysis, GuardPrompter.Details(reason = decision.reason))) {
+                GuardPrompter.Answer.ALLOW -> allowed = true
+                GuardPrompter.Answer.ALLOW_SESSION -> {
+                    sessionAllowAll.set(true)
+                    allowed = true
+                }
+                GuardPrompter.Answer.BLOCK -> allowed = false
+                GuardPrompter.Answer.NO_SCREEN -> {
+                    allowed = false
+                    finalReason = CommandGuard.Reason.POLICY_BLOCK
+                }
+            }
+        }
+        val text = reasonText(context, finalReason, allowed)
+        answer(context, id, allowed, text)
+        if (allowed) allowedPaths += path
+        BinaryTracerEngine.recordGuardDecision(display, cwd, analysis, allowed, finalReason, text)
+        Log.i(TAG, "sentinel ${if (allowed) "allow" else "block"} [$finalReason] $display")
     }
 
     private val PROTECTION_REASONS = setOf(
@@ -265,15 +373,20 @@ object CommandGuardServer {
                     CommandGuard.Reason.POLICY_ASK, CommandGuard.Reason.MASS_DELETE, CommandGuard.Reason.KERNEL_MODULE ->
                         if (allowed) R.string.om_guard_reason_user_allowed else R.string.om_guard_reason_user_blocked
                     CommandGuard.Reason.KERNEL_MISMATCH -> R.string.om_guard_reason_dead_man
+                    CommandGuard.Reason.NO_POLICY -> R.string.om_guard_reason_no_policy
+                    CommandGuard.Reason.ORDINARY_CHANGE -> R.string.om_guard_reason_ordinary_change
                 }
             )
         }
 
-    private fun answer(context: Context, id: String, allow: Boolean, reason: String) {
+    private fun answer(context: Context, id: String, allow: Boolean, reason: String) =
+        answerText(context, id, if (allow) "allow" else "block $reason")
+
+    private fun answerText(context: Context, id: String, text: String) {
         val dir = guardDir(context)
         val tmp = File(dir, ".$ANSWER_PREFIX$id")
         runCatching {
-            tmp.writeText(if (allow) "allow\n" else "block $reason\n")
+            tmp.writeText(text + "\n")
             // Atomic for the waiting shell: it never sees a half-written answer.
             if (!tmp.renameTo(File(dir, "$ANSWER_PREFIX$id"))) tmp.delete()
         }.onFailure { Log.w(TAG, "Cannot answer $id", it) }

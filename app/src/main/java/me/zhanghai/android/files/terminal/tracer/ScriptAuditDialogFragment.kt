@@ -206,8 +206,14 @@ class ScriptAuditDialogFragment : BottomSheetDialogFragment() {
         }
 
         val counters = BinaryTracerEngine.getSyscallCounters().entries.sortedByDescending { it.value }
+        val exact = BinaryTracerEngine.hasExactCounters
+        root.findViewById<TextView>(R.id.syscallTitle).setText(
+            if (exact) R.string.om_audit2_syscalls_exact_title else R.string.om_audit2_syscalls
+        )
         root.findViewById<TextView>(R.id.syscallSummary).text = if (counters.isEmpty()) {
             getString(R.string.om_audit2_syscalls_none)
+        } else if (exact) {
+            getString(R.string.om_audit2_syscalls_exact, counters.sumOf { it.value })
         } else {
             resources.getQuantityString(
                 R.plurals.om_audit2_syscalls_summary, stats.totalSyscalls.toInt().coerceAtLeast(0),

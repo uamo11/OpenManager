@@ -40,6 +40,15 @@ case "$out" in *ran*) say "PASS a missing sentinel never stops the script";; *) 
 reset
 out=$("$S" --dfroot --test-system $SYS -- "$S" --dfroot -- sh -c 'rm -f /data/local/tmp/omsys/d; echo nested-ran' 2>&1)
 case "$out" in *nested-ran*) [ -e $SYS/d ] && say "PASS a sentinel started inside runs the program, the outer one still refuses" || say "FAIL nested deleted";; *) say "FAIL nested: $out";; esac
+reset; rm -rf /data/local/tmp/omg; mkdir -p /data/local/tmp/omg; echo keep > $USR/v1; echo keep > $USR/v2; echo keep > $USR/v3
+out=$("$S" --user-policy block --guard-dir /data/local/tmp/omg -- sh -c 'cd /data/local/tmp/omuser; /system/bin/rm -f v1; cp /dev/null v2; /system/bin/toybox truncate -s 0 v3; echo new > v4' 2>&1)
+notes=$(ls /data/local/tmp/omg | grep -c '^req\.')
+if [ "$(cat $USR/v1 $USR/v2 $USR/v3 2>/dev/null | tr '\n' ' ')" = "keep keep keep " ] && [ -f $USR/v4 ] && [ "$notes" -ge 3 ]; then
+    say "PASS script rule Block as root: /system/bin/rm, cp /dev/null and toybox truncate refused, new files allowed, $notes Activity notes"
+else
+    say "FAIL script rule Block as root: $(ls $USR) notes=$notes $out"
+fi
+rm -rf /data/local/tmp/omg
 a=$(date +%s%N); find /system -type f 2>/dev/null | wc -l >/dev/null; b=$(date +%s%N)
 "$S" --dfroot -- sh -c 'find /system -type f 2>/dev/null | wc -l >/dev/null'; c=$(date +%s%N)
 say "INFO speed find /system: plain $(( (b-a)/1000000 )) ms, sentinel $(( (c-b)/1000000 )) ms"

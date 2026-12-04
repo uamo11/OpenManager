@@ -25,6 +25,12 @@ object SyscallReaderMonitor {
     fun startMonitoring(pid: Int) {
         stopMonitoring()
         reportedSystemCwd.clear()
+        // A new run: counts from the previous one must not show up as this script's.
+        // (The sentinel of this run may already be writing it: only an old file is removed.)
+        runCatching {
+            val f = me.zhanghai.android.files.terminal.OmSentinel.statsFile(me.zhanghai.android.files.app.application)
+            if (f.isFile && System.currentTimeMillis() - f.lastModified() > 2000) f.delete()
+        }
         if (pid <= 0) return
 
         monitorJob = scope.launch {
@@ -110,8 +116,23 @@ object SyscallReaderMonitor {
                 pidList.removeAll { !File("/proc/$it").exists() }
                 pidList.add(currentPid)
 
+                readSentinelCounters()
                 delay(500) // Counters only: 2 samples/s is plenty and halves the overhead
             }
+            // The sentinel writes its last counts as the script ends.
+            delay(300)
+            readSentinelCounters()
+        }
+    }
+
+    /** `{"openat":12,"unlinkat":3}` from om-sentinel, when the script runs under it. */
+    private fun readSentinelCounters() {
+        runCatching {
+            val file = me.zhanghai.android.files.terminal.OmSentinel.statsFile(me.zhanghai.android.files.app.application)
+            if (!file.isFile) return
+            val counts = Regex("\"([a-z0-9_]+)\":(\\d+)").findAll(file.readText())
+                .associate { it.groupValues[1] to it.groupValues[2].toLong() }
+            BinaryTracerEngine.setSentinelCounters(counts)
         }
     }
 

@@ -64,8 +64,15 @@ object CommandGuard {
         /** Loading or unloading a kernel module: the user sees what the module is first. */
         KERNEL_MODULE,
         /** The module was built for another kernel or CPU: loading it can freeze the phone. */
-        KERNEL_MISMATCH
+        KERNEL_MISMATCH,
+        /** It deletes or replaces files, but this script has no deletion rule: nothing to ask. */
+        NO_POLICY,
+        /** It changes files without destroying any (a new copy, a rename, permissions). */
+        ORDINARY_CHANGE
     }
+
+    /** What is at a path now, for commands that would replace or empty it. */
+    enum class Existing { NONE, FILE, DIR }
 
     /**
      * ASK/ALLOW/BLOCK: the user's choice for this script. DEFAULT: no choice made (typed commands,
@@ -86,8 +93,17 @@ object CommandGuard {
         val destructive: Boolean,
         /** insmod/modprobe: the module path or name; `-f` skips the kernel's own checks. */
         val module: String? = null,
-        val forced: Boolean = false
+        val forced: Boolean = false,
+        /**
+         * Files that exist now and the command would replace or empty (`cp /dev/null f`, `mv -f a f`,
+         * `truncate -s 0 f`, `dd of=f`): their content is lost as with a deletion.
+         */
+        val overwrites: List<Target> = emptyList()
     ) {
+        /** Deletes files, or destroys the content of existing ones: the script's deletion rule applies. */
+        val losesData: Boolean
+            get() = destructive && (kind == Kind.DELETE || overwrites.isNotEmpty())
+
         val catastrophicTargets: List<Target>
             get() = targets.filter {
                 if (kind == Kind.MODIFY) isCatastrophicChange(it.zone, recursive, command) else isCatastrophic(it.zone, recursive)
@@ -219,7 +235,62 @@ object CommandGuard {
      * @param argv the command as the shell would run it, already glob-expanded, e.g.
      * `["rm", "-rf", "/sdcard/tmp"]` or `["busybox", "rm", "x"]`.
      */
-    fun analyze(cwd: String, argv: List<String>, resolver: ((String) -> String?)? = null): Analysis {
+    fun analyze(
+        cwd: String,
+        argv: List<String>,
+        existing: ((String) -> Existing)? = null,
+        resolver: ((String) -> String?)? = null
+    ): Analysis {
+        val analysis = analyzeCommand(cwd, argv, resolver)
+        if (existing == null || !analysis.destructive && analysis.command != "dd") return analysis
+        val overwrites = overwrittenBy(cwd, argv, analysis, existing)
+        if (overwrites.isEmpty()) return analysis
+        // dd into an existing file (not a device): a plain change of that file, which it replaces.
+        if (analysis.command == "dd" && !analysis.destructive) {
+            return analysis.copy(kind = Kind.MODIFY, targets = overwrites, destructive = true, overwrites = overwrites)
+        }
+        return analysis.copy(overwrites = overwrites)
+    }
+
+    /** The existing files [analysis]'s command would replace or empty. */
+    private fun overwrittenBy(
+        cwd: String,
+        argv: List<String>,
+        analysis: Analysis,
+        existing: (String) -> Existing
+    ): List<Target> {
+        var args = argv.drop(1)
+        if (argv.first().substringAfterLast('/') in setOf("busybox", "toybox")) args = args.drop(1)
+        val (flags, operands) = splitOptions(args)
+        val noClobber = flags.any { it == "--no-clobber" || (!it.startsWith("--") && it.contains('n')) }
+        fun target(path: String) = classifyArg(cwd, path)
+        return when (analysis.command) {
+            "cp", "install", "rsync", "mv" -> {
+                if (noClobber || operands.size < 2 && !args.contains("-t")) return emptyList()
+                val tIdx = args.indexOf("-t")
+                val dest = if (tIdx >= 0 && tIdx + 1 < args.size) args[tIdx + 1] else operands.last()
+                val sources = if (tIdx >= 0) operands.filter { it != dest } else operands.dropLast(1)
+                val destTarget = target(dest)
+                when (existing(destTarget.path)) {
+                    Existing.FILE -> listOf(destTarget)
+                    // Into a folder: each source replaces the file of the same name there.
+                    Existing.DIR -> sources.map { target(destTarget.path + "/" + it.trimEnd('/').substringAfterLast('/')) }
+                        .filter { existing(it.path) == Existing.FILE }
+                    Existing.NONE -> emptyList()
+                }
+            }
+            "truncate", "shred" -> analysis.targets.filter { existing(it.path) == Existing.FILE }
+            "ln" -> analysis.targets.filter { existing(it.path) != Existing.NONE }
+            "dd" -> {
+                val notrunc = args.any { it.startsWith("conv=") && it.contains("notrunc") }
+                args.firstOrNull { it.startsWith("of=") }?.removePrefix("of=")?.takeIf { !it.startsWith("/dev/") && !notrunc }
+                    ?.let { target(it) }?.takeIf { existing(it.path) == Existing.FILE }?.let { listOf(it) }.orEmpty()
+            }
+            else -> emptyList()
+        }
+    }
+
+    private fun analyzeCommand(cwd: String, argv: List<String>, resolver: ((String) -> String?)?): Analysis {
         if (argv.isEmpty()) return Analysis("", Kind.DELETE, emptyList(), false, false)
         var args = argv
         var name = args.first().substringAfterLast('/')
@@ -371,13 +442,17 @@ object CommandGuard {
         deletedCount: Int? = null,
         module: ModuleCheck? = null
     ): Decision {
-        if (!analysis.destructive) return Decision(Verdict.ALLOW, Reason.NOT_DESTRUCTIVE, analysis)
+        // dd into an existing file is not destructive for the OS, but it replaces the file.
+        if (!analysis.destructive && analysis.overwrites.isEmpty()) {
+            return Decision(Verdict.ALLOW, Reason.NOT_DESTRUCTIVE, analysis)
+        }
+        val losesData = analysis.kind == Kind.DELETE || analysis.overwrites.isNotEmpty()
         val massive = analysis.kind == Kind.DELETE &&
             (analysis.touchesStorageRootRecursively || (deletedCount ?: 0) >= MASS_DELETE_THRESHOLD)
 
         if (privilege == Privilege.USER) {
             // Android refuses any change to the OS, partitions or other apps for a normal app.
-            if (analysis.kind != Kind.DELETE) return Decision(Verdict.ALLOW, Reason.UNPRIVILEGED, analysis)
+            if (!losesData) return Decision(Verdict.ALLOW, Reason.UNPRIVILEGED, analysis)
             return when {
                 policy == Policy.BLOCK -> Decision(Verdict.BLOCK, Reason.POLICY_BLOCK, analysis)
                 policy == Policy.ALLOW -> Decision(Verdict.ALLOW, Reason.POLICY_ALLOW, analysis)
@@ -412,9 +487,10 @@ object CommandGuard {
                 else -> Decision(Verdict.ASK, Reason.KERNEL_MODULE, analysis)
             }
         }
-        if (analysis.kind == Kind.MODIFY) {
-            // Outside the OS (or with its protections off) changing files is ordinary work.
-            return Decision(Verdict.ALLOW, Reason.POLICY_ALLOW, analysis)
+        if (!losesData) {
+            // Outside the OS (or with its protections off) changing files is ordinary work. Replacing
+            // or emptying an existing file is not: it loses data like a deletion (below).
+            return Decision(Verdict.ALLOW, Reason.ORDINARY_CHANGE, analysis)
         }
         return when (policy) {
             Policy.ALLOW -> Decision(Verdict.ALLOW, Reason.POLICY_ALLOW, analysis)
@@ -422,7 +498,7 @@ object CommandGuard {
             Policy.ASK -> Decision(Verdict.ASK, Reason.POLICY_ASK, analysis)
             Policy.DEFAULT ->
                 if (massive) Decision(Verdict.ASK, Reason.MASS_DELETE, analysis)
-                else Decision(Verdict.ALLOW, Reason.POLICY_ALLOW, analysis)
+                else Decision(Verdict.ALLOW, Reason.NO_POLICY, analysis)
         }
     }
 }

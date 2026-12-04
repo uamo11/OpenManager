@@ -122,14 +122,22 @@ object RootSeatbelt {
      * `sh '<seatbelt>' <command>`: [command] is already shell-quoted. With [deadMan] or [dfroot] the
      * command runs under om-sentinel too (when this build has it for the phone's CPU).
      */
-    fun wrap(context: Context, command: String, required: Boolean, deadMan: Boolean = false, dfroot: Boolean = false): String {
+    fun wrap(
+        context: Context,
+        command: String,
+        required: Boolean,
+        deadMan: Boolean = false,
+        dfroot: Boolean = false,
+        rule: me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences.DeletionPolicy? = null
+    ): String {
         val script = ensureScript(context).absolutePath.replace("'", "'\\''")
         val env = StringBuilder()
         if (required) env.append("OM_SEATBELT_REQUIRED=1 ")
         val sentinel = OmSentinel.path(context)
-        if (sentinel != null && (deadMan || dfroot)) {
+        if (sentinel != null && (deadMan || dfroot || OmSentinel.userPolicy(rule) != null)) {
+            OmSentinel.statsFile(context).delete()
             env.append("OM_SENTINEL_BIN='").append(sentinel.replace("'", "'\\''")).append("' ")
-            env.append("OM_SENTINEL_FLAGS='").append(OmSentinel.flags(context, deadMan, dfroot)).append("' ")
+            env.append("OM_SENTINEL_FLAGS='").append(OmSentinel.flags(context, deadMan, dfroot, rule)).append("' ")
         }
         return "${env}/system/bin/sh '$script' $command"
     }

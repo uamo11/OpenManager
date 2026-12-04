@@ -2126,6 +2126,8 @@
     <string name="om_audit2_view_code">Показать код с подсветкой</string>
     <string name="om_audit2_syscalls">Системные вызовы (выборка)</string>
     <string name="om_audit2_syscalls_none">Выборок пока нет</string>
+    <string name="om_audit2_syscalls_exact_title">Системные вызовы (перехвачены, точно)</string>
+    <string name="om_audit2_syscalls_exact">%1$d вызовов, меняющих файлы, замечены om-sentinel во всех процессах скрипта (включая статические бинарники)</string>
     <string name="om_audit2_copy">Копировать отчёт</string>
     <string name="om_audit2_clear">Очистить</string>
     <string name="om_audit2_event_blocked">ЗАБЛОКИРОВАНО · %1$s</string>
@@ -2241,6 +2243,9 @@
     <string name="om_action_home_dir">Домой</string>
     <string name="om_guard_reason_kernel_mismatch">Модуль не подходит к этому ядру: %1$s</string>
     <string name="om_guard_reason_unprivileged">Без root Android защищает систему</string>
+    <string name="om_guard_reason_no_policy">Для этого скрипта нет правила удаления</string>
+    <string name="om_guard_reason_ordinary_change">Изменяет файлы, ничего не удаляя и не заменяя</string>
+    <string name="om_guard_reason_sentinel_escape">Обошло бы защиту OpenManager (io_uring, ptrace или память другого процесса)</string>
     <string name="om_guard_mass_title_many">Удалить больше %1$d файлов?</string>
     <string name="om_guard_mass_title_storage">Удалить целую папку хранилища?</string>
     <string name="om_guard_mass_note">Это сразу удалит большую часть ваших файлов, и отменить это нельзя.</string>

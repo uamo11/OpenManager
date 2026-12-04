@@ -1,3 +1,17 @@
+# OpenManager v2.0.61: La regla «Bloquear» del script no se puede esquivar
+
+### 🛑 Bloquear borrados de verdad (con y sin root)
+- Con la regla del script en **Bloquear**, sobrescribir o vaciar un archivo existente cuenta como borrarlo: `cp /dev/null archivo`, `truncate -s 0`, `mv -f` sobre un archivo, `dd of=archivo` y `> archivo` quedan bloqueados.
+- `cp /dev/null` ya no se registraba como «Este script tiene los borrados permitidos»: copiar a un nombre nuevo sale como «Cambia archivos sin borrar ni reemplazar ninguno» y lo que borra o reemplaza sigue la regla del script.
+- `printf '…' | sh -s` (y `… | sh`) ya no sale de la protección: el código que llega por la tubería se ejecuta con la guarda cargada.
+
+### 🔒 Rutas absolutas y binarios estáticos
+- `/system/bin/rm`, `/system/bin/toybox unlink`, Python, binarios compilados o estáticos: un script con regla **Bloquear** se ejecuta bajo **om-sentinel** (seccomp + ptrace), que ve las llamadas reales al kernel de todos sus procesos. Funciona **sin root** (una app puede vigilar sus propios procesos) y con root.
+- Con root, **Preguntar** también pasa por om-sentinel: lo que la guarda de la terminal no ve se pregunta igual, y lo que ya permitiste no se vuelve a preguntar.
+- Cada bloqueo aparece en **Actividad** con el programa real y la llamada (`/system/bin/rm -f f5 [unlinkat …]`); los de DFRoot/Dead Man de om-sentinel también.
+- **Llamadas al sistema**: con om-sentinel la sección muestra recuentos **exactos** de las llamadas que cambian archivos, en todos los procesos del script (antes era un muestreo de `/proc`).
+- Si el teléfono no permite la vigilancia, el script se ejecuta con la guarda de la terminal, como antes.
+
 # OpenManager v2.0.60: DFRoot y Dead Man vigilan la ejecución real de los scripts
 
 ### 🛡️ om-sentinel: protección en tiempo real, no solo leyendo el texto

@@ -2937,6 +2937,8 @@
     <string name="om_audit2_view_code">Ver código resaltado</string>
     <string name="om_audit2_syscalls">Llamadas al sistema (muestreo)</string>
     <string name="om_audit2_syscalls_none">Sin muestras todavía</string>
+    <string name="om_audit2_syscalls_exact_title">Llamadas al sistema (interceptadas, exactas)</string>
+    <string name="om_audit2_syscalls_exact">%1$d llamadas que cambian archivos, vistas por om-sentinel en todos los procesos del script (binarios estáticos incluidos)</string>
     <string name="om_audit2_copy">Copiar informe</string>
     <string name="om_audit2_clear">Limpiar</string>
     <string name="om_audit2_event_blocked">BLOQUEADO · %1$s</string>
@@ -3048,6 +3050,9 @@
     <string name="om_action_home_dir">Inicio</string>
     <string name="om_guard_reason_kernel_mismatch">El módulo no encaja con este kernel: %1$s</string>
     <string name="om_guard_reason_unprivileged">Sin root Android protege el sistema</string>
+    <string name="om_guard_reason_no_policy">Este script no tiene regla de borrado</string>
+    <string name="om_guard_reason_ordinary_change">Cambia archivos sin borrar ni reemplazar ninguno</string>
+    <string name="om_guard_reason_sentinel_escape">Esquivaría la protección de OpenManager (io_uring, ptrace o la memoria de otro proceso)</string>
     <string name="om_guard_mass_title_many">¿Borrar más de %1$d archivos?</string>
     <string name="om_guard_mass_title_storage">¿Borrar una carpeta entera del almacenamiento?</string>
     <string name="om_guard_mass_note">Esto elimina de golpe una gran parte de tus archivos y no se puede deshacer.</string>

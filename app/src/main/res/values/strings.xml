@@ -3041,6 +3041,8 @@
     <string name="om_audit2_view_code">View code with highlights</string>
     <string name="om_audit2_syscalls">System calls (sampled)</string>
     <string name="om_audit2_syscalls_none">No samples yet</string>
+    <string name="om_audit2_syscalls_exact_title">System calls (intercepted, exact)</string>
+    <string name="om_audit2_syscalls_exact">%1$d calls that change files, seen by om-sentinel in every process of the script (static binaries included)</string>
     <string name="om_audit2_copy">Copy report</string>
     <string name="om_audit2_clear">Clear</string>
     <string name="om_audit2_event_blocked">BLOCKED · %1$s</string>
@@ -3153,6 +3155,9 @@
     <string name="om_action_home_dir">Home</string>
     <string name="om_guard_reason_kernel_mismatch">The module does not fit this kernel: %1$s</string>
     <string name="om_guard_reason_unprivileged">Without root Android protects the system</string>
+    <string name="om_guard_reason_no_policy">No deletion rule for this script</string>
+    <string name="om_guard_reason_ordinary_change">Changes files without deleting or replacing any</string>
+    <string name="om_guard_reason_sentinel_escape">It would get around OpenManager\'s protection (io_uring, ptrace or another process\'s memory)</string>
     <string name="om_guard_mass_title_many">Delete more than %1$d files?</string>
     <string name="om_guard_mass_title_storage">Delete a whole storage folder?</string>
     <string name="om_guard_mass_note">This removes a large part of your files at once and cannot be undone.</string>

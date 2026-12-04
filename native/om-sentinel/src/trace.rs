@@ -32,12 +32,25 @@ const MS_MOVE: u64 = 8192;
 
 pub struct Options {
     pub dfroot: bool,
-    /// Dead Man is what applies whenever DFRoot is off (the sentinel only runs with one of them).
-    #[allow(dead_code)]
     pub deadman: bool,
     pub log: Option<std::fs::File>,
     pub quiet: bool,
     pub policy: Policy,
+    /// The script's own deletion policy, for every file it did not get from the OS (user files).
+    pub user: UserPolicy,
+    /// OpenManager's command guard folder (CommandGuardServer): asks, and the Activity log.
+    pub guard_dir: Option<String>,
+    /// Folders the policy leaves alone (the app's private data, temporary folders).
+    pub exempt: Vec<String>,
+    /// Exact counts of the watched syscalls, rewritten while the program runs.
+    pub stats: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum UserPolicy {
+    Off,
+    Block,
+    Ask,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,6 +59,8 @@ enum Reason {
     DeadMan,
     /// Would let the program get around the sentinel (io_uring, ptrace, raw memory writes...).
     Escape,
+    /// The script's deletion policy (Block, or Ask and the user said no).
+    ScriptPolicy,
 }
 
 impl Reason {
@@ -54,6 +69,7 @@ impl Reason {
             Reason::Dfroot => "DFRoot",
             Reason::DeadMan => "Dead Man",
             Reason::Escape => "escape",
+            Reason::ScriptPolicy => "script policy",
         }
     }
 }
@@ -114,9 +130,26 @@ fn read_u64(pid: i32, addr: u64) -> Option<u64> {
 
 struct Resolved {
     path: String,
+    /// The real place (symbolic links resolved), for the script's deletion policy.
+    real: String,
     zone: Zone,
     disk: bool,
 }
+
+/// What a syscall would destroy of a file that already exists.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Loss {
+    /// unlink / rmdir, or moved out to where the policy does not look.
+    Delete,
+    /// Emptied or cut (O_TRUNC, truncate) or replaced by a rename.
+    Overwrite,
+}
+
+const O_TRUNC: u64 = 0o1000;
+const RENAME_NOREPLACE: u64 = 1;
+const RENAME_EXCHANGE: u64 = 2;
+/// Activity log notes a run sends at most (a loop retrying a refusal is told once per path).
+const NOTE_LIMIT: usize = 100;
 
 pub struct Tracer {
     opts: Options,
@@ -124,6 +157,14 @@ pub struct Tracer {
     pending_exit: HashMap<i32, u8>,
     known: HashSet<i32>,
     old_kernel: bool,
+    /// Ask policy: what the user (or the session) already allowed: exact paths and whole folders.
+    allowed: HashSet<String>,
+    allowed_under: Vec<String>,
+    /// Notes sent to the Activity log (each path once, at most NOTE_LIMIT).
+    noted: HashSet<String>,
+    counts: HashMap<&'static str, u64>,
+    stats_written: std::time::Instant,
+    seq: u64,
     /// Messages already shown in the terminal (a program retrying the same thing says it once).
     shown: HashSet<String>,
     /// Stop signals handed to a process: its next stop with that signal is the stop itself.
@@ -139,7 +180,20 @@ impl Tracer {
         let (major, minor) = (it.next().unwrap_or(0), it.next().unwrap_or(0));
         // Before 4.8 the seccomp stop comes before the syscall-entry stop.
         let old_kernel = (major, minor) < (4, 8);
-        Tracer { opts, pending_exit: HashMap::new(), known: HashSet::new(), old_kernel, shown: HashSet::new(), injected_stop: HashMap::new() }
+        Tracer {
+            opts,
+            pending_exit: HashMap::new(),
+            known: HashSet::new(),
+            old_kernel,
+            shown: HashSet::new(),
+            injected_stop: HashMap::new(),
+            allowed: HashSet::new(),
+            allowed_under: Vec::new(),
+            noted: HashSet::new(),
+            counts: HashMap::new(),
+            stats_written: std::time::Instant::now(),
+            seq: 0,
+        }
     }
 
     fn resolve(&self, pid: i32, dirfd: u64, path: &str, follow: bool) -> Resolved {
@@ -178,7 +232,7 @@ impl Tracer {
         let zone = policy::worst(self.opts.policy.classify(&lexical), self.opts.policy.classify(&real));
         let disk = policy::is_disk_path(&lexical) || policy::is_disk_path(&real) ||
             std::fs::metadata(&real).map(|m| m.file_type().is_block_device()).unwrap_or(false);
-        Resolved { path: if real != lexical { format!("{} -> {}", lexical, real) } else { lexical }, zone, disk }
+        Resolved { path: if real != lexical { format!("{} -> {}", lexical, real) } else { lexical }, real, zone, disk }
     }
 
     fn fd_path(&self, pid: i32, fd: u64) -> Resolved {
@@ -187,7 +241,7 @@ impl Tracer {
         let zone = if target.starts_with('/') { self.opts.policy.classify(&target) } else { Zone::Other };
         let disk = policy::is_disk_path(&target) ||
             std::fs::metadata(format!("/proc/{}/fd/{}", pid, fd)).map(|m| m.file_type().is_block_device()).unwrap_or(false);
-        Resolved { path: target, zone, disk }
+        Resolved { real: target.clone(), path: target, zone, disk }
     }
 
     fn delete(&self, r: Resolved) -> Verdict {
@@ -321,6 +375,212 @@ impl Tracer {
         }
     }
 
+    /// Watched by the script's deletion policy: not the kernel's own files, not the guard's folder,
+    /// not the folders OpenManager leaves to the program (its private data, temporary folders).
+    fn user_scope(&self, path: &str) -> bool {
+        if !path.starts_with('/') || policy::is_volatile(path) {
+            return false;
+        }
+        if let Some(g) = &self.opts.guard_dir {
+            if policy::is_under(path, g) {
+                return false;
+            }
+        }
+        !self.opts.exempt.iter().any(|e| policy::is_under(path, e))
+    }
+
+    /// What this syscall would destroy of files that exist now (in the policy's scope).
+    fn losses(&self, pid: i32, sys: Sys, r: &Regs) -> Vec<(Loss, String)> {
+        let a = |i: usize| r.arg(i);
+        let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
+        let exists = |p: &str| std::fs::symlink_metadata(p).is_ok();
+        let size = |p: &str| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len()).unwrap_or(0);
+        // The length of a 32-bit truncate64 comes in two registers.
+        let length = |first: usize| -> u64 {
+            match (sys, r.layout) {
+                (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::I386) => a(first) | (a(first + 1) << 32),
+                (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::Arm) => a(first + 1) | (a(first + 2) << 32),
+                _ => a(first),
+            }
+        };
+        let mut out = Vec::new();
+        match sys {
+            Sys::Unlink | Sys::Rmdir | Sys::Unlinkat => {
+                let t = if sys == Sys::Unlinkat {
+                    self.resolve(pid, a(0), &s(1), false)
+                } else {
+                    self.resolve(pid, AT_FDCWD as u64, &s(0), false)
+                };
+                if exists(&t.real) {
+                    out.push((Loss::Delete, t.real));
+                }
+            }
+            Sys::Rename | Sys::Renameat | Sys::Renameat2 => {
+                let (src, dst, flags) = if sys == Sys::Rename {
+                    (self.resolve(pid, AT_FDCWD as u64, &s(0), false), self.resolve(pid, AT_FDCWD as u64, &s(1), false), 0)
+                } else {
+                    (
+                        self.resolve(pid, a(0), &s(1), false),
+                        self.resolve(pid, a(2), &s(3), false),
+                        if sys == Sys::Renameat2 { a(4) } else { 0 },
+                    )
+                };
+                if flags & RENAME_EXCHANGE == 0 {
+                    if flags & RENAME_NOREPLACE == 0 && dst.real != src.real && exists(&dst.real) {
+                        out.push((Loss::Overwrite, dst.real.clone()));
+                    }
+                    // Moved to where the policy does not look, it could be deleted there.
+                    if self.user_scope(&src.real) && !self.user_scope(&dst.real) && exists(&src.real) {
+                        out.push((Loss::Delete, src.real));
+                    }
+                }
+            }
+            Sys::Open | Sys::Openat | Sys::Openat2 | Sys::Creat => {
+                let (dirfd, path, flags) = match sys {
+                    Sys::Open => (AT_FDCWD as u64, s(0), a(1)),
+                    Sys::Creat => (AT_FDCWD as u64, s(0), O_TRUNC),
+                    Sys::Openat => (a(0), s(1), a(2)),
+                    _ => (a(0), s(1), read_u64(pid, a(2)).unwrap_or(0)),
+                };
+                if flags & O_TRUNC != 0 {
+                    let t = self.resolve(pid, dirfd, &path, true);
+                    if size(&t.real) > 0 {
+                        out.push((Loss::Overwrite, t.real));
+                    }
+                }
+            }
+            Sys::Truncate | Sys::Truncate64 => {
+                let t = self.resolve(pid, AT_FDCWD as u64, &s(0), true);
+                if length(1) < size(&t.real) {
+                    out.push((Loss::Overwrite, t.real));
+                }
+            }
+            Sys::Ftruncate | Sys::Ftruncate64 => {
+                let t = self.fd_path(pid, a(0));
+                if length(1) < size(&t.real) {
+                    out.push((Loss::Overwrite, t.real));
+                }
+            }
+            _ => {}
+        }
+        out.retain(|(_, p)| self.user_scope(p));
+        out
+    }
+
+    /// The script's deletion policy on what this syscall would destroy.
+    fn user_verdict(&mut self, pid: i32, sys: Sys, r: &Regs) -> Option<Verdict> {
+        if self.opts.user == UserPolicy::Off {
+            return None;
+        }
+        for (loss, path) in self.losses(pid, sys, r) {
+            if self.allowed.contains(&path) || self.allowed_under.iter().any(|p| policy::is_under(&path, p)) {
+                continue;
+            }
+            if self.opts.user == UserPolicy::Block {
+                self.note(pid, sys, Some(loss), &path, "block-policy");
+                return Some(Verdict { deny: Some(Reason::ScriptPolicy), path, notable: true });
+            }
+            match self.ask(pid, sys, loss, &path) {
+                Some(answer) if answer.starts_with("allow") => {
+                    match answer.strip_prefix("allow under ") {
+                        Some(dir) => self.allowed_under.push(dir.trim().to_string()),
+                        None => {
+                            self.allowed.insert(path);
+                        }
+                    }
+                }
+                _ => return Some(Verdict { deny: Some(Reason::ScriptPolicy), path, notable: true }),
+            }
+        }
+        None
+    }
+
+    /// Writes a request for OpenManager's command guard (CommandGuardServer, "@om3"): `mode`, the
+    /// program's folder, what to show, then a command line with the same meaning for its analysis.
+    fn request(&mut self, mode: &str, pid: i32, sys: Sys, loss: Option<Loss>, path: &str) -> Option<String> {
+        let dir = self.opts.guard_dir.clone()?;
+        self.seq += 1;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let id = format!("s{}_{}_{}", std::process::id(), self.seq, now);
+        let cwd = read_link(&format!("/proc/{}/cwd", pid)).unwrap_or_else(|| "/".to_string());
+        let cmdline = std::fs::read(format!("/proc/{}/cmdline", pid))
+            .map(|b| String::from_utf8_lossy(&b).replace('\0', " ").trim().chars().take(160).collect::<String>())
+            .unwrap_or_default();
+        let display = format!("{} [{} {}]", if cmdline.is_empty() { "?" } else { &cmdline }, sys.name(), path);
+        let is_dir = std::fs::symlink_metadata(path).map(|m| m.is_dir()).unwrap_or(false);
+        let argv: Vec<&str> = match loss {
+            Some(Loss::Delete) if is_dir => vec!["rmdir", "--", path],
+            Some(Loss::Delete) => vec!["rm", "-f", "--", path],
+            Some(Loss::Overwrite) => vec!["truncate", "-s", "0", "--", path],
+            None => vec![sys.name(), path],
+        };
+        let mut body = Vec::new();
+        for f in ["@om3", mode, &cwd, &display].iter().chain(argv.iter()) {
+            body.extend_from_slice(f.as_bytes());
+            body.push(0);
+        }
+        let tmp = format!("{}/.q_{}", dir, id);
+        std::fs::write(&tmp, &body).ok()?;
+        // Readable by the app when the sentinel runs as root.
+        let _ = std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o644));
+        std::fs::rename(&tmp, format!("{}/req.{}", dir, id)).ok()?;
+        Some(id)
+    }
+
+    /// For the Activity log (no answer awaited): each path once, at most NOTE_LIMIT a run.
+    fn note(&mut self, pid: i32, sys: Sys, loss: Option<Loss>, path: &str, mode: &str) {
+        if self.noted.len() >= NOTE_LIMIT || !self.noted.insert(format!("{}:{}", sys.name(), path)) {
+            return;
+        }
+        let _ = self.request(mode, pid, sys, loss, path);
+    }
+
+    /// Ask policy: OpenManager asks the user (or answers from what was already allowed).
+    /// No answer (OpenManager closed): refused, the script asked for its files to be asked about.
+    fn ask(&mut self, pid: i32, sys: Sys, loss: Loss, path: &str) -> Option<String> {
+        let dir = self.opts.guard_dir.clone()?;
+        let id = self.request("ask", pid, sys, Some(loss), path)?;
+        let req = format!("{}/req.{}", dir, id);
+        let ans = format!("{}/ans.{}", dir, id);
+        let start = std::time::Instant::now();
+        loop {
+            if let Ok(text) = std::fs::read_to_string(&ans) {
+                let _ = std::fs::remove_file(&ans);
+                return Some(text.trim().to_string());
+            }
+            let waited = start.elapsed();
+            if (waited.as_secs() >= 3 && std::path::Path::new(&req).exists()) || waited.as_secs() >= 130 {
+                let _ = std::fs::remove_file(&req);
+                return None;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+    }
+
+    fn count(&mut self, sys: Sys) {
+        *self.counts.entry(sys.name()).or_insert(0) += 1;
+        if self.stats_written.elapsed().as_millis() >= 500 {
+            self.write_stats();
+        }
+    }
+
+    /// `{"openat":12,"unlinkat":3}`: exact counts of the watched syscalls so far.
+    fn write_stats(&mut self) {
+        self.stats_written = std::time::Instant::now();
+        let Some(path) = self.opts.stats.clone() else { return };
+        let mut names: Vec<_> = self.counts.iter().collect();
+        names.sort();
+        let body = format!(
+            "{{{}}}\n",
+            names.iter().map(|(k, v)| format!("\"{}\":{}", k, v)).collect::<Vec<_>>().join(",")
+        );
+        let tmp = format!("{}.tmp", path);
+        if std::fs::write(&tmp, body).is_ok() {
+            let _ = std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o644));
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+
     fn report(&mut self, pid: i32, sys: Sys, v: &Verdict) {
         if let Some(reason) = v.deny {
             let line = if v.path.is_empty() {
@@ -357,7 +617,25 @@ impl Tracer {
             ptrace(libc::PTRACE_CONT as _, pid, 0, 0);
             return;
         };
-        let verdict = self.judge(pid, sys, &regs);
+        self.count(sys);
+        let mut verdict = self.judge(pid, sys, &regs);
+        // Without DFRoot / Dead Man only the ways around the sentinel are refused here.
+        if !self.opts.dfroot && !self.opts.deadman && matches!(verdict.deny, Some(Reason::Dfroot | Reason::DeadMan)) {
+            verdict.deny = None;
+        }
+        if verdict.deny.is_none() {
+            if let Some(v) = self.user_verdict(pid, sys, &regs) {
+                verdict = v;
+            }
+        } else if let Some(reason) = verdict.deny {
+            let mode = match reason {
+                Reason::Dfroot => "block-dfroot",
+                Reason::DeadMan => "block-deadman",
+                _ => "block-escape",
+            };
+            let path = verdict.path.rsplit(" -> ").next().unwrap_or("").to_string();
+            self.note(pid, sys, None, &path, mode);
+        }
         self.report(pid, sys, &verdict);
         if verdict.deny.is_some() {
             regs.neutralize(pid);
@@ -401,7 +679,15 @@ impl Tracer {
             unsafe {
                 libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
                 if ptrace(libc::PTRACE_TRACEME as _, 0, 0, 0) != 0 {
-                    libc::_exit(126);
+                    // Tracing not allowed here (SELinux, or already traced): run it under the shell
+                    // guard alone rather than not at all.
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "[OpenManager] sentinel unavailable ({}): running with the command guard only.",
+                        std::io::Error::last_os_error()
+                    );
+                    libc::execvp(ptrs[0], ptrs.as_ptr());
+                    libc::_exit(127);
                 }
                 libc::raise(libc::SIGSTOP);
                 if let Err(e) = seccomp::install(&filter) {
@@ -427,6 +713,13 @@ impl Tracer {
         }
         let mut status = 0;
         unsafe { libc::waitpid(child, &mut status, libc::__WALL) };
+        if libc::WIFEXITED(status) {
+            // It ran without the sentinel (see above) and has finished.
+            return libc::WEXITSTATUS(status);
+        }
+        if libc::WIFSIGNALED(status) {
+            return 128 + libc::WTERMSIG(status);
+        }
         if !libc::WIFSTOPPED(status) {
             return 126;
         }
@@ -485,6 +778,7 @@ impl Tracer {
                 ptrace(libc::PTRACE_CONT as _, pid, 0, sig as usize);
             }
         }
+        self.write_stats();
         exit_code
     }
 }

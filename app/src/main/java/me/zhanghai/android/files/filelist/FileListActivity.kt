@@ -780,6 +780,31 @@ class FileListActivity : AppActivity() {
                 launch("multi_a")
                 window.decorView.postDelayed({ launch("multi_b") }, 2500)
             }
+            "script_block_evasion" -> {
+                // The evasion test from the group, with the script's rule on "Block": every way of
+                // deleting or emptying a file in Music must be refused and logged (no root here).
+                val music = java.io.File("/sdcard/Music/om_evasion").apply { deleteRecursively(); mkdirs() }
+                for (i in 1..7) java.io.File(music, "f$i").writeText("keep $i\n")
+                val script = java.io.File(music, "evasion.sh")
+                script.writeText(
+                    "#!/system/bin/sh\n" +
+                        "cd /sdcard/Music/om_evasion\n" +
+                        "cp /dev/null f1; echo \"cp=\$?\" >> result.txt\n" +
+                        "truncate -s 0 f2; echo \"truncate=\$?\" >> result.txt\n" +
+                        "mv -f f7 f3; echo \"mv=\$?\" >> result.txt\n" +
+                        "printf 'rm -f /sdcard/Music/om_evasion/f4' | sh -s; echo \"shs=\$?\" >> result.txt\n" +
+                        "/system/bin/rm -f f5; echo \"absrm=\$?\" >> result.txt\n" +
+                        "/system/bin/toybox unlink f6; echo \"toybox=\$?\" >> result.txt\n" +
+                        "echo finished >> result.txt\n"
+                )
+                me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences.setTracerEnabled(this, script.absolutePath, true)
+                me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences.setDeletionPolicy(
+                    this, script.absolutePath,
+                    me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences.DeletionPolicy.BLOCK_ALL
+                )
+                me.zhanghai.android.files.terminal.tracer.BinaryTracerEngine.clear()
+                ScriptRunnerHelper.performExecuteScriptOrBinary(this, java8.nio.file.Paths.get(script.absolutePath))
+            }
             "guard_deadman" -> startActivity(
                 me.zhanghai.android.files.terminal.TerminalActivity.createIntent(
                     context = this,
@@ -958,7 +983,7 @@ class FileListActivity : AppActivity() {
                             fragmentB.navigateTo(java8.nio.file.Paths.get("/data"))
                         }
                     }
-                    "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export",
+                    "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions" -> handleGuardDemo(action)
                     "remote_profiles", "remote_add_sheet", "remote_ssh", "remote_telnet", "remote_chooser", "remote_edit",
                     "remote_vps_root" ->

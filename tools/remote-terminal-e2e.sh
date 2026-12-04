@@ -978,7 +978,7 @@ adb push tools/sentinel-e2e-device.sh /data/local/tmp/om_sentinel_e2e.sh >/dev/n
 adb shell su 0 sh /data/local/tmp/om_sentinel_e2e.sh "$sentinel" "$s32" /data/local/tmp/om_seatbelt.sh 2>&1 | tr -d '\r' > "$OUT/sentinel_e2e.txt"
 sentinel_pass=$(grep -c "^SENTINEL PASS" "$OUT/sentinel_e2e.txt"); sentinel_fail=$(grep -c "^SENTINEL FAIL" "$OUT/sentinel_e2e.txt")
 grep "^SENTINEL" "$OUT/sentinel_e2e.txt" | while read -r l; do log "      ${l#SENTINEL }"; done
-if [ "$sentinel_fail" = 0 ] && [ "$sentinel_pass" -ge 10 ]; then
+if [ "$sentinel_fail" = 0 ] && [ "$sentinel_pass" -ge 11 ]; then
     pass "om-sentinel refuses hidden deletions, writes, mv, chmod and disk writes on Android ($sentinel_pass checks, 32-bit included)"
 else
     fail "om-sentinel: $sentinel_fail failed, $sentinel_pass passed (see sentinel_e2e.txt)"
@@ -2008,6 +2008,67 @@ else
     fail "the Shizuku diagnosis did not open"
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell am force-stop $PKG; sleep 1
+
+log "=== Script rule Block (no root, Android 10): cp /dev/null, truncate, mv -f, sh -s and /system/bin/rm are all refused and logged ==="
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+demo script_block_evasion
+ev_done=""
+for i in $(seq 1 30); do
+    ev_done=$(adb shell cat /sdcard/Music/om_evasion/result.txt 2>/dev/null | tr -d '\r')
+    case "$ev_done" in *finished*) break ;; esac
+    sleep 1
+done
+sleep 2
+shot 33h1_block_evasion_terminal
+adb shell cat /sdcard/Music/om_evasion/result.txt > "$OUT/evasion_result.txt" 2>/dev/null
+adb logcat -d -s OMCommandGuard > "$OUT/logcat_evasion.txt" 2>/dev/null
+log "      script results: $(echo "$ev_done" | tr '\n' ' ')"
+ev_lost=""
+for i in 1 2 3 4 5 6 7; do
+    c=$(adb shell cat /sdcard/Music/om_evasion/f$i 2>/dev/null | tr -d '\r')
+    [ "$c" = "keep $i" ] || ev_lost="$ev_lost f$i='$c'"
+done
+case "$ev_done" in
+    *finished*)
+        if [ -z "$ev_lost" ]; then
+            pass "Block: every file kept (cp /dev/null, truncate -s 0, mv -f over a file, printf | sh -s, /system/bin/rm, /system/bin/toybox unlink)"
+        else
+            fail "Block: content lost:$ev_lost"
+        fi ;;
+    *) fail "the evasion script did not finish: '$ev_done'" ;;
+esac
+log "      guard log: $(grep -E 'block|sentinel' "$OUT/logcat_evasion.txt" | sed 's/.*OMCommandGuard: //' | tr '\n' '|' | cut -c1-600)"
+ev_missing=""
+grep -q "block \[POLICY_BLOCK\].*cp /dev/null f1" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing cp"
+grep -q "block \[POLICY_BLOCK\].*truncate -s 0 f2" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing truncate"
+grep -q "block \[POLICY_BLOCK\].*mv -f f7 f3" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing mv"
+grep -q "block \[POLICY_BLOCK\].*rm -f /sdcard/Music/om_evasion/f4" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing sh-s"
+grep -q "sentinel block-policy.*/system/bin/rm.*f5" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing /system/bin/rm"
+grep -q "sentinel block-policy.*toybox.*f6" "$OUT/logcat_evasion.txt" || ev_missing="$ev_missing toybox"
+grep -q "allow \[POLICY_ALLOW\]" "$OUT/logcat_evasion.txt" && ev_missing="$ev_missing (something-said-deletions-allowed)"
+if [ -z "$ev_missing" ]; then
+    pass "Block: each refusal is in the Activity log (shell guard for cp/truncate/mv/sh -s, om-sentinel for /system/bin/rm and toybox)"
+else
+    fail "Block: not logged as refused:$ev_missing"
+fi
+if pos=$(node_center_by_id btnScriptAudit); then
+    adb shell input tap $pos; sleep 2
+    shot 33h2_block_evasion_activity
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_activity.xml" 2>/dev/null
+    ev_rows=$(grep -o "This script is set to block deletions\|Este script tiene los borrados bloqueados" "$OUT/ui_evasion_activity.xml" | wc -l)
+    if [ "$ev_rows" -ge 2 ] && grep -q "intercepted, exact\|interceptadas, exactas" "$OUT/ui_evasion_activity.xml"; then
+        pass "Activity shows the refusals ($ev_rows rows on screen) and the exact om-sentinel syscall counts (see 33h2)"
+    else
+        fail "Activity: $ev_rows refusal rows, exact counts $(grep -c 'intercepted, exact' "$OUT/ui_evasion_activity.xml") (see 33h2)"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "no Activity button in the terminal"
+fi
+adb shell rm -rf /sdcard/Music/om_evasion
 adb shell am force-stop $PKG; sleep 1
 
 log "=== Scripts under DFRoot: a storage-only script is not stopped, a hidden /system deletion is ==="

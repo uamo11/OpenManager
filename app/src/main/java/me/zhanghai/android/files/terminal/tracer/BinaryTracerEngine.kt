@@ -83,7 +83,24 @@ object BinaryTracerEngine {
         return ringBuffer.toList()
     }
 
+    /**
+     * Exact counts from om-sentinel (seccomp + ptrace: every process of the script, static binaries
+     * included) for the syscalls it watches. When present they replace the /proc samples.
+     */
+    private val sentinelCounters = ConcurrentHashMap<String, Long>()
+
+    val hasExactCounters: Boolean
+        get() = sentinelCounters.isNotEmpty()
+
+    fun setSentinelCounters(counts: Map<String, Long>) {
+        if (counts.isEmpty() || counts == sentinelCounters) return
+        sentinelCounters.clear()
+        sentinelCounters.putAll(counts)
+        notifyChanged()
+    }
+
     fun getSyscallCounters(): Map<String, Long> {
+        if (sentinelCounters.isNotEmpty()) return HashMap(sentinelCounters)
         return syscallCounters.mapValues { it.value.get() }
     }
 
@@ -92,6 +109,7 @@ object BinaryTracerEngine {
         totalAsked.set(0L)
         ringBuffer.clear()
         syscallCounters.clear()
+        sentinelCounters.clear()
         totalDeletionsIntercepted.set(0L)
         totalDeletionsBlocked.set(0L)
         totalDeletionsAllowed.set(0L)

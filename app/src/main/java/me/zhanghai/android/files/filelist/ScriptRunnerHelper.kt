@@ -52,6 +52,7 @@ import me.zhanghai.android.files.provider.root.ShellScriptAuditor
 import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences
+import me.zhanghai.android.files.terminal.OmSentinel
 import me.zhanghai.android.files.terminal.RootSeatbelt
 import me.zhanghai.android.files.terminal.TerminalExpansionManager
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
@@ -1218,11 +1219,21 @@ object ScriptRunnerHelper {
      * about the script's commands), the seatbelt (partitions hidden, OS read-only) and om-sentinel
      * (refuses the real syscalls, whatever the script hides).
      */
-    fun rootScriptCommand(context: Context, scriptPath: String, shell: String, deadMan: Boolean, dfroot: Boolean): String {
+    fun rootScriptCommand(
+        context: Context,
+        scriptPath: String,
+        shell: String,
+        deadMan: Boolean,
+        dfroot: Boolean,
+        rule: ScriptTracerPreferences.DeletionPolicy? = ScriptTracerPreferences.scriptRule(context, scriptPath)
+    ): String {
         val prep = "chmod 777 ${scriptPath.escapeShellArg()} 2>/dev/null"
+        val inner = "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}"
         return if (deadMan || dfroot) {
-            val inner = "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}"
-            "$prep; ${RootSeatbelt.wrap(context, inner, required = false, deadMan = deadMan, dfroot = dfroot)}"
+            "$prep; ${RootSeatbelt.wrap(context, inner, required = false, deadMan = deadMan, dfroot = dfroot, rule = rule)}"
+        } else if (OmSentinel.userPolicy(rule) != null) {
+            // Only the script's own deletion rule: om-sentinel enforces it on whatever it runs.
+            "$prep; ${OmSentinel.wrap(context, inner, rule)}"
         } else {
             "$prep; $shell ${scriptPath.escapeShellArg()}"
         }
@@ -1264,7 +1275,7 @@ object ScriptRunnerHelper {
         performExecuteScriptOrBinary(activity, path)
     }
 
-    private fun performExecuteScriptOrBinary(activity: Activity, path: Path) {
+    internal fun performExecuteScriptOrBinary(activity: Activity, path: Path) {
         val sp = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val defaultEnv = if (TerminalExpansionManager.isTermexInstalled(activity)) "termex" else "system"
         val env = sp.getString(KEY_EXEC_ENV, defaultEnv) ?: defaultEnv
@@ -1285,6 +1296,9 @@ object ScriptRunnerHelper {
 
         val deadMan = DeadManProtectionManager.isDeadManProtectionActive(activity)
         val dfroot = DeadManProtectionManager.isDfrootProtectionActive(activity)
+        // Ask / Block for this script: enforced on every process it starts (/system/bin/rm, static
+        // binaries...) by om-sentinel, with or without root.
+        val rule = ScriptTracerPreferences.scriptRule(activity, scriptPath)
         if (isElf) {
             val binName = File(scriptPath).name
             execCmd = if (withRoot) {
@@ -1310,9 +1324,9 @@ object ScriptRunnerHelper {
                 }
                 // Dead Man / DFRoot: the binary runs with partitions hidden and the OS read-only.
                 val run = if (plan.isolate) {
-                    RootSeatbelt.wrap(activity, target.escapeShellArg(), plan.isolationRequired, deadMan, dfroot)
+                    RootSeatbelt.wrap(activity, target.escapeShellArg(), plan.isolationRequired, deadMan, dfroot, rule)
                 } else {
-                    target.escapeShellArg()
+                    OmSentinel.wrap(activity, target.escapeShellArg(), rule)
                 }
                 "$prep; $run"
             } else if (isBashUsable) {
@@ -1322,7 +1336,7 @@ object ScriptRunnerHelper {
                 try {
                     File(scriptPath).copyTo(target, overwrite = true)
                     target.setExecutable(true, false)
-                    target.absolutePath.escapeShellArg()
+                    OmSentinel.wrap(activity, target.absolutePath.escapeShellArg(), rule, root = false)
                 } catch (e: Exception) {
                     scriptPath.escapeShellArg()
                 }
@@ -1334,7 +1348,7 @@ object ScriptRunnerHelper {
                         File(scriptPath).copyTo(target, overwrite = true)
                         target.setExecutable(true, false)
                         val elfInfo = ElfInspector.inspect(path)
-                        if (!elfInfo.isDynamic) {
+                        val run = if (!elfInfo.isDynamic) {
                             target.absolutePath.escapeShellArg()
                         } else if (elfInfo.is64Bit && File("/system/bin/linker64").exists()) {
                             "/system/bin/linker64 ${target.absolutePath.escapeShellArg()}"
@@ -1343,6 +1357,7 @@ object ScriptRunnerHelper {
                         } else {
                             target.absolutePath.escapeShellArg()
                         }
+                        OmSentinel.wrap(activity, run, rule, root = false)
                     } catch (e: Exception) {
                         scriptPath.escapeShellArg()
                     }
@@ -1353,9 +1368,19 @@ object ScriptRunnerHelper {
         } else {
             val shell = if (isBashUsable) "bash" else "sh"
             execCmd = if (withRoot) {
-                rootScriptCommand(activity, scriptPath, shell, deadMan, dfroot)
+                rootScriptCommand(activity, scriptPath, shell, deadMan, dfroot, rule)
             } else {
-                "$shell ${scriptPath.escapeShellArg()}"
+                if (OmSentinel.userPolicy(rule, root = false) != null) {
+                    // The guard loads first (one question per command); the sentinel sees the rest.
+                    OmSentinel.wrap(
+                        activity,
+                        "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}",
+                        rule,
+                        root = false
+                    )
+                } else {
+                    "$shell ${scriptPath.escapeShellArg()}"
+                }
             }
         }
 

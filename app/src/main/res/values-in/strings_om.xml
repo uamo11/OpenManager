@@ -2120,6 +2120,8 @@
     <string name="om_audit2_view_code">Lihat kode dengan sorotan</string>
     <string name="om_audit2_syscalls">Syscall (sampel)</string>
     <string name="om_audit2_syscalls_none">Belum ada sampel</string>
+    <string name="om_audit2_syscalls_exact_title">Syscall (dicegat, tepat)</string>
+    <string name="om_audit2_syscalls_exact">%1$d panggilan yang mengubah berkas, dilihat om-sentinel di semua proses skrip (termasuk biner statis)</string>
     <string name="om_audit2_copy">Salin laporan</string>
     <string name="om_audit2_clear">Hapus</string>
     <string name="om_audit2_event_blocked">DIBLOKIR · %1$s</string>
@@ -2229,6 +2231,9 @@
     <string name="om_action_home_dir">Beranda</string>
     <string name="om_guard_reason_kernel_mismatch">Modul tidak cocok dengan kernel ini: %1$s</string>
     <string name="om_guard_reason_unprivileged">Tanpa root, Android melindungi sistem</string>
+    <string name="om_guard_reason_no_policy">Skrip ini tidak punya aturan penghapusan</string>
+    <string name="om_guard_reason_ordinary_change">Mengubah berkas tanpa menghapus atau mengganti</string>
+    <string name="om_guard_reason_sentinel_escape">Akan melewati perlindungan OpenManager (io_uring, ptrace, atau memori proses lain)</string>
     <string name="om_guard_mass_title_many">Hapus lebih dari %1$d file?</string>
     <string name="om_guard_mass_title_storage">Hapus seluruh folder penyimpanan?</string>
     <string name="om_guard_mass_note">Ini menghapus sebagian besar file Anda sekaligus dan tidak bisa dibatalkan.</string>

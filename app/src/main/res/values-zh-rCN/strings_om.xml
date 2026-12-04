@@ -2122,6 +2122,8 @@
     <string name="om_audit2_view_code">查看高亮代码</string>
     <string name="om_audit2_syscalls">系统调用（采样）</string>
     <string name="om_audit2_syscalls_none">暂无采样</string>
+    <string name="om_audit2_syscalls_exact_title">系统调用（已拦截，精确）</string>
+    <string name="om_audit2_syscalls_exact">om-sentinel 在脚本的所有进程中（包括静态二进制）看到 %1$d 次修改文件的调用</string>
     <string name="om_audit2_copy">复制报告</string>
     <string name="om_audit2_clear">清除</string>
     <string name="om_audit2_event_blocked">已阻止 · %1$s</string>
@@ -2231,6 +2233,9 @@
     <string name="om_action_home_dir">主页</string>
     <string name="om_guard_reason_kernel_mismatch">该模块不适用于此内核：%1$s</string>
     <string name="om_guard_reason_unprivileged">没有 root 时，Android 会保护系统</string>
+    <string name="om_guard_reason_no_policy">此脚本没有删除规则</string>
+    <string name="om_guard_reason_ordinary_change">修改文件，但不删除或替换任何文件</string>
+    <string name="om_guard_reason_sentinel_escape">会绕过 OpenManager 的保护（io_uring、ptrace 或其他进程的内存）</string>
     <string name="om_guard_mass_title_many">删除超过 %1$d 个文件？</string>
     <string name="om_guard_mass_title_storage">删除整个存储文件夹？</string>
     <string name="om_guard_mass_note">这会一次删除你的大部分文件，且无法撤销。</string>

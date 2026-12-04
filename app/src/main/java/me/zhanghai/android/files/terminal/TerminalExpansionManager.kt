@@ -325,7 +325,7 @@ object TerminalExpansionManager {
                     }
                 fi
 
-                export -f _om_is_root _om_guard _om_outside_user rm rmdir unlink find dd mv cp install chmod chown chgrp chcon ln truncate mount insmod modprobe rmmod busybox toybox mkfs mke2fs make_ext4fs wipefs blkdiscard flash_image 2>/dev/null || true
+                export -f _om_is_root _om_policy_on _om_guard _om_outside_user rm rmdir unlink find dd mv cp install chmod chown chgrp chcon ln truncate mount insmod modprobe rmmod busybox toybox mkfs mke2fs make_ext4fs wipefs blkdiscard flash_image 2>/dev/null || true
             """.trimIndent() + "\n"
             if (!initFile.exists() || initFile.readText() != rcContent) {
                 initFile.writeText(rcContent)
@@ -343,9 +343,20 @@ object TerminalExpansionManager {
                     [ "${'$'}{_om_uid:=${'$'}(id -u 2>/dev/null || echo 0)}" = "0" ]
                 }
 
+                # The script's own deletion rule (Ask / Block): every deletion, and every copy, move or
+                # truncate that replaces an existing file, is asked about, with or without root.
+                _om_policy_on() {
+                    case "${'$'}{OM_SCRIPT_POLICY:-}" in
+                        BLOCK) return 0 ;;
+                        # Without root "Ask" only asks about massive deletions (only the user's files are at stake).
+                        ASK) _om_is_root; return ${'$'}? ;;
+                    esac
+                    return 1
+                }
+
                 _om_guard() {
                     [ "${'$'}{OM_GUARD_ON:-0}" = "1" ] && [ -n "${'$'}OM_GUARD_DIR" ] && [ -d "${'$'}OM_GUARD_DIR" ] || return 0
-                    if ! _om_is_root; then
+                    if ! _om_is_root && ! _om_policy_on; then
                         _om_c="${'$'}1"
                         case "${'$'}_om_c" in busybox|toybox) _om_c="${'$'}2" ;; esac
                         case "${'$'}_om_c" in
@@ -371,8 +382,8 @@ object TerminalExpansionManager {
                     while [ ! -f "${'$'}OM_GUARD_DIR/ans.${'$'}_om_id" ]; do
                         if [ "${'$'}_om_t" -ge 40 ] && [ -f "${'$'}OM_GUARD_DIR/req.${'$'}_om_id" ]; then
                             command rm -f "${'$'}OM_GUARD_DIR/req.${'$'}_om_id" 2>/dev/null
-                            # Root fails closed (the OS is at stake); without root only user files are, so go on.
-                            ! _om_is_root && return 0
+                            # Root and a script's own rule fail closed; otherwise only user files are at stake.
+                            ! _om_is_root && ! _om_policy_on && return 0
                             echo "[OpenManager] Protection unavailable, blocked: ${'$'}*" >&2
                             return 1
                         fi
@@ -416,18 +427,19 @@ object TerminalExpansionManager {
                 dd() {
                     case " ${'$'}* " in
                         *" of=/dev/"*) _om_guard dd "${'$'}@" || return 1 ;;
+                        *" of="*) if _om_policy_on; then _om_guard dd "${'$'}@" || return 1; fi ;;
                     esac
                     command dd "${'$'}@"
                 }
-                mv() { if _om_outside_user "${'$'}@"; then _om_guard mv "${'$'}@" || return 1; fi; command mv "${'$'}@"; }
-                cp() { if _om_outside_user "${'$'}@"; then _om_guard cp "${'$'}@" || return 1; fi; command cp "${'$'}@"; }
-                install() { if _om_outside_user "${'$'}@"; then _om_guard install "${'$'}@" || return 1; fi; command install "${'$'}@"; }
+                mv() { if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard mv "${'$'}@" || return 1; fi; command mv "${'$'}@"; }
+                cp() { if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard cp "${'$'}@" || return 1; fi; command cp "${'$'}@"; }
+                install() { if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard install "${'$'}@" || return 1; fi; command install "${'$'}@"; }
                 chmod() { if _om_outside_user "${'$'}@"; then _om_guard chmod "${'$'}@" || return 1; fi; command chmod "${'$'}@"; }
                 chown() { if _om_outside_user "${'$'}@"; then _om_guard chown "${'$'}@" || return 1; fi; command chown "${'$'}@"; }
                 chgrp() { if _om_outside_user "${'$'}@"; then _om_guard chgrp "${'$'}@" || return 1; fi; command chgrp "${'$'}@"; }
                 chcon() { if _om_outside_user "${'$'}@"; then _om_guard chcon "${'$'}@" || return 1; fi; command chcon "${'$'}@"; }
-                ln() { if _om_outside_user "${'$'}@"; then _om_guard ln "${'$'}@" || return 1; fi; command ln "${'$'}@"; }
-                truncate() { if _om_outside_user "${'$'}@"; then _om_guard truncate "${'$'}@" || return 1; fi; command truncate "${'$'}@"; }
+                ln() { if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard ln "${'$'}@" || return 1; fi; command ln "${'$'}@"; }
+                truncate() { if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard truncate "${'$'}@" || return 1; fi; command truncate "${'$'}@"; }
                 mount() { if _om_is_root && [ ${'$'}# -gt 0 ]; then _om_guard mount "${'$'}@" || return 1; fi; command mount "${'$'}@"; }
                 insmod() { if _om_is_root; then _om_guard insmod "${'$'}@" || return 1; fi; command insmod "${'$'}@"; }
                 modprobe() { if _om_is_root; then _om_guard modprobe "${'$'}@" || return 1; fi; command modprobe "${'$'}@"; }
@@ -435,7 +447,9 @@ object TerminalExpansionManager {
                 busybox() {
                     case "${'$'}1" in
                         rm|rmdir|unlink|find|dd|mkfs*|mke2fs|wipefs|blkdiscard) _om_guard busybox "${'$'}@" || return 1 ;;
-                        mv|cp|install|chmod|chown|chgrp|chcon|ln|truncate)
+                        mv|cp|install|ln|truncate)
+                            if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard busybox "${'$'}@" || return 1; fi ;;
+                        chmod|chown|chgrp|chcon)
                             if _om_outside_user "${'$'}@"; then _om_guard busybox "${'$'}@" || return 1; fi ;;
                         mount|insmod|modprobe|rmmod)
                             if _om_is_root; then _om_guard busybox "${'$'}@" || return 1; fi ;;
@@ -445,7 +459,9 @@ object TerminalExpansionManager {
                 toybox() {
                     case "${'$'}1" in
                         rm|rmdir|unlink|find|dd|mkfs*|mke2fs|wipefs|blkdiscard) _om_guard toybox "${'$'}@" || return 1 ;;
-                        mv|cp|install|chmod|chown|chgrp|chcon|ln|truncate)
+                        mv|cp|install|ln|truncate)
+                            if _om_outside_user "${'$'}@" || _om_policy_on; then _om_guard toybox "${'$'}@" || return 1; fi ;;
+                        chmod|chown|chgrp|chcon)
                             if _om_outside_user "${'$'}@"; then _om_guard toybox "${'$'}@" || return 1; fi ;;
                         mount|insmod|modprobe|rmmod)
                             if _om_is_root; then _om_guard toybox "${'$'}@" || return 1; fi ;;
@@ -466,7 +482,13 @@ object TerminalExpansionManager {
                     case "${'$'}1" in
                         -c) shift; export _OM_C="${'$'}1"; shift
                             command sh -c '. "${'$'}OM_GUARD_RC" 2>/dev/null; eval "${'$'}_OM_C"' "${'$'}@" ;;
-                        ""|-*) command sh "${'$'}@" ;;
+                        # Code from a pipe ("printf 'rm x' | sh -s"): read it, then run it guarded.
+                        ""|-s) if [ -t 0 ]; then command sh "${'$'}@"; else
+                                [ "${'$'}1" = "-s" ] && shift
+                                export _OM_C="${'$'}(cat)"
+                                command sh -c '. "${'$'}OM_GUARD_RC" 2>/dev/null; eval "${'$'}_OM_C"' sh "${'$'}@"
+                            fi ;;
+                        -*) command sh "${'$'}@" ;;
                         */*) command sh -c '. "${'$'}OM_GUARD_RC" 2>/dev/null; . "${'$'}0"' "${'$'}@" ;;
                         *) command sh -c '. "${'$'}OM_GUARD_RC" 2>/dev/null; . "./${'$'}0"' "${'$'}@" ;;
                     esac
@@ -500,12 +522,20 @@ object TerminalExpansionManager {
         me.zhanghai.android.files.terminal.tracer.CommandGuardServer.onNewSession()
         val guardRc = File(context.filesDir, GUARD_RC_NAME).absolutePath
         // Also exported inside the command line: su implementations may drop the environment.
+        // ASK / BLOCK: the shell guard asks about every deletion and replaced file (see _om_policy_on).
+        val scriptPolicy = when (ScriptTracerPreferences.scriptRule(context, activeScriptPath)) {
+            ScriptTracerPreferences.DeletionPolicy.ASK -> "ASK"
+            ScriptTracerPreferences.DeletionPolicy.BLOCK_ALL -> "BLOCK"
+            ScriptTracerPreferences.DeletionPolicy.ALLOW_ALL -> "ALLOW"
+            null -> "DEFAULT"
+        }
         val guardExports = "export OM_GUARD_ON=${if (guardOn) 1 else 0} " +
-            "OM_GUARD_DIR='${guardDir.absolutePath}' OM_GUARD_RC='$guardRc'; "
+            "OM_GUARD_DIR='${guardDir.absolutePath}' OM_GUARD_RC='$guardRc' OM_SCRIPT_POLICY=$scriptPolicy; "
         val tracerEnv = arrayOf(
             "OM_GUARD_ON=" + (if (guardOn) "1" else "0"),
             "OM_GUARD_DIR=" + guardDir.absolutePath,
             "OM_GUARD_RC=" + guardRc,
+            "OM_SCRIPT_POLICY=" + scriptPolicy,
             "OM_TRACER_DISABLED=" + (if (tracerEnabled) "0" else "1"),
             "OM_DELETION_POLICY=" + deletionPolicy.name,
             "OM_ACTIVE_SCRIPT_PATH=" + (activeScriptPath ?: ""),

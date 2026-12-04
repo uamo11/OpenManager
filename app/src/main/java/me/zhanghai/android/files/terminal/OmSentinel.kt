@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.terminal
 
 import android.content.Context
+import me.zhanghai.android.files.terminal.tracer.CommandGuardServer
+import me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences
 import java.io.File
 
 /**
@@ -33,9 +35,57 @@ object OmSentinel {
 
     fun logFile(context: Context): File = File(context.filesDir, LOG_NAME)
 
-    fun flags(context: Context, deadMan: Boolean, dfroot: Boolean): String = buildString {
+    /** Exact counts of the watched syscalls of the running script (Activity → system calls). */
+    fun statsFile(context: Context): File = File(context.filesDir, STATS_NAME)
+
+    const val STATS_NAME = "om_sentinel_stats.json"
+
+    /**
+     * `--user-policy` for the script's own deletion rule, or null when it has none to enforce.
+     * Without root "Ask" does not ask (see CommandGuard.decide): only "Block" is enforced there.
+     */
+    fun userPolicy(rule: ScriptTracerPreferences.DeletionPolicy?, root: Boolean = true): String? = when (rule) {
+        ScriptTracerPreferences.DeletionPolicy.BLOCK_ALL -> "block"
+        ScriptTracerPreferences.DeletionPolicy.ASK -> if (root) "ask" else null
+        else -> null
+    }
+
+    fun flags(
+        context: Context,
+        deadMan: Boolean,
+        dfroot: Boolean,
+        rule: ScriptTracerPreferences.DeletionPolicy? = null,
+        root: Boolean = true
+    ): String = buildString {
         if (dfroot) append("--dfroot ")
         if (deadMan) append("--deadman ")
+        userPolicy(rule, root)?.let { append("--user-policy ").append(it).append(' ') }
+        append("--guard-dir ").append(CommandGuardServer.guardDir(context).absolutePath).append(' ')
+        // The app's own folders and temporary folders: the script's tools work there freely.
+        val pkg = context.packageName
+        for (dir in linkedSetOf(
+            context.applicationInfo.dataDir, "/data/data/$pkg", "/data/user/0/$pkg",
+            "/storage/emulated/0/Android/data/$pkg", "/data/local/tmp"
+        )) {
+            append("--exempt ").append(dir).append(' ')
+        }
+        append("--stats ").append(statsFile(context).absolutePath).append(' ')
         append("--log ").append(logFile(context).absolutePath)
+    }
+
+    /**
+     * [command] (a simple command line, already quoted) under om-sentinel with the script's deletion
+     * [rule], for runs without the root seatbelt. Unchanged when there is no rule or no sentinel.
+     */
+    fun wrap(
+        context: Context,
+        command: String,
+        rule: ScriptTracerPreferences.DeletionPolicy?,
+        root: Boolean = true
+    ): String {
+        if (userPolicy(rule, root) == null) return command
+        val bin = path(context) ?: return command
+        statsFile(context).delete()
+        return "'${bin.replace("'", "'\\''")}' ${flags(context, deadMan = false, dfroot = false, rule = rule, root = root)} -- $command"
     }
 }

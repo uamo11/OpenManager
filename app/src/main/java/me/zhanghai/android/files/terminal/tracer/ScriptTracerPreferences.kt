@@ -56,6 +56,17 @@ object ScriptTracerPreferences {
     }
 
     /** The user picked a deletion policy for this script (otherwise only the automatic protections apply). */
+    /**
+     * The deletion rule the user set for this script, or null (no rule, or its tracer is off): then
+     * only the automatic protections apply. The command guard and om-sentinel both follow it.
+     */
+    fun scriptRule(context: Context, scriptPath: String?): DeletionPolicy? {
+        if (scriptPath.isNullOrEmpty() || !isTracerEnabled(context, scriptPath) || !hasDeletionPolicy(context, scriptPath)) {
+            return null
+        }
+        return getDeletionPolicy(context, scriptPath)
+    }
+
     fun hasDeletionPolicy(context: Context, scriptPath: String?): Boolean {
         if (scriptPath.isNullOrEmpty()) return false
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
