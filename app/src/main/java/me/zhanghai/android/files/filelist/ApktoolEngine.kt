@@ -353,6 +353,10 @@ object ApktoolEngine {
                             listener?.onLog("I: Successfully assembled $dexName using API $api")
                             break
                         }
+                    } catch (oom: OutOfMemoryError) {
+                        // Another API level needs the same memory: stop and report it instead of
+                        // filling the heap three more times (the app's other threads then crash).
+                        throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", oom)
                     } catch (t: Throwable) {
                         lastAssembleError = t
                     }

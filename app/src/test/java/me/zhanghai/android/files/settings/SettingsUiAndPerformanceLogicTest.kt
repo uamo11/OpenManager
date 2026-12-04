@@ -235,4 +235,13 @@ class SettingsUiAndPerformanceLogicTest {
         assertTrue(adapter.contains("val framed = !file.mimeType.isApk"))
         assertTrue(adapter.contains("background = if (framed) holder.thumbnailFrameDrawable else null"))
     }
+
+    @Test
+    fun apktoolBuildsGetTheLargeHeapAndStopOnOutOfMemory() {
+        // User crash log (Redmi Note 9 Pro, 2.0.61): the 256 MB heap filled while building an APK.
+        val manifest = resolveMainFile("AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("android:largeHeap=\"true\""))
+        val engine = resolveMainFile("java/me/zhanghai/android/files/filelist/ApktoolEngine.kt").readText()
+        assertTrue(engine.contains("catch (oom: OutOfMemoryError)"))
+    }
 }

@@ -3,6 +3,10 @@
 ### 🎨 Tema
 - Mientras no elijas un tema, OpenManager **sigue el del sistema**, como MT Manager: claro en un teléfono en modo claro y oscuro en uno en modo oscuro (antes empezaba siempre en oscuro). Si ya elegiste uno, se mantiene.
 
+### 🧰 Apktool
+- Más memoria para compilar APK grandes: OpenManager pide el heap grande de Android (en muchos teléfonos 512 MB en vez de 256 MB), como MT Manager. Un usuario tenía un cierre por falta de memoria al compilar en un Redmi Note 9 Pro.
+- Si aun así falta memoria al ensamblar un dex, la compilación se detiene y lo dice, en vez de reintentarlo tres veces más hasta que la app se cierra.
+
 ### 🖼️ Iconos
 - Los iconos de APK en la lista ya no tienen **borde negro** (tema claro) ni marco: el fondo oscuro de las miniaturas de fotos asomaba por los bordes transparentes del icono.
 

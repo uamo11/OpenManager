@@ -143,20 +143,26 @@ adb install -r -d -t "$APK"
 # dark theme it used to start with, so it is chosen here, with the emulator's system left light.
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_THEME dark >/dev/null 2>&1; sleep 3
 adb shell am force-stop $PKG
-# system_night yes|no: the system's dark theme. Android 10 may wait for the screen to turn off
-# before it applies it, so the screen goes off and on until the configuration shows it.
+# system_night yes|no: the system's dark theme. It is polled for up to 10 s; Android 10 may wait for
+# the screen to turn off before it applies it, so then the screen goes off and on once and the
+# (swipe) lock screen is dismissed. Every call has a time limit: a locked screen must not hang the run.
 system_night() {
     local want cur
     want=$([ "$1" = yes ] && echo night || echo nonight)
-    adb shell cmd uimode night "$1" >/dev/null 2>&1 || true
-    for _ in 1 2 3; do
-        sleep 2
-        # Configuration prints " night" when dark and nothing when light.
-        if adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -q ' night'; then cur=night; else cur=nonight; fi
-        [ "$cur" = "$want" ] && return 0
-        adb shell input keyevent KEYCODE_SLEEP; sleep 2
-        adb shell input keyevent KEYCODE_WAKEUP; sleep 1
-        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    timeout 20 adb shell cmd uimode night "$1" >/dev/null 2>&1 || true
+    for attempt in 1 2; do
+        for _ in 1 2 3 4 5; do
+            sleep 2
+            # Configuration prints " night" when dark and nothing when light.
+            if timeout 20 adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -q ' night'; then cur=night; else cur=nonight; fi
+            [ "$cur" = "$want" ] && return 0
+        done
+        [ "$attempt" = 2 ] && break
+        timeout 10 adb shell input keyevent KEYCODE_SLEEP; sleep 2
+        timeout 10 adb shell input keyevent KEYCODE_WAKEUP; sleep 2
+        timeout 10 adb shell input keyevent 82; sleep 1
+        timeout 10 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+        sleep 1
     done
     log "      (the system did not switch to night=$1: configuration says '${cur:-?}')"
     return 1
@@ -169,6 +175,15 @@ adb logcat -c
 
 adb shell am start -W -n "$MAIN" >/dev/null
 sleep 5
+
+log "=== Apktool memory: the app gets Android's large heap (user OOM building an APK, 2.0.61) ==="
+heap=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -m 1 -o "LARGE_HEAP" || true)
+log "      heap: $(adb shell getprop dalvik.vm.heapgrowthlimit | tr -d '\r') normal, $(adb shell getprop dalvik.vm.heapsize | tr -d '\r') large; flag: ${heap:-none}"
+if [ "$heap" = LARGE_HEAP ]; then
+    pass "OpenManager runs with the large heap, so big APK builds have room"
+else
+    fail "OpenManager is not flagged LARGE_HEAP"
+fi
 
 log "=== Connections UI ==="
 demo drawer; sleep 2
@@ -3085,7 +3100,7 @@ for mode in no yes; do
     system_night $mode || true
     log "      system: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') · config $(adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -o ' night' || echo ' light')"
     adb shell am force-stop $PKG; sleep 1
-    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
+    timeout 30 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
     adb exec-out screencap > "$OUT/theme_default_$mode.raw" 2>/dev/null
     lum=$(lum_of "$(dominant_color "$OUT/theme_default_$mode.raw" mainToolbar || true)")
     if [ "$mode" = no ]; then def_no=$lum; else def_yes=$lum; fi
@@ -3103,7 +3118,7 @@ system_night no || true
 adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons
 adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1
 adb shell am force-stop $PKG; sleep 1
-adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
+timeout 30 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
 adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
 shot 41e_apk_icon_light
 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
