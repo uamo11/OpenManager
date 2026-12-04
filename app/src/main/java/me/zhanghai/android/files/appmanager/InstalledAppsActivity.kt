@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.appmanager
 
+import me.zhanghai.android.files.util.putArgs
+import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.util.extraPath
 import android.content.Context
@@ -171,6 +173,15 @@ class InstalledAppsActivity : AppActivity() {
                         }
                     }
                 }.start()
+            }
+            // E2E: the FTP server form, opened as Connections and Add storage open it.
+            if (intent.getBooleanExtra("DEMO_FTP_NEW", false)) {
+                startActivity(
+                    me.zhanghai.android.files.storage.EditFtpServerActivity::class.createIntent()
+                        .putArgs(me.zhanghai.android.files.storage.EditFtpServerFragment.Args())
+                )
+                finish()
+                return
             }
             // E2E: open a file inside an APK in the text editor, with a text change to make (the
             // test then taps Save: it must be written back into the APK).

@@ -266,7 +266,14 @@ PY
 adb logcat -c
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_sign" >/dev/null 2>&1; sleep 5
-if tap_text omtest.pk8; then
+shot 04_sign_folder
+found_pk8=no
+for _ in 1 2 3; do
+    if tap_text omtest.pk8; then found_pk8=yes; break; fi
+    sleep 3
+done
+log "      omtest.pk8 listed in the explorer: $found_pk8"
+if [ "$found_pk8" = yes ]; then
     sleep 2
     shot 05_sign_import_dialog
     tap_text "Import and use" "Importar y usar" || true
@@ -305,8 +312,9 @@ adb shell rm -rf /sdcard/om_wb; adb shell mkdir -p /sdcard/om_wb
 adb push apk-to-test/ssaid-probe.apk /sdcard/om_wb/probe.apk >/dev/null
 cp apk-to-test/ssaid-probe.apk "$OUT/wb_before.apk"
 adb logcat -c
-adb shell am start -n "$APPS" --es DEMO_ARCHIVE_EDIT /sdcard/om_wb/probe.apk \
-    --es DEMO_REPLACE_FROM 'android:versionName="1"' --es DEMO_REPLACE_TO 'android:versionName="1-om-saved"' >/dev/null 2>&1
+# One string for the device shell, so the double quotes reach the app.
+adb shell "am start -n $APPS --es DEMO_ARCHIVE_EDIT /sdcard/om_wb/probe.apk \
+    --es DEMO_REPLACE_FROM 'android:versionName=\"1\"' --es DEMO_REPLACE_TO 'android:versionName=\"1-om-saved\"'" >/dev/null 2>&1
 sleep 6
 rep=$(adb logcat -d -s OMEditor 2>/dev/null | grep "demo replace" | tail -1 | sed 's/.*OMEditor *: //')
 shot 06_editor_inside_apk
