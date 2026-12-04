@@ -3425,6 +3425,14 @@
     <string name="om_remote_notif_disconnected">Desconectado de %1$s</string>
     <string name="om_remote_notif_tap_open">Toca para abrir la sesión</string>
     <string name="om_remote_notif_tap_reconnect">Toca para reconectar o ver la salida</string>
+    <string name="om_sign_import_title">Importar firma</string>
+    <string name="om_sign_import_message">Clave: %1$s\nCertificado: %2$s\n\nSe usará al firmar APKs, sin keystore ni contraseñas.</string>
+    <string name="om_sign_import_ok">Importar y usar</string>
+    <string name="om_sign_import_no_pair">No hay una pareja .pk8 y .x509.pem junto a %1$s</string>
+    <string name="om_sign_imported_toast">Firma «%1$s» lista: se usa al firmar</string>
+    <string name="om_sign_import_failed">No se pudo importar: %1$s</string>
+    <string name="om_sign_import_mismatch">La clave y el certificado no son pareja</string>
+    <string name="om_sign_imported_key">Firma importada: %1$s</string>
     <string name="om_sync_panels">Sincronizar paneles</string>
     <string name="om_long_press_button_swap">Intercambiar paneles</string>
     <string name="om_long_press_button_home">Inicio</string>

@@ -2617,6 +2617,14 @@
     <string name="om_remote_notif_disconnected">Desconectado de %1$s</string>
     <string name="om_remote_notif_tap_open">Toque para abrir a sessão</string>
     <string name="om_remote_notif_tap_reconnect">Toque para reconectar ou ver a saída</string>
+    <string name="om_sign_import_title">Importar assinatura</string>
+    <string name="om_sign_import_message">Chave: %1$s\nCertificado: %2$s\n\nSerá usada ao assinar APKs, sem keystore nem senhas.</string>
+    <string name="om_sign_import_ok">Importar e usar</string>
+    <string name="om_sign_import_no_pair">Não há um par .pk8 e .x509.pem ao lado de %1$s</string>
+    <string name="om_sign_imported_toast">Assinatura “%1$s” pronta: é usada ao assinar</string>
+    <string name="om_sign_import_failed">Não foi possível importar: %1$s</string>
+    <string name="om_sign_import_mismatch">A chave e o certificado não formam um par</string>
+    <string name="om_sign_imported_key">Assinatura importada: %1$s</string>
     <string name="om_sync_panels">Sincronizar painéis</string>
     <string name="om_long_press_button_swap">Trocar painéis</string>
     <string name="om_long_press_button_home">Início</string>

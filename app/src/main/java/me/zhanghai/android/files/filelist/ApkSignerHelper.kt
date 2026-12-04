@@ -309,6 +309,22 @@ object ApkSignerHelper {
         rgKeystore.setOnCheckedChangeListener { _, checkedId ->
             layoutCustomKeyOptions.visibility = if (checkedId == R.id.rbKeyCustom) View.VISIBLE else View.GONE
         }
+        // A signature imported from a .pk8 + .x509.pem (tap the .pk8): chosen by default, no
+        // passwords to type (MP Manager style, user request).
+        val imported = SigningKeys.selected(context)
+        val rbImported = imported?.let {
+            RadioButton(context).apply {
+                id = View.generateViewId()
+                text = context.getString(R.string.om_sign_imported_key, it.name)
+                setTextColor(rbKeyCustom.textColors)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, rbKeyCustom.textSize)
+                buttonTintList = rbKeyCustom.buttonTintList
+            }
+        }
+        if (rbImported != null) {
+            rgKeystore.addView(rbImported, 0)
+            rgKeystore.check(rbImported.id)
+        }
 
         cbOverwrite.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
@@ -364,6 +380,7 @@ object ApkSignerHelper {
                 else -> SignScheme.V1_AND_V2
             }
 
+            val useImported = rbImported?.isChecked == true && imported != null
             val useCustomKey = rbKeyCustom.isChecked
             val customKeyPath = editKeystorePath.text.toString().trim()
             val customKeyStorePass = editKeystorePass.text.toString()
@@ -387,6 +404,7 @@ object ApkSignerHelper {
                 customKeyStorePass = customKeyStorePass,
                 customKeyAlias = customKeyAlias,
                 customKeyPass = customKeyPass,
+                importedKey = if (useImported) imported!!.privateKey to imported.certificate else null,
                 onComplete = onComplete
             )
         }
@@ -464,6 +482,7 @@ object ApkSignerHelper {
         customKeyStorePass: String,
         customKeyAlias: String,
         customKeyPass: String,
+        importedKey: Pair<PrivateKey, X509Certificate>? = null,
         onComplete: ((Path?) -> Unit)?
     ) {
         val parentDir = apkPath.parent ?: Paths.get("/storage/emulated/0/Download")
@@ -482,7 +501,9 @@ object ApkSignerHelper {
             var tempOutFile: File? = null
 
             try {
-                val (privateKey, cert) = if (useCustomKey) {
+                val (privateKey, cert) = if (importedKey != null) {
+                    importedKey
+                } else if (useCustomKey) {
                     val kf = File(customKeyPath)
                     if (!kf.exists() || !kf.canRead()) {
                         throw IllegalArgumentException("No se puede leer el archivo KeyStore:\n$customKeyPath")

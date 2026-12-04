@@ -235,6 +235,71 @@ fi
 adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
 adb shell rm -f /sdcard/om_apktool_in.apk /sdcard/om_apktool_out.apk
 
+log "=== Signature from a .pk8 + .x509.pem: one tap imports it, then it signs (user request, MP Manager) ==="
+W="$OUT/sigkey"; rm -rf "$W"; mkdir -p "$W"
+openssl genrsa -out "$W/k.pem" 2048 2>/dev/null
+openssl pkcs8 -topk8 -nocrypt -inform PEM -outform DER -in "$W/k.pem" -out "$W/omtest.pk8"
+openssl req -new -x509 -key "$W/k.pem" -days 3650 -subj "/CN=OM E2E" -out "$W/omtest.x509.pem" 2>/dev/null
+want=$(openssl x509 -in "$W/omtest.x509.pem" -noout -fingerprint -sha256 | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f')
+adb shell rm -rf /sdcard/om_sign; adb shell mkdir -p /sdcard/om_sign
+adb push "$W/omtest.pk8" "$W/omtest.x509.pem" /sdcard/om_sign/ >/dev/null
+# tap_text <label>...: taps the first node whose text is one of the labels (case ignored).
+tap_text() {
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    local pos
+    pos=$(python3 - "$OUT/ui.xml" "$@" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for label in sys.argv[2:]:
+    for node in re.findall(r"<node [^>]*>", xml):
+        t = re.search(r' text="([^"]*)"', node)
+        if t and t.group(1).upper() == label.upper():
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+) || return 1
+    adb shell input tap $pos
+}
+adb logcat -c
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_sign" >/dev/null 2>&1; sleep 5
+if tap_text omtest.pk8; then
+    sleep 2
+    shot 05_sign_import_dialog
+    tap_text "Import and use" "Importar y usar" || true
+    sleep 2
+fi
+imp=$(adb logcat -d -s OMSignKeys 2>/dev/null | grep -E "Imported|Import failed" | tail -1 | sed 's/.*OMSignKeys *: //')
+log "      tap on omtest.pk8: ${imp:-no import}"
+if printf '%s' "$imp" | grep -q "^Imported omtest RSA"; then
+    pass "a tap on the .pk8 imports it with its .x509.pem (key and certificate checked as a pair)"
+else
+    fail "tapping the .pk8 did not import the signature (${imp:-nothing logged}, see 05)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb push apk-to-test/ssaid-probe.apk /sdcard/om_sign/in.apk >/dev/null
+adb logcat -c
+adb shell am start -n "$APPS" --es DEMO_SIGN_SELECTED_IN /sdcard/om_sign/in.apk \
+    --es DEMO_SIGN_SELECTED_OUT /sdcard/om_sign/out.apk >/dev/null 2>&1
+for _ in $(seq 1 30); do adb logcat -d -s OMSignKeys 2>/dev/null | grep -qE "Signed with|Sign failed" && break; sleep 1; done
+adb pull /sdcard/om_sign/out.apk "$W/out.apk" >/dev/null 2>&1 || true
+BT=$(ls -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+got=$("$BT/apksigner" verify --print-certs "$W/out.apk" 2>/dev/null | grep -m1 "SHA-256 digest" | sed 's/.*: //')
+adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
+inst=$(adb install "$W/out.apk" 2>&1 | tr -d '\r' | tail -1)
+adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
+log "      signed APK: certificate ${got:-none} (the .x509.pem: $want) · install: $inst"
+if [ -n "$got" ] && [ "$got" = "$want" ] && [ "$inst" = Success ]; then
+    pass "an APK signed with the imported signature carries that certificate and installs"
+else
+    fail "signing with the imported signature: certificate '${got:-none}' vs '$want', install '$inst'"
+fi
+adb shell am force-stop $PKG
+adb shell rm -rf /sdcard/om_sign
+
 log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
 DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
 F=/data/system/users/0/settings_ssaid.xml

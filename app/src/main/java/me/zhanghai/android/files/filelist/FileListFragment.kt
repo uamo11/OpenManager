@@ -2901,6 +2901,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             openApk(file)
             return
         }
+        // A signing key (.pk8, or its .x509.pem next to one): import it in one tap, as MP Manager
+        // (it used to need a keystore with its alias and passwords).
+        if (!file.attributes.isDirectory && !file.path.isArchivePath && file.path.isLinuxPath &&
+            (ext == "pk8" || (fileName.endsWith(".pem", true) &&
+                SigningKeys.findKeyFor(java.io.File(pathString)) != null))
+        ) {
+            SigningKeys.showImportDialog(requireActivity(), java.io.File(pathString))
+            return
+        }
         if (file.attributes.isDirectory) {
             if (isAndroidDataOrObb(file.path) && !file.path.isDocumentPath) {
                 val match = findMatchingDocumentTree(file.path)

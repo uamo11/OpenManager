@@ -2631,6 +2631,14 @@
     <string name="om_remote_notif_disconnected">Отключено от %1$s</string>
     <string name="om_remote_notif_tap_open">Нажмите, чтобы открыть сеанс</string>
     <string name="om_remote_notif_tap_reconnect">Нажмите, чтобы переподключиться или посмотреть вывод</string>
+    <string name="om_sign_import_title">Импорт подписи</string>
+    <string name="om_sign_import_message">Ключ: %1$s\nСертификат: %2$s\n\nБудет использоваться при подписи APK, без keystore и паролей.</string>
+    <string name="om_sign_import_ok">Импортировать и использовать</string>
+    <string name="om_sign_import_no_pair">Рядом с %1$s нет пары .pk8 и .x509.pem</string>
+    <string name="om_sign_imported_toast">Подпись «%1$s» готова: используется при подписи</string>
+    <string name="om_sign_import_failed">Не удалось импортировать: %1$s</string>
+    <string name="om_sign_import_mismatch">Ключ и сертификат не составляют пару</string>
+    <string name="om_sign_imported_key">Импортированная подпись: %1$s</string>
     <string name="om_sync_panels">Синхронизировать панели</string>
     <string name="om_long_press_button_swap">Поменять панели</string>
     <string name="om_long_press_button_home">Домой</string>

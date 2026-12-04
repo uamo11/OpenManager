@@ -2612,6 +2612,14 @@
     <string name="om_remote_notif_disconnected">Terputus dari %1$s</string>
     <string name="om_remote_notif_tap_open">Ketuk untuk membuka sesi</string>
     <string name="om_remote_notif_tap_reconnect">Ketuk untuk menyambung ulang atau melihat output</string>
+    <string name="om_sign_import_title">Impor tanda tangan</string>
+    <string name="om_sign_import_message">Kunci: %1$s\nSertifikat: %2$s\n\nAkan dipakai saat menandatangani APK, tanpa keystore atau kata sandi.</string>
+    <string name="om_sign_import_ok">Impor dan gunakan</string>
+    <string name="om_sign_import_no_pair">Tidak ada pasangan .pk8 dan .x509.pem di samping %1$s</string>
+    <string name="om_sign_imported_toast">Tanda tangan “%1$s” siap: dipakai saat menandatangani</string>
+    <string name="om_sign_import_failed">Tidak dapat mengimpor: %1$s</string>
+    <string name="om_sign_import_mismatch">Kunci dan sertifikat bukan pasangan</string>
+    <string name="om_sign_imported_key">Tanda tangan diimpor: %1$s</string>
     <string name="om_sync_panels">Sinkronkan panel</string>
     <string name="om_long_press_button_swap">Tukar panel</string>
     <string name="om_long_press_button_home">Beranda</string>

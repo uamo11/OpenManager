@@ -2611,6 +2611,14 @@
     <string name="om_remote_notif_disconnected">已与 %1$s 断开连接</string>
     <string name="om_remote_notif_tap_open">点按打开会话</string>
     <string name="om_remote_notif_tap_reconnect">点按重新连接或查看输出</string>
+    <string name="om_sign_import_title">导入签名</string>
+    <string name="om_sign_import_message">密钥：%1$s\n证书：%2$s\n\n签名 APK 时将使用它，无需 keystore 或密码。</string>
+    <string name="om_sign_import_ok">导入并使用</string>
+    <string name="om_sign_import_no_pair">%1$s 旁边没有配对的 .pk8 和 .x509.pem</string>
+    <string name="om_sign_imported_toast">签名“%1$s”已就绪：签名时使用</string>
+    <string name="om_sign_import_failed">无法导入：%1$s</string>
+    <string name="om_sign_import_mismatch">密钥和证书不匹配</string>
+    <string name="om_sign_imported_key">已导入的签名：%1$s</string>
     <string name="om_sync_panels">同步窗口</string>
     <string name="om_long_press_button_swap">交换面板</string>
     <string name="om_long_press_button_home">主页</string>

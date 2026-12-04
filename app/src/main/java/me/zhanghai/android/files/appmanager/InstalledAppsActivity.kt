@@ -170,6 +170,22 @@ class InstalledAppsActivity : AppActivity() {
                     }
                 }.start()
             }
+            // E2E: sign an APK with the imported signature (.pk8 + .x509.pem), as the sign dialog
+            // does when that signature is chosen.
+            intent.getStringExtra("DEMO_SIGN_SELECTED_IN")?.let { input ->
+                val out = intent.getStringExtra("DEMO_SIGN_SELECTED_OUT") ?: return@let
+                Thread {
+                    runCatching {
+                        val key = me.zhanghai.android.files.filelist.SigningKeys.selected(this)
+                            ?: error("no imported signature")
+                        me.zhanghai.android.files.filelist.ApkSignerHelper.signFileDirect(
+                            File(input), File(out), customKey = key.privateKey to key.certificate
+                        )
+                        File(out).setReadable(true, false)
+                        android.util.Log.d("OMSignKeys", "Signed with ${key.name} out=$out")
+                    }.onFailure { android.util.Log.e("OMSignKeys", "Sign failed: ${it.message}", it) }
+                }.start()
+            }
             // E2E: real ABX files of /data/system (copied by the test with su): read, shown as XML
             // next to them for the test to compare with abx2xml, and written back byte for byte.
             intent.getStringExtra("DEMO_ABX_FILES")?.split(',')?.forEach { path ->

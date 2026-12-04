@@ -3528,6 +3528,14 @@
     <string name="om_remote_notif_disconnected">Disconnected from %1$s</string>
     <string name="om_remote_notif_tap_open">Tap to open the session</string>
     <string name="om_remote_notif_tap_reconnect">Tap to reconnect or see the output</string>
+    <string name="om_sign_import_title">Import signature</string>
+    <string name="om_sign_import_message">Key: %1$s\nCertificate: %2$s\n\nIt will be used when signing APKs, without a keystore or passwords.</string>
+    <string name="om_sign_import_ok">Import and use</string>
+    <string name="om_sign_import_no_pair">No matching .pk8 and .x509.pem pair next to %1$s</string>
+    <string name="om_sign_imported_toast">Signature “%1$s” ready: it is used when signing</string>
+    <string name="om_sign_import_failed">Could not import: %1$s</string>
+    <string name="om_sign_import_mismatch">The key and the certificate are not a pair</string>
+    <string name="om_sign_imported_key">Imported signature: %1$s</string>
     <string name="om_sync_panels">Sync panels</string>
     <string name="om_long_press_button_swap">Swap panels</string>
     <string name="om_long_press_button_home">Home</string>
