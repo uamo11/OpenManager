@@ -20,7 +20,7 @@
 - Si dejas vacío el nombre de usuario se entra como **anónimo**, como en X-plore (issue #4); lo indica el texto bajo el campo.
 
 ### 🛠️ Apktool
-- Descompilar y compilar ya no cargan en memoria entera cada entrada grande (`.dex`, `.so`, assets): se copian por partes, lo que evitaba cierres por falta de memoria con APKs grandes.
+- Descompilar y compilar ya no cargan en memoria entera cada entrada grande (`.dex`, `.so`, assets): se copian por partes, para no agotar la memoria con APKs grandes (los logs de un usuario mostraban cierres por falta de memoria).
 - Ya no se cierra al elegir una APK estando en la carpeta raíz.
 
 # OpenManager v2.0.56: Compilar XML editados y Reportes del Grupo
