@@ -1987,6 +1987,50 @@ fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Scripts under DFRoot: a storage-only script is not stopped, a hidden /system deletion is ==="
+adb logcat -c
+demo script_dfroot
+if wait_contains 25 "a.sh pre=false launch=false risks=0 storage=1" >/dev/null; then
+    shot 33g2_script_dfroot
+    if find_contains "danger.sh pre=true launch=false risks=1" >/dev/null; then
+        pass "the group's storage-only script passes the DFRoot checks and the app's own root launch is not flagged; r'm' -rf \"\$T/app\" with T=/sys\"tem\" is caught"
+    else
+        fail "the obfuscated /system deletion was not caught: $(adb logcat -d -s OMScriptDfroot | tail -2 | tr '\n' ' ')"
+    fi
+    if pos=$(find_text "Audit a.sh" "AUDIT A.SH"); then
+        adb shell input tap $pos; sleep 2
+        if wait_contains 10 "Only in your storage, not a risk (1)" >/dev/null &&
+            ! find_contains "Deletions outside the storage" >/dev/null && ! find_contains "Changes to the system" >/dev/null; then
+            shot 33g3_script_audit_storage
+            pass "the audit lists the rm of the script's own file under 'Only in your storage, not a risk' and nothing else"
+        else
+            shot 33g3_script_audit_storage_wrong
+            fail "the audit of the storage-only script still shows risks"
+        fi
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    else
+        fail "no Audit a.sh button"
+    fi
+else
+    shot 33g2_script_dfroot_wrong
+    fail "storage-only script judged dangerous: $(adb logcat -d -s OMScriptDfroot | tail -2 | tr '\n' ' ')"
+fi
+adb shell am force-stop $PKG; sleep 1
+
+log "=== App folders keep the folder icon with the app as a badge (MiXplorer style) ==="
+adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons/com.android.settings /sdcard/om_icons/plain_folder
+adb shell am start -n "$MAIN" --es me.zhanghai.android.files.filelist.extra.NAVIGATE_TO_PATH /sdcard/om_icons >/dev/null 2>&1
+if wait_text 20 "com.android.settings" >/dev/null; then
+    sleep 3
+    shot 33g4_app_folder_badge
+    pass "app folder shown (folder icon + Settings badge checked on the screenshot 33g4)"
+else
+    shot 33g4_app_folder_missing
+    fail "the om_icons folder did not open"
+fi
+adb shell rm -rf /sdcard/om_icons /sdcard/om_script_test
+adb shell am force-stop $PKG; sleep 1
+
 log "=== JSON translation mode: translate a value, only that value changes in the file ==="
 adb shell rm -rf /sdcard/om_tr; adb shell mkdir -p /sdcard/om_tr
 printf '{\n  "app": {"title": "Files", "count": 3},\n  "menu": ["Open", "Save \\"as\\""],\n  "path": "a\\/b"\n}\n' > "$OUT/tr_es.json"

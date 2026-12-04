@@ -48,6 +48,7 @@ import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
+import me.zhanghai.android.files.provider.root.ShellScriptAuditor
 import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences
@@ -73,31 +74,13 @@ object ScriptRunnerHelper {
     private const val MAX_AUDIT_READ_BYTES = 1024 * 1024
     private const val MAX_CODE_PREVIEW_LINES = 800
 
-    private val REGEX_SUBCMD_SPLIT = Regex("[;&|]+")
-    private val REGEX_DELETION = Regex(
-        """\b(rm|rmdir|unlink|truncate|shred|wipe|toybox\s+rm|busybox\s+rm|flash_image)\b|\bfind\b.*\s-(delete|exec\s+rm)\b|\bfastboot\s+(erase|format|flash)\b"""
-    )
-    private val REGEX_BLOCK_OR_FORMAT = Regex(
-        """\bdd\s+.*of=|\b(mkfs|mke2fs|fdisk|sfdisk|blkdiscard|wipefs|make_ext4fs)\b"""
-    )
-    private val REGEX_ROOT = Regex(
-        """\b(su|sudo|magisk|ksud|apd|supolicy|magiskpolicy|nsenter|capsh|setenforce|chown\s+root|insmod|rmmod|modprobe|resetprop|setprop)\b"""
-    )
-    private val REGEX_NETWORK = Regex(
-        """\b(curl|wget|nc|netcat|ncat|socat|ssh|scp|rsync|ping|traceroute|nmap|ftpget|ftpput|tftp|iptables|ip6tables)\b"""
-    )
-    private val REGEX_SYSTEM = Regex(
-        """(/system|/vendor|/product|/apex|/dev/block|/data/data|/data/user|/data/local/tmp|\bpm\s+(uninstall|install|disable|clear)|\bam\s+(start|force-stop)|\breboot|\bsys_reboot|\bshutdown|\bpoweroff|\bhalt|\bchroot\b|\bpivot_root\b|\bmount\s+.*remount|\b(chmod|chown|mv|cp|tee|eval|screencap|screenrecord|appops|dpm)\b|\binput\s+(tap|swipe|text|keyevent)|\bsed\s+-i|\bbase64\s+-d|\bxxd\s+-r|>>?\s*(/storage|/sdcard|/data|/system|/vendor|\$)|\bln\s+(-[a-zA-Z0-9_-]+\s+)*.*)"""
-    )
-    private val REGEX_BACKSLASH_ESCAPE = Regex("""\\(?=[A-Za-z0-9_])""")
-    private val REGEX_QUOTES = Regex("""['"]""")
-    private val REGEX_IFS_VAR = Regex("""\$\{?IFS\}?""")
-
     data class ScriptAuditReport(
         val deletions: List<String>,
         val rootCalls: List<String>,
         val networkCalls: List<String>,
-        val systemPaths: List<String>
+        val systemPaths: List<String>,
+        /** Deletions inside the user's storage: shown for information, not a risk. */
+        val storageChanges: List<String> = emptyList()
     ) {
         val totalFindings: Int
             get() = deletions.size + rootCalls.size + networkCalls.size + systemPaths.size
@@ -116,79 +99,26 @@ object ScriptRunnerHelper {
             }
     }
 
-    private fun deobfuscateShellLine(line: String): String {
-        var clean = REGEX_IFS_VAR.replace(line, " ")
-        clean = REGEX_BACKSLASH_ESCAPE.replace(clean, "")
-        clean = REGEX_QUOTES.replace(clean, "")
-        return clean
+    /**
+     * What the script does, read the way the shell reads it (see ShellScriptAuditor): a deletion
+     * inside the storage or a word in an echo is not a risk, a change to the OS is.
+     *
+     * @param scriptPath where the script is: it runs in that folder.
+     */
+    fun auditScriptText(content: String, scriptPath: String? = null): ScriptAuditReport {
+        val cwd = scriptPath?.substringBeforeLast('/', "")?.ifEmpty { null }
+        val result = ShellScriptAuditor.audit(content, cwd, scriptPath)
+        return ScriptAuditReport(
+            deletions = result.lines(ShellScriptAuditor.Category.DELETION),
+            rootCalls = result.lines(ShellScriptAuditor.Category.ROOT),
+            networkCalls = result.lines(ShellScriptAuditor.Category.NETWORK),
+            systemPaths = result.lines(ShellScriptAuditor.Category.SYSTEM),
+            storageChanges = result.lines(ShellScriptAuditor.Category.STORAGE)
+        )
     }
 
-    fun auditScriptText(content: String): ScriptAuditReport {
-        val rawLines = content.lines()
-        val logicalLines = mutableListOf<Pair<Int, String>>()
-        var i = 0
-        while (i < rawLines.size) {
-            val trimmed = rawLines[i].trim()
-            val startLineNum = i + 1
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                i++
-                continue
-            }
-            val sb = StringBuilder(trimmed)
-            while (i + 1 < rawLines.size) {
-                val curStr = sb.toString()
-                var trailingSlashes = 0
-                for (cIdx in curStr.length - 1 downTo 0) {
-                    if (curStr[cIdx] == '\\') trailingSlashes++ else break
-                }
-                if (trailingSlashes % 2 == 1) {
-                    i++
-                    sb.append(' ').append(rawLines[i].trim())
-                } else {
-                    break
-                }
-            }
-            logicalLines.add(startLineNum to sb.toString())
-            i++
-        }
-
-        val deletions = mutableListOf<String>()
-        val rootCalls = mutableListOf<String>()
-        val networkCalls = mutableListOf<String>()
-        val systemPaths = mutableListOf<String>()
-
-        for ((lineNum, line) in logicalLines) {
-            val subCommands = REGEX_SUBCMD_SPLIT.split(line).map { it.trim() }.filter { it.isNotEmpty() }
-            val cleanLine = deobfuscateShellLine(line)
-            val cleanSubCommands = REGEX_SUBCMD_SPLIT.split(cleanLine).map { it.trim() }.filter { it.isNotEmpty() }
-            val targetsToCheck = (subCommands + cleanSubCommands + line + cleanLine).distinct()
-
-            if (targetsToCheck.any { REGEX_DELETION.containsMatchIn(it) }) {
-                deletions.add("Line $lineNum: $line")
-            }
-
-            if (targetsToCheck.any { REGEX_BLOCK_OR_FORMAT.containsMatchIn(it) }) {
-                deletions.add("Line $lineNum (format/block): $line")
-            }
-
-            if (targetsToCheck.any { REGEX_ROOT.containsMatchIn(it) }) {
-                rootCalls.add("Line $lineNum: $line")
-            }
-
-            if (targetsToCheck.any {
-                    REGEX_NETWORK.containsMatchIn(it) || it.contains("/dev/tcp") || it.contains("/dev/udp")
-                }
-            ) {
-                networkCalls.add("Line $lineNum: $line")
-            }
-
-            if (targetsToCheck.any { REGEX_SYSTEM.containsMatchIn(it) }) {
-                systemPaths.add("Line $lineNum: $line")
-            }
-        }
-
-        return ScriptAuditReport(deletions, rootCalls, networkCalls, systemPaths)
-    }
+    private fun scriptPathString(path: Path): String =
+        if (path.isLinuxPath) path.toFile().absolutePath else path.toString()
 
     private fun readLimitedBytes(path: Path, maxBytes: Int = MAX_AUDIT_READ_BYTES): Pair<ByteArray, Boolean> {
         path.newInputStream().use { stream ->
@@ -294,6 +224,11 @@ object ScriptRunnerHelper {
         addSection(activity.getString(R.string.om_script_runner_section_root_format, report.rootCalls.size), report.rootCalls, rootColor)
         addSection(activity.getString(R.string.om_script_runner_section_network_format, report.networkCalls.size), report.networkCalls, netColor)
         addSection(activity.getString(R.string.om_script_runner_section_system_format, report.systemPaths.size), report.systemPaths, sysColor)
+        addSection(
+            activity.getString(R.string.om_script_runner_section_storage_format, report.storageChanges.size),
+            report.storageChanges,
+            if (palette.isDark) "#A5D6A7" else "#2E7D32"
+        )
 
         val btnViewCode = Button(activity).apply {
             text = activity.getString(R.string.om_script_runner_view_full_code)
@@ -877,7 +812,7 @@ object ScriptRunnerHelper {
                     val firstLineEnd = text.indexOf('\n')
                     val firstLine = (if (firstLineEnd >= 0) text.substring(0, firstLineEnd) else text).trim()
                     val sb = if (firstLine.startsWith("#!")) firstLine else null
-                    val report = auditScriptText(text)
+                    val report = auditScriptText(text, scriptPathString(path))
                     ScriptAnalysisResult(sb, lines, crlf, text, report)
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
@@ -1061,7 +996,7 @@ object ScriptRunnerHelper {
                             } else {
                                 val bytes = runCatching { readLimitedBytes(path).first }.getOrDefault(ByteArray(0))
                                 val s = String(bytes, StandardCharsets.UTF_8)
-                                auditScriptText(s) to s
+                                auditScriptText(s, scriptPathString(path)) to s
                             }
                         }
                         if (activity.isFinishing || activity.isDestroyed) return@launch
@@ -1233,22 +1168,11 @@ object ScriptRunnerHelper {
             return
         }
 
-        if (willRunAsRoot(activity) && DeadManProtectionManager.isDfrootProtectionActive(activity)) {
-            val isCriticalScript = runCatching {
-                if (!isElfBinary(path)) {
-                    val snippet = path.newInputStream().use { stream ->
-                        val buf = ByteArray(65536)
-                        val read = stream.read(buf)
-                        if (read > 0) String(buf, 0, read, StandardCharsets.UTF_8) else ""
-                    }
-                    DeadManProtectionManager.containsDangerousSystemCommand(snippet)
-                } else false
-            }.getOrDefault(false)
-
-            if (DeadManProtectionManager.isProtectedFromModification(path) || isCriticalScript) {
-                DeadManProtectionManager.showDirtyFlagProtectionDialog(activity)
-                return
-            }
+        if (willRunAsRoot(activity) && DeadManProtectionManager.isDfrootProtectionActive(activity) &&
+            dfrootRefusesBeforeRunning(path)
+        ) {
+            DeadManProtectionManager.showDirtyFlagProtectionDialog(activity)
+            return
         }
 
         if (isElfBinary(path)) {
@@ -1273,6 +1197,33 @@ object ScriptRunnerHelper {
         }
 
         checkConflictAndExecute(activity, path)
+    }
+
+    /**
+     * DFRoot, before a root run: the file itself is an OS/boot file, or the script's text would
+     * really write partitions or OS files. A script that only works in the storage never stops here.
+     */
+    fun dfrootRefusesBeforeRunning(path: Path): Boolean {
+        if (DeadManProtectionManager.isProtectedFromModification(path)) return true
+        if (isElfBinary(path)) return false
+        return runCatching {
+            val text = String(readLimitedBytes(path).first, StandardCharsets.UTF_8)
+            val scriptPath = scriptPathString(path)
+            ShellScriptAuditor.audit(text, scriptPath.substringBeforeLast('/', "/"), scriptPath).dangerousForDfroot
+        }.getOrDefault(false)
+    }
+
+    /** What the terminal is given to run a script as root (with Dead Man / DFRoot: guarded and in the seatbelt). */
+    fun rootScriptCommand(context: Context, scriptPath: String, shell: String, guarded: Boolean): String {
+        val prep = "chmod 777 ${scriptPath.escapeShellArg()} 2>/dev/null"
+        return if (guarded) {
+            // The guard sees the script's commands; the belt also covers what it cannot
+            // see (redirections into /dev/block, binaries the script starts).
+            val inner = "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}"
+            "$prep; ${RootSeatbelt.wrap(context, inner, required = false)}"
+        } else {
+            "$prep; $shell ${scriptPath.escapeShellArg()}"
+        }
     }
 
     /** The next run will use root (root available and "run as root" chosen). */
@@ -1400,15 +1351,7 @@ object ScriptRunnerHelper {
         } else {
             val shell = if (isBashUsable) "bash" else "sh"
             execCmd = if (withRoot) {
-                val prep = "chmod 777 ${scriptPath.escapeShellArg()} 2>/dev/null"
-                if (deadMan || dfroot) {
-                    // The guard sees the script's commands; the belt also covers what it cannot
-                    // see (redirections into /dev/block, binaries the script starts).
-                    val inner = "$shell -c '. \"\$OM_GUARD_RC\" 2>/dev/null; . \"\$0\"' ${scriptPath.escapeShellArg()}"
-                    "$prep; ${RootSeatbelt.wrap(activity, inner, required = false)}"
-                } else {
-                    "$prep; $shell ${scriptPath.escapeShellArg()}"
-                }
+                rootScriptCommand(activity, scriptPath, shell, guarded = deadMan || dfroot)
             } else {
                 "$shell ${scriptPath.escapeShellArg()}"
             }

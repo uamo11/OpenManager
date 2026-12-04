@@ -1650,7 +1650,8 @@
     <string name="script_audit_static_category_deletions">Borrado de Archivos y Directorios</string>
     <string name="script_audit_static_category_root">Comandos de Superusuario / Root</string>
     <string name="script_audit_static_category_network">Conexiones de Red Externas</string>
-    <string name="script_audit_static_category_system">Particiones Críticas de Sistema</string>
+    <string name="script_audit_static_category_system">Cambios en el sistema</string>
+    <string name="script_audit_static_category_storage">Solo en tu almacenamiento (no es un riesgo)</string>
     <!-- Libarchive Security (CVE-2026-15028, CVE-2026-14164) -->
     <!-- PDF Viewer -->
     <string name="pdf_viewer_title">Lector de PDF</string>
@@ -2690,10 +2691,11 @@
     <string name="om_hex_replacements_count_format">Reemplazos: %1$d</string>
     <string name="om_script_runner_audit_safe">✅ Este script no contiene llamadas de red, eliminaciones forzadas ni accesos a particiones de sistema.</string>
     <string name="om_script_runner_audit_attention_format">⚠️ Se han detectado %1$d operaciones que requieren atención antes de ejecutar:</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ Eliminaciones / Modificaciones (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ Borrados fuera del almacenamiento (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ Acceso de Superusuario / Root (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 Conexiones de Red / Descargas (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 Rutas Críticas de Sistema (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ Cambios en el sistema (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 Solo en tu almacenamiento, no es un riesgo (%1$d)</string>
     <string name="om_script_runner_view_full_code">Ver Código Completo con Líneas Advertidas</string>
     <string name="om_script_runner_tracer_policy">Políticas de Rastreo y Telemetría</string>
     <string name="om_script_runner_audit_title">Auditoría de Seguridad</string>
@@ -2701,10 +2703,10 @@
     <string name="om_script_runner_copy_code">Copiar Código al Portapapeles</string>
     <string name="om_script_runner_code_copied">Código copiado al portapapeles</string>
     <string name="om_script_runner_flagged_lines_suffix_format">\u0020(%1$d líneas advertidas)</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ Borrado de archivos / directorios (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ Borrados fuera del almacenamiento (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ Comandos de Superusuario (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 Conexiones de red externas (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 Accesos a particiones de sistema (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ Cambios en el sistema (%1$d)</string>
     <string name="om_script_runner_pre_message_format">Se han detectado %1$d operaciones de riesgo en este script antes de su ejecución:\n\n%2$s\n\n¿Deseas auditar las líneas de código o continuar con la ejecución?</string>
     <string name="om_script_runner_pre_title">⚠️ Auditoría de Seguridad Previa</string>
     <string name="om_script_runner_execute">Ejecutar</string>

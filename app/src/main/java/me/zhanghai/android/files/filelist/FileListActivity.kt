@@ -641,6 +641,51 @@ class FileListActivity : AppActivity() {
                     .putExtra(me.zhanghai.android.files.webaccess.WebAccessActivity.EXTRA_START, true)
             )
             "shizuku_diag" -> me.zhanghai.android.files.settings.ShizukuDiagnosis.show(this)
+            "script_dfroot" -> Thread {
+                // The group's storage-only script and an obfuscated one that deletes from /system,
+                // through the same checks a root run under DFRoot goes through.
+                val dir = java.io.File("/sdcard/om_script_test").apply { deleteRecursively(); mkdirs() }
+                val storage = java.io.File(dir, "a.sh").apply {
+                    writeText(
+                        "#!/system/bin/sh\n\nDIR=\"/storage/emulated/0/Music\"\nFILE=\"\$DIR/prueba_openmanager.txt\"\n\n" +
+                            "echo \"Creando \$FILE ...\"\necho \"Hola\nxd\" > \"\$FILE\" || { echo \"No pude\"; exit 1; }\n" +
+                            "echo \"Fecha: \$(date)\" >> \"\$FILE\"\ncat \"\$FILE\"\nprintf \"¿Borrar? (s/n): \"\nread R\n" +
+                            "if [ \"\$R\" = \"s\" ] || [ \"\$R\" = \"S\" ]; then\n    rm \"\$FILE\" && echo \"Borrado.\" || echo \"Error.\"\n" +
+                            "else\n    echo \"Cancelado\"\nfi\n"
+                    )
+                }
+                val danger = java.io.File(dir, "danger.sh").apply {
+                    writeText("#!/system/bin/sh\nT=/sys\"tem\"\necho cleaning\nr\'m\' -rf \"\$T/app/Foo\"\n")
+                }
+                fun line(file: java.io.File): String {
+                    val path = java8.nio.file.Paths.get(file.path)
+                    val report = ScriptRunnerHelper.auditScriptText(file.readText(), file.path)
+                    val launch = me.zhanghai.android.files.provider.root.DeadManProtectionManager
+                        .containsDangerousSystemCommand(ScriptRunnerHelper.rootScriptCommand(this, file.path, "sh", guarded = true))
+                    return "${file.name} pre=${ScriptRunnerHelper.dfrootRefusesBeforeRunning(path)} launch=$launch " +
+                        "risks=${report.totalFindings} storage=${report.storageChanges.size}"
+                }
+                val text = line(storage) + "\n" + line(danger)
+                android.util.Log.d("OMScriptDfroot", text)
+                runOnUiThread {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("script_dfroot")
+                        .setMessage(text)
+                        .setPositiveButton("Audit a.sh") { _, _ ->
+                            ScriptRunnerHelper.showScriptAuditDetailsDialog(
+                                this, java8.nio.file.Paths.get(storage.path),
+                                ScriptRunnerHelper.auditScriptText(storage.readText(), storage.path), storage.readText()
+                            )
+                        }
+                        .setNegativeButton("Audit danger.sh") { _, _ ->
+                            ScriptRunnerHelper.showScriptAuditDetailsDialog(
+                                this, java8.nio.file.Paths.get(danger.path),
+                                ScriptRunnerHelper.auditScriptText(danger.readText(), danger.path), danger.readText()
+                            )
+                        }
+                        .show()
+                }
+            }.start()
             "compare_dex" -> Thread {
                 // Two real DEX files: one class kept, one only with other line numbers, one with
                 // a changed instruction, one removed and one added.
@@ -815,7 +860,8 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
-                    "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag" -> handleToolsDemo(action)
+                    "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot" ->
+                        handleToolsDemo(action)
                     "update_cooldown_expire" ->
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
                             .putLong(me.zhanghai.android.files.update.UpdateChecker.PREF_LAST_CHECK_TIME, 1L)

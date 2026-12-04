@@ -205,8 +205,8 @@ jobs:
           - android: '12'
             api-level: '31'
             target: default
-          - android: '16'
-            api-level: '36'
+          - android: '14'
+            api-level: '34'
             target: google_apis
           - android: '17'
             api-level: '37.0'

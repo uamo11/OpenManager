@@ -182,8 +182,10 @@ class SelectionCopyMoveLogicTest {
         assertTrue(report.systemPaths.isNotEmpty())
 
         // Verify specific detections
-        assertTrue(report.deletions.any { it.contains("rm /storage/emulated/0/Music/prueba_openmanager.txt") })
-        assertTrue(report.deletions.any { it.contains("rmdir") })
+        // Deleting the user's own files in the storage is information, not a risk.
+        assertTrue(report.storageChanges.any { it.contains("rm /storage/emulated/0/Music/prueba_openmanager.txt") })
+        assertTrue(report.storageChanges.any { it.contains("rmdir") })
+        assertTrue(report.deletions.none { it.contains("prueba_openmanager") })
         assertTrue(report.deletions.any { it.contains("dd if=") })
         assertTrue(report.rootCalls.any { it.contains("su -c") })
         assertTrue(report.networkCalls.any { it.contains("curl") })
@@ -223,9 +225,9 @@ class SelectionCopyMoveLogicTest {
         """.trimIndent()
 
         val report = ScriptRunnerHelper.auditScriptText(script)
-        assertTrue(report.totalFindings >= 7)
-        assertTrue(report.deletions.any { it.contains("unlink") })
-        assertTrue(report.deletions.any { it.contains("shred") })
+        assertTrue(report.totalFindings >= 5)
+        assertTrue(report.storageChanges.any { it.contains("unlink") })
+        assertTrue(report.storageChanges.any { it.contains("shred") })
         assertTrue(report.deletions.any { it.contains("wipe") })
         assertTrue(report.rootCalls.any { it.contains("setenforce") })
         assertTrue(report.networkCalls.any { it.contains("socat") })

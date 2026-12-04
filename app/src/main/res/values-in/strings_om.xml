@@ -885,7 +885,8 @@
     <string name="script_audit_static_category_deletions">Penghapusan file &amp; folder</string>
     <string name="script_audit_static_category_root">Perintah superuser / Root</string>
     <string name="script_audit_static_category_network">Koneksi jaringan eksternal</string>
-    <string name="script_audit_static_category_system">Partisi sistem penting</string>
+    <string name="script_audit_static_category_system">Perubahan pada sistem</string>
+    <string name="script_audit_static_category_storage">Hanya di penyimpanan Anda (bukan risiko)</string>
     <string name="pdf_viewer_title">Pembaca PDF</string>
     <string name="open_as_pdf_viewer">Pembaca PDF</string>
     <string name="pdf_menu_theme">Tema baca</string>
@@ -1876,10 +1877,11 @@
     <string name="om_hex_replacements_count_format">Penggantian: %1$d</string>
     <string name="om_script_runner_audit_safe">✅ Skrip ini tidak berisi panggilan jaringan, penghapusan paksa, atau akses partisi sistem.</string>
     <string name="om_script_runner_audit_attention_format">⚠️ Terdeteksi %1$d operasi yang perlu diperhatikan sebelum dijalankan:</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ Penghapusan / modifikasi (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ Penghapusan di luar penyimpanan (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ Akses superuser / Root (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 Koneksi jaringan / unduhan (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 Jalur sistem penting (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ Perubahan pada sistem (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 Hanya di penyimpanan Anda, bukan risiko (%1$d)</string>
     <string name="om_script_runner_view_full_code">Lihat seluruh kode dengan baris yang ditandai</string>
     <string name="om_script_runner_tracer_policy">Kebijakan pelacakan &amp; telemetri</string>
     <string name="om_script_runner_audit_title">Audit keamanan</string>
@@ -1887,10 +1889,10 @@
     <string name="om_script_runner_copy_code">Salin kode ke papan klip</string>
     <string name="om_script_runner_code_copied">Kode disalin ke papan klip</string>
     <string name="om_script_runner_flagged_lines_suffix_format"> (%1$d baris ditandai)</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ Penghapusan file / folder (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ Penghapusan di luar penyimpanan (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ Perintah superuser (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 Koneksi jaringan eksternal (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 Akses partisi sistem (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ Perubahan pada sistem (%1$d)</string>
     <string name="om_script_runner_pre_message_format">Terdeteksi %1$d operasi berisiko di skrip ini sebelum dijalankan:\n\n%2$s\n\nAudit baris kode atau lanjutkan eksekusi?</string>
     <string name="om_script_runner_pre_title">⚠️ Audit keamanan sebelum eksekusi</string>
     <string name="om_script_runner_execute">Jalankan</string>

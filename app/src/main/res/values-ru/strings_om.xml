@@ -885,7 +885,8 @@
     <string name="script_audit_static_category_deletions">Удаление файлов и папок</string>
     <string name="script_audit_static_category_root">Команды суперпользователя / Root</string>
     <string name="script_audit_static_category_network">Внешние сетевые подключения</string>
-    <string name="script_audit_static_category_system">Критичные системные разделы</string>
+    <string name="script_audit_static_category_system">Изменения в системе</string>
+    <string name="script_audit_static_category_storage">Только в вашем хранилище (не риск)</string>
     <string name="pdf_viewer_title">Просмотр PDF</string>
     <string name="open_as_pdf_viewer">Просмотр PDF</string>
     <string name="pdf_menu_theme">Тема чтения</string>
@@ -1879,10 +1880,11 @@
     <string name="om_hex_replacements_count_format">Замен: %1$d</string>
     <string name="om_script_runner_audit_safe">✅ В этом скрипте нет сетевых вызовов, принудительных удалений и доступа к системным разделам.</string>
     <string name="om_script_runner_audit_attention_format">⚠️ Перед запуском найдено операций, требующих внимания: %1$d</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ Удаления / изменения (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ Удаления вне хранилища (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ Доступ суперпользователя / Root (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 Сетевые подключения / загрузки (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 Критичные системные пути (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ Изменения в системе (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 Только в вашем хранилище, не риск (%1$d)</string>
     <string name="om_script_runner_view_full_code">Показать весь код с отмеченными строками</string>
     <string name="om_script_runner_tracer_policy">Правила трассировки и телеметрии</string>
     <string name="om_script_runner_audit_title">Аудит безопасности</string>
@@ -1890,10 +1892,10 @@
     <string name="om_script_runner_copy_code">Копировать код в буфер обмена</string>
     <string name="om_script_runner_code_copied">Код скопирован в буфер обмена</string>
     <string name="om_script_runner_flagged_lines_suffix_format"> (отмечено строк: %1$d)</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ Удаление файлов / папок (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ Удаления вне хранилища (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ Команды суперпользователя (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 Внешние сетевые подключения (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 Доступ к системным разделам (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ Изменения в системе (%1$d)</string>
     <string name="om_script_runner_pre_message_format">Перед запуском в этом скрипте найдено рискованных операций: %1$d\n\n%2$s\n\nПроверить строки кода или продолжить выполнение?</string>
     <string name="om_script_runner_pre_title">⚠️ Аудит безопасности перед запуском</string>
     <string name="om_script_runner_execute">Выполнить</string>

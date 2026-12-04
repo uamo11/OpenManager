@@ -886,7 +886,8 @@
     <string name="script_audit_static_category_deletions">文件和目录删除</string>
     <string name="script_audit_static_category_root">超级用户 / Root 命令</string>
     <string name="script_audit_static_category_network">外部网络连接</string>
-    <string name="script_audit_static_category_system">关键系统分区</string>
+    <string name="script_audit_static_category_system">系统更改</string>
+    <string name="script_audit_static_category_storage">仅在你的存储空间内（无风险）</string>
     <string name="pdf_viewer_title">PDF 阅读器</string>
     <string name="open_as_pdf_viewer">PDF 阅读器</string>
     <string name="pdf_menu_theme">阅读主题</string>
@@ -1878,10 +1879,11 @@
     <string name="om_hex_replacements_count_format">替换：%1$d</string>
     <string name="om_script_runner_audit_safe">✅ 此脚本不包含网络调用、强制删除或系统分区访问。</string>
     <string name="om_script_runner_audit_attention_format">⚠️ 运行前检测到 %1$d 项需要注意的操作：</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ 删除 / 修改 (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ 存储空间以外的删除 (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ 超级用户 / Root 访问 (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 网络连接 / 下载 (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 关键系统路径 (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ 系统更改 (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 仅在你的存储空间内，无风险 (%1$d)</string>
     <string name="om_script_runner_view_full_code">查看带标记行的完整代码</string>
     <string name="om_script_runner_tracer_policy">追踪与遥测策略</string>
     <string name="om_script_runner_audit_title">安全审计</string>
@@ -1889,10 +1891,10 @@
     <string name="om_script_runner_copy_code">复制代码到剪贴板</string>
     <string name="om_script_runner_code_copied">代码已复制到剪贴板</string>
     <string name="om_script_runner_flagged_lines_suffix_format"> （%1$d 行已标记）</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ 文件 / 目录删除 (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ 存储空间以外的删除 (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ 超级用户命令 (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 外部网络连接 (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 系统分区访问 (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ 系统更改 (%1$d)</string>
     <string name="om_script_runner_pre_message_format">运行前在此脚本中检测到 %1$d 项危险操作：\n\n%2$s\n\n是要审计代码行还是继续执行？</string>
     <string name="om_script_runner_pre_title">⚠️ 执行前安全审计</string>
     <string name="om_script_runner_execute">执行</string>

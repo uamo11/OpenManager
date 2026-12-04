@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Android Binary XML (ABX) on Android 12, 16 and 17 (API 31, 36, 37): our pure Kotlin parser against the system's own
+# Android Binary XML (ABX) on Android 12, 14 and 17 (API 31, 34, 37): our pure Kotlin parser against the system's own
 # abx2xml on the real files of /data/system, a byte-for-byte round trip, settings_ssaid.xml read
 # only (userkey never shown, the app's own ANDROID_ID matching the file), the text editor
 # showing ABX as read-only XML, and the ANDROID_ID reset through the 5-step protocol (round trip in

@@ -885,7 +885,8 @@
     <string name="script_audit_static_category_deletions">Xóa tệp &amp; thư mục</string>
     <string name="script_audit_static_category_root">Lệnh siêu người dùng / Root</string>
     <string name="script_audit_static_category_network">Kết nối mạng bên ngoài</string>
-    <string name="script_audit_static_category_system">Phân vùng hệ thống quan trọng</string>
+    <string name="script_audit_static_category_system">Thay đổi hệ thống</string>
+    <string name="script_audit_static_category_storage">Chỉ trong bộ nhớ của bạn (không rủi ro)</string>
     <string name="pdf_viewer_title">Trình đọc PDF</string>
     <string name="open_as_pdf_viewer">Trình đọc PDF</string>
     <string name="pdf_menu_theme">Chủ đề đọc</string>
@@ -1876,10 +1877,11 @@
     <string name="om_hex_replacements_count_format">Số chỗ thay: %1$d</string>
     <string name="om_script_runner_audit_safe">✅ Script này không có lời gọi mạng, lệnh xóa cưỡng bức hay truy cập phân vùng hệ thống.</string>
     <string name="om_script_runner_audit_attention_format">⚠️ Phát hiện %1$d thao tác cần chú ý trước khi chạy:</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ Xóa / sửa đổi (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ Xóa ngoài bộ nhớ (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ Truy cập siêu người dùng / Root (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 Kết nối mạng / tải xuống (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 Đường dẫn hệ thống quan trọng (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ Thay đổi hệ thống (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 Chỉ trong bộ nhớ của bạn, không rủi ro (%1$d)</string>
     <string name="om_script_runner_view_full_code">Xem toàn bộ mã với các dòng được đánh dấu</string>
     <string name="om_script_runner_tracer_policy">Chính sách theo dõi &amp; đo đạc</string>
     <string name="om_script_runner_audit_title">Kiểm tra bảo mật</string>
@@ -1887,10 +1889,10 @@
     <string name="om_script_runner_copy_code">Sao chép mã vào bộ nhớ tạm</string>
     <string name="om_script_runner_code_copied">Đã sao chép mã</string>
     <string name="om_script_runner_flagged_lines_suffix_format">\u0020(%1$d dòng được đánh dấu)</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ Xóa tệp / thư mục (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ Xóa ngoài bộ nhớ (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ Lệnh siêu người dùng (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 Kết nối mạng bên ngoài (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 Truy cập phân vùng hệ thống (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ Thay đổi hệ thống (%1$d)</string>
     <string name="om_script_runner_pre_message_format">Phát hiện %1$d thao tác rủi ro trong script này trước khi chạy:\n\n%2$s\n\nBạn muốn kiểm tra các dòng mã hay tiếp tục chạy?</string>
     <string name="om_script_runner_pre_title">⚠️ Kiểm tra bảo mật trước khi chạy</string>
     <string name="om_script_runner_execute">Chạy</string>

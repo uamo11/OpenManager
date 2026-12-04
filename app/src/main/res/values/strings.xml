@@ -1754,7 +1754,8 @@
     <string name="script_audit_static_category_deletions">File &amp; Directory Deletions</string>
     <string name="script_audit_static_category_root">Superuser / Root Commands</string>
     <string name="script_audit_static_category_network">External Network Connections</string>
-    <string name="script_audit_static_category_system">Critical System Partitions</string>
+    <string name="script_audit_static_category_system">Changes to the system</string>
+    <string name="script_audit_static_category_storage">Only in your storage (not a risk)</string>
     <!-- Libarchive Security (CVE-2026-15028, CVE-2026-14164) -->
     <!-- PDF Viewer -->
     <string name="pdf_viewer_title">PDF Reader</string>
@@ -2794,10 +2795,11 @@
     <string name="om_hex_replacements_count_format">Replacements: %1$d</string>
     <string name="om_script_runner_audit_safe">✅ This script contains no network calls, forced deletions, or system partition access.</string>
     <string name="om_script_runner_audit_attention_format">⚠️ Detected %1$d operations requiring attention before running:</string>
-    <string name="om_script_runner_section_deletions_format">🗑️ Deletions / Modifications (%1$d)</string>
+    <string name="om_script_runner_section_deletions_format">🗑️ Deletions outside the storage (%1$d)</string>
     <string name="om_script_runner_section_root_format">⚡ Superuser / Root Access (%1$d)</string>
     <string name="om_script_runner_section_network_format">🌐 Network Connections / Downloads (%1$d)</string>
-    <string name="om_script_runner_section_system_format">📁 Critical System Paths (%1$d)</string>
+    <string name="om_script_runner_section_system_format">⚙️ Changes to the system (%1$d)</string>
+    <string name="om_script_runner_section_storage_format">📂 Only in your storage, not a risk (%1$d)</string>
     <string name="om_script_runner_view_full_code">View Full Code with Flagged Lines</string>
     <string name="om_script_runner_tracer_policy">Tracing &amp; Telemetry Policies</string>
     <string name="om_script_runner_audit_title">Security Audit</string>
@@ -2805,10 +2807,10 @@
     <string name="om_script_runner_copy_code">Copy Code to Clipboard</string>
     <string name="om_script_runner_code_copied">Code copied to clipboard</string>
     <string name="om_script_runner_flagged_lines_suffix_format">\u0020(%1$d flagged lines)</string>
-    <string name="om_script_runner_pre_deletions_format">🗑️ File / directory deletion (%1$d)</string>
+    <string name="om_script_runner_pre_deletions_format">🗑️ Deletions outside the storage (%1$d)</string>
     <string name="om_script_runner_pre_root_format">⚡ Superuser commands (%1$d)</string>
     <string name="om_script_runner_pre_network_format">🌐 External network connections (%1$d)</string>
-    <string name="om_script_runner_pre_system_format">📁 System partition access (%1$d)</string>
+    <string name="om_script_runner_pre_system_format">⚙️ Changes to the system (%1$d)</string>
     <string name="om_script_runner_pre_message_format">Detected %1$d risky operations in this script before execution:\n\n%2$s\n\nDo you want to audit the code lines or continue with execution?</string>
     <string name="om_script_runner_pre_title">⚠️ Pre-Execution Security Audit</string>
     <string name="om_script_runner_execute">Execute</string>

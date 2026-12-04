@@ -108,20 +108,6 @@ object DeadManProtectionManager {
         "/default.prop"
     )
 
-    private val DANGEROUS_SYSTEM_CMD_PATTERNS = listOf(
-        Pattern.compile("dd\\s+.*\\bof=\\S*(boot|init_boot|vendor_boot|vbmeta|dtbo|recovery)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("dd\\s+.*\\bof=[\"']?/dev/block/", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bflash_image\\s+\\S*(boot|recovery)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bblockdev\\s+--setrw", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bmount\\s+.*\\bremount\\b", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\b(rm|toybox\\s+rm|busybox\\s+rm)(\\s+-[a-zA-Z0-9_-]+)*\\s+[\"']?/(system|vendor|product|odm|apex|init)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bchmod\\s+.*\\s+/(system|vendor|product|init)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile(">\\s*[\"']?/dev/block/\\S*(boot|recovery|system)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\bln\\s+(-[a-zA-Z0-9_-]+\\s+)*.*[\"']?/(system|vendor|product|dev/block|init)\\b", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\b(chroot|pivot_root)\\s+", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\b(reboot|sys_reboot|poweroff|halt)\\b", Pattern.CASE_INSENSITIVE)
-    )
-
     fun recordExplicitlyDisabled(context: Context, disabled: Boolean) {
         try {
             val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -465,13 +451,9 @@ object DeadManProtectionManager {
      */
     fun containsDangerousSystemCommand(cmd: String?): Boolean {
         if (cmd.isNullOrBlank()) return false
-        if (DANGEROUS_SYSTEM_CMD_PATTERNS.any { it.matcher(cmd).find() }) {
-            return true
-        }
-        val subCommands = cmd.split(Regex("[;&|\n]+")).map { it.trim() }.filter { it.isNotEmpty() }
-        return subCommands.any { sub ->
-            DANGEROUS_SYSTEM_CMD_PATTERNS.any { it.matcher(sub).find() }
-        }
+        // Read as the shell reads it: only what would really write partitions or OS files counts
+        // (not a path in an echo, nor "chmod x /storage/...; /system/bin/sh ..." read as one).
+        return ShellScriptAuditor.audit(cmd).dangerousForDfroot
     }
 
     fun containsCriticalBootModification(content: String): Boolean {

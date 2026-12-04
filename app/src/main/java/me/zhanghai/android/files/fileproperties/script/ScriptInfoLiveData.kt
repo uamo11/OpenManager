@@ -270,7 +270,9 @@ class ScriptInfoLiveData(path: Path) : PathObserverLiveData<Stateful<ScriptInfo>
                 val read = stream.read(buf)
                 if (read > 0) {
                     val content = String(buf, 0, read, StandardCharsets.UTF_8)
-                    me.zhanghai.android.files.filelist.ScriptRunnerHelper.auditScriptText(content)
+                    me.zhanghai.android.files.filelist.ScriptRunnerHelper.auditScriptText(
+                        content, runCatching { path.toFile().absolutePath }.getOrNull()
+                    )
                 } else null
             }
         } catch (_: Throwable) {

@@ -120,18 +120,28 @@ class ExecutableAuditorEnhancementTest {
     fun obfuscatedAndMultilineShellScriptsAreDetectedWithoutFalsePositives() {
         val obfuscated = """
             #!/system/bin/sh
-            r'm' -rf /sdcard/Download/test
-            \rm /sdcard/a
+            r'm' -rf /sys"tem"/app/Foo
+            \rm /vendor/a
             rm \
-              -rf /sdcard/b
-            find /sdcard -name "*.tmp" -delete
+              -rf /product/b
+            find /system -name "*.odex" -delete
             echo ZWNobyBoac== | base64 -d | sh
         """.trimIndent()
 
         val report = ScriptRunnerHelper.auditScriptText(obfuscated)
         assertTrue("All 4 deletion tricks must trigger", report.deletions.size >= 4)
+        assertTrue("A continued line is shown whole", report.deletions.any { it.contains("rm -rf /product/b") })
         assertTrue("base64 pipe to sh must trigger systemPaths", report.systemPaths.isNotEmpty())
         assertEquals("CRITICAL", report.riskLevel)
+
+        // The same tricks on the user's own storage are only information.
+        val storage = ScriptRunnerHelper.auditScriptText(
+            obfuscated.replace("/sys\"tem\"/app", "/sdcard/x").replace("/vendor", "/sdcard")
+                .replace("/product", "/sdcard").replace("find /system", "find /sdcard")
+                .lines().dropLast(1).joinToString("\n")
+        )
+        assertEquals(0, storage.totalFindings)
+        assertEquals(4, storage.storageChanges.size)
 
         val clean = """
             #!/system/bin/sh

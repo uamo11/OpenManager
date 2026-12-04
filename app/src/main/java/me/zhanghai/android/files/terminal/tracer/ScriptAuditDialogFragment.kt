@@ -298,7 +298,7 @@ class ScriptAuditDialogFragment : BottomSheetDialogFragment() {
                         ElfInspector.inspect(path).toScriptAuditReport() to ""
                     } else {
                         val text = file.readText()
-                        ScriptRunnerHelper.auditScriptText(text) to text
+                        ScriptRunnerHelper.auditScriptText(text, file.absolutePath) to text
                     }
                 }.getOrNull()
             }
@@ -337,6 +337,7 @@ class ScriptAuditDialogFragment : BottomSheetDialogFragment() {
             category(R.string.script_audit_static_category_root, report.rootCalls)
             category(R.string.script_audit_static_category_network, report.networkCalls)
             category(R.string.script_audit_static_category_system, report.systemPaths)
+            category(R.string.script_audit_static_category_storage, report.storageChanges)
             view.findViewById<MaterialButton>(R.id.staticViewCode).apply {
                 visibility = if (content.isNotEmpty()) View.VISIBLE else View.GONE
                 setOnClickListener {

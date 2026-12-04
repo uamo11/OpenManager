@@ -1,3 +1,16 @@
+# OpenManager v2.0.59: Scripts sin falsas alarmas de DirtyFlag e iconos de carpetas de apps
+
+### 🛡️ DirtyFlag / DFRoot ya no salta con scripts normales
+- Con root y la protección DFRoot activa, **cualquier** script mostraba «DirtyFlag Protection» al ejecutarse: la comprobación leía la orden con la que la propia app lanza el script (`chmod … /storage/…; /system/bin/sh …`) como si fuera un `chmod` sobre `/system`. Ya no.
+- La comprobación previa de DFRoot y la auditoría leen ahora el script **como lo lee la shell**: comillas, variables (`FILE="$DIR/x.txt"`), `$(…)`, heredocs, `su -c`, `sh -c`, `eval`, tuberías, `case` y funciones. Cada orden se juzga por lo que toca de verdad.
+- Un script que solo crea o borra sus archivos en el almacenamiento **ya no es un riesgo**: la auditoría lo muestra aparte, en «📂 Solo en tu almacenamiento, no es un riesgo», y no aparece el aviso previo.
+- Nombrar una ruta en un `echo`, en un comentario o leer `/system` tampoco cuenta.
+- Sigue detectando lo peligroso aunque esté escondido: `r'm' -rf "$T/app"` con `T=/sys"tem"`, `${IFS}`, `$'\x72\x6d'`, `echo 'rm -rf /system' | sh`, `su <<EOF`, enlaces de `/sdcard` a `/system`, `cd / && rm -rf *`, `dd` a particiones, remount, reboot, código en base64 o descargado que se ejecuta.
+- Lo que la auditoría llama ahora «Cambios en el sistema» y «Borrados fuera del almacenamiento» se corresponde con eso.
+
+### 📁 Carpetas de apps
+- Las carpetas con nombre de app (`com.xbrowser.play`, `com.huawei…`) mostraban el icono de la app en lugar del de carpeta y se confundían con las APK. Ahora llevan el **icono de carpeta con la app en pequeño en la esquina**, como en MiXplorer.
+
 # OpenManager v2.0.58: Comparar DEX, Modo traducción JSON y Diagnóstico de Shizuku
 
 ### 🔍 Comparar DEX y APK

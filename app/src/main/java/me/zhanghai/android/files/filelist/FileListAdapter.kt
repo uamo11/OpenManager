@@ -867,37 +867,19 @@ class FileListAdapter(
                 holder.hasActiveThumbnail = false
                 setImageDrawable(null)
             }
-            if (isDirectory && appLabel != null && appDirectoryPackageName != null && canDecodeBitmaps) {
-                isVisible = true
+            // App folders keep the folder icon and get the app as a badge (like MiXplorer), so they
+            // never look like an APK.
+            val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon
+            isVisible = shouldLoadThumbnail
+            if (shouldLoadThumbnail) {
                 holder.hasActiveThumbnail = true
-                load(AppIconPackageName(appDirectoryPackageName)) {
-                    size(iconTargetPx, iconTargetPx)
+                load(path to attributes) {
+                    size(thumbTargetPx, thumbTargetPx)
                     crossfade(allowCrossfade)
                     allowRgb565(lightBitmaps)
-                    listener(
-                        onSuccess = { _, _ -> holder.iconImage.isVisible = false },
-                        onError = { _, _ ->
-                            holder.iconImage.isVisible = true
-                            if (holder.boundIconRes != R.drawable.file_directory_icon) {
-                                holder.boundIconRes = R.drawable.file_directory_icon
-                                holder.iconImage.setImageResource(R.drawable.file_directory_icon)
-                            }
-                        }
-                    )
-                }
-            } else {
-                val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon
-                isVisible = shouldLoadThumbnail
-                if (shouldLoadThumbnail) {
-                    holder.hasActiveThumbnail = true
-                    load(path to attributes) {
-                        size(thumbTargetPx, thumbTargetPx)
-                        crossfade(allowCrossfade)
-                        allowRgb565(lightBitmaps)
-                        listener { _, _ ->
-                            val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
-                            targetIcon.isVisible = false
-                        }
+                    listener { _, _ ->
+                        val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
+                        targetIcon.isVisible = false
                     }
                 }
             }
@@ -908,7 +890,9 @@ class FileListAdapter(
                 holder.hasActiveAppBadge = false
                 setImageDrawable(null)
             }
-            val hasAppIconBadge = canDecodeBitmaps && !isDirectory && appDirectoryPackageName != null
+            // An installed app's folder: the folder icon stays, the app is the badge.
+            val hasAppIconBadge = canDecodeBitmaps && isDirectory && appLabel != null &&
+                appDirectoryPackageName != null
             isVisible = hasAppIconBadge
             if (hasAppIconBadge) {
                 holder.hasActiveAppBadge = true
