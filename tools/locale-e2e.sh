@@ -57,7 +57,7 @@ scroll_to() {
             adb shell input swipe 540 1600 540 1100 300; sleep 1
             continue
         fi
-        adb shell input swipe 540 1800 540 700 250; sleep 1
+        adb shell input swipe 540 1800 540 700 600; sleep 1
     done
     # Still only reachable under the navigation bar (end of the list): let the caller use the
     # settings search instead of tapping the bar.
@@ -109,7 +109,14 @@ pos=$(scroll_to 30 "Language" "Idioma") || {
 if [ -n "$pos" ]; then
     # A tap while the list is still settling after a fling only stops it: retry until the
     # language dialog (the only screen here with Cancel) is open.
-    for _ in 1 2 3; do
+    for _ in 1 2 3 4; do
+        # Tap only once the list stands still: the same place in two dumps a moment apart.
+        for _ in 1 2 3 4 5; do
+            sleep 1
+            again=$(find_contains "Language" "Idioma") || break
+            [ "$again" = "$pos" ] && break
+            pos=$again
+        done
         adb shell input tap $pos; sleep 2
         find_contains "Cancel" "Cancelar" >/dev/null && break
         log "      the tap on Language did not open the list, trying again"

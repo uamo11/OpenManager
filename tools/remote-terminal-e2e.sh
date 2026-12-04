@@ -1919,6 +1919,12 @@ PY
         if pos=$(wait_text 5 "Export…" "Exportar…"); then adb shell input tap $pos; sleep 4; fi
     fi
     shot 33e_compare_export_picker
+    # OpenManager offers itself to pick the folder too; the test goes through the system's Files.
+    if pos=$(wait_text 8 "Files"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(find_text "JUST ONCE" "Just once"); then adb shell input tap $pos; sleep 4; fi
+    fi
+    shot 33e2_compare_export_save
     if pos=$(wait_text 10 "SAVE" "Save" "GUARDAR"); then adb shell input tap $pos; sleep 3; fi
     exported=$(adb shell "find /sdcard -name 'a_vs_b_Edit*.diff' 2>/dev/null" | tr -d '\r' | head -1)
     log "      exported: ${exported:-none}"
@@ -1965,7 +1971,7 @@ adb shell am force-stop $PKG; sleep 1
 log "=== Shizuku diagnosis: step by step, the first failing step with its fix ==="
 adb logcat -c
 demo shizuku_diag
-if wait_text 20 "✗ Shizuku is not installed" >/dev/null; then
+if wait_contains 20 "✗ Shizuku is not installed" >/dev/null; then
     shot 33g_shizuku_diag
     if find_text "Get Shizuku" "GET SHIZUKU" >/dev/null && find_text "Copy report" "COPY REPORT" >/dev/null &&
         adb logcat -d | grep -q "OMShizukuDiag.*fix=INSTALL"; then
