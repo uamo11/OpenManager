@@ -22,6 +22,8 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+    - name: The E2E parts hold every section once
+      run: python3 tools/e2e-shard.py tools/remote-terminal-e2e.sh --check
     - name: Run Unit Tests
       run: |
         chmod +x gradlew
@@ -35,10 +37,15 @@ jobs:
         retention-days: 5
 
   e2e:
-    name: SSH & Telnet against real servers
+    name: E2E part ${{ matrix.part }}/3 (SSH & Telnet against real servers)
     runs-on: ubuntu-latest
-    # The suite grows with every round (it was ~42 min in v2.0.43).
-    timeout-minutes: 75
+    # The whole suite took ~45 min on one emulator; tools/e2e-shard.py splits it into three runs
+    # of consecutive sections (~15 min each) on three emulators at once, with the same checks.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
     - uses: actions/checkout@v4
       with:
@@ -169,13 +176,13 @@ jobs:
         cores: 4
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
-        script: bash tools/remote-terminal-e2e.sh
+        script: python3 tools/e2e-shard.py tools/remote-terminal-e2e.sh ${{ matrix.part }} > /tmp/e2e-part.sh && bash /tmp/e2e-part.sh
 
     - name: Upload E2E Results
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: remote-terminal-e2e
+        name: remote-terminal-e2e-part-${{ matrix.part }}
         path: remote-e2e/
         retention-days: 7
 
