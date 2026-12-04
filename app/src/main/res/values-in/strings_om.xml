@@ -2620,6 +2620,7 @@
     <string name="om_sign_import_failed">Tidak dapat mengimpor: %1$s</string>
     <string name="om_sign_import_mismatch">Kunci dan sertifikat bukan pasangan</string>
     <string name="om_sign_imported_key">Tanda tangan diimpor: %1$s</string>
+    <string name="om_ftp_username_empty_anonymous">Kosong: login anonim</string>
     <string name="om_sync_panels">Sinkronkan panel</string>
     <string name="om_long_press_button_swap">Tukar panel</string>
     <string name="om_long_press_button_home">Beranda</string>

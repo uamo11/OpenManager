@@ -69,7 +69,7 @@ jobs:
       run: |
         set -x
         sudo apt-get update -qq
-        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server busybox tmux htop telnet ffmpeg
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server busybox tmux htop telnet ffmpeg python3-pyftpdlib
         sudo useradd -m -s /bin/bash omtest
         echo 'omtest:omtest-Pass1' | sudo chpasswd
         # Like a stock Ubuntu account: colored prompt that also sets the terminal title.
@@ -118,7 +118,11 @@ jobs:
         fi
         sleep 1
         sleep 1
-        ss -ltnp | grep -E ':2222|:2323'
+        # Anonymous FTP (GitHub issue #4): read-only, passive replies point at the emulator's host.
+        mkdir -p /tmp/om_ftp_root/pub && echo marker > /tmp/om_ftp_root/pub/om_ftp_marker.txt
+        nohup python3 -m pyftpdlib -i 0.0.0.0 -p 2121 -d /tmp/om_ftp_root -n 10.0.2.2 > /tmp/om_ftp.log 2>&1 &
+        sleep 2
+        ss -ltnp | grep -E ':2222|:2323|:2121'
         # Sanity check from the runner itself: the login prompt must appear.
         (sleep 3) | timeout 5 telnet 127.0.0.1 2323 | head -n 20 || true
 

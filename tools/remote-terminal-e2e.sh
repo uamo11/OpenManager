@@ -836,6 +836,36 @@ fi
 sleep 2
 shot 11_telnet_session
 
+log "=== FTP: an empty user name logs in as anonymous (GitHub issue #4, as X-plore) ==="
+# pyftpdlib on the runner (port 2121, anonymous read-only, passive replies point at 10.0.2.2).
+if [ -f /tmp/om_ftp.log ]; then
+    adb shell am force-stop $PKG; sleep 1
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.storage.EditFtpServerActivity" >/dev/null 2>&1; sleep 4
+    shot 11b_ftp_form
+    pos=$(node_center_by_id hostEdit) && adb shell input tap $pos && adb shell input text "10.0.2.2"
+    pos=$(node_center_by_id portEdit) && adb shell input tap $pos && adb shell input text "2121"
+    if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    fi
+    helper=$(find_text "Empty: anonymous login" "Vacío: acceso anónimo" >/dev/null && echo yes || echo no)
+    pos=$(node_center_by_id saveOrConnectAndAddButton) && adb shell input tap $pos
+    for _ in $(seq 1 30); do grep -q "USER 'anonymous' logged in" /tmp/om_ftp.log 2>/dev/null && break; sleep 1; done
+    sleep 3
+    shot 11c_ftp_after_connect
+    login=$(grep -c "USER 'anonymous' logged in" /tmp/om_ftp.log 2>/dev/null || true)
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
+    log "      helper under the user name: $helper · anonymous logins on the server: ${login:-0} · on top: ${top:-nothing}"
+    tail -5 /tmp/om_ftp.log | sed 's/^/      ftp: /' | tee -a "$REPORT"
+    if [ "${login:-0}" -ge 1 ] && [ "$helper" = yes ] && ! printf '%s' "$top" | grep -q EditFtpServerActivity; then
+        pass "an FTP server with no user name connects as anonymous and is added (server log: anonymous logged in)"
+    else
+        fail "the FTP form with no user name did not log in as anonymous (logins ${login:-0}, helper $helper, top $top)"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+else
+    fail "no test FTP server on the runner"
+fi
+
 # Keep the terminal-phase log: the video phase clears logcat per clip.
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat.txt"; then

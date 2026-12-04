@@ -2625,6 +2625,7 @@
     <string name="om_sign_import_failed">Não foi possível importar: %1$s</string>
     <string name="om_sign_import_mismatch">A chave e o certificado não formam um par</string>
     <string name="om_sign_imported_key">Assinatura importada: %1$s</string>
+    <string name="om_ftp_username_empty_anonymous">Vazio: acesso anônimo</string>
     <string name="om_sync_panels">Sincronizar painéis</string>
     <string name="om_long_press_button_swap">Trocar painéis</string>
     <string name="om_long_press_button_home">Início</string>

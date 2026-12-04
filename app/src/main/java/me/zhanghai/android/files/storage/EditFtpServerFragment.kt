@@ -107,6 +107,7 @@ class EditFtpServerFragment : Fragment() {
             updateNamePlaceholder()
         }
         binding.usernameEdit.hideTextInputLayoutErrorOnTextChange(binding.usernameLayout)
+        binding.usernameLayout.helperText = getString(R.string.om_ftp_username_empty_anonymous)
         binding.usernameEdit.doAfterTextChanged { updateNamePlaceholder() }
         binding.modeEdit.setAdapter(
             UnfilteredArrayAdapter(
@@ -186,7 +187,8 @@ class EditFtpServerFragment : Fragment() {
             ?: protocol.defaultPort
         val path = binding.pathEdit.text.toString().trim()
         val username = when (authenticationType) {
-            AuthenticationType.PASSWORD -> binding.usernameEdit.text.toString()
+            AuthenticationType.PASSWORD ->
+                binding.usernameEdit.text.toString().trim().ifEmpty { Authority.ANONYMOUS_USERNAME }
             AuthenticationType.ANONYMOUS -> Authority.ANONYMOUS_USERNAME
         }
         binding.nameLayout.placeholderText = if (host != null) {
@@ -339,15 +341,15 @@ class EditFtpServerFragment : Fragment() {
         val password: String
         when (authenticationType) {
             AuthenticationType.PASSWORD -> {
-                username = binding.usernameEdit.text.toString().takeIfNotEmpty()
-                if (username == null) {
-                    binding.usernameLayout.error =
-                        getString(R.string.storage_edit_ftp_server_username_error_empty)
-                    if (errorEdit == null) {
-                        errorEdit = binding.usernameEdit
-                    }
+                // No user name: an anonymous login, as X-plore does (GitHub issue #4; public
+                // servers such as ftp.iaaras.ru take anonymous/guest).
+                val typed = binding.usernameEdit.text.toString().trim().takeIfNotEmpty()
+                username = typed ?: Authority.ANONYMOUS_USERNAME
+                password = if (typed == null) {
+                    binding.passwordEdit.text.toString().ifEmpty { Authority.ANONYMOUS_PASSWORD }
+                } else {
+                    binding.passwordEdit.text.toString()
                 }
-                password = binding.passwordEdit.text.toString()
             }
             AuthenticationType.ANONYMOUS -> {
                 username = Authority.ANONYMOUS_USERNAME

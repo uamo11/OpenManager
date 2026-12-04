@@ -2619,6 +2619,7 @@
     <string name="om_sign_import_failed">无法导入：%1$s</string>
     <string name="om_sign_import_mismatch">密钥和证书不匹配</string>
     <string name="om_sign_imported_key">已导入的签名：%1$s</string>
+    <string name="om_ftp_username_empty_anonymous">留空：匿名登录</string>
     <string name="om_sync_panels">同步窗口</string>
     <string name="om_long_press_button_swap">交换面板</string>
     <string name="om_long_press_button_home">主页</string>

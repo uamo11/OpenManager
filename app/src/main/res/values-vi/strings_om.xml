@@ -2714,6 +2714,7 @@
     <string name="om_sign_import_failed">Không thể nhập: %1$s</string>
     <string name="om_sign_import_mismatch">Khóa và chứng chỉ không khớp</string>
     <string name="om_sign_imported_key">Chữ ký đã nhập: %1$s</string>
+    <string name="om_ftp_username_empty_anonymous">Để trống: đăng nhập ẩn danh</string>
     <string name="om_sync_panels">Đồng bộ khung</string>
     <string name="om_long_press_button_swap">Đổi bảng</string>
     <string name="om_long_press_button_home">Trang chủ</string>

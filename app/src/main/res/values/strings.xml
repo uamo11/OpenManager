@@ -3536,6 +3536,7 @@
     <string name="om_sign_import_failed">Could not import: %1$s</string>
     <string name="om_sign_import_mismatch">The key and the certificate are not a pair</string>
     <string name="om_sign_imported_key">Imported signature: %1$s</string>
+    <string name="om_ftp_username_empty_anonymous">Empty: anonymous login</string>
     <string name="om_sync_panels">Sync panels</string>
     <string name="om_long_press_button_swap">Swap panels</string>
     <string name="om_long_press_button_home">Home</string>
