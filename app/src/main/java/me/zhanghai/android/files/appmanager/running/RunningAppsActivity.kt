@@ -275,6 +275,8 @@ class RunningAppsActivity : AppActivity() {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 currentTab = tab?.position ?: 0
                 filterAndSortProcesses()
+                // Only the tab on screen is loaded: read the new tab's processes now.
+                if (RunningAppsLoader.hasElevatedAccess()) loadProcesses()
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
             override fun onTabReselected(tab: TabLayout.Tab?) {}
@@ -486,7 +488,7 @@ class RunningAppsActivity : AppActivity() {
         loadJob = lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val ram = RunningAppsLoader.getRamStats(this@RunningAppsActivity)
-                val list = RunningAppsLoader.loadRunningProcesses(this@RunningAppsActivity)
+                val list = RunningAppsLoader.loadRunningProcesses(this@RunningAppsActivity, loadScope())
                 // Root only: one short root command per refresh for "what is heating the phone".
                 val heat = heatSample(list)
 
@@ -527,6 +529,14 @@ class RunningAppsActivity : AppActivity() {
                     }
 
                     binding.progressBar.visibility = View.GONE
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // A failed reading keeps the last list on screen; the next refresh tries again.
+                me.zhanghai.android.files.app.CrashHandler.logHandledException(t, "RunningAppsLoad")
+                withContext(Dispatchers.Main + NonCancellable) {
+                    if (isUiAlive && token == refreshGeneration.get()) binding.progressBar.visibility = View.GONE
                 }
             } finally {
                 withContext(NonCancellable) {
@@ -614,7 +624,30 @@ class RunningAppsActivity : AppActivity() {
         )
     }
 
+    /** The loader's scope for the tab on screen (everything without root/Shizuku: few processes). */
+    private fun loadScope(): RunningAppsLoader.Scope =
+        if (!RunningAppsLoader.hasElevatedAccess()) {
+            RunningAppsLoader.Scope.ALL
+        } else {
+            when (currentTab) {
+                0 -> RunningAppsLoader.Scope.USER
+                1 -> RunningAppsLoader.Scope.SYSTEM
+                2 -> RunningAppsLoader.Scope.SCRIPTS
+                else -> RunningAppsLoader.Scope.ALL
+            }
+        }
+
     private fun updateCounters() {
+        // Only the tab on screen is loaded: the counts of every tab come from the loader.
+        val counts = RunningAppsLoader.lastCounts
+        if (counts != null && RunningAppsLoader.hasElevatedAccess()) {
+            binding.tvProcessCounters.text = getString(R.string.om_proc_counters_format, counts.total, counts.user)
+            binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.running_apps_tab_user)} (${counts.user})"
+            binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.running_apps_tab_system)} (${counts.system})"
+            binding.tabLayout.getTabAt(2)?.text = "${getString(R.string.om_running_apps_tab_exec)} (${counts.scripts})"
+            binding.tabLayout.getTabAt(3)?.text = "${getString(R.string.running_apps_tab_all)} (${counts.total})"
+            return
+        }
         val total = allProcesses.size
         var userCount = 0
         var sysCount = 0

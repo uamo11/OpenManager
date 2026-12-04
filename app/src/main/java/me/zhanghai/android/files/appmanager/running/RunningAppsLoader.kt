@@ -208,7 +208,44 @@ object RunningAppsLoader {
     /**
      * Discovers all running processes and apps using multi-tier strategy (App Manager Style).
      */
-    fun loadRunningProcesses(context: Context): List<RunningAppModel> {
+    /** The tab on screen: only its processes are measured (CPU, PSS, executable type). */
+    enum class Scope { USER, SYSTEM, SCRIPTS, ALL }
+
+    /** Process counts of the whole system for the tab titles, from the last load. */
+    data class Counts(val total: Int, val user: Int, val system: Int, val scripts: Int)
+
+    @Volatile
+    var lastCounts: Counts? = null
+        private set
+
+    private fun inScope(scope: Scope, model: RunningAppModel, myUid: Int): Boolean =
+        model.uid == myUid || when (scope) {
+            Scope.USER -> model.isApp && !model.isSystem
+            Scope.SYSTEM -> model.isSystem
+            Scope.SCRIPTS -> isPotentialShellCandidate(model.processName, model.cmdline, model.isApp)
+            Scope.ALL -> true
+        }
+
+    /**
+     * The running processes of [scope]. With root or Shizuku one `ps` lists every process (for
+     * the counts); only the ones of the tab on screen get the costly readings (CPU of each pid,
+     * PSS, executable type): on the user tab that is a handful of apps instead of ~800 processes
+     * (owner report: refreshing used up to 8% CPU and was slow).
+     */
+    fun loadRunningProcesses(context: Context, scope: Scope = Scope.ALL): List<RunningAppModel> {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val result = loadRunningProcessesImpl(context, scope)
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "OMRunning",
+                "load scope=$scope shown=${result.size} total=${lastCounts?.total} " +
+                    "ms=${android.os.SystemClock.elapsedRealtime() - started}"
+            )
+        }
+        return result
+    }
+
+    private fun loadRunningProcessesImpl(context: Context, scope: Scope): List<RunningAppModel> {
         if (me.zhanghai.android.files.BuildConfig.DEBUG) debugCheckRecordedPss(context)
         val pm = context.packageManager
         // Querying every installed package costs 100-300 ms of binder work; doing it on every
@@ -219,23 +256,25 @@ object RunningAppsLoader {
 
         val processMap = mutableMapOf<Int, RunningAppModel>()
 
+        val myUid = android.os.Process.myUid()
+        val scoped = scope != Scope.ALL && hasElevatedAccess()
         val previousSnapshot = synchronized(cpuSnapshotLock) { lastCpuSnapshot }
         val nowMs = System.currentTimeMillis()
         val hasRecentSnapshot = previousSnapshot != null && (nowMs - previousSnapshot.timestampMs) in 400L..12_000L
 
-        val snap0 = if (hasRecentSnapshot) {
-            previousSnapshot!!
-        } else {
-            readCpuSnapshot()
-        }
+        // A tab reads its first snapshot after the processes are known (only their pids).
+        var snap0: CpuSnapshot? = if (hasRecentSnapshot) previousSnapshot else null
+        if (snap0 == null && !scoped) snap0 = readCpuSnapshot(null)
 
-        // 1. Tier 1: dumpsys activity processes (Root / Shizuku / Shell)
-        if (isRootGranted()) {
+        // 1. Tier 1: dumpsys activity processes (Root / Shizuku / Shell). `ps` below already
+        // lists the apps; the user and scripts tabs skip this system_server dump.
+        val wantsDumpsys = !scoped || scope == Scope.SYSTEM
+        if (wantsDumpsys && isRootGranted()) {
             try {
-                val output = Shell.cmd("dumpsys activity processes").exec().out
+                val output = rootOut("dumpsys activity processes")
                 parseDumpsysOutput(output, installedMap, processMap, pm)
             } catch (_: Throwable) {}
-        } else if (isShizukuReady()) {
+        } else if (wantsDumpsys && isShizukuReady()) {
             try {
                 val res = ShizukuShell.exec("dumpsys activity processes")
                 if (res.isSuccess && res.out.isNotEmpty()) {
@@ -293,8 +332,8 @@ object RunningAppsLoader {
             }
         } catch (_: Throwable) {}
 
-        // 4. Tier 4: Direct /proc/[0-9]+ scan
-        try {
+        // 4. Tier 4: Direct /proc/[0-9]+ scan (not needed for a tab: `ps` saw every process)
+        if (!scoped) try {
             val procDir = File("/proc")
             val pids = procDir.listFiles { f -> f.isDirectory && f.name.all { it.isDigit() } }
             if (pids != null) {
@@ -307,21 +346,45 @@ object RunningAppsLoader {
             }
         } catch (_: Throwable) {}
 
+        // A tab: count everything (cheap, from what `ps` said), then keep only its processes.
+        var scopedPids: Set<Int>? = null
+        if (scoped) {
+            var user = 0
+            var system = 0
+            var scripts = 0
+            for (m in processMap.values) {
+                if (m.isApp && !m.isSystem) user++ else system++
+                if (isShellScriptByName(m.processName, m.cmdline, m.isApp)) scripts++
+            }
+            lastCounts = Counts(processMap.size, user, system, scripts)
+            processMap.entries.removeAll { !inScope(scope, it.value, myUid) }
+            scopedPids = processMap.keys.toHashSet()
+            // After a tab switch the last snapshot may not hold these pids: take a fresh one.
+            val known = snap0?.procJiffies?.keys
+            if (snap0 != null && known != null && scopedPids.isNotEmpty() &&
+                scopedPids.count { it in known } * 2 < scopedPids.size
+            ) {
+                snap0 = null
+            }
+            if (snap0 == null) snap0 = readCpuSnapshot(scopedPids)
+        }
+        val snapStart = snap0!!
+
         // On cold load without a recent snapshot, ensure at least ~220ms elapsed for real CPU delta.
         // During real-time auto-refresh, compare directly against the cached snapshot with 0ms sleep.
-        if (!hasRecentSnapshot) {
-            val elapsed = System.currentTimeMillis() - snap0.timestampMs
+        if (snapStart !== previousSnapshot) {
+            val elapsed = System.currentTimeMillis() - snapStart.timestampMs
             if (elapsed < 220L) {
                 try { Thread.sleep(220L - elapsed) } catch (_: Throwable) {}
             }
         }
-        val snap1 = readCpuSnapshot()
+        val snap1 = readCpuSnapshot(scopedPids)
         synchronized(cpuSnapshotLock) {
             lastCpuSnapshot = snap1
         }
-        val actualElapsedMs = (snap1.timestampMs - snap0.timestampMs).coerceAtLeast(1L)
-        val totalDelta = if (snap0.totalJiffies > 0L && snap1.totalJiffies > snap0.totalJiffies) {
-            snap1.totalJiffies - snap0.totalJiffies
+        val actualElapsedMs = (snap1.timestampMs - snapStart.timestampMs).coerceAtLeast(1L)
+        val totalDelta = if (snapStart.totalJiffies > 0L && snap1.totalJiffies > snapStart.totalJiffies) {
+            snap1.totalJiffies - snapStart.totalJiffies
         } else {
             // Fallback when /proc/stat is SELinux-restricted on Android 8+:
             // USER_HZ is 100 jiffies/sec per CPU core.
@@ -329,8 +392,13 @@ object RunningAppsLoader {
             ((actualElapsedMs / 1000.0) * 100.0 * cores).toLong().coerceAtLeast(1L)
         }
 
-        // Batch resolve /proc/$pid/exe for native ELF classification
-        val exeTargetMap = if (isRootGranted()) readProcExeTargetsBatch() else emptyMap()
+        // Batch resolve /proc/$pid/exe for native ELF classification (apps need none)
+        val nativePids = processMap.values.filter { !it.isApp }.map { it.pid }
+        val exeTargetMap = if (isRootGranted() && nativePids.isNotEmpty()) {
+            readProcExeTargetsBatch(if (scoped) nativePids else null)
+        } else {
+            emptyMap()
+        }
 
         // Batch inspect detailed cmdline/cwd/fd for shell candidate PIDs (fast, ~5-15 PIDs)
         val candidateShellPids = processMap.values
@@ -340,7 +408,7 @@ object RunningAppsLoader {
 
         // Enrich processes with accurate real-time CPU%, coherent SLEEP/RUNNING state, and script paths
         for ((pid, model) in processMap) {
-            val j0 = snap0.procJiffies[pid]
+            val j0 = snapStart.procJiffies[pid]
             val j1 = snap1.procJiffies[pid]
             val rawDeltaCpu = if (j0 != null && j1 != null && j1 >= j0) {
                 ((j1 - j0).toFloat() / totalDelta.toFloat() * 100f).coerceIn(0f, 100f)
@@ -419,7 +487,7 @@ object RunningAppsLoader {
         // Shizuku all processes are sampled in the background; without them only our own
         // processes (the app and the scripts it runs) are visible.
         if (hasElevatedAccess()) {
-            val pss = pssByPid()
+            val pss = if (scopedPids != null && isRootGranted()) scopedPss(scopedPids) else pssByPid()
             for ((pid, model) in processMap) {
                 val value = pss[pid] ?: continue
                 if (value > 0L) processMap[pid] = model.copy(memoryBytes = value, memoryIsPss = true)
@@ -448,6 +516,15 @@ object RunningAppsLoader {
             }
         }
 
+        if (!scoped) {
+            val all = processMap.values
+            lastCounts = Counts(
+                all.size,
+                all.count { it.isApp && !it.isSystem },
+                all.count { !(it.isApp && !it.isSystem) },
+                all.count { it.isShellScript }
+            )
+        }
         return processMap.values.toList().sortedWith(compareByDescending<RunningAppModel> { it.isApp }
             .thenByDescending { it.memoryBytes }
             .thenBy { it.label.lowercase() })
@@ -458,8 +535,8 @@ object RunningAppsLoader {
         val basicCmd = "ps -A -o PID,PPID,USER,RSS,STAT,NAME"
         return when {
             isRootGranted() -> {
-                val out = Shell.cmd(withArgsCmd).exec().out
-                if (out.size > 1) out else Shell.cmd(basicCmd).exec().out
+                val out = rootOut(withArgsCmd)
+                if (out.size > 1) out else rootOut(basicCmd)
             }
             isShizukuReady() -> {
                 val res = ShizukuShell.exec(withArgsCmd)
@@ -793,6 +870,7 @@ object RunningAppsLoader {
     /** The shell user (Shizuku) can't open other apps' smaps; system_server measures them for dumpsys. */
     internal const val MEMINFO_COMMAND = "dumpsys meminfo"
     private const val ROLLUP_TTL_MS = 10_000L
+    private const val ROOT_READ_TIMEOUT_MS = 8_000L
     private const val MEMINFO_TTL_MS = 30_000L
     private const val FIRST_PSS_WAIT_MS = 2_500L
 
@@ -873,10 +951,10 @@ object RunningAppsLoader {
 
     private fun readAllPss(): Pair<Map<Int, Long>, Long> {
         if (isRootGranted()) {
-            val rollup = parseRollupPss(runCatching { Shell.cmd(ROLLUP_PSS_COMMAND).exec().out }.getOrDefault(emptyList()))
+            val rollup = parseRollupPss(runCatching { rootOut(ROLLUP_PSS_COMMAND) }.getOrDefault(emptyList()))
             if (rollup.isNotEmpty()) return rollup to ROLLUP_TTL_MS
             // Kernels before 4.14 have no smaps_rollup.
-            val meminfo = runCatching { Shell.cmd(MEMINFO_COMMAND).exec().out }.getOrDefault(emptyList())
+            val meminfo = runCatching { rootOut(MEMINFO_COMMAND) }.getOrDefault(emptyList())
             return parseMeminfoPss(meminfo) to MEMINFO_TTL_MS
         }
         if (isShizukuReady()) {
@@ -948,15 +1026,17 @@ object RunningAppsLoader {
         return 0L
     }
 
-    private fun readCpuSnapshot(): CpuSnapshot {
+    /** CPU jiffies of [pids] (all processes when null) and of the whole CPU. */
+    private fun readCpuSnapshot(pids: Collection<Int>?): CpuSnapshot {
         val jiffiesMap = HashMap<Int, Long>()
         val statesMap = HashMap<Int, String>()
         var totalCpu = 0L
 
-        val batchCmd = "read -r c < /proc/stat 2>/dev/null && echo \"OMCPU \$c\"; for f in /proc/[0-9]*/stat; do read -r l < \"\$f\" 2>/dev/null && echo \"\$l\"; done"
+        val files = if (pids == null) "/proc/[0-9]*/stat" else pids.joinToString(" ") { "/proc/$it/stat" }
+        val batchCmd = "read -r c < /proc/stat 2>/dev/null && echo \"OMCPU \$c\"; for f in $files; do read -r l < \"\$f\" 2>/dev/null && echo \"\$l\"; done"
         val shellLines: List<String>? = when {
             isRootGranted() -> try {
-                Shell.cmd(batchCmd).exec().out
+                rootOut(batchCmd)
             } catch (_: Throwable) {
                 null
             }
@@ -984,7 +1064,8 @@ object RunningAppsLoader {
         totalCpu = readTotalCpuJiffies()
         try {
             val procDir = File("/proc")
-            val dirs = procDir.listFiles { f -> f.isDirectory && f.name.all { it.isDigit() } }
+            val dirs = pids?.map { File(procDir, it.toString()) }?.toTypedArray()
+                ?: procDir.listFiles { f -> f.isDirectory && f.name.all { it.isDigit() } }
             if (dirs != null) {
                 for (d in dirs) {
                     val statFile = File(d, "stat")
@@ -1043,6 +1124,66 @@ object RunningAppsLoader {
         return 0L
     }
 
+    /**
+     * Output of a read-only root command, or nothing after [ROOT_READ_TIMEOUT_MS]: a stuck `su`
+     * must not freeze the screen's refresh (it keeps the last list instead).
+     */
+    private fun rootOut(cmd: String): List<String> =
+        try {
+            Shell.cmd(cmd).enqueue().get(ROOT_READ_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS).out
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+    /** The name/cmdline test of [detectExecutableType] for scripts (no file reads). */
+    private fun isShellScriptByName(processName: String, cmdline: String, isApp: Boolean): Boolean {
+        if (isApp) return false
+        val lowerName = processName.substringAfterLast('/').lowercase()
+        val lowerCmd = cmdline.lowercase()
+        return lowerName in SHELL_NAMES ||
+            lowerName.endsWith(".sh") ||
+            SH_PATH_REGEX.containsMatchIn(lowerCmd) ||
+            lowerCmd.startsWith("/system/bin/sh") ||
+            lowerCmd.startsWith("/bin/sh")
+    }
+
+    private class PssEntry(val bytes: Long, val atMs: Long)
+
+    private val scopedPssCache = HashMap<Int, PssEntry>()
+
+    /**
+     * PSS of a tab's processes only (root): one `grep` over their smaps_rollup instead of every
+     * process's. Each value is kept [ROLLUP_TTL_MS]; only missing or old ones are read again.
+     */
+    private fun scopedPss(pids: Set<Int>): Map<Int, Long> {
+        val now = System.currentTimeMillis()
+        val result = HashMap<Int, Long>()
+        val toRead = ArrayList<Int>()
+        synchronized(scopedPssCache) {
+            scopedPssCache.keys.retainAll { it in pids || now - (scopedPssCache[it]?.atMs ?: 0L) < ROLLUP_TTL_MS }
+            for (pid in pids) {
+                val entry = scopedPssCache[pid]
+                if (entry != null && now - entry.atMs < ROLLUP_TTL_MS) result[pid] = entry.bytes else toRead += pid
+            }
+        }
+        if (toRead.isNotEmpty()) {
+            val cmd = "grep -H '^Pss:' " + toRead.joinToString(" ") { "/proc/$it/smaps_rollup" } + " 2>/dev/null"
+            val read = parseRollupPss(runCatching { rootOut(cmd) }.getOrDefault(emptyList()))
+            if (read.isEmpty()) {
+                // Kernels before 4.14 have no smaps_rollup: the shared sampler (dumpsys meminfo).
+                val all = pssByPid()
+                return pids.mapNotNull { pid -> all[pid]?.let { pid to it } }.toMap()
+            }
+            synchronized(scopedPssCache) {
+                for ((pid, bytes) in read) {
+                    scopedPssCache[pid] = PssEntry(bytes, now)
+                    result[pid] = bytes
+                }
+            }
+        }
+        return result
+    }
+
     private fun isPotentialShellCandidate(processName: String, cmdline: String, isApp: Boolean): Boolean {
         if (isApp) return false
         val lowerName = processName.substringAfterLast('/').lowercase()
@@ -1073,7 +1214,7 @@ object RunningAppsLoader {
                 append("done")
             }
             val lines = if (isRootGranted()) {
-                try { Shell.cmd(script).exec().out } catch (_: Throwable) { emptyList() }
+                try { rootOut(script) } catch (_: Throwable) { emptyList() }
             } else {
                 try {
                     val res = ShizukuShell.exec(script)
@@ -1191,10 +1332,11 @@ object RunningAppsLoader {
         }
     }
 
-    private fun readProcExeTargetsBatch(): Map<Int, String> {
+    private fun readProcExeTargetsBatch(pids: Collection<Int>?): Map<Int, String> {
         val map = HashMap<Int, String>()
         try {
-            val lines = Shell.cmd("ls -l /proc/[0-9]*/exe 2>/dev/null").exec().out
+            val files = if (pids == null) "/proc/[0-9]*/exe" else pids.joinToString(" ") { "/proc/$it/exe" }
+            val lines = rootOut("ls -l $files 2>/dev/null")
             for (line in lines) {
                 val arrowIdx = line.indexOf("->")
                 if (arrowIdx <= 0) continue
@@ -1281,7 +1423,24 @@ object RunningAppsLoader {
         return ExecutableType.SYSTEM_DAEMON to ""
     }
 
+    /** ELF headers by path: binaries do not change while listed, ~600 natives on each refresh. */
+    private val elfCache = object : LinkedHashMap<String, Pair<ExecutableType, String>?>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<ExecutableType, String>?>?) =
+            size > 2048
+    }
+
     private fun readElfHeaderQuick(pathStr: String): Pair<ExecutableType, String>? {
+        // /proc/<pid>/exe changes with the pid: not cached.
+        if (pathStr.startsWith("/proc/")) return readElfHeaderUncached(pathStr)
+        synchronized(elfCache) {
+            if (elfCache.containsKey(pathStr)) return elfCache[pathStr]
+        }
+        val value = readElfHeaderUncached(pathStr)
+        synchronized(elfCache) { elfCache[pathStr] = value }
+        return value
+    }
+
+    private fun readElfHeaderUncached(pathStr: String): Pair<ExecutableType, String>? {
         return try {
             val file = File(pathStr)
             if (!file.exists() || !file.canRead()) return null
