@@ -126,7 +126,7 @@ object SyscallReaderMonitor {
     }
 
     /** `{"openat":12,"unlinkat":3}` from om-sentinel, when the script runs under it. */
-    private fun readSentinelCounters() {
+    fun readSentinelCounters() {
         runCatching {
             val file = me.zhanghai.android.files.terminal.OmSentinel.statsFile(me.zhanghai.android.files.app.application)
             if (!file.isFile) return
@@ -138,7 +138,16 @@ object SyscallReaderMonitor {
 
     @Synchronized
     fun stopMonitoring() {
+        val wasRunning = monitorJob != null
         monitorJob?.cancel()
         monitorJob = null
+        // The sentinel writes its final counts as the script ends (a short script may never have
+        // reached its first periodic write).
+        if (wasRunning) {
+            scope.launch {
+                delay(300)
+                readSentinelCounters()
+            }
+        }
     }
 }

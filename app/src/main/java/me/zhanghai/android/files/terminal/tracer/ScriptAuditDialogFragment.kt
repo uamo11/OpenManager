@@ -205,6 +205,7 @@ class ScriptAuditDialogFragment : BottomSheetDialogFragment() {
             container.addView(eventRow(context, event, time))
         }
 
+        SyscallReaderMonitor.readSentinelCounters()
         val counters = BinaryTracerEngine.getSyscallCounters().entries.sortedByDescending { it.value }
         val exact = BinaryTracerEngine.hasExactCounters
         root.findViewById<TextView>(R.id.syscallTitle).setText(

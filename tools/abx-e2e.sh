@@ -17,7 +17,30 @@ FAILED=0
 log() { echo "$*" | tee -a "$REPORT"; }
 pass() { log "PASS  $*"; }
 fail() { log "FAIL  $*"; FAILED=1; }
-shot() { adb shell screencap -p "/data/local/tmp/$1.png" >/dev/null 2>&1; adb pull "/data/local/tmp/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true; }
+# The emulators sometimes show "System UI / Pixel Launcher isn't responding" over the app, which
+# eats the next taps: close it with "Wait" (nothing of OpenManager's) before tapping or capturing.
+dismiss_anr() {
+    adb shell uiautomator dump /data/local/tmp/anr.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/anr.xml > "$OUT/anr.xml" 2>/dev/null
+    local pos
+    pos=$(python3 - "$OUT/anr.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+if "t responding" not in xml:
+    sys.exit(1)
+for node in re.findall(r"<node [^>]*>", xml):
+    if re.search(r' text="(Wait|WAIT|Esperar)"', node):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        sys.exit(0)
+sys.exit(1)
+PY
+) || return 0
+    echo "      (an \"isn't responding\" dialog of the emulator was closed with Wait)" | tee -a "$REPORT"
+    adb shell input tap $pos
+    sleep 2
+}
+shot() { dismiss_anr; adb shell screencap -p "/data/local/tmp/$1.png" >/dev/null 2>&1; adb pull "/data/local/tmp/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true; }
 # Root shell: adb root on these images, su as a fallback.
 adb root >/dev/null 2>&1; adb wait-for-device; sleep 2
 if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
@@ -247,6 +270,7 @@ adb shell rm -rf /sdcard/om_sign; adb shell mkdir -p /sdcard/om_sign
 adb push "$W/omtest.pk8" "$W/omtest.x509.pem" /sdcard/om_sign/ >/dev/null
 # tap_text <label>...: taps the first node whose text is one of the labels (case ignored).
 tap_text() {
+    dismiss_anr
     adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     local pos
@@ -322,6 +346,7 @@ rep=$(adb logcat -d -s OMEditor 2>/dev/null | grep "demo replace" | tail -1 | se
 shot 06_editor_inside_apk
 # tap_desc <label>...: taps the first node whose content-desc is one of the labels (case ignored).
 tap_desc() {
+    dismiss_anr
     adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     local pos

@@ -2059,10 +2059,17 @@ if pos=$(node_center_by_id btnScriptAudit); then
     adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_activity.xml" 2>/dev/null
     ev_rows=$(grep -o "This script is set to block deletions\|Este script tiene los borrados bloqueados" "$OUT/ui_evasion_activity.xml" | wc -l)
-    if [ "$ev_rows" -ge 2 ] && grep -q "intercepted, exact\|interceptadas, exactas" "$OUT/ui_evasion_activity.xml"; then
-        pass "Activity shows the refusals ($ev_rows rows on screen) and the exact om-sentinel syscall counts (see 33h2)"
+    ev_stats=$(adb shell run-as $PKG cat files/om_sentinel_stats.json 2>/dev/null | tr -d '\r')
+    log "      om-sentinel counts: ${ev_stats:-none}"
+    # The system-call section is below the activity list.
+    for _ in 1 2 3 4; do adb shell input swipe 540 1900 540 500 300; sleep 1; done
+    shot 33h3_block_evasion_syscalls
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_syscalls.xml" 2>/dev/null
+    if [ "$ev_rows" -ge 2 ] && grep -q "intercepted, exact\|interceptadas, exactas" "$OUT/ui_evasion_syscalls.xml"; then
+        pass "Activity shows the refusals ($ev_rows rows on screen) and the exact om-sentinel syscall counts (see 33h2, 33h3)"
     else
-        fail "Activity: $ev_rows refusal rows, exact counts $(grep -c 'intercepted, exact' "$OUT/ui_evasion_activity.xml") (see 33h2)"
+        fail "Activity: $ev_rows refusal rows, exact counts on screen: $(grep -c 'intercepted, exact' "$OUT/ui_evasion_syscalls.xml"), file: ${ev_stats:-none} (see 33h2, 33h3)"
     fi
     adb shell input keyevent KEYCODE_BACK; sleep 1
 else
