@@ -456,7 +456,7 @@ object ApktoolHelper {
         }
 
         if (apkList.isEmpty()) {
-            Toast.makeText(activity, activity.getString(R.string.om_apktool_no_apks_format, directory.fileName.toString()), Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(R.string.om_apktool_no_apks_format, (directory.fileName ?: directory).toString()), Toast.LENGTH_LONG).show()
             return
         }
 

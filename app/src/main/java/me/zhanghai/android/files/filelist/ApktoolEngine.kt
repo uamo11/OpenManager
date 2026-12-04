@@ -153,6 +153,22 @@ object ApktoolEngine {
                             }
                             targetFile.parentFile?.mkdirs()
 
+                            // Only XML is decoded: everything else (dex, .so, big assets) streams to
+                            // its file instead of being held whole in memory (user OOM logs).
+                            val decodable = options.decodeResources && name.endsWith(".xml") &&
+                                (name == "AndroidManifest.xml" || name.startsWith("res/"))
+                            if (!decodable) {
+                                FileOutputStream(targetFile).use { out ->
+                                    var n: Int
+                                    while (zipIn.read(buffer).also { n = it } != -1) {
+                                        if (isCancelled()) throw InterruptedException()
+                                        out.write(buffer, 0, n)
+                                    }
+                                }
+                                zipIn.closeEntry()
+                                entry = zipIn.nextEntry
+                                continue
+                            }
                             val baos = ByteArrayOutputStream()
                             var bytesRead: Int
                             while (zipIn.read(buffer).also { bytesRead = it } != -1) {
@@ -410,8 +426,36 @@ object ApktoolEngine {
                                 listener?.onProgress(localizedText(R.string.om_prog_packaging_pct, "Packaging APK (%1\$d%%)", pct), relPath, pct)
                             }
 
-                            var dataBytes: ByteArray
                             val origFile = File(currentDir, "${file.name}.orig")
+                            val entry = ZipEntry(relPath)
+                            val lowerPath = relPath.lowercase()
+                            val storedType = lowerPath.endsWith(".arsc") || lowerPath.endsWith(".png") ||
+                                lowerPath.endsWith(".jpg") || lowerPath.endsWith(".webp") ||
+                                lowerPath.endsWith(".ogg") || lowerPath.endsWith(".mp3")
+                            // Not an XML to compile: streamed from its file (a big asset or .so read
+                            // whole, per file, filled the heap on large APKs; user OOM logs).
+                            if (!origFile.exists() && !XmlCompiler.isCompiledXmlPath(relPath)) {
+                                if (storedType) {
+                                    val crc = CRC32()
+                                    file.inputStream().use { ins ->
+                                        val buf = ByteArray(65536)
+                                        var n: Int
+                                        while (ins.read(buf).also { n = it } != -1) crc.update(buf, 0, n)
+                                    }
+                                    entry.method = ZipEntry.STORED
+                                    entry.size = file.length()
+                                    entry.compressedSize = file.length()
+                                    entry.crc = crc.value
+                                } else {
+                                    entry.method = ZipEntry.DEFLATED
+                                }
+                                zipOut.putNextEntry(entry)
+                                file.inputStream().use { it.copyTo(zipOut, 65536) }
+                                zipOut.closeEntry()
+                                continue
+                            }
+
+                            var dataBytes: ByteArray
                             if (origFile.exists()) {
                                 val currentText = try { file.readText(StandardCharsets.UTF_8) } catch (_: Throwable) { "" }
                                 val origBytes = origFile.readBytes()
@@ -429,13 +473,7 @@ object ApktoolEngine {
                                 dataBytes = compiledXmlOrRaw(relPath, file.readBytes())
                             }
 
-                            val entry = ZipEntry(relPath)
-                            val lower = relPath.lowercase()
-                            val isStored = lower.endsWith(".arsc") || lower.endsWith(".png") ||
-                                lower.endsWith(".jpg") || lower.endsWith(".webp") ||
-                                lower.endsWith(".ogg") || lower.endsWith(".mp3")
-
-                            if (isStored) {
+                            if (storedType) {
                                 entry.method = ZipEntry.STORED
                                 entry.size = dataBytes.size.toLong()
                                 entry.compressedSize = dataBytes.size.toLong()
