@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔒 Vulnerabilidad de seguridad
+  - name: 👍 Most voted requests / Peticiones más votadas
+    url: https://github.com/uamo11/OpenManager/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc
+    about: Vote with 👍 on what you want next / Vota con 👍 lo que quieres primero.
+  - name: 🔒 Security vulnerability / Vulnerabilidad de seguridad
     url: https://github.com/uamo11/OpenManager/security/advisories/new
-    about: Por favor no publiques vulnerabilidades en issues abiertos.
+    about: Please do not post vulnerabilities in public issues / No publiques vulnerabilidades en issues abiertos.

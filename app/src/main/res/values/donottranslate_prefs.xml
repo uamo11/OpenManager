@@ -119,6 +119,7 @@
     <bool name="pref_default_value_request_shell_permission">false</bool>
     <string name="pref_key_customize_su_command">key_customize_su_command</string>
     <string name="pref_key_install_shizuku">key_install_shizuku</string>
+    <string name="pref_key_shizuku_diagnosis">key_shizuku_diagnosis</string>
     <string name="pref_key_file_list_default_directory_right">key_file_list_default_directory_right</string>
     <string name="pref_key_auto_start_services">key_auto_start_services</string>
     <string name="pref_default_value_auto_start_services">0</string>

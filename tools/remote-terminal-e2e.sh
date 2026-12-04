@@ -1865,6 +1865,173 @@ else
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
+log "=== Compare DEX: classes added, removed, changed; debug info ignored; side by side; export ==="
+adb logcat -c
+demo compare_dex
+if wait_text 40 "~ Edit" >/dev/null; then
+    shot 33b_compare_dex
+    rows=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+found = sorted(set(re.findall(r' text="([~+\u2212] [A-Za-z]+)"', xml)))
+print("|".join(found) + "|")
+PY
+)
+    log "      classes listed: $rows"
+    if [ "$rows" = "+ New|~ Edit|− Gone|" ] && find_contains "+1 added · −1 removed · ~1 changed" >/dev/null; then
+        pass "DEX compare lists +New −Gone ~Edit; the class that only moved its line numbers is not a change"
+    else
+        fail "DEX compare classes are wrong: $rows"
+    fi
+    pos=$(find_text "~ Edit"); adb shell input tap $pos; sleep 3
+    if wait_text 15 "−1 lines removed · +1 lines added" >/dev/null && grep -q "add-int/lit8 v0, p0, 0x2" "$OUT/ui.xml"; then
+        pass "a changed class opens its smali diff (0x1 → 0x2)"
+    else
+        shot 33c_compare_dex_class
+        fail "the changed class does not show its smali diff"
+    fi
+    # Side by side: the old and the new instruction on the same row.
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(wait_text 5 "Side by side" "Lado a lado"); then adb shell input tap $pos; sleep 2; fi
+    fi
+    find_text "refresh the screen dump" >/dev/null
+    shot 33d_compare_side_by_side
+    side=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+ys = {}
+for node in re.findall(r"<node [^>]*>", xml):
+    t = re.search(r' text="([^"]*)"', node)
+    if not t: continue
+    for key in ("p0, 0x1", "p0, 0x2"):
+        if t.group(1).endswith(key):
+            y1, y2 = map(int, re.search(r'bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', node).groups())
+            ys[key] = (y1 + y2) // 2
+print("same-row" if len(ys) == 2 and abs(ys["p0, 0x1"] - ys["p0, 0x2"]) < 5 else "no %s" % ys)
+PY
+)
+    log "      side by side: $side"
+    if [ "$side" = "same-row" ]; then pass "side by side shows the old and new line on one row"; else fail "side by side: $side"; fi
+    # Export: pick where to save it (the system's save screen), then check the file.
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(wait_text 5 "Export…" "Exportar…"); then adb shell input tap $pos; sleep 4; fi
+    fi
+    shot 33e_compare_export_picker
+    if pos=$(wait_text 10 "SAVE" "Save" "GUARDAR"); then adb shell input tap $pos; sleep 3; fi
+    exported=$(adb shell "find /sdcard -name 'a_vs_b_Edit*.diff' 2>/dev/null" | tr -d '\r' | head -1)
+    log "      exported: ${exported:-none}"
+    if [ -n "$exported" ] && adb shell cat "$exported" | grep -q "^+    add-int/lit8 v0, p0, 0x2"; then
+        pass "Export saves the diff where the user picks (${exported})"
+    else
+        shot 33f_compare_export_missing
+        fail "the exported diff was not saved"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    # Back returns to the class list; with debug info the line-number class is a change too.
+    if wait_text 10 "~ Edit" >/dev/null; then
+        pass "Back returns from the class to the class list"
+        if pos=$(find_text "More options" "Más opciones"); then
+            adb shell input tap $pos; sleep 1
+            if pos=$(wait_text 5 "Ignore debug info (.line, .local)"); then adb shell input tap $pos; sleep 2; fi
+        fi
+        if wait_text 20 "~ Lines" >/dev/null; then
+            pass "with the debug info the class whose line numbers moved shows as changed"
+        else
+            fail "turning off Ignore debug info did not show ~ Lines"
+        fi
+        # Back to the default for the rest of the run.
+        if pos=$(find_text "More options" "Más opciones"); then
+            adb shell input tap $pos; sleep 1
+            if pos=$(wait_text 5 "Ignore debug info (.line, .local)"); then adb shell input tap $pos; sleep 2; fi
+            if pos=$(find_text "More options" "Más opciones"); then
+                adb shell input tap $pos; sleep 1
+                if pos=$(wait_text 5 "Side by side"); then adb shell input tap $pos; sleep 1; fi
+            fi
+        fi
+    else
+        fail "Back did not return to the class list"
+    fi
+else
+    shot 33b_compare_dex_missing
+    adb logcat -d | grep -E "OMDexCompare|AndroidRuntime" | tail -5 | while read -r l; do log "      $l"; done
+    fail "the DEX compare did not list the classes"
+fi
+adb logcat -d > "$OUT/logcat_dexcompare.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_dexcompare.txt"; then fail "crash in DEX compare"; fi
+adb shell am force-stop $PKG; sleep 1
+
+log "=== Shizuku diagnosis: step by step, the first failing step with its fix ==="
+adb logcat -c
+demo shizuku_diag
+if wait_text 20 "✗ Shizuku is not installed" >/dev/null; then
+    shot 33g_shizuku_diag
+    if find_text "Get Shizuku" "GET SHIZUKU" >/dev/null && find_text "Copy report" "COPY REPORT" >/dev/null &&
+        adb logcat -d | grep -q "OMShizukuDiag.*fix=INSTALL"; then
+        pass "without Shizuku the diagnosis says it is not installed, offers Get Shizuku and Copy report"
+    else
+        fail "the Shizuku diagnosis dialog lacks its buttons"
+    fi
+else
+    shot 33g_shizuku_diag_missing
+    fail "the Shizuku diagnosis did not open"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell am force-stop $PKG; sleep 1
+
+log "=== JSON translation mode: translate a value, only that value changes in the file ==="
+adb shell rm -rf /sdcard/om_tr; adb shell mkdir -p /sdcard/om_tr
+printf '{\n  "app": {"title": "Files", "count": 3},\n  "menu": ["Open", "Save \\"as\\""],\n  "path": "a\\/b"\n}\n' > "$OUT/tr_es.json"
+adb push "$OUT/tr_es.json" /sdcard/om_tr/es.json >/dev/null
+adb logcat -c
+adb shell am start -a android.intent.action.VIEW -t application/json -d file:///sdcard/om_tr/es.json \
+    -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity >/dev/null
+tr_ok=0
+if wait_text 20 "More options" "Más opciones" >/dev/null; then
+    pos=$(find_text "More options" "Más opciones"); adb shell input tap $pos; sleep 1
+    if pos=$(wait_text 5 "Translation mode" "Modo traducción"); then
+        adb shell input tap $pos; sleep 3
+        if pos=$(wait_text 15 "Files"); then
+            shot 33h_translation_list
+            adb shell input tap $pos; sleep 2
+            # The dialog's field holds "Files": replace it.
+            adb shell input keyevent KEYCODE_MOVE_END
+            for _ in 1 2 3 4 5; do adb shell input keyevent KEYCODE_DEL; done
+            adb shell input text Archivos; sleep 1
+            if pos=$(find_text "OK"); then adb shell input tap $pos; sleep 2; fi
+            if find_contains "Edited 1 / 4" "Editados 1 / 4" >/dev/null && find_text "Archivos" >/dev/null; then
+                shot 33i_translation_edited
+                pos=$(find_text "More options" "Más opciones"); adb shell input tap $pos; sleep 1
+                if pos=$(wait_text 5 "Apply" "Aplicar"); then adb shell input tap $pos; sleep 3; fi
+                if pos=$(wait_text 10 "Save" "Guardar"); then adb shell input tap $pos; sleep 3; fi
+                adb shell cat /sdcard/om_tr/es.json > "$OUT/tr_saved.json"
+                sed 's/"Files"/"Archivos"/' "$OUT/tr_es.json" > "$OUT/tr_expected.json"
+                if cmp -s "$OUT/tr_saved.json" "$OUT/tr_expected.json"; then
+                    tr_ok=1
+                    pass "translation mode: the translated value is saved, the rest of the file is byte for byte the same"
+                else
+                    log "      saved: $(tr '\n' ' ' < "$OUT/tr_saved.json")"
+                    fail "translation mode saved a different file"
+                fi
+            else
+                fail "the edited value is not shown as edited (Edited 1 / 4)"
+            fi
+        else
+            fail "translation mode did not list the JSON texts"
+        fi
+    else
+        fail "no Translation mode in the editor menu for a .json"
+    fi
+else
+    fail "the editor did not open the .json"
+fi
+[ $tr_ok = 1 ] || shot 33j_translation_failed
+adb logcat -d > "$OUT/logcat_translation.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_translation.txt"; then fail "crash in translation mode"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_tr /sdcard/om_compare_test
+
 log "=== Browser access: a PC manages the phone files with the code ==="
 demo web_access
 web_ok=0
@@ -4102,6 +4269,13 @@ if pos=$(wait_text 15 "one.txt"); then
             pass "the selection bar's Select all button selects every file (2 / 2)"
         else
             fail "Select all in the selection bar did not select both files"
+        fi
+        # The total size of what is selected, next to the count (one.txt and two.txt: 2 bytes each).
+        if find_contains "Selected: 2 / 2 · 4" "Seleccionados: 2 / 2 · 4" >/dev/null; then
+            pass "the selection bar shows the total size of the selected files (4 B)"
+        else
+            grep -o 'text="Selec[^"]*"' "$OUT/ui.xml" | head -3 | while read -r l; do log "      $l"; done
+            fail "the selection bar does not show the selected size"
         fi
     else
         fail "no Select all button in the selection bar"

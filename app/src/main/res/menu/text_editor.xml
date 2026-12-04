@@ -99,6 +99,13 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_translation_mode"
+        android:orderInCategory="72"
+        android:title="@string/om_translation_menu"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_format_code"
         android:icon="@drawable/ic_editor_format_code_24dp"
         android:orderInCategory="73"

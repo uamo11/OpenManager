@@ -1,3 +1,27 @@
+# OpenManager v2.0.58: Comparar DEX, Modo traducción JSON y Diagnóstico de Shizuku
+
+### 🔍 Comparar DEX y APK
+- Al comparar dos `.dex` (o dos APK, con todos sus DEX) se listan las clases **añadidas (+), eliminadas (−) y cambiadas (~)**; al tocar una se ve su diff en smali.
+- Por defecto se ignora la información de depuración (`.line`, `.local`, `.source`) y las etiquetas no dependen de la posición del código: una recompilación que solo mueve números de línea no aparece como cambio (la queja más repetida de otros comparadores). Se puede desactivar en el menú.
+- Para todas las comparaciones (texto y DEX): vista **unificada o lado a lado** (se recuerda la última), **ajustar líneas** sí/no, **copiar todo**, mantener pulsada una línea o una clase para copiarla y **exportar** el diff eligiendo la carpeta.
+
+### 🌐 Modo traducción para JSON
+- En el editor, con un `.json` abierto: menú → **Modo traducción**. Lista cada texto con su clave; tócalo para traducirlo y **OK, siguiente** pasa al próximo.
+- Puedes elegir el **archivo del idioma original** (por ejemplo `en.json`) para ver el texto a traducir al lado y filtrar **solo sin traducir**.
+- Al aplicar solo cambian los valores traducidos: claves, orden, espacios y escapes del resto quedan igual byte a byte. Se guarda como siempre desde el editor (también con root o dentro de una APK).
+
+### 🩺 Diagnóstico de Shizuku
+- **Ajustes → Diagnosticar Shizuku** (y en el diálogo de estado de root/Shizuku): comprueba de verdad, paso a paso, si Shizuku está instalado, el ajuste de OpenManager, el servicio, la versión, el permiso, una orden de prueba y el acceso a `Android/data`.
+- El primer paso que falla dice cómo arreglarlo con un botón que lo hace: depuración inalámbrica en el mismo teléfono (sin PC ni segundo teléfono), el ajuste extra de Xiaomi/Redmi/POCO u OPPO/OnePlus/realme, el permiso denegado antes…
+- **Copiar informe** para pegarlo en un reporte.
+
+### 📏 Tamaño de lo seleccionado
+- La barra de selección muestra el tamaño total de los archivos elegidos (**Seleccionados: 3 / 20 · 12 MB**); las carpetas se cuentan aparte para no tardar.
+
+### 🧾 Descargas y reportes
+- Cada versión publica las sumas **SHA-256** de las APK (y `SHA256SUMS.txt`) y cómo instalar si avisa Google Play Protect: circulan copias renombradas de otros gestores.
+- Plantillas de GitHub en inglés y español: el reporte de fallos pide versión, teléfono, modo de acceso y el informe de Shizuku; las sugerencias enlazan a las **peticiones más votadas** (vota con 👍, las más votadas van primero).
+
 # OpenManager v2.0.57: Guardar dentro de APKs, Firma .pk8 y Apps en ejecución
 
 ### 💾 Editar archivos dentro de una APK o ZIP

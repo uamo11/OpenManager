@@ -88,6 +88,11 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             true
         }
 
+        findPreference<Preference>(getString(R.string.pref_key_shizuku_diagnosis))?.setOnPreferenceClickListener {
+            ShizukuDiagnosis.show(requireActivity())
+            true
+        }
+
         findPreference<Preference>(getString(R.string.pref_key_check_for_update))?.setOnPreferenceClickListener {
             me.zhanghai.android.files.update.UpdateChecker.checkUpdate(requireActivity(), isManual = true) {
                 if (isAdded) {

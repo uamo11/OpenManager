@@ -1,43 +1,59 @@
-name: 🐛 Reporte de fallo
-description: Informa de un error en OpenManager
+name: 🐛 Bug report / Reporte de fallo
+description: Something in OpenManager does not work / Algo de OpenManager no funciona
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! A report with the steps, the version and the log is usually fixed in the next release.
+        ¡Gracias! Un reporte con los pasos, la versión y el log suele quedar arreglado en la siguiente versión.
   - type: textarea
     id: descripcion
     attributes:
-      label: Descripción del fallo
-      description: Explica qué sucede y qué comportamiento esperabas.
+      label: What happens? / ¿Qué pasa?
+      description: What you see and what you expected. / Qué ves y qué esperabas.
     validations:
       required: true
   - type: textarea
     id: pasos
     attributes:
-      label: Pasos para reproducir
+      label: Steps / Pasos
       placeholder: |
-        1. Abrir...
-        2. Seleccionar...
-        3. Ocurre el error
+        1. Open... / Abrir...
+        2. Tap... / Pulsar...
+        3. The error appears / Sale el error
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versión de OpenManager
-      placeholder: ej. 1.9.31
+      label: OpenManager version / Versión
+      description: Settings → About. / Ajustes → Acerca de.
+      placeholder: 2.0.58
     validations:
       required: true
   - type: input
     id: dispositivo
     attributes:
-      label: Dispositivo y versión de Android
-      placeholder: ej. Google Pixel 7, Android 14
+      label: Phone and Android version / Teléfono y versión de Android
+      placeholder: Xiaomi 13, Android 15 (HyperOS 2)
+    validations:
+      required: true
   - type: dropdown
     id: root
     attributes:
-      label: Modo Superusuario / Root
-      options: ["Sin Root", "Magisk", "KernelSU", "APatch", "Otro"]
+      label: Access mode / Modo de acceso
+      options: ["No root / Sin root", "Shizuku", "Magisk", "KernelSU", "APatch", "Other / Otro"]
+    validations:
+      required: true
+  - type: textarea
+    id: shizuku
+    attributes:
+      label: Shizuku report (if it is about Shizuku) / Informe de Shizuku
+      description: Settings → Diagnose Shizuku → Copy report. / Ajustes → Diagnosticar Shizuku → Copiar informe.
+      render: text
   - type: textarea
     id: logs
     attributes:
-      label: Logs o capturas de pantalla
-      description: Adjunta logs de logcat o capturas del problema si están disponibles.
+      label: Error log, screenshots or the file / Log de errores, capturas o el archivo
+      description: Settings → Error Logs, or a screen recording. Do not attach private files. / Ajustes → Registros de error (Logs), o una grabación de pantalla. No adjuntes archivos privados.

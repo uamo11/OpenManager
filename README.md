@@ -203,7 +203,7 @@ Las notas de cada versión, el registro de cambios detallado y las compilaciones
 ¡Las contribuciones, reportes de fallos y solicitudes de mejoras son siempre bienvenidas!
 
 1. 🐛 **¿Encontraste un fallo?** Envía un reporte con detalles en [Nuevo Issue de Fallo](https://github.com/uamo11/OpenManager/issues/new/choose).
-2. 💡 **¿Tienes una idea o sugerencia?** Abre un [Feature Request](https://github.com/uamo11/OpenManager/issues/new/choose).
+2. 💡 **¿Tienes una idea o sugerencia?** Abre un [Feature Request](https://github.com/uamo11/OpenManager/issues/new/choose). Antes, vota con 👍 las [peticiones más votadas](https://github.com/uamo11/OpenManager/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc): las más votadas se hacen primero.
 3. 🔧 **¿Deseas enviar código?** Haz un fork, crea tu rama de trabajo y abre un Pull Request siguiendo nuestra plantilla.
 
 ---

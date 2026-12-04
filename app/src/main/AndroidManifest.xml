@@ -556,6 +556,11 @@
             android:theme="@style/Theme.MaterialFiles" />
 
         <activity
+            android:name="me.zhanghai.android.files.viewer.text.TranslationModeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.filelist.FileCompareActivity"
             android:exported="false"
             android:theme="@style/Theme.MaterialFiles" />

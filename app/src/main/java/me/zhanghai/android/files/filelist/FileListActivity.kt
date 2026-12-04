@@ -640,6 +640,44 @@ class FileListActivity : AppActivity() {
                 Intent(this, me.zhanghai.android.files.webaccess.WebAccessActivity::class.java)
                     .putExtra(me.zhanghai.android.files.webaccess.WebAccessActivity.EXTRA_START, true)
             )
+            "shizuku_diag" -> me.zhanghai.android.files.settings.ShizukuDiagnosis.show(this)
+            "compare_dex" -> Thread {
+                // Two real DEX files: one class kept, one only with other line numbers, one with
+                // a changed instruction, one removed and one added.
+                val dir = java.io.File("/sdcard/om_compare_test").apply { mkdirs() }
+                fun cls(name: String, body: String) =
+                    ".class public L$name;\n.super Ljava/lang/Object;\n.source \"$name.java\"\n\n" +
+                        ".method public static run(I)I\n    .registers 2\n$body\n.end method\n"
+                val same = "    .line 10\n    if-eqz p0, :zero\n    add-int/lit8 v0, p0, 0x1\n    return v0\n" +
+                    "    :zero\n    const/4 v0, 0x0\n    return v0"
+                fun dex(out: java.io.File, classes: List<String>) {
+                    val work = java.io.File(cacheDir, "dex_demo").apply { deleteRecursively(); mkdirs() }
+                    val files = classes.mapIndexed { i, t -> java.io.File(work, "c$i.smali").apply { writeText(t) }.absolutePath }
+                    out.delete()
+                    com.android.tools.smali.smali.Smali.assemble(
+                        com.android.tools.smali.smali.SmaliOptions().apply {
+                            apiLevel = 28
+                            outputDexFile = out.absolutePath
+                        },
+                        files
+                    )
+                }
+                dex(java.io.File(dir, "a.dex"), listOf(cls("Keep", same), cls("Lines", same), cls("Edit", same), cls("Gone", same)))
+                dex(
+                    java.io.File(dir, "b.dex"),
+                    listOf(
+                        cls("Keep", same), cls("Lines", same.replace(".line 10", ".line 42")),
+                        cls("Edit", same.replace("0x1", "0x2")), cls("New", same)
+                    )
+                )
+                runOnUiThread {
+                    startActivity(
+                        FileCompareActivity.createIntent(
+                            this, java8.nio.file.Paths.get("${dir.path}/a.dex"), java8.nio.file.Paths.get("${dir.path}/b.dex")
+                        )
+                    )
+                }
+            }.start()
             "compare_files" -> {
                 val dir = java.io.File("/sdcard/om_compare_test").apply { deleteRecursively(); mkdirs() }
                 val lines = (1..50).map { "line $it" }
@@ -777,7 +815,7 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
-                    "batch_rename", "compare_files", "web_access" -> handleToolsDemo(action)
+                    "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag" -> handleToolsDemo(action)
                     "update_cooldown_expire" ->
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
                             .putLong(me.zhanghai.android.files.update.UpdateChecker.PREF_LAST_CHECK_TIME, 1L)
@@ -2130,11 +2168,24 @@ class FileListActivity : AppActivity() {
 
         val totalSelectable = activeFragment.selectableItemCount
         val disk = getDiskStats()
-        tvStatsSubtitle.text = if (disk.isNotEmpty()) {
-            getString(R.string.om_selected_stats_disk_format, count, totalSelectable, disk)
-        } else {
-            getString(R.string.om_selected_stats_format, count, totalSelectable)
+        val selected = getString(R.string.om_selected_stats_format, count, totalSelectable) +
+            " · " + selectionSizeText()
+        tvStatsSubtitle.text = if (disk.isNotEmpty()) "$selected  $disk" else selected
+    }
+
+    /**
+     * Total size of the selected files, as the bar shows it next to "Selected: N / M". Folders are
+     * counted, not walked (that can take minutes on a big tree): "12 MB + 2 folders".
+     */
+    private fun selectionSizeText(): String {
+        var bytes = 0L
+        var folders = 0
+        for (file in activeFragment.selectedFiles) {
+            val attributes = file.attributes
+            if (attributes.isDirectory) folders++ else bytes += attributes.size().coerceAtLeast(0)
         }
+        val size = Formatter.formatFileSize(this, bytes)
+        return if (folders == 0) size else resources.getQuantityString(R.plurals.om_selected_size_folders, folders, size, folders)
     }
 
     private fun updateBottomBarMargin() {

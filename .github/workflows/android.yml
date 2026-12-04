@@ -169,7 +169,20 @@ jobs:
         
         python3 -c "import os, re; tag = os.environ.get('TAG', ''); content = open('RELEASE_NOTES.md').read(); match = re.search(r'(# OpenManager ' + re.escape(tag) + r':[\s\S]*?)(?=\n# OpenManager |\Z)', content); notes = re.sub(r'\n---\s*$', '', (match.group(1).strip() if match else content)).strip(); open('TAG_NOTES.md', 'w').write(notes)"
 
-        gh release create "$TAG" "$FINAL_REL" "$FINAL_DBG" \
+        # Checksums and the install note on every release: copies of other file managers circulate
+        # renamed or "cracked"; the official APKs are the ones whose SHA-256 is listed here.
+        sha256sum "$FINAL_REL" "$FINAL_DBG" > SHA256SUMS.txt
+        {
+          echo
+          echo "---"
+          echo "### SHA-256"
+          echo '```'
+          cat SHA256SUMS.txt
+          echo '```'
+          echo "Descarga oficial solo desde esta página (y comprueba el SHA-256). Si Google Play Protect avisa: **Más detalles → Instalar de todas formas**. / Official downloads only from this page. If Play Protect warns: **More details → Install anyway**."
+        } >> TAG_NOTES.md
+
+        gh release create "$TAG" "$FINAL_REL" "$FINAL_DBG" SHA256SUMS.txt \
           --title "$REL_TITLE" \
           --notes-file TAG_NOTES.md \
           --latest

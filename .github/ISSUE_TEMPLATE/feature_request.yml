@@ -1,20 +1,26 @@
-name: 💡 Sugerencia de mejora
-description: Propón una nueva función o mejora para OpenManager
+name: 💡 Feature request / Sugerencia
+description: Propose a new function or an improvement / Propón una función o una mejora
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **Vote first:** if the idea is already in the [most voted requests](https://github.com/uamo11/OpenManager/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc), add a 👍 to it instead of a new issue. The most voted go first.
+        **Vota primero:** si la idea ya está en las [peticiones más votadas](https://github.com/uamo11/OpenManager/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc), dale 👍 en vez de abrir otra. Las más votadas van primero.
   - type: textarea
     id: problema
     attributes:
-      label: ¿Qué problema o limitación resuelve?
+      label: What do you want to do? / ¿Qué quieres poder hacer?
     validations:
       required: true
   - type: textarea
     id: solucion
     attributes:
-      label: Solución o comportamiento propuesto
+      label: How should it work? / ¿Cómo debería funcionar?
+      description: If another app (MT Manager, MiXplorer...) does it well, say which and how. / Si otra app lo hace bien, di cuál y cómo.
     validations:
       required: true
   - type: textarea
     id: alternativas
     attributes:
-      label: Alternativas o contexto adicional
+      label: More context / Más contexto

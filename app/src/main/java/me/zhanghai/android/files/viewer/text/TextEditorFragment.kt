@@ -1500,6 +1500,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         updateNavigationHistoryMenuItems()
         updateEditModeIcon()
         menuBinding.previewHtmlItem.isVisible = isHtmlDocument()
+        menuBinding.menu.findItem(R.id.action_translation_mode)?.isVisible = isJsonDocument() && !isDraft
+        menuBinding.menu.findItem(R.id.action_translation_mode)?.isEnabled = !isReadOnly
         menuBinding.toggleCommentItem.isEnabled = !isReadOnly
         menuBinding.formatCodeItem.isEnabled = !isReadOnly
         menuBinding.minifyCodeItem.isEnabled = !isReadOnly
@@ -1557,6 +1559,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_toggle_comment -> {
                 toggleCommentSelection()
+                true
+            }
+            R.id.action_translation_mode -> {
+                openTranslationMode()
                 true
             }
             R.id.action_format_code -> {
@@ -2155,6 +2161,50 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             content.replace(first, 0, last, content.getColumnCount(last), updated.joinToString("\n"))
         } finally {
             content.endBatchEdit()
+        }
+    }
+
+    private fun isJsonDocument(): Boolean =
+        argsFile.fileName?.toString()?.endsWith(".json", ignoreCase = true) == true
+
+    /** Translation mode works on the text in the editor (saved or not) through a copy in the cache. */
+    private fun openTranslationMode() {
+        if (isReadOnly || !editor.isEditable) return
+        val raw = editor.text.toString()
+        val name = displayName()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(requireContext().cacheDir, "translation").apply { mkdirs() }
+                    dir.listFiles()?.forEach { it.delete() }
+                    java.io.File(dir, "text.json").apply { writeText(raw, Charsets.UTF_8) }
+                }.getOrNull()
+            } ?: return@launch
+            if (!isAdded) return@launch
+            translationLauncher.launch(TranslationModeActivity.createIntent(requireContext(), file, name))
+        }
+    }
+
+    private val translationLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val path = result.data?.getStringExtra(TranslationModeActivity.EXTRA_FILE)
+        if (result.resultCode != android.app.Activity.RESULT_OK || path == null) return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
+            val translated = withContext(Dispatchers.IO) {
+                runCatching { java.io.File(path).readText(Charsets.UTF_8) }.getOrNull()
+            } ?: return@launch
+            if (!isAdded || !this@TextEditorFragment::binding.isInitialized) return@launch
+            val content = editor.text
+            if (translated == content.toString()) return@launch
+            // One edit, so a single undo brings the text back.
+            content.beginBatchEdit()
+            try {
+                content.replace(0, content.length, translated)
+            } finally {
+                content.endBatchEdit()
+            }
+            showToast(R.string.om_translation_applied)
         }
     }
 

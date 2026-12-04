@@ -49,6 +49,12 @@
             android:summary="@string/settings_install_shizuku_summary"
             app:iconSpaceReserved="true" />
 
+        <Preference
+            android:key="@string/pref_key_shizuku_diagnosis"
+            android:title="@string/om_shizuku_diag_title"
+            android:summary="@string/om_shizuku_diag_summary"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.DefaultDirectoryPreference
             android:key="@string/pref_key_file_list_default_directory"
             android:title="@string/settings_startup_path_left_title"

@@ -470,6 +470,11 @@ class SuperuserStatusPreference : Preference {
                     context.startActivity(launchIntent)
                 }
             }
+        } else if (act != null && !hasRoot) {
+            // Step by step check of Shizuku with the fix for what fails (it opens Shizuku too).
+            builder.setNeutralButton(R.string.om_shizuku_diag_title) { _, _ ->
+                ShizukuDiagnosis.show(act) { refresh() }
+            }
         } else if (status.isShizukuAvailable || ShizukuManager.isInstalled(context)) {
             builder.setNeutralButton(R.string.om_su_btn_open_shizuku) { _, _ ->
                 ShizukuManager.openShizukuApp(context)
