@@ -31,6 +31,8 @@ log "Android $AVER (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')) 
 adb install -r -d -t apk-to-test/app-debug.apk
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+# Android 13+: the notification permission prompt would cover the screen (seen on 16 and 17).
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
 adb shell am force-stop $PKG; sleep 1

@@ -840,7 +840,7 @@ log "=== FTP: an empty user name logs in as anonymous (GitHub issue #4, as X-plo
 # pyftpdlib on the runner (port 2121, anonymous read-only, passive replies point at 10.0.2.2).
 if [ -f /tmp/om_ftp.log ]; then
     adb shell am force-stop $PKG; sleep 1
-    adb shell am start -n "$PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity" --ez DEMO_FTP_NEW true >/dev/null 2>&1; sleep 4
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --ez DEMO_FTP_NEW true" >/dev/null 2>&1; sleep 4
     shot 11b_ftp_form
     pos=$(node_center_by_id hostEdit) && adb shell input tap $pos && adb shell input text "10.0.2.2"
     pos=$(node_center_by_id portEdit) && adb shell input tap $pos && adb shell input text "2121"
