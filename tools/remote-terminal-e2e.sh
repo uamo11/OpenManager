@@ -1926,7 +1926,8 @@ PY
     fi
     shot 33e2_compare_export_save
     if pos=$(wait_text 10 "SAVE" "Save" "GUARDAR"); then adb shell input tap $pos; sleep 3; fi
-    exported=$(adb shell "find /sdcard -name 'a_vs_b_Edit*.diff' 2>/dev/null" | tr -d '\r' | head -1)
+    # /sdcard is a link: search below it (and under any name the provider gave the file).
+    exported=$(adb shell "find /sdcard/ -name 'a_vs_b_Edit*' 2>/dev/null" | tr -d '\r' | head -1)
     log "      exported: ${exported:-none}"
     if [ -n "$exported" ] && adb shell cat "$exported" | grep -q "^+    add-int/lit8 v0, p0, 0x2"; then
         pass "Export saves the diff where the user picks (${exported})"

@@ -108,7 +108,7 @@ class FileCompareActivity : AppActivity() {
     }
 
     private val exportLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain")
+        ActivityResultContracts.CreateDocument("text/x-diff")
     ) { uri -> if (uri != null) export(uri) }
 
     private val backToList = object : OnBackPressedCallback(false) {
@@ -306,6 +306,7 @@ class FileCompareActivity : AppActivity() {
         items = emptyList()
         nav.visibility = View.GONE
         list.adapter?.notifyDataSetChanged()
+        dexResult = null
         setSummary(getString(R.string.om_compare_dex_loading))
         val ignore = ignoreDebugInfo
         job = lifecycleScope.launch {
@@ -317,7 +318,8 @@ class FileCompareActivity : AppActivity() {
                     val scope = this
                     DexCompareEngine.compare(a, b, ignore, isCancelled = { !scope.isActive }) { done, total ->
                         runOnUiThread {
-                            if (isUiAlive && openClass == null) {
+                            // Only while comparing: the last update can arrive after the result.
+                            if (isUiAlive && openClass == null && dexResult == null) {
                                 setSummary(getString(R.string.om_compare_dex_progress_format, done, total))
                             }
                         }
