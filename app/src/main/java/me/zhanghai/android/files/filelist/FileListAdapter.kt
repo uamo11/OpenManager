@@ -871,6 +871,14 @@ class FileListAdapter(
             // never look like an APK.
             val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon
             isVisible = shouldLoadThumbnail
+            // An app icon (APK) has transparent edges: the dark frame behind photos showed around
+            // it as a black (or, on dark rows, a visible) border. Icons are drawn as they are, like MT.
+            val framed = !file.mimeType.isApk
+            if (holder.thumbnailFramed != framed) {
+                if (holder.thumbnailFrame == null) holder.thumbnailFrame = background
+                background = if (framed) holder.thumbnailFrame else null
+                holder.thumbnailFramed = framed
+            }
             if (shouldLoadThumbnail) {
                 holder.hasActiveThumbnail = true
                 load(path to attributes) {
@@ -1299,6 +1307,9 @@ class FileListAdapter(
         var boundIconRes: Int = 0
         var boundBadgeRes: Int = 0
         var hasActiveThumbnail: Boolean = false
+        /** The dark rounded frame behind photo thumbnails (list rows); app icons go without it. */
+        var thumbnailFrame: android.graphics.drawable.Drawable? = null
+        var thumbnailFramed: Boolean = true
         var hasActiveThumbnailIcon: Boolean = false
         var hasActiveAppBadge: Boolean = false
     }

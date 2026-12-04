@@ -139,6 +139,8 @@ adb wait-for-device
 while [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != "1" ]; do sleep 3; done
 APK=$(find apk-to-test -name "*.apk" | head -n 1)
 adb install -r -d -t "$APK"
+# OpenManager follows the system theme by default; these checks and captures expect the dark one.
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
@@ -1437,7 +1439,7 @@ if tile=$(node_attr tileThemeAmoled selected); then
 else
     fail "AMOLED tile not found in Appearance"
 fi
-adb shell cmd uimode night no >/dev/null 2>&1 || true
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
 
 # 2. Material 3 + a theme color: the color used to be ignored (Material 3 took the wallpaper's).
 adb shell am force-stop $PKG; sleep 1
@@ -3051,6 +3053,63 @@ if pos=$(node_center_by_id btnDrawerNightMode); then
 else
     fail "no theme button in the side bar header"
 fi
+# Owner report (Android 11): a phone in light mode got OpenManager dark (MT Manager was light).
+# With no theme chosen, OpenManager follows the system, like MT.
+adb shell am force-stop $PKG; sleep 1
+adb shell run-as $PKG sed -i '/name="key_night_mode"/d; /name="key_black_night_mode"/d' shared_prefs/${PKG}_preferences.xml 2>/dev/null || true
+for mode in no yes; do
+    adb shell cmd uimode night $mode >/dev/null 2>&1 || true
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
+    adb exec-out screencap > "$OUT/theme_default_$mode.raw" 2>/dev/null
+    lum=$(lum_of "$(dominant_color "$OUT/theme_default_$mode.raw" mainToolbar || true)")
+    if [ "$mode" = no ]; then def_no=$lum; else def_yes=$lum; fi
+    shot 41d_default_theme_system_night_$mode
+done
+log "      no theme chosen: toolbar lum $def_no with the system light, $def_yes with the system dark"
+if python3 -c "import sys; sys.exit(0 if $def_no > 150 and 0 <= $def_yes < 100 else 1)"; then
+    pass "with no theme chosen OpenManager follows the system: light on a light phone, dark on a dark one"
+else
+    fail "default theme does not follow the system (light phone: lum $def_no, dark phone: lum $def_yes; see 41d)"
+fi
+# Same report: APK icons in the list had a black (light theme) or white border. That was the
+# dark frame behind photo thumbnails showing through the icon's transparent edges.
+adb shell cmd uimode night no >/dev/null 2>&1 || true
+adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons
+adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
+adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
+shot 41e_apk_icon_light
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
+edge=$(python3 - "$OUT/apk_icon_light.raw" "$OUT/ui_apk_icon.xml" <<'PY'
+import re, struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8]); header = len(raw) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+def lum(x, y):
+    o = header + (y * w + x) * 4
+    return int(0.299 * raw[o] + 0.587 * raw[o + 1] + 0.114 * raw[o + 2])
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/thumbnailImage"', n):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        my, mx = (y1 + y2) // 2, (x1 + x2) // 2
+        # One pixel inside each side, halfway along it: the frame's color if there is a frame.
+        print(min(lum(x1 + 1, my), lum(x2 - 2, my), lum(mx, y1 + 1), lum(mx, y2 - 2)))
+        sys.exit(0)
+print(-1)
+PY
+)
+log "      APK icon in a light list: darkest edge pixel lum ${edge:--1} (the old frame was 33)"
+if [ "${edge:--1}" -gt 150 ]; then
+    pass "APK icons are drawn without the dark frame (no black border on a light list, see 41e)"
+else
+    fail "APK icon still framed: edge lum ${edge:--1} (see 41e)"
+fi
+adb shell rm -rf /sdcard/om_icons
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
+adb shell am force-stop $PKG; sleep 1
 demo drawer; sleep 2
 # User request: Exit and About pinned at the bottom, on screen without scrolling.
 if find_text "Exit" "Salir" >/dev/null && find_text "About" "Acerca de" >/dev/null; then

@@ -21,6 +21,8 @@ adb wait-for-device
 
 APK_FILE=$(find apk-to-test -type f -name "*.apk" | head -n 1)
 adb install -r -d -t "$APK_FILE"
+# OpenManager follows the system theme by default; these checks and captures expect the dark one.
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true

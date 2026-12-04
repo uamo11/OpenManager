@@ -52,6 +52,8 @@ fi
 AVER=$(adb shell getprop ro.build.version.release | tr -d '\r')
 log "Android $AVER (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')) · binary_xml=$(adb shell getprop persist.sys.binary_xml | tr -d '\r')"
 adb install -r -d -t apk-to-test/app-debug.apk
+# OpenManager follows the system theme by default; these checks and captures expect the dark one.
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
 # Android 13+: the notification permission prompt would cover the screen (seen on 16 and 17).

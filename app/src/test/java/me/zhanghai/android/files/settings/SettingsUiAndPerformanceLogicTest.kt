@@ -219,4 +219,20 @@ class SettingsUiAndPerformanceLogicTest {
         assertTrue(appsBlock.contains("ic_apps_white_24dp") && appsBlock.contains("app:tint=\"#DCDCDC\""))
         assertTrue(runningBlock.contains("ic_running_apps_white_24dp") && runningBlock.contains("app:tint=\"#DCDCDC\""))
     }
+
+    @Test
+    fun themeFollowsTheSystemUntilTheUserPicksOne() {
+        // Owner report (Android 11): a phone in light mode got OpenManager dark; MT Manager was light.
+        val prefs = resolveMainFile("res/values/donottranslate_prefs.xml").readText()
+        val default = Regex("""name="pref_default_value_night_mode">(\d+)<""").find(prefs)!!.groupValues[1].toInt()
+        assertEquals(NightMode.FOLLOW_SYSTEM, NightMode.values()[default])
+    }
+
+    @Test
+    fun appIconsAreDrawnWithoutThePhotoFrame() {
+        // The dark frame behind list thumbnails showed as a black/white border around APK icons.
+        val adapter = resolveMainFile("java/me/zhanghai/android/files/filelist/FileListAdapter.kt").readText()
+        assertTrue(adapter.contains("val framed = !file.mimeType.isApk"))
+        assertTrue(adapter.contains("background = if (framed) holder.thumbnailFrame else null"))
+    }
 }

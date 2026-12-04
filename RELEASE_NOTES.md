@@ -1,3 +1,11 @@
+# OpenManager v2.0.62: Tema del sistema e iconos sin borde
+
+### 🎨 Tema
+- Mientras no elijas un tema, OpenManager **sigue el del sistema**, como MT Manager: claro en un teléfono en modo claro y oscuro en uno en modo oscuro (antes empezaba siempre en oscuro). Si ya elegiste uno, se mantiene.
+
+### 🖼️ Iconos
+- Los iconos de APK en la lista ya no tienen **borde negro** (tema claro) ni marco: el fondo oscuro de las miniaturas de fotos asomaba por los bordes transparentes del icono.
+
 # OpenManager v2.0.61: La regla «Bloquear» del script no se puede esquivar
 
 ### 🛑 Bloquear borrados de verdad (con y sin root)

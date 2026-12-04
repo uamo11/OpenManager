@@ -29,6 +29,8 @@ echo ">>> Found APK: $APK_FILE"
 # Install APK
 echo ">>> Installing APK onto emulator..."
 adb install -r -d -t "$APK_FILE"
+# OpenManager follows the system theme by default; these checks and captures expect the dark one.
+adb shell cmd uimode night yes >/dev/null 2>&1 || true
 
 # Grant storage permissions
 echo ">>> Granting runtime permissions..."
