@@ -47,7 +47,15 @@ object XmlCompiler {
     @Throws(IOException::class)
     fun loadTable(projectDir: File): TableBlock {
         val arsc = File(projectDir, TableBlock.FILE_NAME)
-        val table = if (arsc.isFile) TableBlock.load(arsc) else TableBlock.createEmpty()
+        return tableOf(if (arsc.isFile) TableBlock.load(arsc) else TableBlock.createEmpty())
+    }
+
+    /** A resource table read from an APK's resources.arsc bytes (or none), for [compile]. */
+    @Throws(IOException::class)
+    fun loadTable(arscBytes: ByteArray?): TableBlock =
+        tableOf(if (arscBytes != null) TableBlock.load(arscBytes.inputStream()) else TableBlock.createEmpty())
+
+    private fun tableOf(table: TableBlock): TableBlock {
         // No resources (or a resources.arsc without a package, as aapt2 makes for an app with
         // none): framework references still work, an @string/… of the app cannot.
         if (table.pickOne() == null) table.newPackage(0x7f, "app")

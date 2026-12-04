@@ -2626,6 +2626,10 @@
     <string name="om_sign_import_mismatch">A chave e o certificado não formam um par</string>
     <string name="om_sign_imported_key">Assinatura importada: %1$s</string>
     <string name="om_ftp_username_empty_anonymous">Vazio: acesso anônimo</string>
+    <string name="om_archive_saved_apk_title">APK modificado</string>
+    <string name="om_archive_saved_apk_message">%1$s foi salvo dentro de %2$s. A assinatura não confere mais: assine-o para instalar.</string>
+    <string name="om_archive_sign_now">Assinar</string>
+    <string name="om_text_editor_save_failed_format">Não foi possível salvar: %1$s</string>
     <string name="om_sync_panels">Sincronizar painéis</string>
     <string name="om_long_press_button_swap">Trocar painéis</string>
     <string name="om_long_press_button_home">Início</string>

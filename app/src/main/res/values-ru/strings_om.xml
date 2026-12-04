@@ -2640,6 +2640,10 @@
     <string name="om_sign_import_mismatch">Ключ и сертификат не составляют пару</string>
     <string name="om_sign_imported_key">Импортированная подпись: %1$s</string>
     <string name="om_ftp_username_empty_anonymous">Пусто: анонимный вход</string>
+    <string name="om_archive_saved_apk_title">APK изменён</string>
+    <string name="om_archive_saved_apk_message">%1$s сохранён внутри %2$s. Подпись больше не совпадает: подпишите APK, чтобы установить его.</string>
+    <string name="om_archive_sign_now">Подписать</string>
+    <string name="om_text_editor_save_failed_format">Не удалось сохранить: %1$s</string>
     <string name="om_sync_panels">Синхронизировать панели</string>
     <string name="om_long_press_button_swap">Поменять панели</string>
     <string name="om_long_press_button_home">Домой</string>

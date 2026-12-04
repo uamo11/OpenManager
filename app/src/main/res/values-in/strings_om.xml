@@ -2621,6 +2621,10 @@
     <string name="om_sign_import_mismatch">Kunci dan sertifikat bukan pasangan</string>
     <string name="om_sign_imported_key">Tanda tangan diimpor: %1$s</string>
     <string name="om_ftp_username_empty_anonymous">Kosong: login anonim</string>
+    <string name="om_archive_saved_apk_title">APK diubah</string>
+    <string name="om_archive_saved_apk_message">%1$s disimpan di dalam %2$s. Tanda tangannya tidak cocok lagi: tanda tangani agar bisa dipasang.</string>
+    <string name="om_archive_sign_now">Tanda tangani</string>
+    <string name="om_text_editor_save_failed_format">Tidak dapat menyimpan: %1$s</string>
     <string name="om_sync_panels">Sinkronkan panel</string>
     <string name="om_long_press_button_swap">Tukar panel</string>
     <string name="om_long_press_button_home">Beranda</string>

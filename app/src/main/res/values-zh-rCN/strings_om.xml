@@ -2620,6 +2620,10 @@
     <string name="om_sign_import_mismatch">密钥和证书不匹配</string>
     <string name="om_sign_imported_key">已导入的签名：%1$s</string>
     <string name="om_ftp_username_empty_anonymous">留空：匿名登录</string>
+    <string name="om_archive_saved_apk_title">APK 已修改</string>
+    <string name="om_archive_saved_apk_message">%1$s 已保存到 %2$s 中。签名已不再匹配：请签名后再安装。</string>
+    <string name="om_archive_sign_now">签名</string>
+    <string name="om_text_editor_save_failed_format">无法保存：%1$s</string>
     <string name="om_sync_panels">同步窗口</string>
     <string name="om_long_press_button_swap">交换面板</string>
     <string name="om_long_press_button_home">主页</string>

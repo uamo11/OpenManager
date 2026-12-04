@@ -1744,6 +1744,21 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
                     }
                     setText(newText)
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        // E2E: an edit made in the loaded text, saved by tapping Save.
+                        val intent = requireActivity().intent
+                        val from = intent.getStringExtra("DEMO_REPLACE_FROM")
+                        val to = intent.getStringExtra("DEMO_REPLACE_TO")
+                        if (from != null && to != null) {
+                            intent.removeExtra("DEMO_REPLACE_FROM")
+                            val current = editor.text.toString()
+                            android.util.Log.d("OMEditor", "demo replace found=${current.contains(from)}")
+                            if (current.contains(from)) {
+                                editor.setText(current.replace(from, to))
+                                viewModel.isTextChanged.value = true
+                            }
+                        }
+                    }
                     // The editor copied it: the bytes and the decoded text are not needed any more.
                     viewModel.releaseLoaded()
                     pendingRestore?.let { restoreSelection(it[0], it[1]) }
@@ -2041,6 +2056,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 viewModel.finishWritingFile()
                 viewModel.isTextChanged.value = false
                 updateSubtitle()
+                val written = viewModel.lastArchiveWrite.value
+                if (written != null && written.isApk) {
+                    viewModel.lastArchiveWrite.value = null
+                    // The APK changed: its signature no longer matches (MT Manager asks too).
+                    offerToSignApk(written)
+                }
                 if (closeAfterSave) {
                     closeAfterSave = false
                     finish()
@@ -2049,10 +2070,31 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             is ActionState.Error -> {
                 closeAfterSave = false
                 me.zhanghai.android.files.app.CrashHandler.logHandledException(state.throwable, "TextEditorSave")
-                showToast(getString(R.string.om_text_editor_save_permission_denied))
+                val reason = state.throwable.message
+                showToast(
+                    if (reason.isNullOrBlank()) {
+                        getString(R.string.om_text_editor_save_permission_denied)
+                    } else {
+                        getString(R.string.om_text_editor_save_failed_format, reason)
+                    }
+                )
                 viewModel.finishWritingFile()
             }
         }
+    }
+
+    private fun offerToSignApk(written: me.zhanghai.android.files.provider.archive.ArchiveWriteBack.Result) {
+        val activity = activity ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.om_archive_saved_apk_title)
+            .setMessage(getString(R.string.om_archive_saved_apk_message, written.entryName, written.archive.name))
+            .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                me.zhanghai.android.files.filelist.ApkSignerHelper.signApk(
+                    activity, java8.nio.file.Paths.get(written.archive.absolutePath)
+                )
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun updateSaveMenuItem() {

@@ -3434,6 +3434,10 @@
     <string name="om_sign_import_mismatch">La clave y el certificado no son pareja</string>
     <string name="om_sign_imported_key">Firma importada: %1$s</string>
     <string name="om_ftp_username_empty_anonymous">Vacío: acceso anónimo</string>
+    <string name="om_archive_saved_apk_title">APK modificada</string>
+    <string name="om_archive_saved_apk_message">%1$s se guardó dentro de %2$s. Su firma ya no coincide: fírmala para poder instalarla.</string>
+    <string name="om_archive_sign_now">Firmar</string>
+    <string name="om_text_editor_save_failed_format">No se pudo guardar: %1$s</string>
     <string name="om_sync_panels">Sincronizar paneles</string>
     <string name="om_long_press_button_swap">Intercambiar paneles</string>
     <string name="om_long_press_button_home">Inicio</string>

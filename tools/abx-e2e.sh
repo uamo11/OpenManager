@@ -300,6 +300,66 @@ fi
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_sign
 
+log "=== A file edited inside an APK is saved into the APK (user logs: UnsupportedOperationException WRITE) ==="
+adb shell rm -rf /sdcard/om_wb; adb shell mkdir -p /sdcard/om_wb
+adb push apk-to-test/ssaid-probe.apk /sdcard/om_wb/probe.apk >/dev/null
+cp apk-to-test/ssaid-probe.apk "$OUT/wb_before.apk"
+adb logcat -c
+adb shell am start -n "$APPS" --es DEMO_ARCHIVE_EDIT /sdcard/om_wb/probe.apk \
+    --es DEMO_REPLACE_FROM 'android:versionName="1"' --es DEMO_REPLACE_TO 'android:versionName="1-om-saved"' >/dev/null 2>&1
+sleep 6
+rep=$(adb logcat -d -s OMEditor 2>/dev/null | grep "demo replace" | tail -1 | sed 's/.*OMEditor *: //')
+shot 06_editor_inside_apk
+# tap_desc <label>...: taps the first node whose content-desc is one of the labels (case ignored).
+tap_desc() {
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    local pos
+    pos=$(python3 - "$OUT/ui.xml" "$@" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for label in sys.argv[2:]:
+    for node in re.findall(r"<node [^>]*>", xml):
+        d = re.search(r' content-desc="([^"]*)"', node)
+        if d and d.group(1).upper() == label.upper():
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+) || return 1
+    adb shell input tap $pos
+}
+tap_desc "Save" "Guardar" || true
+for _ in $(seq 1 20); do adb logcat -d -s OMArchiveSave 2>/dev/null | grep -qE "Saved|Failed" && break; sleep 1; done
+sleep 2
+shot 07_apk_saved_sign_offer
+saved=$(adb logcat -d -s OMArchiveSave 2>/dev/null | grep -E "Saved|Failed" | tail -1 | sed 's/.*OMArchiveSave *: //')
+offer=no; tap_text "Close" "Cerrar" >/dev/null 2>&1 && offer=yes
+adb pull /sdcard/om_wb/probe.apk "$OUT/wb_after.apk" >/dev/null 2>&1 || true
+BT=$(ls -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+vn=$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT/wb_after.apk" 2>/dev/null | grep -m1 "versionName" | sed 's/^ *//')
+others=$(python3 - "$OUT/wb_before.apk" "$OUT/wb_after.apk" <<'PY'
+import sys, zipfile
+a, b = zipfile.ZipFile(sys.argv[1]), zipfile.ZipFile(sys.argv[2])
+signing = lambda n: n.startswith("META-INF/")
+na = {i.filename for i in a.infolist() if not signing(i.filename)}
+nb = {i.filename for i in b.infolist() if not signing(i.filename)}
+changed = [n for n in na & nb if n != "AndroidManifest.xml" and a.read(n) != b.read(n)]
+print("same" if na == nb and not changed else "differ %s %s" % (sorted(na ^ nb), changed))
+PY
+)
+log "      editor: ${rep:-no replace} · save: ${saved:-nothing} · sign offer: $offer"
+log "      manifest in the APK after saving: ${vn:-unreadable} · other entries: $others"
+if printf '%s' "$saved" | grep -q "^Saved AndroidManifest.xml into probe.apk apk=true compiled=true" \
+    && printf '%s' "$vn" | grep -q '1-om-saved' && [ "$others" = same ] && [ "$offer" = yes ]; then
+    pass "AndroidManifest.xml edited inside an APK is compiled and saved into it, the rest untouched, and signing is offered"
+else
+    fail "editing inside an APK: save '${saved:-none}', manifest '${vn:-?}', others $others, sign offer $offer (see 06/07)"
+fi
+adb shell am force-stop $PKG
+adb shell rm -rf /sdcard/om_wb
+
 log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
 DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
 F=/data/system/users/0/settings_ssaid.xml

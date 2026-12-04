@@ -3537,6 +3537,10 @@
     <string name="om_sign_import_mismatch">The key and the certificate are not a pair</string>
     <string name="om_sign_imported_key">Imported signature: %1$s</string>
     <string name="om_ftp_username_empty_anonymous">Empty: anonymous login</string>
+    <string name="om_archive_saved_apk_title">APK modified</string>
+    <string name="om_archive_saved_apk_message">%1$s was saved inside %2$s. Its signature no longer matches: sign it to install it.</string>
+    <string name="om_archive_sign_now">Sign</string>
+    <string name="om_text_editor_save_failed_format">Could not save: %1$s</string>
     <string name="om_sync_panels">Sync panels</string>
     <string name="om_long_press_button_swap">Swap panels</string>
     <string name="om_long_press_button_home">Home</string>

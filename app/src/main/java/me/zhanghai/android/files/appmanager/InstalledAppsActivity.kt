@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.appmanager
 
+import me.zhanghai.android.files.provider.archive.createArchiveRootPath
+import me.zhanghai.android.files.util.extraPath
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -169,6 +171,21 @@ class InstalledAppsActivity : AppActivity() {
                         }
                     }
                 }.start()
+            }
+            // E2E: open a file inside an APK in the text editor, with a text change to make (the
+            // test then taps Save: it must be written back into the APK).
+            intent.getStringExtra("DEMO_ARCHIVE_EDIT")?.let { apk ->
+                val entry = intent.getStringExtra("DEMO_ARCHIVE_ENTRY") ?: "AndroidManifest.xml"
+                val path = java8.nio.file.Paths.get(apk).createArchiveRootPath().resolve(entry)
+                startActivity(
+                    android.content.Intent(this, me.zhanghai.android.files.viewer.text.TextEditorActivity::class.java).apply {
+                        extraPath = path
+                        putExtra("DEMO_REPLACE_FROM", intent.getStringExtra("DEMO_REPLACE_FROM"))
+                        putExtra("DEMO_REPLACE_TO", intent.getStringExtra("DEMO_REPLACE_TO"))
+                    }
+                )
+                finish()
+                return
             }
             // E2E: sign an APK with the imported signature (.pk8 + .x509.pem), as the sign dialog
             // does when that signature is chosen.

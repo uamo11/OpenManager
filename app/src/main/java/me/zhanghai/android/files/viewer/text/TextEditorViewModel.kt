@@ -97,6 +97,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
     val isAbx = MutableStateFlow(false)
 
+    /** The last save written back into an APK/ZIP (the fragment offers to sign an APK). */
+    val lastArchiveWrite = MutableStateFlow<me.zhanghai.android.files.provider.archive.ArchiveWriteBack.Result?>(null)
+
     private var loadJob: Job? = null
     private var reloadJob: Job? = null
 
@@ -274,6 +277,43 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                     text.replace("\r\n", "\n")
                 }
                 textToSave.toByteArray(encoding.value)
+            }
+
+            // Inside an APK/ZIP: written back into the archive (its file system is read only).
+            if (me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(path)) {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        me.zhanghai.android.files.provider.archive.ArchiveWriteBack.write(context, path, bytes)
+                    }
+                }
+                result.onSuccess {
+                    loadJob?.cancel()?.also { loadJob = null }
+                    reloadJob?.cancel()?.also { reloadJob = null }
+                    lastLoadedModifiedTime = withContext(Dispatchers.IO) {
+                        runCatching { path.getLastModifiedTime().toMillis() }.getOrDefault(System.currentTimeMillis())
+                    }
+                    lastLoadedFileSize = bytes.size.toLong()
+                    fileSize.value = bytes.size.toLong()
+                    _bytesState.value = DataState.Success(LoadedBytes(bytes))
+                    lastArchiveWrite.value = it
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        android.util.Log.d(
+                            "OMArchiveSave",
+                            "Saved ${it.entryName} into ${it.archive.name} apk=${it.isApk} compiled=${it.compiledXml}"
+                        )
+                    }
+                }.onFailure {
+                    me.zhanghai.android.files.app.CrashHandler.logHandledException(it, "ArchiveSave")
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        android.util.Log.d("OMArchiveSave", "Failed: ${it.message}")
+                    }
+                }
+                isSelfSaving = false
+                _writeFileState.value = result.fold(
+                    { ActionState.Success(argument, Unit) },
+                    { ActionState.Error(argument, it) }
+                )
+                return@launch
             }
 
             FileJobService.write(path, bytes, context) { successful ->
