@@ -15,10 +15,18 @@ import sys
 # the time each section took on the CI emulator (about 14 minutes each).
 PART_STARTS = [
     None,
-    '=== Bookmarks: add one, swipe up on the bottom bar',
+    '=== PDF received from another app',
     '=== File names: 2 lines by default',
 ]
 FINAL = '=== Crash audit'
+
+# Sections that run in another part than their range says, at the end of that part (in script
+# order): the ones that list the test videos go to part 1, the only part that installs ffmpeg
+# and makes them (apt took 21 minutes once on a part that needed it just for these two).
+MOVED = {
+    '=== Ultra RAM: thumbnails can be turned on': 1,
+    '=== Gallery view for one folder': 1,
+}
 
 HEADER = re.compile(r'^log "=== ')
 FUNC = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*\(\) *\{')
@@ -42,6 +50,21 @@ def split(lines):
         sys.exit('part starts out of order')
     bounds = starts + [final]
     parts = [lines[bounds[k]:bounds[k + 1]] for k in range(len(starts))]
+    # Cut the moved sections out of their range and append them to their part.
+    for title, target in MOVED.items():
+        found = [i for i in headers if title in lines[i]]
+        if len(found) != 1:
+            sys.exit('moved section not found exactly once: ' + title)
+        begin = found[0]
+        end = min([h for h in headers if h > begin] + [final])
+        source = max(k for k in range(len(starts)) if bounds[k] <= begin)
+        offset = bounds[source]
+        block = parts[source][begin - offset:end - offset]
+        if source == target - 1:
+            continue
+        parts[source] = parts[source][:begin - offset] + [None] * (end - begin) + parts[source][end - offset:]
+        parts[target - 1] = parts[target - 1] + block
+    parts = [[l for l in p if l is not None] for p in parts]
     return headers, headers[0], final, parts
 
 
@@ -84,17 +107,6 @@ def main():
     out = lines[:first]
     out.append('# ---- helpers and globals of the whole script (e2e-shard.py) ----')
     out.extend(helpers(lines, first))
-    if part > 1:
-        # Media the first part leaves on the device for later sections (the gallery and Ultra
-        # RAM thumbnails list /sdcard/Movies): the same files, put there before this part.
-        out.extend([
-            'for f in om_4k_h264.mp4 om_1080p_hevc.mp4 om_gestures_720p.mp4 om_4k_av1.mp4; do',
-            '    [ -f "/tmp/$f" ] && adb push "/tmp/$f" "/sdcard/Movies/$f" >/dev/null',
-            'done',
-            'for f in om_photo_12mp.jpg om_photo_small.jpg; do',
-            '    [ -f "/tmp/$f" ] && adb push "/tmp/$f" "/sdcard/Pictures/$f" >/dev/null',
-            'done',
-        ])
     out.append('log "      E2E part %d of %d"' % (part, len(parts)))
     out.extend(parts[part - 1])
     out.extend(lines[final:])
