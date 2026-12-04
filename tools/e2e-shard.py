@@ -15,7 +15,7 @@ import sys
 # the time each section took on the CI emulator (about 14 minutes each).
 PART_STARTS = [
     None,
-    '=== PDF received from another app',
+    '=== Bookmarks: add one, swipe up on the bottom bar',
     '=== File names: 2 lines by default',
 ]
 FINAL = '=== Crash audit'
