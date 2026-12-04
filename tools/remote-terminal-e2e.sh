@@ -2019,7 +2019,9 @@ adb shell am force-stop $PKG; sleep 1
 
 log "=== App folders keep the folder icon with the app as a badge (MiXplorer style) ==="
 adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons/com.android.settings /sdcard/om_icons/plain_folder
-adb shell am start -n "$MAIN" --es me.zhanghai.android.files.filelist.extra.NAVIGATE_TO_PATH /sdcard/om_icons >/dev/null 2>&1
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null; sleep 4
 if wait_text 20 "com.android.settings" >/dev/null; then
     sleep 3
     shot 33g4_app_folder_badge
