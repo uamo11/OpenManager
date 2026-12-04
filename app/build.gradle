@@ -126,6 +126,8 @@ interface OmSentinelServices {
 }
 def omSentinelServices = objects.newInstance(OmSentinelServices)
 def omSentinelOut = layout.buildDirectory.dir('generated/omSentinel/jniLibs')
+// The NDK of `ndkVersion` (AGP installs it if missing), resolved when the task runs.
+def omSentinelNdk = androidComponents.sdkComponents.ndkDirectory
 android.sourceSets.main.jniLibs.srcDirs += omSentinelOut
 tasks.register('buildOmSentinel') {
     def crateDir = rootProject.file('native/om-sentinel')
@@ -143,7 +145,7 @@ tasks.register('buildOmSentinel') {
         def home = System.getProperty('user.home')
         def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
         def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
-        def ndk = android.ndkDirectory
+        def ndk = omSentinelNdk.get().asFile
         def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
         def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
         def api = android.defaultConfig.minSdk
