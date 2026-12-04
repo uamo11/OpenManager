@@ -233,6 +233,6 @@ class SettingsUiAndPerformanceLogicTest {
         // The dark frame behind list thumbnails showed as a black/white border around APK icons.
         val adapter = resolveMainFile("java/me/zhanghai/android/files/filelist/FileListAdapter.kt").readText()
         assertTrue(adapter.contains("val framed = !file.mimeType.isApk"))
-        assertTrue(adapter.contains("background = if (framed) holder.thumbnailFrame else null"))
+        assertTrue(adapter.contains("background = if (framed) holder.thumbnailFrameDrawable else null"))
     }
 }
