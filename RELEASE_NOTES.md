@@ -1,3 +1,24 @@
+# OpenManager v2.0.56: Compilar XML editados y Reportes del Grupo
+
+### 🛠️ Apktool: el manifest editado ya se compila
+- Al editar `AndroidManifest.xml` (o un XML de `res/`) en un proyecto descompilado, la compilación lo convierte a **XML binario (AXML)**: antes se metía en la APK como texto y Android no la instalaba.
+- Las referencias se resuelven con el `resources.arsc` del proyecto (`@string/…`, `@mipmap/…`) y con el framework de Android (`android:*`, `@android:style/…`).
+- Si un XML tiene un error, la compilación se para y dice qué archivo falla, en vez de crear una APK que no instala.
+- Probado en Android 12, 16 y 17: se descompila una APK, se cambia su `versionName` como texto, se recompila, se firma, se instala y muestra la versión nueva.
+
+### 📝 Editor de texto
+- **Guardar al salir:** si sales con cambios sin guardar, el aviso ofrece **Guardar** (guarda y cierra), además de Seguir editando y Descartar.
+- **Líneas gigantes:** un archivo con una línea de cientos de miles de caracteres (JSON minificado) ya se ajusta y se puede desplazar; antes el ajuste de línea no terminaba nunca. Esos archivos se muestran sin colores.
+- La etiqueta `[ABX · Solo lectura]` va delante del nombre en la barra de estado, para que no se corte.
+
+### 📁 Explorador
+- **⇄ como en MT Manager:** tocarlo lleva la otra ventana a la misma carpeta; mantenerlo pulsado abre el filtro. Intercambiar las ventanas sigue en el menú ⋮ y como acción de pulsación larga.
+- **Ir a la ruta:** los accesos (Copiar, Pegar, Interna, Descargas, Android/data, Raíz, tarjetas SD, + Almacenamiento) se ven en una cuadrícula, sin deslizar.
+- **Ruta de un archivo:** si escribes la ruta de un archivo, se abre su carpeta con el archivo a la vista y marcado.
+
+### 🖥️ Conexiones (VPS)
+- La notificación de una sesión SSH/Telnet dice **Conectado a** <servidor> (protocolo · usuario@host) y, si la conexión se cae, **Desconectado de** <servidor> · Toca para reconectar. Antes decía "Script terminado correctamente", como si fuera una terminal local.
+
 # OpenManager v2.0.55: Detecciones y Lector ABX
 
 ### 🕵️ Aplicaciones → ⋮ → Detecciones (privacidad)
