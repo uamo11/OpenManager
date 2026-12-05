@@ -9,6 +9,10 @@
 - El botón de ir atrás de la barra superior toma el color del estilo: ámbar en 3D y turquesa en Papel (en Clásico sigue igual).
 - Todos los iconos están dibujados desde cero. En Android 6 el estilo 3D se ve sin degradados.
 
+### 🛠️ Correcciones
+- Un audio sin carátula, o una imagen o un vídeo que no se puede leer, mostraba un cuadro negro en la lista: ahora se ve el icono de su tipo.
+- Comparar archivos: arrastrar el mapa de cambios hasta abajo vuelve a llegar al final del archivo.
+
 ### ⚡ Rendimiento y estabilidad
 - Probado en CI: desplazarse por una carpeta de 2400 archivos va igual de fluido en los tres estilos (fotogramas lentos y percentil 90 comparados con Clásico) y cambiar de estilo 24 veces seguidas mientras se desplaza la lista no cierra la app.
 

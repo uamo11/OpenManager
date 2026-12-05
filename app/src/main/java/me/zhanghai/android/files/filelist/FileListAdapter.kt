@@ -894,10 +894,15 @@ class FileListAdapter(
                     size(thumbTargetPx, thumbTargetPx)
                     crossfade(allowCrossfade)
                     allowRgb565(lightBitmaps)
-                    listener { _, _ ->
-                        val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
-                        targetIcon.isVisible = false
-                    }
+                    listener(
+                        // No picture (an audio file without a cover, a damaged image): the type's
+                        // icon shows instead of an empty dark frame.
+                        onError = { _, _ -> isVisible = false },
+                        onSuccess = { _, _ ->
+                            val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
+                            targetIcon.isVisible = false
+                        }
+                    )
                 }
             }
         }

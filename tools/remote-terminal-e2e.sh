@@ -6129,32 +6129,29 @@ icon_shot() {
     jump_to /sdcard/om_icons/
     shot "90_icons_style_$1"
     adb exec-out screencap > "$OUT/icons_$1.raw" 2>/dev/null
-    python3 tools/icon-column.py "$OUT/icons_$1.raw"
 }
 # scroll_timing <style>: flings through the big folder; prints "p90_ms janky_percent frames".
 scroll_timing() {
     demo "icon_style_$1"; sleep 2
     jump_to /sdcard/om_icons/big/
     adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
-    for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1900 540 500 120; sleep 0.6; done
-    for _ in 1 2 3 4 5 6; do adb shell input swipe 540 500 540 1900 120; sleep 0.6; done
+    # The left panel (the middle of the screen is the divider between the two panels).
+    for _ in 1 2 3 4 5 6; do adb shell input swipe 270 1900 270 500 120; sleep 0.6; done
+    for _ in 1 2 3 4 5 6; do adb shell input swipe 270 500 270 1900 120; sleep 0.6; done
     adb shell dumpsys gfxinfo $PKG > "$OUT/gfx_icons_$1.txt" 2>/dev/null
-    p90=$(grep -m1 "90th percentile" "$OUT/gfx_icons_$1.txt" | grep -o "[0-9]*ms" | tr -d ms)
-    janky=$(grep -m1 "Janky frames:" "$OUT/gfx_icons_$1.txt" | grep -o "([0-9.]*%)" | tr -d "()%")
-    frames=$(grep -m1 "Total frames rendered" "$OUT/gfx_icons_$1.txt" | grep -o "[0-9]*$")
+    tr -d '\r' < "$OUT/gfx_icons_$1.txt" > "$OUT/gfx_icons_$1.clean"
+    p90=$(grep -m1 "90th percentile" "$OUT/gfx_icons_$1.clean" | grep -o "[0-9]*ms" | tr -d ms)
+    janky=$(grep -m1 "Janky frames:" "$OUT/gfx_icons_$1.clean" | grep -o "([0-9.]*%)" | tr -d "()%")
+    frames=$(grep -m1 "Total frames rendered" "$OUT/gfx_icons_$1.clean" | grep -o "[0-9]*$")
     echo "${p90:-0} ${janky:-0} ${frames:-0}"
 }
 adb logcat -c
-col0=$(icon_shot 0); col1=$(icon_shot 1); col2=$(icon_shot 2)
+icon_shot 0; icon_shot 1; icon_shot 2
 arrows=$(adb logcat -d -s OMIconStyle 2>/dev/null | grep "back arrow" | sed 's/.*OMIconStyle *: //' | tr '\n' ';')
-log "      icon column (mean r g b): classic $col0 · 3D $col1 · paper $col2"
+differ=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_1.raw" "$OUT/icons_2.raw")
+log "      icon column, mean pixel difference: $differ"
 log "      back arrow: $arrows"
-differ=$(python3 -c "
-import sys
-a,b,c=[list(map(int,x.split())) for x in sys.argv[1:4]]
-d=lambda p,q: sum(abs(p[i]-q[i]) for i in range(3))
-print('yes' if min(d(a,b),d(a,c),d(b,c))>=6 else 'no %d %d %d'%(d(a,b),d(a,c),d(b,c)))" "$col0" "$col1" "$col2")
-if [ "$differ" = yes ] && printf '%s' "$arrows" | grep -q "style=1 color=#FFFFB52E" && printf '%s' "$arrows" | grep -q "style=2 color=#FF2DD4BF"; then
+if printf '%s' "$differ" | grep -q "^yes" && printf '%s' "$arrows" | grep -q "style=1 color=#FFFFB52E" && printf '%s' "$arrows" | grep -q "style=2 color=#FF2DD4BF"; then
     pass "the three icon styles draw the list differently, and the back arrow turns amber (3D) and teal (Paper)"
 else
     fail "icon styles: column colors differ '$differ', back arrow '$arrows' (see 90_icons_style_*)"
@@ -6182,7 +6179,7 @@ adb logcat -c
 jump_to /sdcard/om_icons/big/
 for i in $(seq 1 24); do
     demo "icon_style_$((i % 3))"
-    adb shell input swipe 540 1700 540 900 80
+    adb shell input swipe 270 1700 270 900 80
 done
 sleep 3
 shot 90_icons_switching

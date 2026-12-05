@@ -35,12 +35,13 @@ class DiffOverviewView(context: Context) : View(context) {
 
         /**
          * The first item to show for the finger at [y] on a strip [height] tall: the thumb's
-         * middle under the finger, and never past the last screenful.
+         * middle under the finger. Past the last screenful the list itself stops at the end (a cap
+         * here from a stale visible count stopped short of it).
          */
         fun seekTarget(y: Float, height: Int, count: Int, visible: Int): Int {
             if (count <= 0) return 0
             val position = ((y / height.coerceAtLeast(1)) * count).toInt().coerceIn(0, count - 1)
-            return (position - visible / 2).coerceIn(0, (count - visible).coerceAtLeast(0))
+            return (position - visible / 2).coerceIn(0, count - 1)
         }
 
         /** Runs of equal marks, as (kind, first index, last index), for drawing and tests. */
