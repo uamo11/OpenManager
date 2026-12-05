@@ -3211,6 +3211,7 @@
     <string name="om_compare_menu">Compare</string>
     <string name="om_compare_with_other_panel">Compare with the other panel</string>
     <string name="om_compare_title">Compare files</string>
+    <string name="om_compare_overview">Map of the changes: drag to scroll the file</string>
     <string name="om_compare_previous">◀ Previous change</string>
     <string name="om_compare_next">Next change ▶</string>
     <string name="om_compare_identical">The files are identical.</string>

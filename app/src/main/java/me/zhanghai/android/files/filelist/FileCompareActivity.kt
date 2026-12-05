@@ -71,6 +71,9 @@ class FileCompareActivity : AppActivity() {
     private lateinit var btnPrev: Button
     private lateinit var btnNext: Button
     private lateinit var nav: LinearLayout
+    private lateinit var overview: DiffOverviewView
+    /** A removed line and the added line that replaced it (shown as one changed line, like MT). */
+    private val partners = java.util.IdentityHashMap<Row, Row>()
     private lateinit var pathA: Path
     private lateinit var pathB: Path
 
@@ -173,6 +176,19 @@ class FileCompareActivity : AppActivity() {
             adapter = ItemAdapter()
         }
         listHost = FrameLayout(this)
+        overview = DiffOverviewView(this).apply {
+            contentDescription = getString(R.string.om_compare_overview)
+            onSeek = { position -> (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0) }
+        }
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy == 0) return
+                val lm = recyclerView.layoutManager as LinearLayoutManager
+                val firstVisible = lm.findFirstVisibleItemPosition()
+                if (firstVisible < 0) return
+                overview.setWindow(firstVisible, lm.findLastVisibleItemPosition() - firstVisible + 1)
+            }
+        })
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.screenBg)
@@ -263,7 +279,8 @@ class FileCompareActivity : AppActivity() {
             val bytesA = a.newInputStream().use { it.readBytes() }
             val bytesB = b.newInputStream().use { it.readBytes() }
             if (!FileCompareEngine.looksBinary(bytesA) && !FileCompareEngine.looksBinary(bytesB)) {
-                return FileCompareEngine.compareText(bytesA, bytesB)
+                // The whole file, like MT Manager: the change map and the drag strip get around it.
+                return FileCompareEngine.compareText(bytesA, bytesB, FileCompareEngine.WHOLE_FILE)
             }
         }
         return FileCompareEngine.compareBinary({ a.newInputStream() }, { b.newInputStream() })
@@ -442,12 +459,54 @@ class FileCompareActivity : AppActivity() {
             }
         }
         items = out
+        partners.clear()
+        var r = 0
+        while (r < rows.size) {
+            if (rows[r].kind != Kind.REMOVED) { r++; continue }
+            val removed = ArrayList<Row>()
+            while (r < rows.size && rows[r].kind == Kind.REMOVED) removed += rows[r++]
+            var k = 0
+            while (r < rows.size && rows[r].kind == Kind.ADDED) {
+                val added = rows[r++]
+                if (k < removed.size) { partners[removed[k]] = added; partners[added] = removed[k] }
+                k++
+            }
+        }
+        val marks = IntArray(out.size) { index -> markOf(out[index]) }
+        overview.setMarks(marks)
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "OMCompare", "map items=${out.size} changed=${marks.count { it == DiffOverviewView.CHANGED }} " +
+                    "added=${marks.count { it == DiffOverviewView.ADDED }} removed=${marks.count { it == DiffOverviewView.REMOVED }} " +
+                    "runs=${overview.markCount} sideBySide=$sideBySide"
+            )
+        }
         changeStarts = out.indices.filter { i -> isChange(out[i]) && (i == 0 || !isChange(out[i - 1])) }
         nav.visibility = if (changeStarts.size > 1) View.VISIBLE else View.GONE
         placeList()
         if (keepPosition && position > 0) {
             (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position.coerceAtMost(out.size - 1), 0)
         }
+    }
+
+    private fun markOf(item: Item): Int = when (item) {
+        is Item.Line -> when {
+            item.row.kind == Kind.SAME || item.row.kind == Kind.GAP -> DiffOverviewView.NONE
+            partners.containsKey(item.row) -> DiffOverviewView.CHANGED
+            item.row.kind == Kind.ADDED -> DiffOverviewView.ADDED
+            else -> DiffOverviewView.REMOVED
+        }
+        is Item.Side -> {
+            val left = item.left?.takeIf { it.kind == Kind.REMOVED }
+            val right = item.right?.takeIf { it.kind == Kind.ADDED }
+            when {
+                left != null && right != null -> DiffOverviewView.CHANGED
+                left != null -> DiffOverviewView.REMOVED
+                right != null -> DiffOverviewView.ADDED
+                else -> DiffOverviewView.NONE
+            }
+        }
+        else -> DiffOverviewView.NONE
     }
 
     private fun isChange(item: Item) = when (item) {
@@ -470,6 +529,11 @@ class FileCompareActivity : AppActivity() {
             val scroll = HorizontalScrollView(this).apply { isFillViewport = true }
             scroll.addView(list, FrameLayout.LayoutParams(contentWidth(), ViewGroup.LayoutParams.MATCH_PARENT))
             listHost.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        (overview.parent as? ViewGroup)?.removeView(overview)
+        if (textItems && items.isNotEmpty()) {
+            // Outside the horizontal scroll: always at the screen's right edge.
+            listHost.addView(overview, FrameLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
         }
         list.adapter?.notifyDataSetChanged()
     }
@@ -619,6 +683,27 @@ class FileCompareActivity : AppActivity() {
         else -> 0
     }
 
+    /** A changed line (removed and replaced) is amber, like MT; only-removed red, only-added green. */
+    private fun colorOf(row: Row): Int = if (partners.containsKey(row)) CHANGED_LINE else colorOf(row.kind)
+
+    /** [display] ends with the row's text; inside a changed line, the characters that differ are marked. */
+    private fun styled(display: String, row: Row): CharSequence {
+        val partner = partners[row] ?: return display
+        val span = if (row.kind == Kind.REMOVED) {
+            FileCompareEngine.changedSpan(row.text, partner.text).let { it[0] to it[1] }
+        } else {
+            FileCompareEngine.changedSpan(partner.text, row.text).let { it[2] to it[3] }
+        }
+        if (span.first >= span.second) return display
+        val offset = display.length - row.text.length
+        return android.text.SpannableString(display).apply {
+            setSpan(
+                android.text.style.BackgroundColorSpan(CHANGED_CHARS),
+                offset + span.first, offset + span.second, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
+
     private inner class ItemAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun getItemCount(): Int = items.size
 
@@ -665,9 +750,9 @@ class FileCompareActivity : AppActivity() {
                 Kind.REMOVED -> "${no(row.oldNo)} ${no(0)} − ${row.text}"
                 Kind.ADDED -> "${no(0)} ${no(row.newNo)} + ${row.text}"
                 Kind.GAP -> ""
-            }
+            }.let { styled(it, row) }
             tv.setTextColor(palette.textPrimary)
-            tv.setBackgroundColor(colorOf(row.kind))
+            tv.setBackgroundColor(colorOf(row))
             tv.setOnClickListener(null)
             tv.setOnLongClickListener {
                 copy(row.text, getString(R.string.om_compare_copied))
@@ -692,9 +777,9 @@ class FileCompareActivity : AppActivity() {
                     continue
                 }
                 val number = if (k == 0) row.oldNo else row.newNo
-                tv.text = "${no(number)} ${row.text}"
+                tv.text = styled("${no(number)} ${row.text}", row)
                 tv.setTextColor(palette.textPrimary)
-                tv.setBackgroundColor(colorOf(row.kind))
+                tv.setBackgroundColor(colorOf(row))
                 tv.setOnLongClickListener {
                     copy(row.text, getString(R.string.om_compare_copied))
                     true
@@ -727,6 +812,8 @@ class FileCompareActivity : AppActivity() {
 
     companion object {
         private const val PREF_SIDE_BY_SIDE = "om_compare_side_by_side"
+        private const val CHANGED_LINE = 0x40FFB300
+        private const val CHANGED_CHARS = 0x99FF6F00.toInt()
         private const val PREF_WRAP = "om_compare_wrap"
         private const val PREF_IGNORE_DEBUG = "om_compare_dex_ignore_debug"
         private const val MENU_SIDE = 1

@@ -1911,6 +1911,7 @@ else
 fi
 
 log "=== Compare files: line diff ==="
+adb logcat -c
 demo compare_files
 if wait_text 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas · +2 líneas añadidas" >/dev/null; then
     shot 33_compare
@@ -1918,6 +1919,40 @@ if wait_text 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas ·
         pass "compare shows the changed and added lines (−1 +2)"
     else
         fail "compare summary is right but the changed line is not shown"
+    fi
+    # User request (a298), like MT: the whole file, a changed line in its own color, and a map of
+    # the changes on the right that scrolls the file when dragged.
+    map=$(adb logcat -d -s OMCompare 2>/dev/null | grep "map items" | tail -1 | sed 's/.*OMCompare *: //')
+    log "      $map"
+    case "$map" in
+        *"items=301 changed=1 added=1 removed=0"*|*"items=302 changed=2 added=1 removed=0"*)
+            pass "the whole file is shown and the map marks line 25 as changed and 'extra' as added" ;;
+        *) fail "compare map not as expected: '${map:-nothing logged}'" ;;
+    esac
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_compare.xml" 2>/dev/null
+    strip=$(python3 - "$OUT/ui_compare.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'content-desc="(Map of the changes|Mapa de los cambios)[^"]*"', n):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        print((x1 + x2) // 2, y1 + 10, y2 - 10); sys.exit(0)
+sys.exit(1)
+PY
+) || strip=""
+    if [ -n "$strip" ]; then
+        set -- $strip
+        adb shell input swipe $1 $2 $1 $3 600; sleep 2
+        shot 33_compare_dragged_to_end
+        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        if adb shell cat /data/local/tmp/ui.xml | grep -q "line 299\|extra"; then
+            pass "dragging the change map takes the 300-line file to its end at once"
+        else
+            fail "dragging the change map did not reach the end (see 33_compare_dragged_to_end)"
+        fi
+    else
+        fail "no change map on the compare screen"
     fi
 else
     shot 33_compare_missing

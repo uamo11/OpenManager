@@ -2284,6 +2284,7 @@
     <string name="om_compare_menu">So sánh</string>
     <string name="om_compare_with_other_panel">So sánh với khung kia</string>
     <string name="om_compare_title">So sánh tệp</string>
+    <string name="om_compare_overview">Bản đồ thay đổi: kéo để cuộn tệp</string>
     <string name="om_compare_previous">◀ Thay đổi trước</string>
     <string name="om_compare_next">Thay đổi tiếp ▶</string>
     <string name="om_compare_identical">Hai tệp giống hệt nhau.</string>

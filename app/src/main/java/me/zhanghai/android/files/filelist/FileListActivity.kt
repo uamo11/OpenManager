@@ -725,7 +725,8 @@ class FileListActivity : AppActivity() {
             }.start()
             "compare_files" -> {
                 val dir = java.io.File("/sdcard/om_compare_test").apply { deleteRecursively(); mkdirs() }
-                val lines = (1..50).map { "line $it" }
+                // Long enough that the change map and its drag strip matter (MT-style compare).
+                val lines = (1..300).map { "line $it" }
                 java.io.File(dir, "a.txt").writeText(lines.joinToString("\n", postfix = "\n"))
                 java.io.File(dir, "b.txt").writeText(
                     lines.map { if (it == "line 25") "line twenty-five" else it }.plus("extra").joinToString("\n", postfix = "\n")

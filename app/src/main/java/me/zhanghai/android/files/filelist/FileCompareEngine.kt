@@ -19,6 +19,8 @@ object FileCompareEngine {
     /** Above this many changed lines the diff is not worth showing line by line. */
     const val MAX_EDITS = 2000
     const val CONTEXT_LINES = 3
+    /** The whole file, nothing folded (the compare screen, like MT Manager). */
+    const val WHOLE_FILE = 1_000_000_000
 
     enum class Kind { SAME, ADDED, REMOVED, GAP }
 
@@ -60,7 +62,7 @@ object FileCompareEngine {
         return if (text.endsWith('\n')) lines.dropLast(1) else lines
     }
 
-    fun compareText(bytesA: ByteArray, bytesB: ByteArray): Result {
+    fun compareText(bytesA: ByteArray, bytesB: ByteArray, context: Int = CONTEXT_LINES): Result {
         val linesA = splitLines(String(bytesA, Charsets.UTF_8))
         val linesB = splitLines(String(bytesB, Charsets.UTF_8))
         val ops = diff(linesA, linesB, MAX_EDITS) ?: return Result.TooDifferent(linesA.size, linesB.size)
@@ -68,7 +70,7 @@ object FileCompareEngine {
         val removed = ops.count { it == Kind.REMOVED }
         val identicalBytes = bytesA.contentEquals(bytesB)
         return Result.Text(
-            rows = rows(linesA, linesB, ops, CONTEXT_LINES),
+            rows = rows(linesA, linesB, ops, context),
             added = added,
             removed = removed,
             onlyLineEndings = added == 0 && removed == 0 && !identicalBytes,
@@ -143,6 +145,19 @@ object FileCompareEngine {
         while (xx > 0 && yy > 0) { out += Kind.SAME; xx--; yy-- }
         out.reverse()
         return out
+    }
+
+    /**
+     * The part of two versions of a line that differs, as [startA, endA, startB, endB] (end
+     * exclusive): what is left after their common beginning and end. Highlighted inside a changed line.
+     */
+    fun changedSpan(a: String, b: String): IntArray {
+        var prefix = 0
+        val max = minOf(a.length, b.length)
+        while (prefix < max && a[prefix] == b[prefix]) prefix++
+        var suffix = 0
+        while (suffix < max - prefix && a[a.length - 1 - suffix] == b[b.length - 1 - suffix]) suffix++
+        return intArrayOf(prefix, a.length - suffix, prefix, b.length - suffix)
     }
 
     /** Rows to display: changes with [context] lines around them, long equal runs folded. */

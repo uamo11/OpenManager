@@ -122,6 +122,28 @@ class BatchRenameAndCompareTest {
     }
 
     @Test
+    fun compareScreenShowsTheWholeFileLikeMt() {
+        // User request (a298): MT's compare shows the whole file, with a change map to get around it.
+        val a = (1..300).joinToString("\n") { "line $it" } + "\n"
+        val b = a.replace("line 25\n", "line twenty-five\n") + "extra\n"
+        val result = FileCompareEngine.compareText(a.toByteArray(), b.toByteArray(), FileCompareEngine.WHOLE_FILE)
+            as FileCompareEngine.Result.Text
+        assertTrue(result.rows.none { it.kind == Kind.GAP })
+        assertEquals(302, result.rows.size)
+        assertEquals("line 300", result.rows.last { it.kind == Kind.SAME }.text)
+    }
+
+    @Test
+    fun changedLineMarksOnlyTheCharactersThatDiffer() {
+        val span = FileCompareEngine.changedSpan("val size = 10 // px", "val size = 12 // px")
+        assertEquals(listOf(12, 13, 12, 13), span.toList())
+        val inserted = FileCompareEngine.changedSpan("abc", "abXc")
+        assertEquals(listOf(2, 2, 2, 3), inserted.toList())
+        val same = FileCompareEngine.changedSpan("same", "same")
+        assertEquals(same[0], same[1])
+    }
+
+    @Test
     fun hugeDifferencesAreSummarised() {
         val a = List(3000) { "a$it" }
         val b = List(3000) { "b$it" }

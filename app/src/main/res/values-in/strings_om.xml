@@ -2284,6 +2284,7 @@
     <string name="om_compare_menu">Bandingkan</string>
     <string name="om_compare_with_other_panel">Bandingkan dengan panel lain</string>
     <string name="om_compare_title">Bandingkan file</string>
+    <string name="om_compare_overview">Peta perubahan: seret untuk menggulir berkas</string>
     <string name="om_compare_previous">◀ Perubahan sebelumnya</string>
     <string name="om_compare_next">Perubahan berikutnya ▶</string>
     <string name="om_compare_identical">File identik.</string>

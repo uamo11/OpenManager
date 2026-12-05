@@ -2286,6 +2286,7 @@
     <string name="om_compare_menu">比较</string>
     <string name="om_compare_with_other_panel">与另一窗口比较</string>
     <string name="om_compare_title">比较文件</string>
+    <string name="om_compare_overview">差异位置图：拖动可快速滚动文件</string>
     <string name="om_compare_previous">◀ 上一处更改</string>
     <string name="om_compare_next">下一处更改 ▶</string>
     <string name="om_compare_identical">文件完全相同。</string>

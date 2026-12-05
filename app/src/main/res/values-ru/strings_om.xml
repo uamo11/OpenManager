@@ -2299,6 +2299,7 @@
     <string name="om_compare_menu">Сравнить</string>
     <string name="om_compare_with_other_panel">Сравнить с другой панелью</string>
     <string name="om_compare_title">Сравнение файлов</string>
+    <string name="om_compare_overview">Карта изменений: перетащите, чтобы прокрутить файл</string>
     <string name="om_compare_previous">◀ Предыдущее изменение</string>
     <string name="om_compare_next">Следующее изменение ▶</string>
     <string name="om_compare_identical">Файлы одинаковые.</string>
