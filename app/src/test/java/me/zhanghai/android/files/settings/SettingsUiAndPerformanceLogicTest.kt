@@ -242,6 +242,8 @@ class SettingsUiAndPerformanceLogicTest {
         val manifest = resolveMainFile("AndroidManifest.xml").readText()
         assertTrue(manifest.contains("android:largeHeap=\"true\""))
         val engine = resolveMainFile("java/me/zhanghai/android/files/filelist/ApktoolEngine.kt").readText()
-        assertTrue(engine.contains("catch (oom: OutOfMemoryError)"))
+        // Smali hands it over wrapped (RuntimeException(ExecutionException(OutOfMemoryError))).
+        assertTrue(engine.contains("while (cause != null && cause !is OutOfMemoryError) cause = cause.cause"))
+        assertTrue(engine.contains("Not enough memory to assemble"))
     }
 }
