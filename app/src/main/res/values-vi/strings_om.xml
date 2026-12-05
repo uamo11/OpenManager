@@ -1856,6 +1856,11 @@
     <string name="om_mt_folder">Thư mục</string>
     <string name="om_open_apks_msg_format">Gói APKS hoặc bundle: %1$s\nTùy chọn: chuyển thành APK chuẩn hoặc cài đặt.</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT-Plugin: %1$s\nTích hợp công cụ hệ thống và tiện ích mở rộng.</string>
+    <string name="om_open_with_set_default">Đặt làm mặc định cho tệp .%1$s</string>
+    <string name="om_open_with_clear_default">Thôi mở tệp .%1$s bằng công cụ này</string>
+    <string name="om_open_with_default_set">Chạm vào tệp .%1$s giờ sẽ mở %2$s. Để hoàn tác, nhấn giữ lại trong Mở bằng….</string>
+    <string name="om_open_with_default_cleared">Tệp .%1$s mở như trước.</string>
+    <string name="om_open_with_hold_hint">Nhấn giữ một công cụ để mở loại tệp này bằng nó theo mặc định.</string>
     <string name="om_sig_calc_error_format">Lỗi tính chữ ký: %1$s</string>
     <string name="om_split_apk_access_error">Lỗi truy cập tệp split</string>
     <string name="om_toast_clean_select_one">Chọn ít nhất một tùy chọn để gỡ</string>
@@ -2828,6 +2833,7 @@
     <string name="om_app_flag_large_heap">Bộ nhớ lớn</string>
     <string name="om_app_flag_persistent">Thường trú</string>
     <string name="om_app_flag_stopped">Đã dừng</string>
+    <string name="om_apps_state_disabled_until_used">Tắt cho đến khi dùng (do Android hoặc ứng dụng khác đặt)</string>
     <string name="om_app_flag_suspended">Đã tạm ngưng</string>
     <string name="om_app_flag_no_code">Không có mã</string>
     <string name="om_app_flag_running_ok">Đang bật</string>

@@ -172,4 +172,14 @@ class BatchRenameAndCompareTest {
         assertTrue(FileCompareEngine.looksBinary(byteArrayOf(1, 0, 2)))
         assertFalse(FileCompareEngine.looksBinary("hola".toByteArray()))
     }
+
+    @Test
+    fun openWithDefaultsAreKeptPerExtension() {
+        assertEquals("omx", OpenWithDefaults.extensionOf("sample.OMX"))
+        assertEquals("gz", OpenWithDefaults.extensionOf("backup.tar.gz"))
+        assertNull(OpenWithDefaults.extensionOf("README"))
+        assertNull(OpenWithDefaults.extensionOf(".bashrc"))
+        assertNull(OpenWithDefaults.extensionOf("trailing."))
+        assertEquals("om_open_with_default_log", OpenWithDefaults.key("log"))
+    }
 }

@@ -127,11 +127,14 @@ object DexCompareEngine {
         return Result(changes, a.size, b.size)
     }
 
-    /** Line diff of one class (all lines added or removed for a class only on one side). */
+    /**
+     * Line diff of one class, the whole class like MT Manager (all lines added or removed for a
+     * class only on one side).
+     */
     fun classDiff(a: ClassDef?, b: ClassDef?, ignoreDebugInfo: Boolean): FileCompareEngine.Result {
         val textA = a?.let { smali(it, ignoreDebugInfo) } ?: ""
         val textB = b?.let { smali(it, ignoreDebugInfo) } ?: ""
-        return FileCompareEngine.compareText(textA.toByteArray(), textB.toByteArray())
+        return FileCompareEngine.compareText(textA.toByteArray(), textB.toByteArray(), FileCompareEngine.WHOLE_FILE)
     }
 
     /** "Lcom/example/Foo;" -> "com.example.Foo" */

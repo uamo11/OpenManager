@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import me.zhanghai.android.files.BuildConfig
 
 /**
  * The strip on the right of the compare screen, like MT Manager's: every change of the whole file
@@ -31,6 +32,16 @@ class DiffOverviewView(context: Context) : View(context) {
         private const val COLOR_REMOVED = 0xFFE53935.toInt()
         private const val COLOR_CHANGED = 0xFFFFB300.toInt()
         private const val HIDE_DELAY_MS = 1500L
+
+        /**
+         * The first item to show for the finger at [y] on a strip [height] tall: the thumb's
+         * middle under the finger, and never past the last screenful.
+         */
+        fun seekTarget(y: Float, height: Int, count: Int, visible: Int): Int {
+            if (count <= 0) return 0
+            val position = ((y / height.coerceAtLeast(1)) * count).toInt().coerceIn(0, count - 1)
+            return (position - visible / 2).coerceIn(0, (count - visible).coerceAtLeast(0))
+        }
 
         /** Runs of equal marks, as (kind, first index, last index), for drawing and tests. */
         fun runs(marks: IntArray): List<IntArray> {
@@ -56,6 +67,8 @@ class DiffOverviewView(context: Context) : View(context) {
     private var visible = 0
     private var thumbAlpha = 0f
     private var dragging = false
+
+    val isDragging: Boolean get() = dragging
     private val density = resources.displayMetrics.density
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -74,12 +87,15 @@ class DiffOverviewView(context: Context) : View(context) {
 
     val markCount: Int get() = runs.size
 
-    /** The part of the list on screen (item positions); shows the thumb for a moment. */
-    fun setWindow(firstVisible: Int, visibleCount: Int) {
-        if (firstVisible == first && visibleCount == visible && thumbAlpha == 1f) return
+    /**
+     * The part of the list on screen (item positions). With [show] the thumb shows for a moment;
+     * without it (the list laid out, not scrolled) it only moves.
+     */
+    fun setWindow(firstVisible: Int, visibleCount: Int, show: Boolean = true) {
+        if (firstVisible == first && visibleCount == visible && (!show || thumbAlpha == 1f)) return
         first = firstVisible
         visible = visibleCount
-        showThumb()
+        if (show) showThumb() else invalidate()
     }
 
     private fun showThumb() {
@@ -141,14 +157,16 @@ class DiffOverviewView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 dragging = true
                 parent?.requestDisallowInterceptTouchEvent(true)
-                val position = ((event.y / height.coerceAtLeast(1)) * n).toInt().coerceIn(0, n - 1)
-                // The thumb's middle follows the finger.
-                onSeek?.invoke((position - visible / 2).coerceAtLeast(0))
+                // The thumb's middle follows the finger, at once (the list catches up when laid out).
+                val target = seekTarget(event.y, height, n, visible)
+                first = target
+                onSeek?.invoke(target)
                 showThumb()
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragging = false
+                if (BuildConfig.DEBUG) android.util.Log.d("OMCompare", "thumb first=$first visible=$visible items=$n")
                 if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
                 showThumb()
                 return true

@@ -1859,6 +1859,11 @@
     <string name="om_mt_folder">Папка</string>
     <string name="om_open_apks_msg_format">Пакет APKS или bundle: %1$s\nВарианты: преобразовать в обычный APK или установить.</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT-плагин: %1$s\nСистемные инструменты и расширения.</string>
+    <string name="om_open_with_set_default">Открывать файлы .%1$s по умолчанию</string>
+    <string name="om_open_with_clear_default">Больше не открывать файлы .%1$s этим</string>
+    <string name="om_open_with_default_set">Теперь файл .%1$s открывается в: %2$s. Чтобы отменить, снова удерживайте его в «Открыть с помощью…».</string>
+    <string name="om_open_with_default_cleared">Файлы .%1$s открываются как раньше.</string>
+    <string name="om_open_with_hold_hint">Удерживайте инструмент, чтобы открывать этот тип файлов им по умолчанию.</string>
     <string name="om_sig_calc_error_format">Ошибка вычисления подписи: %1$s</string>
     <string name="om_split_apk_access_error">Ошибка доступа к сплит-файлу</string>
     <string name="om_toast_clean_select_one">Выберите хотя бы один пункт для очистки</string>
@@ -2756,6 +2761,7 @@
     <string name="om_app_flag_large_heap">Большая куча</string>
     <string name="om_app_flag_persistent">Постоянное</string>
     <string name="om_app_flag_stopped">Остановлено</string>
+    <string name="om_apps_state_disabled_until_used">Отключено до использования (задано Android или другим приложением)</string>
     <string name="om_app_flag_suspended">Приостановлено</string>
     <string name="om_app_flag_no_code">Без кода</string>
     <string name="om_app_flag_running_ok">Включено</string>

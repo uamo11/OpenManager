@@ -182,11 +182,15 @@ class FileCompareActivity : AppActivity() {
         }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy == 0) return
                 val lm = recyclerView.layoutManager as LinearLayoutManager
                 val firstVisible = lm.findFirstVisibleItemPosition()
                 if (firstVisible < 0) return
-                overview.setWindow(firstVisible, lm.findLastVisibleItemPosition() - firstVisible + 1)
+                // A jump (dragging the map, Next change) reports dy 0: the thumb must follow it too
+                // (user report a307: the thumb stayed at the bottom with the finger at the top).
+                overview.setWindow(
+                    firstVisible, lm.findLastVisibleItemPosition() - firstVisible + 1,
+                    show = dy != 0 || overview.isDragging
+                )
             }
         })
         val root = LinearLayout(this).apply {
@@ -230,6 +234,7 @@ class FileCompareActivity : AppActivity() {
                 isChecked = ignoreDebugInfo
             }
         }
+        updateMenu()
         menu.add(Menu.NONE, MENU_COPY, 4, R.string.om_compare_copy_all)
         menu.add(Menu.NONE, MENU_EXPORT, 5, R.string.om_compare_export)
         toolbar.overflowIcon?.setTint(palette.iconTint)
@@ -257,6 +262,16 @@ class FileCompareActivity : AppActivity() {
             }
             true
         }
+    }
+
+    /**
+     * The DEX class list has no lines: Side by side and Wrap apply once a class is open, so they
+     * only show then (user report a305: Side by side seemed to do nothing on the class list).
+     */
+    private fun updateMenu() {
+        val lines = !(dexMode && openClass == null)
+        toolbar.menu.findItem(MENU_SIDE)?.isVisible = lines
+        toolbar.menu.findItem(MENU_WRAP)?.isVisible = lines
     }
 
     // ---- comparing -----------------------------------------------------------------------------
@@ -381,6 +396,22 @@ class FileCompareActivity : AppActivity() {
         changeStarts = emptyList()
         nav.visibility = View.GONE
         items = r.changes.map { Item.Clazz(it) }
+        updateMenu()
+        // The same change map as for lines: every class at its place in the list.
+        val marks = IntArray(items.size) { index ->
+            when (r.changes[index].change) {
+                DexCompareEngine.Change.ADDED -> DiffOverviewView.ADDED
+                DexCompareEngine.Change.REMOVED -> DiffOverviewView.REMOVED
+                DexCompareEngine.Change.CHANGED -> DiffOverviewView.CHANGED
+            }
+        }
+        overview.setMarks(marks)
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "OMCompare", "classmap items=${marks.size} added=${marks.count { it == DiffOverviewView.ADDED }} " +
+                    "removed=${marks.count { it == DiffOverviewView.REMOVED }} changed=${marks.count { it == DiffOverviewView.CHANGED }}"
+            )
+        }
         placeList()
         (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(listPosition, 0)
     }
@@ -388,6 +419,7 @@ class FileCompareActivity : AppActivity() {
     private fun openClassDiff(change: ClassChange) {
         listPosition = (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0)
         openClass = change
+        updateMenu()
         backToList.isEnabled = true
         toolbar.subtitle = DexCompareEngine.displayName(change.type)
         progress.visibility = View.VISIBLE
@@ -531,7 +563,7 @@ class FileCompareActivity : AppActivity() {
             listHost.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         (overview.parent as? ViewGroup)?.removeView(overview)
-        if (textItems && items.isNotEmpty()) {
+        if (items.isNotEmpty()) {
             // Outside the horizontal scroll: always at the screen's right edge.
             listHost.addView(overview, FrameLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
         }

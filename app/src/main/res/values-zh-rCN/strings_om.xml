@@ -1858,6 +1858,11 @@
     <string name="om_mt_folder">文件夹</string>
     <string name="om_open_apks_msg_format">APKS 安装包或 bundle：%1$s\n选项：转换为标准 APK 或安装。</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT 插件：%1$s\n系统工具和扩展集成。</string>
+    <string name="om_open_with_set_default">设为 .%1$s 文件的默认打开方式</string>
+    <string name="om_open_with_clear_default">取消 .%1$s 文件的默认打开方式</string>
+    <string name="om_open_with_default_set">现在点击 .%1$s 文件将直接用%2$s打开。要取消，请在“打开方式”中再次长按它。</string>
+    <string name="om_open_with_default_cleared">.%1$s 文件恢复原来的打开方式。</string>
+    <string name="om_open_with_hold_hint">长按某个工具，可设为此类文件的默认打开方式。</string>
     <string name="om_sig_calc_error_format">计算签名出错：%1$s</string>
     <string name="om_split_apk_access_error">访问拆分文件出错</string>
     <string name="om_toast_clean_select_one">至少选择一个要清除的选项</string>
@@ -2733,6 +2738,7 @@
     <string name="om_app_flag_large_heap">大内存</string>
     <string name="om_app_flag_persistent">常驻</string>
     <string name="om_app_flag_stopped">已停止</string>
+    <string name="om_apps_state_disabled_until_used">在使用前停用（由 Android 或其他应用设置）</string>
     <string name="om_app_flag_suspended">已暂停</string>
     <string name="om_app_flag_no_code">无代码</string>
     <string name="om_app_flag_running_ok">已启用</string>

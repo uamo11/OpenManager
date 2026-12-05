@@ -2774,6 +2774,11 @@
     <string name="om_mt_folder">Folder</string>
     <string name="om_open_apks_msg_format">APKS package or bundle: %1$s\nOptions: Convert to standard APK or install.</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT-Plugin: %1$s\nSystem tools and extensions integration.</string>
+    <string name="om_open_with_set_default">Set as default for .%1$s files</string>
+    <string name="om_open_with_clear_default">Stop opening .%1$s files with it</string>
+    <string name="om_open_with_default_set">A tap on a .%1$s file now opens %2$s. To undo, hold it again in Open with….</string>
+    <string name="om_open_with_default_cleared">.%1$s files open as before.</string>
+    <string name="om_open_with_hold_hint">Hold a tool to open this type of file with it by default.</string>
     <string name="om_sig_calc_error_format">Error calculating signature: %1$s</string>
     <string name="om_split_apk_access_error">Error accessing split file</string>
     <string name="om_toast_clean_select_one">Select at least one option to clean</string>
@@ -3651,6 +3656,7 @@
     <string name="om_app_flag_large_heap">Large heap</string>
     <string name="om_app_flag_persistent">Persistent</string>
     <string name="om_app_flag_stopped">Stopped</string>
+    <string name="om_apps_state_disabled_until_used">Disabled until used (set by Android or another app)</string>
     <string name="om_app_flag_suspended">Suspended</string>
     <string name="om_app_flag_no_code">No code</string>
     <string name="om_app_flag_running_ok">Enabled</string>

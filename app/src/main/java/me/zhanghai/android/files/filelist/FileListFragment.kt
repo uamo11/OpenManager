@@ -2940,6 +2940,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 return
             }
         }
+        // The tool chosen as default for this type (a long press in "Open with…", as MT).
+        if (OpenFileAsDialogFragment.openWithDefault(file.path, childFragmentManager, requireContext())) {
+            return
+        }
         // An OTA payload.bin: its partitions at once, without extracting gigabytes.
         if (me.zhanghai.android.files.fileproperties.PayloadInfoDialog.isPayloadName(fileName)) {
             me.zhanghai.android.files.fileproperties.PayloadInfoDialog.show(this, file.path)

@@ -1857,6 +1857,11 @@
     <string name="om_mt_folder">Pasta</string>
     <string name="om_open_apks_msg_format">Pacote APKS ou bundle: %1$s\nOpções: converter para APK padrão ou instalar.</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT-Plugin: %1$s\nIntegração de ferramentas e extensões do sistema.</string>
+    <string name="om_open_with_set_default">Definir como padrão para arquivos .%1$s</string>
+    <string name="om_open_with_clear_default">Parar de abrir arquivos .%1$s com isto</string>
+    <string name="om_open_with_default_set">Tocar em um arquivo .%1$s agora abre %2$s. Para desfazer, segure-o de novo em Abrir com….</string>
+    <string name="om_open_with_default_cleared">Arquivos .%1$s abrem como antes.</string>
+    <string name="om_open_with_hold_hint">Segure uma ferramenta para abrir este tipo de arquivo com ela por padrão.</string>
     <string name="om_sig_calc_error_format">Erro ao calcular a assinatura: %1$s</string>
     <string name="om_split_apk_access_error">Erro ao acessar o arquivo split</string>
     <string name="om_toast_clean_select_one">Selecione pelo menos uma opção para limpar</string>
@@ -2740,6 +2745,7 @@
     <string name="om_app_flag_large_heap">Memória ampliada</string>
     <string name="om_app_flag_persistent">Persistente</string>
     <string name="om_app_flag_stopped">Parado</string>
+    <string name="om_apps_state_disabled_until_used">Desativado até ser usado (definido pelo Android ou outro app)</string>
     <string name="om_app_flag_suspended">Suspenso</string>
     <string name="om_app_flag_no_code">Sem código</string>
     <string name="om_app_flag_running_ok">Ativado</string>

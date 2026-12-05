@@ -1951,6 +1951,20 @@ PY
         else
             fail "dragging the change map did not reach the end (see 33_compare_dragged_to_end)"
         fi
+        # The gray thumb stays under the finger (user report a307: finger at the top, thumb at the bottom).
+        down=$(adb logcat -d -s OMCompare 2>/dev/null | grep "thumb first=" | tail -1 | sed 's/.*thumb first=\([0-9]*\).*/\1/')
+        adb logcat -c
+        adb shell input swipe $1 $3 $1 $2 600; sleep 2
+        shot 33_compare_dragged_to_top
+        up=$(adb logcat -d -s OMCompare 2>/dev/null | grep "thumb first=" | tail -1 | sed 's/.*thumb first=\([0-9]*\).*/\1/')
+        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        top=$(adb shell cat /data/local/tmp/ui.xml | grep -q 'line 2"' && echo yes || echo no)
+        log "      thumb after dragging down: first=${down:-?} · after dragging up: first=${up:-?} · line 2 on screen: $top"
+        if [ "${down:-0}" -ge 200 ] && [ "$up" = 0 ] && [ "$top" = yes ]; then
+            pass "the map's thumb follows the finger down to the end and back up to the top"
+        else
+            fail "the map's thumb does not follow the finger (down ${down:-?}, up ${up:-?}, top $top)"
+        fi
     else
         fail "no change map on the compare screen"
     fi
@@ -1973,6 +1987,22 @@ print("|".join(found) + "|")
 PY
 )
     log "      classes listed: $rows"
+    cmap=$(adb logcat -d -s OMCompare 2>/dev/null | grep "classmap" | tail -1 | sed 's/.*OMCompare *: //')
+    log "      $cmap"
+    if [ "$cmap" = "classmap items=3 added=1 removed=1 changed=1" ]; then
+        pass "the DEX class list has the change map too (a305: like the line compare)"
+    else
+        fail "DEX class list map: '${cmap:-nothing logged}'"
+    fi
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if wait_text 5 "Copy all" "Copiar todo" >/dev/null && ! find_text "Side by side" "Lado a lado" >/dev/null; then
+            pass "Side by side is offered only once a class is open (a305: it did nothing on the class list)"
+        else
+            fail "the class list menu still offers Side by side"
+        fi
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    fi
     if [ "$rows" = "+ New|~ Edit|− Gone|" ] && find_contains "+1 added · −1 removed · ~1 changed" >/dev/null; then
         pass "DEX compare lists +New −Gone ~Edit; the class that only moved its line numbers is not a change"
     else
@@ -2030,6 +2060,11 @@ PY
         shot 33f_compare_export_missing
         fail "the exported diff was not saved"
     fi
+    # Side by side off again while the class is open (the class list does not offer it).
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(wait_text 5 "Side by side" "Lado a lado"); then adb shell input tap $pos; sleep 1; fi
+    fi
     adb shell input keyevent KEYCODE_BACK; sleep 2
     # Back returns to the class list; with debug info the line-number class is a change too.
     if wait_text 10 "~ Edit" >/dev/null; then
@@ -2047,10 +2082,6 @@ PY
         if pos=$(find_text "More options" "Más opciones"); then
             adb shell input tap $pos; sleep 1
             if pos=$(wait_text 5 "Ignore debug info (.line, .local)"); then adb shell input tap $pos; sleep 2; fi
-            if pos=$(find_text "More options" "Más opciones"); then
-                adb shell input tap $pos; sleep 1
-                if pos=$(wait_text 5 "Side by side"); then adb shell input tap $pos; sleep 1; fi
-            fi
         fi
     else
         fail "Back did not return to the class list"
@@ -3449,6 +3480,44 @@ if printf '%s' "$hl" | grep -q "Highlight f77.txt" && [ "$on_screen" = yes ]; th
 else
     fail "jumping to a file did not show and mark it (${hl:-no highlight}, on screen: $on_screen, see 69b)"
 fi
+
+log "=== Open with: hold a tool to make it the default for the file's type (user request a311, as MT) ==="
+adb shell "printf 'OMX\\001\\002' > /sdcard/om_jump/sample.omx"
+# jump_to <path>: Jump to path with a file's path, so its folder opens with the file in view.
+jump_to() {
+    demo jump_to_path; sleep 3
+    adb shell input keyevent KEYCODE_MOVE_END
+    for _ in $(seq 1 40); do adb shell input keyevent KEYCODE_DEL; done
+    adb shell input text "$1"; sleep 1
+    pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos
+    sleep 3
+}
+adb logcat -c
+jump_to /sdcard/om_jump/sample.omx
+if pos=$(find_text "sample.omx"); then adb shell input tap $pos; sleep 2; fi
+if wait_text 8 "Open with…" "Abrir con…" >/dev/null && pos=$(find_text "Hex editor" "Editor hexadecimal"); then
+    set -- $pos
+    adb shell input swipe $1 $2 $1 $2 1200; sleep 1
+    shot 69c_open_with_hold
+    if pos=$(wait_text 5 "Set as default for .omx files" "Usar por defecto para archivos .omx"); then
+        adb shell input tap $pos; sleep 3
+    fi
+fi
+set_log=$(adb logcat -d -s OMOpenWith 2>/dev/null | grep "default .omx" | tail -1 | sed 's/.*OMOpenWith *: //')
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb logcat -c
+jump_to /sdcard/om_jump/sample.omx
+if pos=$(find_text "sample.omx"); then adb shell input tap $pos; sleep 3; fi
+shot 69d_open_with_default_used
+open_log=$(adb logcat -d -s OMOpenWith 2>/dev/null | grep "with default" | tail -1 | sed 's/.*OMOpenWith *: //')
+dialog=$(find_text "Open with…" "Abrir con…" >/dev/null && echo shown || echo none)
+log "      hold: ${set_log:-nothing} · next tap: ${open_log:-nothing} · Open with dialog: $dialog"
+if [ "$set_log" = "default .omx -> hex_editor" ] && printf '%s' "$open_log" | grep -q "sample.omx with default hex_editor" && [ "$dialog" = none ]; then
+    pass "holding Hex editor in Open with makes it the default: the next tap on a .omx file opens it directly"
+else
+    fail "the default tool from a long press in Open with did not stick (see 69c/69d)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell rm -rf /sdcard/om_jump
 adb shell am force-stop $PKG; sleep 1
 

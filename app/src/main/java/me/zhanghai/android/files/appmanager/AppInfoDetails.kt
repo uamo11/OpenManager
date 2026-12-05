@@ -62,7 +62,10 @@ object AppInfoDetails {
             processName = appInfo.processName ?: app.packageName,
             abis = abisInApks(listOf(app.sourceDir) + app.splitSourceDirs),
             sha256 = signatureSha256(pm, app.packageName),
-            states = states(appInfo, app.isInstalled, isHidden(pm, app.packageName, app.isInstalled))
+            states = states(
+                appInfo, app.isInstalled, isHidden(pm, app.packageName, app.isInstalled),
+                enabledSetting = try { pm.getApplicationEnabledSetting(app.packageName) } catch (_: Exception) { -1 }
+            )
         )
     }
 
@@ -109,12 +112,19 @@ object AppInfoDetails {
     }
 
     @StringRes
-    fun states(appInfo: ApplicationInfo, installed: Boolean, hidden: Boolean = false): List<Int> {
+    fun states(appInfo: ApplicationInfo, installed: Boolean, hidden: Boolean = false, enabledSetting: Int = -1): List<Int> {
         val flags = appInfo.flags
         val states = ArrayList<Int>()
         if (hidden) states += R.string.om_app_flag_hidden
         if (!installed) states += R.string.om_apps_state_uninstalled
-        states += if (appInfo.enabled) R.string.om_app_flag_running_ok else R.string.om_apps_state_disabled
+        // "Disabled until used" (enabled=4 in dumpsys) is set by Android or another app, never by a
+        // backup; it showed as plain "Disabled" (owner report: Brave after a backup).
+        states += when {
+            appInfo.enabled -> R.string.om_app_flag_running_ok
+            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ->
+                R.string.om_apps_state_disabled_until_used
+            else -> R.string.om_apps_state_disabled
+        }
         if (flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) {
             states += R.string.om_app_flag_updated_system
         } else if (flags and ApplicationInfo.FLAG_SYSTEM != 0) {

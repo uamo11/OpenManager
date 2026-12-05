@@ -1856,6 +1856,11 @@
     <string name="om_mt_folder">Folder</string>
     <string name="om_open_apks_msg_format">Paket APKS atau bundle: %1$s\nOpsi: ubah ke APK standar atau pasang.</string>
     <string name="om_open_plugin_msg_format">OpenManager / MT-Plugin: %1$s\nIntegrasi alat sistem dan ekstensi.</string>
+    <string name="om_open_with_set_default">Jadikan bawaan untuk file .%1$s</string>
+    <string name="om_open_with_clear_default">Berhenti membuka file .%1$s dengan ini</string>
+    <string name="om_open_with_default_set">Mengetuk file .%1$s sekarang membuka %2$s. Untuk membatalkan, tahan lagi di Buka dengan….</string>
+    <string name="om_open_with_default_cleared">File .%1$s dibuka seperti sebelumnya.</string>
+    <string name="om_open_with_hold_hint">Tahan alat untuk membuka jenis file ini dengannya secara bawaan.</string>
     <string name="om_sig_calc_error_format">Error menghitung tanda tangan: %1$s</string>
     <string name="om_split_apk_access_error">Error mengakses file split</string>
     <string name="om_toast_clean_select_one">Pilih minimal satu opsi untuk dibersihkan</string>
@@ -2734,6 +2739,7 @@
     <string name="om_app_flag_large_heap">Heap besar</string>
     <string name="om_app_flag_persistent">Persisten</string>
     <string name="om_app_flag_stopped">Dihentikan</string>
+    <string name="om_apps_state_disabled_until_used">Dinonaktifkan sampai digunakan (diatur oleh Android atau aplikasi lain)</string>
     <string name="om_app_flag_suspended">Ditangguhkan</string>
     <string name="om_app_flag_no_code">Tanpa kode</string>
     <string name="om_app_flag_running_ok">Aktif</string>

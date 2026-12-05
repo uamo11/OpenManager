@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.GridLayoutManager
@@ -55,9 +56,8 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
 
         initTools()
 
-        adapter = ToolAdapter(allTools) { tool ->
-            tool.action()
-        }
+        adapter = ToolAdapter(allTools, { tool -> tool.action() }, { tool, view -> offerDefault(tool, view) })
+        adapter.defaultId = OpenWithDefaults.get(requireContext(), args.path.fileName.toString())
 
         binding.recyclerView.layoutManager = GridLayoutManager(requireContext(), 3)
         binding.recyclerView.adapter = adapter
@@ -70,6 +70,53 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         return dialog
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Opened for a file whose type has a default tool: run it straight away, unseen.
+        val autoId = args.autoTool ?: return
+        if (autoRan) return
+        val tool = allTools.firstOrNull { it.id == autoId } ?: return
+        autoRan = true
+        dialog?.window?.let { window ->
+            window.setDimAmount(0f)
+            window.attributes = window.attributes.apply { alpha = 0f }
+        }
+        binding.root.post { if (isAdded) tool.action() }
+    }
+
+    private var autoRan = false
+
+    /** Long press, like MT Manager: make this tool the default for the file's type, or undo it. */
+    private fun offerDefault(tool: ToolItem, anchor: View) {
+        val context = requireContext()
+        val fileName = args.path.fileName.toString()
+        val ext = OpenWithDefaults.extensionOf(fileName) ?: return
+        val isDefault = OpenWithDefaults.get(context, fileName) == tool.id
+        val popup = PopupMenu(context, anchor)
+        popup.menu.add(
+            0, 0, 0,
+            getString(if (isDefault) R.string.om_open_with_clear_default else R.string.om_open_with_set_default, ext)
+        )
+        popup.setOnMenuItemClickListener {
+            if (isDefault) {
+                OpenWithDefaults.clear(context, fileName)
+                adapter.defaultId = null
+                Toast.makeText(context, getString(R.string.om_open_with_default_cleared, ext), Toast.LENGTH_LONG).show()
+            } else {
+                OpenWithDefaults.set(context, fileName, tool.id)
+                Toast.makeText(
+                    context, getString(R.string.om_open_with_default_set, ext, getString(tool.titleRes)), Toast.LENGTH_LONG
+                ).show()
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMOpenWith", "default .$ext -> ${tool.id}")
+                }
+                tool.action()
+            }
+            true
+        }
+        popup.show()
     }
 
     private fun setupHeader() {
@@ -103,7 +150,7 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
         binding.helpBtn.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.open_as_help_title)
-                .setMessage(R.string.open_as_help_message)
+                .setMessage(getString(R.string.open_as_help_message) + "\n\n" + getString(R.string.om_open_with_hold_hint))
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
@@ -350,10 +397,18 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
         fun show(path: Path, fragmentManager: androidx.fragment.app.FragmentManager) {
             OpenFileAsDialogFragment().putArgs(Args(path)).show(fragmentManager, null)
         }
+
+        /** Opens [path] with the tool chosen as default for its type, if there is one. */
+        fun openWithDefault(path: Path, fragmentManager: androidx.fragment.app.FragmentManager, context: android.content.Context): Boolean {
+            val id = OpenWithDefaults.get(context, path.fileName?.toString() ?: return false) ?: return false
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.d("OMOpenWith", "open $path with default $id")
+            OpenFileAsDialogFragment().putArgs(Args(path, id)).show(fragmentManager, null)
+            return true
+        }
     }
 
     @Parcelize
-    class Args(val path: @WriteWith<ParcelableParceler> Path) : ParcelableArgs
+    class Args(val path: @WriteWith<ParcelableParceler> Path, val autoTool: String? = null) : ParcelableArgs
 
     data class ToolItem(
         val id: String,
@@ -364,8 +419,16 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
 
     private class ToolAdapter(
         private var items: List<ToolItem>,
-        private val onItemClick: (ToolItem) -> Unit
+        private val onItemClick: (ToolItem) -> Unit,
+        private val onItemLongClick: (ToolItem, View) -> Unit
     ) : RecyclerView.Adapter<ToolViewHolder>() {
+
+        /** The tool this file's type opens with by default: its title shows a check. */
+        var defaultId: String? = null
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
 
         fun setItems(newItems: List<ToolItem>) {
             items = newItems
@@ -382,9 +445,14 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
         override fun onBindViewHolder(holder: ToolViewHolder, position: Int) {
             val item = items[position]
             holder.binding.itemIcon.setImageResource(item.iconRes)
-            holder.binding.itemTitle.setText(item.titleRes)
+            val title = holder.itemView.context.getString(item.titleRes)
+            holder.binding.itemTitle.text = if (item.id == defaultId) "✓ $title" else title
             holder.itemView.setOnClickListener {
                 onItemClick(item)
+            }
+            holder.itemView.setOnLongClickListener { view ->
+                onItemLongClick(item, view)
+                true
             }
         }
 
