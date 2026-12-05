@@ -16,6 +16,7 @@ import android.view.Gravity
 import androidx.annotation.ColorInt
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 
 /**
  * The style of the app's own icons (3.0.1): the side bar, the bottom bar and the selection bar.
