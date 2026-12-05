@@ -258,6 +258,7 @@ object ApktoolEngine {
         if (options.disassembleDex) {
             val dexFilesInProject = outputDir.listFiles { f -> f.isFile && f.name.startsWith("classes") && f.name.endsWith(".dex") } ?: emptyArray()
             dexFilesInProject.sortBy { it.name }
+            val smaliState = StringBuilder()
 
             for (dexFile in dexFilesInProject) {
                 if (isCancelled()) throw InterruptedException()
@@ -302,13 +303,69 @@ object ApktoolEngine {
                         }
                     }
                     listener?.onLog("I: Successfully disassembled $classCount classes from ${dexFile.name}")
+                    smaliState.append(smaliDirName).append(' ').append(smaliFingerprint(smaliOutDir)).append('\n')
                 } catch (dexEx: Throwable) {
                     listener?.onLog("W: Failed to fully disassemble ${dexFile.name}: ${dexEx.message}")
                 }
             }
+            try {
+                File(outputDir, SMALI_STATE_FILE).writeText(smaliState.toString(), StandardCharsets.UTF_8)
+            } catch (_: Throwable) {}
         }
 
         listener?.onLog("I: Done! Project created at: ${outputDir.absolutePath}")
+    }
+
+    /**
+     * What each smali folder looked like right after decompiling ("smali <fingerprint>" lines).
+     * A ".orig" file is never packed into the APK.
+     */
+    const val SMALI_STATE_FILE = "smali_state.orig"
+
+    /**
+     * A fingerprint of a smali folder: its files' paths, sizes and modification times. Any edit,
+     * new or deleted file changes it. Order-free, so the file system's listing order does not matter.
+     */
+    fun smaliFingerprint(dir: File): String {
+        var count = 0
+        var sum = 0L
+        val base = dir.absolutePath.length
+        dir.walkTopDown().filter { it.isFile }.forEach { f ->
+            count++
+            var h = f.absolutePath.substring(base).hashCode().toLong() * -0x61c8864680b583ebL
+            h = (h xor f.length()) * -0x4b47d5b1b5a9a2f5L
+            h = (h xor f.lastModified()) * -0x61c8864680b583ebL
+            sum += h xor (h ushr 29)
+        }
+        return "$count:${java.lang.Long.toHexString(sum)}"
+    }
+
+    private fun readSmaliState(projectDir: File): Map<String, String> = try {
+        File(projectDir, SMALI_STATE_FILE).readLines(StandardCharsets.UTF_8)
+            .mapNotNull { line -> line.trim().split(' ').takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+            .toMap()
+    } catch (_: Throwable) {
+        emptyMap()
+    }
+
+    /**
+     * The API level whose DEX format matches [dex]'s header ("dex\n035" -> 23), or null. A rebuilt
+     * DEX keeps the original format: one written as 040 does not load on Android 10 and older.
+     */
+    fun apiForDexVersion(dex: File): Int? {
+        val header = ByteArray(8)
+        val read = try { dex.inputStream().use { it.read(header) } } catch (_: Throwable) { -1 }
+        if (read != 8 || header[0] != 'd'.code.toByte() || header[1] != 'e'.code.toByte() || header[2] != 'x'.code.toByte()) return null
+        val version = String(header, 4, 3, StandardCharsets.US_ASCII).toIntOrNull() ?: return null
+        return when (version) {
+            35 -> 23
+            37 -> 25
+            38 -> 27
+            39 -> 29
+            40 -> 34
+            41 -> 35
+            else -> null
+        }
     }
 
     /** The APK signature (v1) files in META-INF: never copied into a rebuilt APK. */
@@ -362,11 +419,23 @@ object ApktoolEngine {
         // 1. Reassemble smali directories into classes*.dex
         val smaliDirs = projectDir.listFiles { f -> f.isDirectory && f.name.startsWith("smali") } ?: emptyArray()
         smaliDirs.sortBy { it.name }
+        val smaliState = readSmaliState(projectDir)
+        val newSmaliState = StringBuilder()
 
         for (sDir in smaliDirs) {
             if (isCancelled()) throw InterruptedException()
             val dexName = if (sDir.name == "smali") "classes.dex" else "${sDir.name.removePrefix("smali_")}.dex"
             val targetDexFile = File(projectDir, dexName)
+            // Smali not edited since decompiling: the original DEX goes back unchanged, byte for
+            // byte, as apktool and MT Manager do. Reassembling it changed the file, and an app that
+            // checks its own DEX (or a packer) closed at start after a plain rebuild (a319).
+            val fingerprint = smaliFingerprint(sDir)
+            if (targetDexFile.isFile && smaliState[sDir.name] == fingerprint) {
+                listener?.onLog("I: ${sDir.name} unchanged: keeping the original $dexName")
+                newSmaliState.append(sDir.name).append(' ').append(fingerprint).append('\n')
+                continue
+            }
+            val originalApi = apiForDexVersion(targetDexFile)
             val smaliFiles = mutableListOf<String>()
             sDir.walkTopDown().filter { it.isFile && it.extension == "smali" }.forEach {
                 smaliFiles.add(it.absolutePath)
@@ -376,7 +445,9 @@ object ApktoolEngine {
                 listener?.onLog("I: Assembling $dexName (${smaliFiles.size} smali files)...")
                 listener?.onProgress(localizedText(R.string.om_prog_assembling, "Assembling %1\$s (%2\$d smali files)…", dexName, smaliFiles.size), "", -1)
 
-                val apiLevels = intArrayOf(options.apiLevel, 34, 30, 28)
+                // The original DEX format first (an app for old Android keeps loading there), then
+                // newer ones for code that needs newer instructions.
+                val apiLevels = listOfNotNull(originalApi, options.apiLevel, 34, 30, 28).distinct()
                 var assembleSuccess = false
                 var lastAssembleError: Throwable? = null
 
@@ -390,13 +461,18 @@ object ApktoolEngine {
                         if (Smali.assemble(smaliOpts, smaliFiles)) {
                             assembleSuccess = true
                             listener?.onLog("I: Successfully assembled $dexName using API $api")
+                            newSmaliState.append(sDir.name).append(' ').append(fingerprint).append('\n')
                             break
                         }
-                    } catch (oom: OutOfMemoryError) {
-                        // Another API level needs the same memory: stop and report it instead of
-                        // filling the heap three more times (the app's other threads then crash).
-                        throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", oom)
                     } catch (t: Throwable) {
+                        // Another API level needs the same memory: stop and report it instead of
+                        // filling the heap again (the app's other threads then crash). Smali's
+                        // worker threads hand it over wrapped (RuntimeException(ExecutionException)).
+                        var cause: Throwable? = t
+                        while (cause != null && cause !is OutOfMemoryError) cause = cause.cause
+                        if (cause != null) {
+                            throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", cause)
+                        }
                         lastAssembleError = t
                     }
                 }
@@ -405,6 +481,13 @@ object ApktoolEngine {
                     listener?.onLog("W: Smali assembly warning for $dexName: ${lastAssembleError.message}")
                 }
             }
+        }
+
+        // The DEX files now match the smali: an unchanged rebuild next time reuses them.
+        if (smaliDirs.isNotEmpty()) {
+            try {
+                File(projectDir, SMALI_STATE_FILE).writeText(newSmaliState.toString(), StandardCharsets.UTF_8)
+            } catch (_: Throwable) {}
         }
 
         if (isCancelled()) throw InterruptedException()

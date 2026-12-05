@@ -132,6 +132,30 @@ class ApktoolCliTest {
 
             assertTrue("Rebuilt APK must exist", rebuiltApk.exists())
             assertTrue("Rebuilt APK must have positive size", rebuiltApk.length() > 0)
+
+            // 5. Nothing edited: the DEX goes back byte for byte (an app that checks its own DEX
+            // closed after a plain rebuild, a319), and the state file is not packed.
+            val originalDex = dexFile.readBytes()
+            fun rebuiltDex(apk: File): ByteArray = java.util.zip.ZipFile(apk).use { z ->
+                assertTrue("state file packed", z.getEntry(ApktoolEngine.SMALI_STATE_FILE) == null)
+                z.getInputStream(z.getEntry("classes.dex")).readBytes()
+            }
+            assertTrue("unchanged smali must keep the original DEX", originalDex.contentEquals(rebuiltDex(rebuiltApk)))
+
+            // 6. A smali edit is assembled, in the original DEX format (035 loads on old Android,
+            // 040 does not load on Android 10 and older).
+            Thread.sleep(1100)
+            val smaliText = decompiledSmali.readText()
+            val editedText = smaliText.replace("0x2a", "0x2b").replace(", 42", ", 43")
+            assertTrue("the test edit must change the smali", editedText != smaliText)
+            decompiledSmali.writeText(editedText)
+            val editedApk = File(tempDir, "rebuilt_edited.apk")
+            ApktoolEngine.recompileApk(outDir, editedApk, ApktoolEngine.RecompileOptions(forceOverwrite = true), listener = listener)
+            val editedDex = rebuiltDex(editedApk)
+            assertTrue("an edit must change the DEX", !originalDex.contentEquals(editedDex))
+            assertEquals(String(originalDex, 0, 8, StandardCharsets.US_ASCII), String(editedDex, 0, 8, StandardCharsets.US_ASCII))
+            // API 28 writes DEX 039; its format maps back to an API level that writes 039 again.
+            assertEquals(29, ApktoolEngine.apiForDexVersion(dexFile))
         } finally {
             tempDir.deleteRecursively()
         }

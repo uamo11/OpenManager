@@ -298,7 +298,7 @@ if [ -f apk-to-test/apk-probe.apk ]; then
     done
     sleep 2
     adb pull /sdcard/om_apktool_out.apk "$OUT/apk_probe_rebuilt.apk" >/dev/null 2>&1 || true
-    entries=$(python3 - "$OUT/apk_probe_rebuilt.apk" <<'PY'
+    entries=$(python3 - "$OUT/apk_probe_rebuilt.apk" apk-to-test/apk-probe.apk <<'PY'
 import sys, zipfile
 try:
     z = zipfile.ZipFile(sys.argv[1])
@@ -308,15 +308,18 @@ names = z.namelist()
 svc = "META-INF/services/com.om.apkprobe.Greeter" in names
 libs = [i for i in z.infolist() if i.filename.endswith(".so")]
 stored = all(i.compress_type == zipfile.ZIP_STORED for i in libs)
-print("services=%s libs=%d stored=%s" % ("yes" if svc else "no", len(libs), "yes" if stored else "no"))
+# Only the version was edited, no smali: the DEX must go back byte for byte (a319: an app that
+# checks its own DEX closed after a plain rebuild).
+same = z.read("classes.dex") == zipfile.ZipFile(sys.argv[2]).read("classes.dex")
+print("services=%s libs=%d stored=%s dex=%s" % ("yes" if svc else "no", len(libs), "yes" if stored else "no", "original" if same else "changed"))
 PY
 )
     inst=$(adb install "$OUT/apk_probe_rebuilt.apk" 2>&1 | tr -d '\r' | tail -1)
     rebuilt=$(probe_start)
     adb shell pm uninstall com.om.apkprobe >/dev/null 2>&1 || true
     log "      rebuilt apk-probe: $entries · install: $inst · start: ${rebuilt:-did not start}"
-    if [ "$orig" = started ] && [ "$inst" = Success ] && [ "$rebuilt" = started ]; then
-        pass "an app rebuilt by OpenManager's Apktool installs and starts (META-INF/services kept, native library stored)"
+    if [ "$orig" = started ] && [ "$inst" = Success ] && [ "$rebuilt" = started ] && printf '%s' "$entries" | grep -q "dex=original"; then
+        pass "an app rebuilt by OpenManager's Apktool installs and starts (META-INF/services kept, native library stored, unedited DEX kept byte for byte)"
     else
         fail "the rebuilt app does not start: $entries, install '$inst', start '${rebuilt:-nothing}'"
         adb shell cat /sdcard/om_apktool_out.apk.err.txt 2>/dev/null | head -20 | sed 's/^/        /' | tee -a "$REPORT"

@@ -1,3 +1,10 @@
+# OpenManager v3.0.1: Apktool reconstruye sin tocar el código que no editaste
+
+### 🛠️ Apktool
+- Al recompilar un proyecto sin haber editado ningún smali, el `classes.dex` original vuelve al APK tal cual, byte a byte, como hacen apktool y MT Manager. Antes se reensamblaba siempre, y una app que comprueba su propio dex (o que lleva datos cifrados ligados a él) se cerraba al abrirla tras una simple recompilación.
+- Si editaste el smali, el dex nuevo se escribe en el mismo formato que el original: una app para Android antiguos sigue funcionando en Android 10 y anteriores (antes salía siempre en formato 040, que esos Android no cargan).
+- Si se acaba la memoria al ensamblar el smali, se avisa con un mensaje en lugar de reintentarlo tres veces más y cerrar la app.
+
 # OpenManager v3.0.0: Tres estilos de iconos
 
 ### 🎨 Iconos de carpetas y archivos: Clásico, 3D y Papel
