@@ -192,6 +192,15 @@
             app:iconSpaceReserved="true" />
 
         <me.zhanghai.android.files.settings.IconMenuPreference
+            android:key="@string/pref_key_ui_icon_style"
+            android:title="@string/settings_ui_icon_style_title"
+            android:defaultValue="@string/pref_default_value_ui_icon_style"
+            android:entries="@array/settings_ui_icon_style_entries"
+            android:entryValues="@array/pref_entry_values_ui_icon_style"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="true" />
+
+        <me.zhanghai.android.files.settings.IconMenuPreference
             android:key="@string/pref_key_launcher_icon"
             android:title="@string/settings_launcher_icon_title"
             android:defaultValue="@string/pref_default_value_launcher_icon"

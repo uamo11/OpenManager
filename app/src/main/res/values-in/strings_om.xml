@@ -239,6 +239,15 @@
         <item>3D</item>
         <item>Kertas</item>
     </string-array>
+    <string name="settings_ui_icon_style_title">Ikon aplikasi (bilah samping dan tombol)</string>
+    <string name="settings_ui_icon_style_opt_0_desc">Lencana bulat, seperti biasa</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Ubin berwarna mengilap dan timbul</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Ubin lembut bersudut membulat</string>
+    <string-array name="settings_ui_icon_style_entries">
+        <item>Klasik (bawaan)</item>
+        <item>3D</item>
+        <item>Modern</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Latar terang (adaptif)</item>
         <item>Rustic</item>

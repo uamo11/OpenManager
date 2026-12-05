@@ -1,3 +1,16 @@
+# OpenManager v3.0.2: Tres estilos para los iconos de la app
+
+### 🎨 Iconos de la app: Clásico, 3D y Moderno
+- Nuevo ajuste en **Ajustes → Apariencia → Iconos de la app (barra lateral y botones)**:
+  - **Clásico** (por defecto): las insignias redondas de siempre.
+  - **3D**: cada icono de la barra lateral va sobre una ficha de su propio color, con degradado, brillo arriba, borde y sombra; los botones de la barra inferior y de la de selección, sobre fichas con relieve del color de acento.
+  - **Moderno**: fichas suaves con bordes redondeados y el icono del color de su ficha; los botones de abajo, sobre una píldora tonal.
+- Cada elemento de la barra lateral (Raíz, Almacenamiento, Descargas, Apktool, Apps, Editor de texto, Terminal, Conexiones, Papelera…) tiene su color, para reconocerlo de un vistazo.
+- No añade imágenes ni carga nada nuevo: se dibuja con formas sobre los mismos iconos, una vez por cambio.
+
+### ⚡ Rendimiento y estabilidad
+- Probado en el emulador: abrir y cerrar la barra lateral va igual de fluido en los tres estilos, y 30 cambios de estilo seguidos mientras se abre y cierra no cierran la app.
+
 # OpenManager v3.0.1: Apktool reconstruye sin tocar el código que no editaste
 
 ### 🛠️ Apktool

@@ -6198,6 +6198,77 @@ fi
 demo icon_style_0; sleep 1
 adb shell rm -rf /sdcard/om_icons
 
+log "=== App icon styles: Classic, 3D and Modern for the side bar and the bottom bar (3.0.2) ==="
+# ui_shot <style>: the main screen (bottom bar) and the open side bar in that style.
+ui_shot() {
+    demo "ui_style_$1"; sleep 2
+    demo close_drawer; sleep 1
+    shot "91_ui_style_$1"
+    adb exec-out screencap > "$OUT/ui_bar_$1.raw" 2>/dev/null
+    demo drawer; sleep 2
+    shot "91_ui_style_$1_drawer"
+    adb exec-out screencap > "$OUT/ui_drawer_$1.raw" 2>/dev/null
+    demo close_drawer; sleep 1
+}
+# drawer_timing <style>: opens and closes the side bar 6 times; prints "p90_ms janky_percent frames".
+drawer_timing() {
+    demo "ui_style_$1"; sleep 2
+    adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+    for _ in 1 2 3 4 5 6; do demo drawer; sleep 0.8; demo close_drawer; sleep 0.8; done
+    adb shell dumpsys gfxinfo $PKG 2>/dev/null | tr -d '\r' > "$OUT/gfx_ui_$1.txt"
+    p90=$(grep -m1 "90th percentile" "$OUT/gfx_ui_$1.txt" | grep -o "[0-9]*ms" | tr -d ms)
+    janky=$(grep -m1 "Janky frames:" "$OUT/gfx_ui_$1.txt" | grep -o "([0-9.]*%)" | tr -d "()%")
+    frames=$(grep -m1 "Total frames rendered" "$OUT/gfx_ui_$1.txt" | grep -o "[0-9]*$")
+    echo "${p90:-0} ${janky:-0} ${frames:-0}"
+}
+adb logcat -c
+ui_shot 0; ui_shot 1; ui_shot 2
+# The side bar's icon column, and the bottom bar row.
+drawer_diff=$(python3 tools/region-diff.py 0.02 0.14 0.2 0.8 "$OUT/ui_drawer_0.raw" "$OUT/ui_drawer_1.raw" "$OUT/ui_drawer_2.raw")
+bar_diff=$(python3 tools/region-diff.py 0 1 0.885 0.935 "$OUT/ui_bar_0.raw" "$OUT/ui_bar_1.raw" "$OUT/ui_bar_2.raw")
+styled=$(adb logcat -d -s OMUiIconStyle 2>/dev/null | sed 's/.*OMUiIconStyle *: //' | tr '\n' ';')
+log "      side bar icons, mean pixel difference: $drawer_diff · bottom bar: $bar_diff"
+log "      applied: $styled"
+if printf '%s' "$drawer_diff" | grep -q "^yes" && printf '%s' "$bar_diff" | grep -q "^yes" && printf '%s' "$styled" | grep -q "style=1 drawer tiles=12" && printf '%s' "$styled" | grep -q "style=2 drawer tiles=12"; then
+    pass "the three app icon styles draw the side bar and the bottom bar differently (see 91_ui_style_*)"
+else
+    fail "app icon styles: side bar '$drawer_diff', bottom bar '$bar_diff', applied '$styled' (see 91_ui_style_*)"
+fi
+best() { printf '%s\n%s\n' "$1" "$2" | sort -n -k1,1 | head -1; }
+u0=$(best "$(drawer_timing 0)" "$(drawer_timing 0)")
+u1=$(best "$(drawer_timing 1)" "$(drawer_timing 1)")
+u2=$(best "$(drawer_timing 2)" "$(drawer_timing 2)")
+log "      opening and closing the side bar, p90 ms / janky % / frames: classic $u0 · 3D $u1 · modern $u2"
+pss=$(adb shell dumpsys meminfo $PKG 2>/dev/null | grep -m1 "TOTAL PSS\|TOTAL:" | grep -o "[0-9]\+" | head -1)
+log "      memory after the three app icon styles: ${pss:-?} KB PSS"
+ok=$(python3 -c "
+import sys
+c,a,b=[list(map(float,x.split())) for x in sys.argv[1:4]]
+print('yes' if all(s[2]>=20 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in (a,b)) else 'no')" "$u0" "$u1" "$u2")
+if [ "$ok" = yes ]; then
+    pass "3D and Modern open the side bar as smoothly as Classic (p90 within 8 ms, janky frames within 15 points)"
+else
+    fail "an app icon style makes the side bar slower: classic $u0 · 3D $u1 · modern $u2"
+fi
+# Stability: 30 style switches while the side bar opens and closes.
+adb logcat -c
+for i in $(seq 1 30); do
+    demo "ui_style_$((i % 3))"
+    if [ $((i % 2)) = 0 ]; then demo drawer; else demo close_drawer; fi
+done
+sleep 3
+shot 91_ui_switching
+adb logcat -d > "$OUT/logcat_ui_styles.txt" 2>/dev/null
+applied=$(grep -c "OMUiIconStyle.*style=" "$OUT/logcat_ui_styles.txt")
+alive=$(adb shell pidof $PKG | tr -d '\r')
+log "      30 app icon style switches: applied $applied · app pid ${alive:-none}"
+if [ -n "$alive" ] && ! app_crashed "$OUT/logcat_ui_styles.txt" && [ "$applied" -ge 10 ]; then
+    pass "switching app icon styles 30 times while the side bar opens and closes keeps the app running"
+else
+    fail "switching app icon styles: pid '${alive:-none}', applied $applied (see logcat_ui_styles.txt)"
+fi
+demo ui_style_0; sleep 1; demo close_drawer
+
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat.txt" "$OUT/logcat_end.txt" "$OUT/logcat_video.txt"; then

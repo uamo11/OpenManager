@@ -950,6 +950,15 @@
         <item>3D</item>
         <item>Papel</item>
     </string-array>
+    <string name="settings_ui_icon_style_title">Iconos de la app (barra lateral y botones)</string>
+    <string name="settings_ui_icon_style_opt_0_desc">Insignias redondas, como siempre</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Fichas de color con brillo y relieve</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Fichas suaves con bordes redondeados</string>
+    <string-array name="settings_ui_icon_style_entries">
+        <item>Clásico (por defecto)</item>
+        <item>3D</item>
+        <item>Moderno</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Fondo claro (adaptativo)</item>
         <item>Rústico</item>

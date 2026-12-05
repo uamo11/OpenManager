@@ -239,6 +239,15 @@
         <item>3D</item>
         <item>Giấy</item>
     </string-array>
+    <string name="settings_ui_icon_style_title">Biểu tượng ứng dụng (thanh bên và nút)</string>
+    <string name="settings_ui_icon_style_opt_0_desc">Huy hiệu tròn, như trước</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Ô màu bóng, có chiều sâu</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Ô dịu với góc bo tròn</string>
+    <string-array name="settings_ui_icon_style_entries">
+        <item>Cổ điển (mặc định)</item>
+        <item>3D</item>
+        <item>Hiện đại</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Nền sáng (thích ứng)</item>
         <item>Mộc mạc</item>
