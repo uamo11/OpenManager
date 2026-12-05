@@ -3096,8 +3096,9 @@ adb shell "run-as $PKG cp $PREFS $PREFS.e2e" 2>/dev/null || true
 # One string: adb shell parses it again on the device (quotes and ";" must reach that shell).
 adb shell "run-as $PKG sed -i -e '/key_night_mode/d' -e '/key_black_night_mode/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml" 2>/dev/null || true
 log "      theme prefs left: '$(adb shell run-as $PKG cat /data/data/$PKG/shared_prefs/${PKG}_preferences.xml 2>/dev/null | grep -o 'key_[a-z_]*night_mode"[^<]*' | tr '\n' ' ')'"
+night_applied=no
 for mode in no yes; do
-    system_night $mode || true
+    if system_night $mode && [ "$mode" = yes ]; then night_applied=yes; fi
     log "      system: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') · config $(adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -o ' night' || echo ' light')"
     adb shell am force-stop $PKG; sleep 1
     timeout 30 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
@@ -3107,10 +3108,17 @@ for mode in no yes; do
     shot 41d_default_theme_system_night_$mode
 done
 log "      no theme chosen: toolbar lum $def_no with the system light, $def_yes with the system dark"
-if python3 -c "import sys; sys.exit(0 if $def_no > 150 and 0 <= $def_yes < 100 else 1)"; then
-    pass "with no theme chosen OpenManager follows the system: light on a light phone, dark on a dark one"
+if [ "$def_no" -gt 150 ]; then
+    pass "with no theme chosen and the phone in light mode OpenManager is light (it used to start dark; see 41d)"
 else
-    fail "default theme does not follow the system (light phone: lum $def_no, dark phone: lum $def_yes; see 41d)"
+    fail "light phone, no theme chosen: OpenManager is not light (lum $def_no; see 41d)"
+fi
+if [ "$night_applied" != yes ]; then
+    log "      (this Android 10 emulator ignores 'cmd uimode night yes': the dark half is checked in the Android 12 job)"
+elif [ "$def_yes" -ge 0 ] && [ "$def_yes" -lt 100 ]; then
+    pass "with no theme chosen and the phone in dark mode OpenManager is dark"
+else
+    fail "dark phone, no theme chosen: OpenManager is not dark (lum $def_yes; see 41d)"
 fi
 # Same report: APK icons in the list had a black (light theme) or white border. That was the
 # dark frame behind photo thumbnails showing through the icon's transparent edges.

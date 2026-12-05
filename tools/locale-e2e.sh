@@ -161,6 +161,48 @@ else
     fail "the side menu is not in Chinese"
 fi
 
+log "=== No theme chosen: OpenManager follows the system's light/dark mode (owner report, like MT) ==="
+# Android 10's emulator ignores "cmd uimode night", so both halves are checked here (Android 12).
+toolbar_lum() {
+    adb exec-out screencap > "$OUT/theme.raw" 2>/dev/null
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_theme.xml" 2>/dev/null
+    python3 - "$OUT/theme.raw" "$OUT/ui_theme.xml" <<'PY'
+import re, struct, sys, collections
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8]); header = len(raw) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/mainToolbar"', n):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        c = collections.Counter()
+        for y in range(y1, min(y2, h), 3):
+            for x in range(x1, min(x2, w), 3):
+                o = header + (y * w + x) * 4
+                c[(raw[o], raw[o + 1], raw[o + 2])] += 1
+        (r, g, b), _ = c.most_common(1)[0]
+        print(int(0.299 * r + 0.587 * g + 0.114 * b)); sys.exit(0)
+print(-1)
+PY
+}
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i -e '/key_night_mode/d' -e '/key_black_night_mode/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml" 2>/dev/null || true
+for mode in yes no; do
+    adb shell cmd uimode night $mode >/dev/null 2>&1 || true
+    sleep 3
+    adb shell am force-stop $PKG; sleep 1
+    timeout 30 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
+    lum=$(toolbar_lum)
+    shot 05_default_theme_system_night_$mode
+    if [ "$mode" = yes ]; then lum_yes=$lum; else lum_no=$lum; fi
+done
+log "      system '$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')' after the run; toolbar lum: $lum_yes with the system dark, $lum_no with it light"
+if [ "${lum_yes:--1}" -ge 0 ] && [ "${lum_yes:--1}" -lt 100 ] && [ "${lum_no:--1}" -gt 150 ]; then
+    pass "with no theme chosen OpenManager is dark on a dark phone and light on a light one (see 05)"
+else
+    fail "the default theme does not follow the system (dark phone: lum $lum_yes, light phone: lum $lum_no; see 05)"
+fi
+
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 if grep -A 3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then
     fail "the app crashed"
