@@ -3482,7 +3482,8 @@ else
 fi
 
 log "=== Open with: hold a tool to make it the default for the file's type (user request a311, as MT) ==="
-adb shell "printf 'OMX\\001\\002' > /sdcard/om_jump/sample.omx"
+# Binary (zeros), so a tap offers Open with… instead of the text editor.
+adb shell "dd if=/dev/zero of=/sdcard/om_jump/sample.omx bs=64 count=1 2>/dev/null"
 # jump_to <path>: Jump to path with a file's path, so its folder opens with the file in view.
 jump_to() {
     demo jump_to_path; sleep 3

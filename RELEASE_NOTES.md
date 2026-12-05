@@ -7,7 +7,7 @@
 ### 🔍 Comparar archivos
 - El deslizador gris del mapa de cambios ahora sigue al dedo: antes la lista saltaba pero el deslizador se quedaba donde estaba.
 - Comparar DEX: la lista de clases también tiene el mapa de cambios (verde añadida, rojo quitada, ámbar cambiada) y cada clase se muestra completa, con su smali entero, como MT.
-- En la lista de clases ya no se ofrecen «Lado a lado» y «Ajuste de línea», que no hacían nada ahí: aparecen al abrir una clase.
+- En la lista de clases ya no se ofrecen «Lado a lado» y «Ajustar líneas», que no hacían nada ahí: aparecen al abrir una clase.
 
 ### 📱 Apps
 - Una app que Android tiene como «desactivada hasta que se use» (`enabled=4` en `dumpsys`) se indica así, en vez de solo «Desactivada». Ese estado lo pone Android u otra app, no la copia de seguridad.
