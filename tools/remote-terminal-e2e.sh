@@ -3165,10 +3165,12 @@ log "      theme prefs left: '$(adb shell run-as $PKG cat /data/data/$PKG/shared
 night_applied=no
 for mode in no yes; do
     if system_night $mode && [ "$mode" = yes ]; then night_applied=yes; fi
-    log "      system: $(adb shell cmd uimode night 2>/dev/null | tr -d '\r') · config $(adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -o ' night' || echo ' light')"
-    adb shell am force-stop $PKG; sleep 1
+    # Every call has a time limit here: after the screen went off and on, one adb shell once
+    # waited 27 minutes and the job was cancelled.
+    log "      system: $(timeout 20 adb shell cmd uimode night 2>/dev/null | tr -d '\r') · config $(timeout 20 adb shell dumpsys activity configuration 2>/dev/null | grep -m 1 'config' | grep -o ' night' || echo ' light')"
+    timeout 20 adb shell am force-stop $PKG; sleep 1
     timeout 30 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
-    adb exec-out screencap > "$OUT/theme_default_$mode.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/theme_default_$mode.raw" 2>/dev/null
     lum=$(lum_of "$(dominant_color "$OUT/theme_default_$mode.raw" mainToolbar || true)")
     if [ "$mode" = no ]; then def_no=$lum; else def_yes=$lum; fi
     shot 41d_default_theme_system_night_$mode
@@ -3189,6 +3191,7 @@ fi
 # Same report: APK icons in the list had a black (light theme) or white border. That was the
 # dark frame behind photo thumbnails showing through the icon's transparent edges.
 system_night no || true
+timeout 10 adb shell input keyevent KEYCODE_WAKEUP; timeout 10 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons
 adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1
 adb shell am force-stop $PKG; sleep 1
