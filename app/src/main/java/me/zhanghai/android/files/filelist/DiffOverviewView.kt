@@ -40,6 +40,11 @@ class DiffOverviewView(context: Context) : View(context) {
          */
         fun seekTarget(y: Float, height: Int, count: Int, visible: Int): Int {
             if (count <= 0) return 0
+            // The ends of the strip are the ends of the file, whatever the visible count says
+            // (a stale one left the list a few lines short of the top).
+            val h = height.coerceAtLeast(1)
+            if (y <= h * 0.02f) return 0
+            if (y >= h * 0.98f) return count - 1
             val position = ((y / height.coerceAtLeast(1)) * count).toInt().coerceIn(0, count - 1)
             return (position - visible / 2).coerceIn(0, count - 1)
         }
