@@ -264,6 +264,68 @@ fi
 adb shell pm uninstall com.om.ssaidprobe >/dev/null 2>&1 || true
 adb shell rm -f /sdcard/om_apktool_in.apk /sdcard/om_apktool_out.apk
 
+log "=== Apktool: a rebuilt app still starts (user report: rebuilt apps closed after installing) ==="
+# apk-probe finds a service through META-INF/services and loads an uncompressed native library
+# (extractNativeLibs="false"), like most apps today. Decompiled, rebuilt and signed by OpenManager,
+# it must still start.
+probe_start() {
+    adb logcat -c
+    adb shell am start -n com.om.apkprobe/.Probe >/dev/null 2>&1
+    for _ in $(seq 1 15); do
+        adb logcat -d 2>/dev/null | grep -q "OMApkProbe.*OK\|FATAL EXCEPTION" && break
+        sleep 1
+    done
+    if adb logcat -d -s OMApkProbe 2>/dev/null | grep -q "OK services=ok native=ok"; then
+        echo started
+    else
+        adb logcat -d 2>/dev/null | grep -A 4 "FATAL EXCEPTION" | grep -m 2 "Exception\|Error" | sed 's/.*: //' | tr '\n' ' '
+    fi
+}
+if [ -f apk-to-test/apk-probe.apk ]; then
+    adb shell pm uninstall com.om.apkprobe >/dev/null 2>&1 || true
+    adb install apk-to-test/apk-probe.apk >/dev/null 2>&1
+    orig=$(probe_start)
+    adb shell pm uninstall com.om.apkprobe >/dev/null 2>&1 || true
+    log "      original apk-probe: ${orig:-did not start}"
+    adb push apk-to-test/apk-probe.apk /sdcard/om_apktool_in.apk >/dev/null
+    adb shell rm -f /sdcard/om_apktool_out.apk /sdcard/om_apktool_out.apk.err.txt
+    adb logcat -c
+    adb shell am start -n "$APPS" --es DEMO_APKTOOL_EDIT /sdcard/om_apktool_in.apk \
+        --es DEMO_APKTOOL_OUT /sdcard/om_apktool_out.apk --es DEMO_APKTOOL_VERSION 2-om-rebuilt >/dev/null 2>&1
+    for _ in $(seq 1 60); do
+        adb shell ls /sdcard/om_apktool_out.apk /sdcard/om_apktool_out.apk.err.txt 2>/dev/null | grep -q om_apktool_out && break
+        sleep 1
+    done
+    sleep 2
+    adb pull /sdcard/om_apktool_out.apk "$OUT/apk_probe_rebuilt.apk" >/dev/null 2>&1 || true
+    entries=$(python3 - "$OUT/apk_probe_rebuilt.apk" <<'PY'
+import sys, zipfile
+try:
+    z = zipfile.ZipFile(sys.argv[1])
+except Exception as e:
+    print("no APK"); sys.exit(0)
+names = z.namelist()
+svc = "META-INF/services/com.om.apkprobe.Greeter" in names
+libs = [i for i in z.infolist() if i.filename.endswith(".so")]
+stored = all(i.compress_type == zipfile.ZIP_STORED for i in libs)
+print("services=%s libs=%d stored=%s" % ("yes" if svc else "no", len(libs), "yes" if stored else "no"))
+PY
+)
+    inst=$(adb install "$OUT/apk_probe_rebuilt.apk" 2>&1 | tr -d '\r' | tail -1)
+    rebuilt=$(probe_start)
+    adb shell pm uninstall com.om.apkprobe >/dev/null 2>&1 || true
+    log "      rebuilt apk-probe: $entries · install: $inst · start: ${rebuilt:-did not start}"
+    if [ "$orig" = started ] && [ "$inst" = Success ] && [ "$rebuilt" = started ]; then
+        pass "an app rebuilt by OpenManager's Apktool installs and starts (META-INF/services kept, native library stored)"
+    else
+        fail "the rebuilt app does not start: $entries, install '$inst', start '${rebuilt:-nothing}'"
+        adb shell cat /sdcard/om_apktool_out.apk.err.txt 2>/dev/null | head -20 | sed 's/^/        /' | tee -a "$REPORT"
+    fi
+    adb shell rm -f /sdcard/om_apktool_in.apk /sdcard/om_apktool_out.apk /sdcard/om_apktool_out.apk.err.txt
+else
+    fail "apk-to-test/apk-probe.apk was not built"
+fi
+
 log "=== Signature from a .pk8 + .x509.pem: one tap imports it, then it signs (user request, MP Manager) ==="
 W="$OUT/sigkey"; rm -rf "$W"; mkdir -p "$W"
 openssl genrsa -out "$W/k.pem" 2048 2>/dev/null

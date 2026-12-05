@@ -129,6 +129,9 @@ object ApktoolEngine {
         var currentEntry = 0
         val buffer = ByteArray(65536)
 
+        // Entries the APK keeps uncompressed (native libraries, resources.arsc, some assets): the
+        // rebuilt APK stores them the same way, or Android cannot load them in place.
+        val storedEntries = java.util.TreeSet<String>()
         FileInputStream(inputApk).use { inStream ->
             ZipInputStream(inStream).use { zipIn ->
                 var entry = zipIn.nextEntry
@@ -137,12 +140,18 @@ object ApktoolEngine {
 
                     currentEntry++
                     val name = entry.name
+                    if (!entry.isDirectory && entry.method == ZipEntry.STORED && !isSignatureFile(name)) {
+                        storedEntries += name
+                    }
                     val pct = if (totalEntries > 0) (currentEntry * 100) / totalEntries else -1
                     if (currentEntry % 15 == 0 || currentEntry == totalEntries) {
                         listener?.onProgress(localizedText(R.string.om_prog_extracting_resources, "Extracting resources (%1\$d%%)", pct), name, pct)
                     }
 
-                    if (!entry.isDirectory && !name.startsWith("META-INF/")) {
+                    // META-INF is kept, but not the old signature: services/ (ServiceLoader), kotlin
+                    // modules and versions are part of the app; without them a rebuilt app that
+                    // was not even changed closes at start (user report, 2.0.62).
+                    if (!entry.isDirectory && !isSignatureFile(name)) {
                         try {
                             val targetFile = File(outputDir, name).canonicalFile
                             if (!targetFile.canonicalPath.startsWith(canonicalProjectDir)) {
@@ -241,7 +250,7 @@ object ApktoolEngine {
             - jpg
             - ogg
             - mp3
-        """.trimIndent()
+        """.trimIndent() + storedEntries.joinToString("") { "\n- " + yamlQuote(it) } + "\n"
         val ymlFile = File(outputDir, "apktool.yml")
         FileOutputStream(ymlFile).use { it.write(yml.toByteArray(StandardCharsets.UTF_8)) }
 
@@ -300,6 +309,36 @@ object ApktoolEngine {
         }
 
         listener?.onLog("I: Done! Project created at: ${outputDir.absolutePath}")
+    }
+
+    /** The APK signature (v1) files in META-INF: never copied into a rebuilt APK. */
+    fun isSignatureFile(path: String): Boolean {
+        if (!path.startsWith("META-INF/")) return false
+        val name = path.removePrefix("META-INF/")
+        if (name.contains('/')) return false
+        val upper = name.uppercase(java.util.Locale.ROOT)
+        return upper == "MANIFEST.MF" || upper.startsWith("SIG-") || upper.endsWith(".SF") ||
+            upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC")
+    }
+
+    private fun yamlQuote(value: String): String = "'" + value.replace("'", "''") + "'"
+
+    /** The doNotCompress list of apktool.yml: extensions ("arsc") and paths ("lib/arm64-v8a/x.so"). */
+    fun readDoNotCompress(yml: File): Set<String> {
+        val text = try { yml.readText(StandardCharsets.UTF_8) } catch (_: Throwable) { return emptySet() }
+        val out = HashSet<String>()
+        var inList = false
+        for (line in text.lines()) {
+            if (line.startsWith("doNotCompress:")) { inList = true; continue }
+            if (!inList) continue
+            val t = line.trim()
+            if (!t.startsWith("- ")) { if (t.isNotEmpty()) inList = false; continue }
+            var v = t.removePrefix("- ").trim()
+            if (v.length >= 2 && v.startsWith("'") && v.endsWith("'")) v = v.substring(1, v.length - 1).replace("''", "'")
+            else if (v.length >= 2 && v.startsWith("\"") && v.endsWith("\"")) v = v.substring(1, v.length - 1)
+            if (v.isNotEmpty()) out += v
+        }
+        return out
     }
 
     /**
@@ -405,6 +444,7 @@ object ApktoolEngine {
                 throw java.io.IOException("Cannot compile $relPath: ${t.message ?: t.javaClass.simpleName}", t)
             }
         }
+        val doNotCompress = readDoNotCompress(File(projectDir, "apktool.yml"))
         var currentFile = 0
         val baseCanonical = projectDir.canonicalPath
         FileOutputStream(outputApk).use { outStream ->
@@ -423,6 +463,8 @@ object ApktoolEngine {
                             if (relPath == "apktool.yml" || relPath.endsWith(".orig") || relPath.startsWith("smali/") || relPath.startsWith("smali\\")) {
                                 continue
                             }
+                            // An old signature (from a project made elsewhere) would not match.
+                            if (isSignatureFile(relPath)) continue
 
                             currentFile++
                             val pct = if (totalFiles > 0) (currentFile * 100) / totalFiles else -1
@@ -433,9 +475,14 @@ object ApktoolEngine {
                             val origFile = File(currentDir, "${file.name}.orig")
                             val entry = ZipEntry(relPath)
                             val lowerPath = relPath.lowercase()
-                            val storedType = lowerPath.endsWith(".arsc") || lowerPath.endsWith(".png") ||
+                            // As the original APK had it, and native libraries always uncompressed:
+                            // with extractNativeLibs="false" (the default today) Android loads them
+                            // straight from the APK and a compressed one makes the app close at start.
+                            val storedType = relPath in doNotCompress || lowerPath.endsWith(".so") ||
+                                lowerPath.endsWith(".arsc") || lowerPath.endsWith(".png") ||
                                 lowerPath.endsWith(".jpg") || lowerPath.endsWith(".webp") ||
-                                lowerPath.endsWith(".ogg") || lowerPath.endsWith(".mp3")
+                                lowerPath.endsWith(".ogg") || lowerPath.endsWith(".mp3") ||
+                                doNotCompress.any { !it.contains('/') && !it.contains('.') && lowerPath.endsWith(".$it") }
                             // Not an XML to compile: streamed from its file (a big asset or .so read
                             // whole, per file, filled the heap on large APKs; user OOM logs).
                             if (!origFile.exists() && !XmlCompiler.isCompiledXmlPath(relPath)) {

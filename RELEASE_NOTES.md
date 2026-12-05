@@ -1,3 +1,15 @@
+# OpenManager v2.0.63: Comparar como MT y apps recompiladas que arrancan
+
+### 🧰 Apktool: la app recompilada ya no se cierra al abrirla
+- Al descompilar se conservaba todo menos `META-INF/`: se perdían `META-INF/services` (los registros de `ServiceLoader`, que usan Kotlin coroutines y muchas librerías) y la app recompilada, aunque no se tocara, se cerraba al arrancar. Ahora se conserva `META-INF` (menos la firma antigua).
+- Las entradas que el APK original guardaba sin comprimir siguen así, y las librerías nativas (`.so`) van siempre sin comprimir: con `extractNativeLibs="false"`, lo normal hoy, Android las carga directamente del APK.
+- Probado en CI: una app con `META-INF/services` y una librería nativa se descompila, se recompila, se firma, se instala y arranca.
+
+### 🔍 Comparar archivos como MT Manager
+- Se muestra el archivo completo (antes solo los cambios con 3 líneas alrededor).
+- Una línea reemplazada se ve como **cambiada** (ámbar) y se marcan los caracteres que difieren.
+- **Mapa de cambios** en el borde derecho: verde añadido, rojo quitado, ámbar cambiado. Al desplazarte aparece un deslizador que se oculta solo; arrastrando sobre el mapa recorres un archivo largo al instante.
+
 # OpenManager v2.0.62: Tema del sistema e iconos sin borde
 
 ### 🎨 Tema
