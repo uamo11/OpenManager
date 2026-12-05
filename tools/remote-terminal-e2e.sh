@@ -6120,6 +6120,84 @@ else
     pass "every exported screen survives an empty intent and a missing file"
 fi
 
+log "=== Icon styles: Classic, 3D and Paper for folders, files, .. and the back arrow (3.0.0) ==="
+# One file of each type, a subfolder, and a big folder of 2400 mixed files for the scroll timing.
+adb shell "rm -rf /sdcard/om_icons; mkdir -p /sdcard/om_icons/sub /sdcard/om_icons/big; cd /sdcard/om_icons; for e in apk zip arsc mp3 ics pem kt vcf dex epub eml ttf bin png pdf odp sh so ods txt mp4 docx xlsx pptx xml elf; do echo x > sample.\$e; done; cd big; i=0; while [ \$i -lt 300 ]; do for e in apk zip mp3 png pdf txt xml so; do echo > f\$i.\$e; done; i=\$((i+1)); done"
+# icon_shot <style>: the list of /sdcard/om_icons in that style, as a screenshot and a raw dump.
+icon_shot() {
+    demo "icon_style_$1"; sleep 2
+    jump_to /sdcard/om_icons/
+    shot "90_icons_style_$1"
+    adb exec-out screencap > "$OUT/icons_$1.raw" 2>/dev/null
+    python3 tools/icon-column.py "$OUT/icons_$1.raw"
+}
+# scroll_timing <style>: flings through the big folder; prints "p90_ms janky_percent frames".
+scroll_timing() {
+    demo "icon_style_$1"; sleep 2
+    jump_to /sdcard/om_icons/big/
+    adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+    for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1900 540 500 120; sleep 0.6; done
+    for _ in 1 2 3 4 5 6; do adb shell input swipe 540 500 540 1900 120; sleep 0.6; done
+    adb shell dumpsys gfxinfo $PKG > "$OUT/gfx_icons_$1.txt" 2>/dev/null
+    p90=$(grep -m1 "90th percentile" "$OUT/gfx_icons_$1.txt" | grep -o "[0-9]*ms" | tr -d ms)
+    janky=$(grep -m1 "Janky frames:" "$OUT/gfx_icons_$1.txt" | grep -o "([0-9.]*%)" | tr -d "()%")
+    frames=$(grep -m1 "Total frames rendered" "$OUT/gfx_icons_$1.txt" | grep -o "[0-9]*$")
+    echo "${p90:-0} ${janky:-0} ${frames:-0}"
+}
+adb logcat -c
+col0=$(icon_shot 0); col1=$(icon_shot 1); col2=$(icon_shot 2)
+arrows=$(adb logcat -d -s OMIconStyle 2>/dev/null | grep "back arrow" | sed 's/.*OMIconStyle *: //' | tr '\n' ';')
+log "      icon column (mean r g b): classic $col0 · 3D $col1 · paper $col2"
+log "      back arrow: $arrows"
+differ=$(python3 -c "
+import sys
+a,b,c=[list(map(int,x.split())) for x in sys.argv[1:4]]
+d=lambda p,q: sum(abs(p[i]-q[i]) for i in range(3))
+print('yes' if min(d(a,b),d(a,c),d(b,c))>=6 else 'no %d %d %d'%(d(a,b),d(a,c),d(b,c)))" "$col0" "$col1" "$col2")
+if [ "$differ" = yes ] && printf '%s' "$arrows" | grep -q "style=1 color=#FFFFB52E" && printf '%s' "$arrows" | grep -q "style=2 color=#FF2DD4BF"; then
+    pass "the three icon styles draw the list differently, and the back arrow turns amber (3D) and teal (Paper)"
+else
+    fail "icon styles: column colors differ '$differ', back arrow '$arrows' (see 90_icons_style_*)"
+fi
+# Scroll timing in each style, twice (the emulator is noisy): the best of each.
+best() { printf '%s\n%s\n' "$1" "$2" | sort -n -k1,1 | head -1; }
+t0=$(best "$(scroll_timing 0)" "$(scroll_timing 0)")
+t1=$(best "$(scroll_timing 1)" "$(scroll_timing 1)")
+t2=$(best "$(scroll_timing 2)" "$(scroll_timing 2)")
+log "      scrolling 2400 files, p90 ms / janky % / frames: classic $t0 · 3D $t1 · paper $t2"
+pss=$(adb shell dumpsys meminfo $PKG 2>/dev/null | grep -m1 "TOTAL PSS\|TOTAL:" | grep -o "[0-9]\+" | head -1)
+log "      memory after the three styles: ${pss:-?} KB PSS"
+ok=$(python3 -c "
+import sys
+c,a,b=[list(map(float,x.split())) for x in sys.argv[1:4]]
+good=all(s[2]>=30 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in (a,b))
+print('yes' if good else 'no')" "$t0" "$t1" "$t2")
+if [ "$ok" = yes ]; then
+    pass "3D and Paper scroll as smoothly as Classic (p90 within 8 ms, janky frames within 15 points)"
+else
+    fail "an icon style scrolls slower than Classic: classic $t0 · 3D $t1 · paper $t2"
+fi
+# Stability: switching styles 24 times while the big folder scrolls.
+adb logcat -c
+jump_to /sdcard/om_icons/big/
+for i in $(seq 1 24); do
+    demo "icon_style_$((i % 3))"
+    adb shell input swipe 540 1700 540 900 80
+done
+sleep 3
+shot 90_icons_switching
+adb logcat -d > "$OUT/logcat_icon_styles.txt" 2>/dev/null
+redraws=$(grep -c "panel redraws icons" "$OUT/logcat_icon_styles.txt")
+alive=$(adb shell pidof $PKG | tr -d '\r')
+log "      24 style switches while scrolling: panel redraws $redraws · app pid ${alive:-none}"
+if [ -n "$alive" ] && ! app_crashed "$OUT/logcat_icon_styles.txt" && [ "$redraws" -ge 10 ]; then
+    pass "switching icon styles 24 times while scrolling keeps the app running and redraws the panels"
+else
+    fail "switching icon styles: pid '${alive:-none}', redraws $redraws (see logcat_icon_styles.txt)"
+fi
+demo icon_style_0; sleep 1
+adb shell rm -rf /sdcard/om_icons
+
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat.txt" "$OUT/logcat_end.txt" "$OUT/logcat_video.txt"; then

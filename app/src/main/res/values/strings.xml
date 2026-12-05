@@ -1045,6 +1045,15 @@
 
     <!-- MT Manager Appearance Preferences -->
     <string name="settings_launcher_icon_title">Launcher icon</string>
+    <string name="settings_file_icon_style_title">Folder and file icons</string>
+    <string name="settings_file_icon_style_opt_0_desc">Badges like MT Manager</string>
+    <string name="settings_file_icon_style_opt_1_desc">Glossy tiles and 3D folders</string>
+    <string name="settings_file_icon_style_opt_2_desc">Paper sheets with a colored label</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>Classic (default)</item>
+        <item>3D</item>
+        <item>Paper</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Light background (adaptive)</item>
         <item>Rustic</item>

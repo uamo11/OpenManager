@@ -230,6 +230,15 @@
         <item>Layanan FTP</item>
     </string-array>
     <string name="settings_launcher_icon_title">Ikon peluncur</string>
+    <string name="settings_file_icon_style_title">Ikon folder dan file</string>
+    <string name="settings_file_icon_style_opt_0_desc">Lencana seperti MT Manager</string>
+    <string name="settings_file_icon_style_opt_1_desc">Ubin mengilap dan folder 3D</string>
+    <string name="settings_file_icon_style_opt_2_desc">Lembar kertas dengan label berwarna</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>Klasik (bawaan)</item>
+        <item>3D</item>
+        <item>Kertas</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Latar terang (adaptif)</item>
         <item>Rustic</item>

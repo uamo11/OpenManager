@@ -903,6 +903,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         Settings.THEME_COLOR.observe(viewLifecycleOwner) { refreshVisualTheme() }
         Settings.MATERIAL_DESIGN_3.observe(viewLifecycleOwner) { refreshVisualTheme() }
         Settings.DUAL_PANEL_CONTRAST.observe(viewLifecycleOwner) { refreshVisualTheme() }
+        Settings.FILE_ICON_STYLE.observe(viewLifecycleOwner) {
+            FileIconStyles.update(it)
+            // Each panel redraws its own icons (both observe; only the first sees "changed").
+            val style = FileIconStyles.current
+            if (appliedIconStyle != -1 && appliedIconStyle != style) {
+                adapter.notifyItemRangeChanged(0, adapter.itemCount)
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMIconStyle", "panel redraws icons in style $style")
+                }
+            }
+            appliedIconStyle = style
+        }
         Settings.FILE_LIST_TIME_PREFERENCE.observe(viewLifecycleOwner) {
             adapter.timePreference = it
         }
@@ -931,6 +943,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             onShowHiddenFilesChanged(it)
         }
     }
+
+    /** The icon style this panel's rows were drawn in (-1 before the first). */
+    private var appliedIconStyle = -1
 
     private fun refreshVisualTheme() {
         adapter.palette = OpenManagerPalette.from(requireContext())

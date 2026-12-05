@@ -1,3 +1,17 @@
+# OpenManager v3.0.0: Tres estilos de iconos
+
+### 🎨 Iconos de carpetas y archivos: Clásico, 3D y Papel
+- Nuevo ajuste en **Ajustes → Apariencia → Iconos de carpetas y archivos**, con tres estilos:
+  - **Clásico** (por defecto): las insignias de siempre, como MT Manager.
+  - **3D**: fichas con degradado, brillo superior, borde de luz y sombra suave; las carpetas son carpetas en 3D con una hoja dentro.
+  - **Papel**: hojas con la esquina doblada y una etiqueta de color con la extensión (APK, PDF, DEX, XML…) o un pictograma; las carpetas, planas en dos tonos.
+- El estilo cambia carpetas, archivos de todos los tipos, la fila «..» y la carpeta grande de la vista en cuadrícula.
+- El botón de ir atrás de la barra superior toma el color del estilo: ámbar en 3D y turquesa en Papel (en Clásico sigue igual).
+- Todos los iconos están dibujados desde cero. En Android 6 el estilo 3D se ve sin degradados.
+
+### ⚡ Rendimiento y estabilidad
+- Probado en CI: desplazarse por una carpeta de 2400 archivos va igual de fluido en los tres estilos (fotogramas lentos y percentil 90 comparados con Clásico) y cambiar de estilo 24 veces seguidas mientras se desplaza la lista no cierra la app.
+
 # OpenManager v2.0.64: Abrir por defecto con una pulsación larga y comparar más fino
 
 ### 📂 Abrir con…: mantener pulsado para usarlo por defecto (como MT)

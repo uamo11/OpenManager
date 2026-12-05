@@ -230,6 +230,15 @@
         <item>Dịch vụ FTP</item>
     </string-array>
     <string name="settings_launcher_icon_title">Biểu tượng ứng dụng</string>
+    <string name="settings_file_icon_style_title">Biểu tượng thư mục và tệp</string>
+    <string name="settings_file_icon_style_opt_0_desc">Huy hiệu giống MT Manager</string>
+    <string name="settings_file_icon_style_opt_1_desc">Ô bóng và thư mục 3D</string>
+    <string name="settings_file_icon_style_opt_2_desc">Tờ giấy có nhãn màu</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>Cổ điển (mặc định)</item>
+        <item>3D</item>
+        <item>Giấy</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Nền sáng (thích ứng)</item>
         <item>Mộc mạc</item>

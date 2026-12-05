@@ -239,5 +239,6 @@ private val suffixToIconMap = mapOf(
     "zip" to MimeTypeIcon.ARCHIVE
 )
 
+/** In the chosen icon style (Classic, 3D or Paper). */
 val MimeType.iconRes: Int
-    get() = icon.resourceId
+    get() = me.zhanghai.android.files.filelist.FileIconStyles.styled(icon.resourceId)

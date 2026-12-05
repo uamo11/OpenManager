@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Paper icon style's sheet on a dark list: a little dimmer, no edge. -->
+<resources>
+    <color name="om_icon_paper_sheet">#E6EBF1</color>
+    <color name="om_icon_paper_edge">#00000000</color>
+    <color name="om_icon_paper_lines">#B4BECB</color>
+</resources>

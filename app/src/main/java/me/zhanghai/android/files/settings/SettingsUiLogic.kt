@@ -41,6 +41,7 @@ object SettingsUiLogic {
         "key_theme_color" to "color acento paleta tema personalizado accent palette swatch",
         "key_material_design_3" to "material design 3 monet md3 estilo ui",
         "key_dual_panel_contrast" to "contraste paneles dual a b separador divisor gpu contrast pane",
+        "key_file_icon_style" to "estilo iconos 3d papel carpetas archivos icon style folders files paper",
         "key_launcher_icon" to "icono lanzador app launcher icon clasico rustico",
         "key_file_list_animation" to "animacion animaciones lista transicion smooth fps",
         "key_file_list_size" to "tamano lista compacto mediano grande fila densidad densidad size compact",

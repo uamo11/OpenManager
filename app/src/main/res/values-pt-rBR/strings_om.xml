@@ -230,6 +230,15 @@
         <item>Serviço FTP</item>
     </string-array>
     <string name="settings_launcher_icon_title">Ícone do app</string>
+    <string name="settings_file_icon_style_title">Ícones de pastas e arquivos</string>
+    <string name="settings_file_icon_style_opt_0_desc">Emblemas como o MT Manager</string>
+    <string name="settings_file_icon_style_opt_1_desc">Blocos com brilho e pastas em 3D</string>
+    <string name="settings_file_icon_style_opt_2_desc">Folhas de papel com etiqueta colorida</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>Clássico (padrão)</item>
+        <item>3D</item>
+        <item>Papel</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Fundo claro (adaptável)</item>
         <item>Rústico</item>

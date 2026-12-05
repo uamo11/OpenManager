@@ -287,6 +287,13 @@ object Settings {
             R.string.pref_default_value_date_time_format
         )
 
+    /** Icons of folders and files: 0 Classic, 1 3D, 2 Paper (FileIconStyles). */
+    val FILE_ICON_STYLE: SettingLiveData<String> =
+        StringSettingLiveData(
+            R.string.pref_key_file_icon_style,
+            R.string.pref_default_value_file_icon_style
+        )
+
     val DUAL_PANEL_CONTRAST: SettingLiveData<String> =
         StringSettingLiveData(
             R.string.pref_key_dual_panel_contrast,

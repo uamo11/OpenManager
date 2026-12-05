@@ -210,6 +210,7 @@ object SettingsIconHelper {
 
             // Appearance
             "key_launcher_icon" -> IconSpec(R.drawable.ic_vector_shapes_24dp, COLOR_CYAN)
+            "key_file_icon_style" -> IconSpec(R.drawable.file3d_directory_icon, COLOR_BLUE, preserveOriginalColors = true)
             "key_theme_color" -> IconSpec(R.drawable.ic_palette_swatch_24dp, COLOR_PINK)
             "key_material_design_3" -> IconSpec(R.drawable.ic_palette_swatch_24dp, COLOR_VIOLET)
             "key_night_mode" -> IconSpec(R.drawable.ic_night_mode_24dp, COLOR_INDIGO)
@@ -349,6 +350,20 @@ object SettingsIconHelper {
                     iconRes = R.drawable.ic_format_size_24dp,
                     color = COLOR_INDIGO,
                     subtitle = context.getString(R.string.settings_size_opt_2_desc)
+                )
+            )
+            "key_file_icon_style" -> listOf(
+                ChoiceOptionSpec(
+                    R.drawable.file_directory_icon, COLOR_SLATE,
+                    subtitle = context.getString(R.string.settings_file_icon_style_opt_0_desc), preserveOriginalColors = true
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.file3d_directory_icon, COLOR_BLUE,
+                    subtitle = context.getString(R.string.settings_file_icon_style_opt_1_desc), preserveOriginalColors = true
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.filepaper_directory_icon, COLOR_CYAN,
+                    subtitle = context.getString(R.string.settings_file_icon_style_opt_2_desc), preserveOriginalColors = true
                 )
             )
             "key_launcher_icon" -> listOf(

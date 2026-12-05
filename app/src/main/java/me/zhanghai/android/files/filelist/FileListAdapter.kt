@@ -667,9 +667,10 @@ class FileListAdapter(
             holder.sizeText?.isVisible = false
             holder.iconImage.apply {
                 isVisible = true
-                if (holder.boundIconRes != R.drawable.file_parent_directory_icon) {
-                    holder.boundIconRes = R.drawable.file_parent_directory_icon
-                    setImageResource(R.drawable.file_parent_directory_icon)
+                val parentIcon = FileIconStyles.styled(R.drawable.file_parent_directory_icon)
+                if (holder.boundIconRes != parentIcon) {
+                    holder.boundIconRes = parentIcon
+                    setImageResource(parentIcon)
                 }
             }
             holder.directoryThumbnailImage?.isVisible = false
@@ -685,7 +686,7 @@ class FileListAdapter(
             if (viewType == FileViewType.GALLERY) {
                 // A clean square with the "up" folder, like the other tiles (no empty frame).
                 holder.thumbnailIconImage?.apply {
-                    setImageResource(R.drawable.file_parent_directory_icon)
+                    setImageResource(FileIconStyles.styled(R.drawable.file_parent_directory_icon))
                     isVisible = true
                 }
                 holder.nameBar?.isVisible = false
@@ -824,7 +825,15 @@ class FileListAdapter(
                 setImageResource(iconRes)
             }
         }
-        holder.directoryThumbnailImage?.isVisible = isDirectory
+        holder.directoryThumbnailImage?.let { folder ->
+            folder.isVisible = isDirectory
+            // The grid's big folder in the chosen icon style.
+            val folderRes = FileIconStyles.styled(R.drawable.file_directory_thumbnail)
+            if (isDirectory && holder.boundDirectoryThumbnailRes != folderRes) {
+                holder.boundDirectoryThumbnailRes = folderRes
+                folder.setImageResource(folderRes)
+            }
+        }
         holder.thumbnailOutlineView?.isVisible = !isDirectory
         val canDecodeBitmaps = FileListEngine.canDecodeThumbnails(
             thumbnailLoadMode, visualPerformanceMode, isFlinging, itemCount
@@ -1305,6 +1314,7 @@ class FileListAdapter(
         var appliedIsParentStyle: Boolean = false
         var appliedMaxLines: Int = -1
         var boundIconRes: Int = 0
+        var boundDirectoryThumbnailRes: Int = 0
         var boundBadgeRes: Int = 0
         var hasActiveThumbnail: Boolean = false
         /** The dark rounded frame behind photo thumbnails (list rows); app icons go without it. */

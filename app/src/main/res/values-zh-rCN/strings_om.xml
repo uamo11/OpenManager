@@ -231,6 +231,15 @@
         <item>FTP 服务</item>
     </string-array>
     <string name="settings_launcher_icon_title">启动器图标</string>
+    <string name="settings_file_icon_style_title">文件夹和文件图标</string>
+    <string name="settings_file_icon_style_opt_0_desc">类似 MT 管理器的徽章样式</string>
+    <string name="settings_file_icon_style_opt_1_desc">带光泽的图块和 3D 文件夹</string>
+    <string name="settings_file_icon_style_opt_2_desc">带彩色标签的纸张</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>经典（默认）</item>
+        <item>3D</item>
+        <item>纸张</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>浅色背景（自适应）</item>
         <item>质朴</item>

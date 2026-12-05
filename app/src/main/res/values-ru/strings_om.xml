@@ -230,6 +230,15 @@
         <item>Служба FTP</item>
     </string-array>
     <string name="settings_launcher_icon_title">Значок приложения</string>
+    <string name="settings_file_icon_style_title">Значки папок и файлов</string>
+    <string name="settings_file_icon_style_opt_0_desc">Значки как в MT Manager</string>
+    <string name="settings_file_icon_style_opt_1_desc">Глянцевые плитки и объёмные папки</string>
+    <string name="settings_file_icon_style_opt_2_desc">Листы бумаги с цветной меткой</string>
+    <string-array name="settings_file_icon_style_entries">
+        <item>Классический (по умолчанию)</item>
+        <item>3D</item>
+        <item>Бумага</item>
+    </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Светлый фон (адаптивный)</item>
         <item>Деревенский</item>

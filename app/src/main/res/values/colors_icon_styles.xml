@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Paper icon style's sheet (tools/icons/gen_icon_styles.py): white on a light list. -->
+<resources>
+    <color name="om_icon_paper_sheet">#FFFFFF</color>
+    <color name="om_icon_paper_edge">#C3CCD8</color>
+    <color name="om_icon_paper_lines">#C9D1DC</color>
+</resources>

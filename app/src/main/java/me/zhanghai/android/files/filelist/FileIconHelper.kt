@@ -7,7 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
-import me.zhanghai.android.files.file.iconRes
+import me.zhanghai.android.files.file.icon
 import java.util.Locale
 
 object FileIconHelper {
@@ -48,7 +48,10 @@ object FileIconHelper {
         }
     }
 
-    fun getIconRes(file: FileItem): Int {
+    /** The icon in the chosen style (Settings > Appearance > Folder and file icons). */
+    fun getIconRes(file: FileItem): Int = FileIconStyles.styled(classicIconRes(file))
+
+    fun classicIconRes(file: FileItem): Int {
         if (file.isParentDirectoryItem) {
             return R.drawable.file_parent_directory_icon
         }
@@ -61,6 +64,6 @@ object FileIconHelper {
             val ext = name.substring(dotIndex + 1).lowercase(Locale.ROOT)
             EXTENSION_ICON_MAP[ext]?.let { return it }
         }
-        return file.mimeType.iconRes
+        return file.mimeType.icon.resourceId
     }
 }

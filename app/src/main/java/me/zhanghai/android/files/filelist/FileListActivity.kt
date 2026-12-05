@@ -886,6 +886,8 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
+                    "icon_style_0", "icon_style_1", "icon_style_2" ->
+                        Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
                     "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot" ->
                         handleToolsDemo(action)
                     "update_cooldown_expire" ->
@@ -2567,7 +2569,21 @@ class FileListActivity : AppActivity() {
         Settings.THEME_COLOR.observe(this) { applyVisualTheme() }
         Settings.MATERIAL_DESIGN_3.observe(this) { applyVisualTheme() }
         Settings.DUAL_PANEL_CONTRAST.observe(this) { applyVisualTheme() }
+        Settings.FILE_ICON_STYLE.observe(this) {
+            FileIconStyles.update(it)
+            applyBackArrowColor()
+        }
         Settings.SINGLE_PANEL.observe(this) { applyPanelLayout() }
+    }
+
+    /** The back arrow takes the icon style's color (amber for 3D, teal for Paper). */
+    private fun applyBackArrowColor(palette: OpenManagerPalette = OpenManagerPalette.from(this)) {
+        if (!::btnMainBack.isInitialized) return
+        val color = FileIconStyles.backArrowColor(FileIconStyles.current, palette.isLightStatusBar) ?: palette.iconTint
+        ImageViewCompat.setImageTintList(btnMainBack, ColorStateList.valueOf(color))
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("OMIconStyle", "back arrow style=${FileIconStyles.current} color=#%08X".format(color))
+        }
     }
 
     private fun applyVisualTheme() {
@@ -2589,7 +2605,7 @@ class FileListActivity : AppActivity() {
         etQuickFilter.setHintTextColor(palette.textSecondary)
         val iconTintList = ColorStateList.valueOf(palette.iconTint)
         ImageViewCompat.setImageTintList(btnQuickFilterClose, iconTintList)
-        ImageViewCompat.setImageTintList(btnMainBack, iconTintList)
+        applyBackArrowColor(palette)
         ImageViewCompat.setImageTintList(btnMainMore, iconTintList)
         updateMainToolbarNavigationIcon()
 
