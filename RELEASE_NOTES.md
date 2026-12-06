@@ -3,7 +3,13 @@
 ### 🛠️ Apktool
 - Al recompilar un proyecto sin haber editado ningún smali, el `classes.dex` original vuelve al APK tal cual, byte a byte, como hacen apktool y MT Manager. Antes se reensamblaba siempre, y una app que comprueba su propio dex (o que lleva datos cifrados ligados a él) se cerraba al abrirla tras una simple recompilación.
 - Si editaste el smali, el dex nuevo se escribe en el mismo formato que el original: una app para Android antiguos sigue funcionando en Android 10 y anteriores (antes salía siempre en formato 040, que esos Android no cargan).
+- Si el smali editado necesita instrucciones más nuevas que el dex original, se prueban primero los formatos 038 y 039 antes que el 040 («Dex version 040 is not supported» en Android 10 y anteriores).
 - Si se acaba la memoria al ensamblar el smali, se avisa con un mensaje en lugar de reintentarlo tres veces más y cerrar la app.
+
+### 🛠️ Correcciones
+- La lista de archivos ya no parpadea al deslizar: un archivo cuya miniatura no se puede hacer (un audio sin carátula, una imagen dañada) ya no vuelve a intentarlo cada vez y muestra directamente su icono.
+- Comparar archivos: al soltar el dedo sobre el mapa de cambios, la lista va justo a ese punto; arrastrar hasta abajo llega siempre a la última línea y hasta arriba a la primera.
+
 
 # OpenManager v3.0.0: Tres estilos de iconos
 
