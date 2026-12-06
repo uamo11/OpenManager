@@ -878,7 +878,11 @@ class FileListAdapter(
             }
             // App folders keep the folder icon and get the app as a badge (like MiXplorer), so they
             // never look like an APK.
-            val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon
+            // A file whose picture could not be made is not tried again: each try showed the
+            // empty frame for a moment before the icon, so the list flickered while scrolling (a321).
+            val thumbnailKey = "$path|${attributes.lastModifiedTime().toMillis()}|${attributes.size()}"
+            val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon &&
+                !failedThumbnails.containsKey(thumbnailKey)
             isVisible = shouldLoadThumbnail
             // An app icon (APK) has transparent edges: the dark frame behind photos showed around
             // it as a black (or, on dark rows, a visible) border. Icons are drawn as they are, like MT.
@@ -897,7 +901,10 @@ class FileListAdapter(
                     listener(
                         // No picture (an audio file without a cover, a damaged image): the type's
                         // icon shows instead of an empty dark frame.
-                        onError = { _, _ -> isVisible = false },
+                        onError = { _, _ ->
+                            isVisible = false
+                            failedThumbnails[thumbnailKey] = true
+                        },
                         onSuccess = { _, _ ->
                             val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
                             targetIcon.isVisible = false
@@ -1244,6 +1251,11 @@ class FileListAdapter(
         get() = Settings.FILE_LIST_ANIMATION.valueCompat && !visualPerformanceMode && itemCount <= 150
 
     companion object {
+        /** Files whose thumbnail failed (path|modified|size), newest 4000; used on the main thread. */
+        private val failedThumbnails = object : LinkedHashMap<String, Boolean>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 4000
+        }
+
         /** Thumbnail shape of the normal grid (from file_item_grid.xml). */
         private const val GRID_THUMBNAIL_RATIO = 1.78f
 
