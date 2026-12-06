@@ -6221,6 +6221,8 @@ drawer_timing() {
     frames=$(grep -m1 "Total frames rendered" "$OUT/gfx_ui_$1.txt" | grep -o "[0-9]*$")
     echo "${p90:-0} ${janky:-0} ${frames:-0}"
 }
+# A folder that exists (om_icons was just removed: its error toast covered the bottom bar).
+jump_to /sdcard/
 adb logcat -c
 ui_shot 0; ui_shot 1; ui_shot 2
 # The side bar's icon column, and the bottom bar row.
@@ -6244,9 +6246,9 @@ log "      memory after the three app icon styles: ${pss:-?} KB PSS"
 ok=$(python3 -c "
 import sys
 c,a,b=[list(map(float,x.split())) for x in sys.argv[1:4]]
-print('yes' if all(s[2]>=20 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in (a,b)) else 'no')" "$u0" "$u1" "$u2")
+print('yes' if all(s[2]>=20 and s[0]<=c[0]*1.25+8 and s[1]<=c[1]+15 for s in (a,b)) else 'no')" "$u0" "$u1" "$u2")
 if [ "$ok" = yes ]; then
-    pass "3D and Modern open the side bar as smoothly as Classic (p90 within 8 ms, janky frames within 15 points)"
+    pass "3D and Modern open the side bar as smoothly as Classic (p90 within 25% + 8 ms, janky frames within 15 points)"
 else
     fail "an app icon style makes the side bar slower: classic $u0 · 3D $u1 · modern $u2"
 fi

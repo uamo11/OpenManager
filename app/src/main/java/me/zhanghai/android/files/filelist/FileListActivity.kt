@@ -2652,11 +2652,13 @@ class FileListActivity : AppActivity() {
             val color = UiIconStyles.drawerColor(rowId)
             val tile = UiIconStyles.drawerTile(this, style, color, dark)
             if (tile == null) {
+                frame.setTag(R.id.tag_ui_icon_bg, false)
                 frame.setBackgroundResource(R.drawable.drawer_icon_circle)
                 ImageViewCompat.setImageTintList(icon, icon.getTag(R.id.tag_ui_icon_tint) as ColorStateList)
                 // The palette's badge color and icon roles, as applyDrawerPalette set them.
                 applyPaletteToDrawerTree(frame, palette)
             } else {
+                frame.setTag(R.id.tag_ui_icon_bg, true)
                 ViewCompat.setBackgroundTintList(frame, null)
                 frame.background = tile
                 ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(UiIconStyles.drawerIconColor(style, color, dark)!!))
@@ -2708,6 +2710,9 @@ class FileListActivity : AppActivity() {
     }
 
     private fun applyPaletteToDrawerTree(view: View, palette: OpenManagerPalette) {
+        // A badge in the 3D or Modern app icon style keeps its own colors (a tint turned the
+        // colored tiles gray).
+        if (view.getTag(R.id.tag_ui_icon_bg) == true) return
         val id = view.id
         if (id == R.id.btnDrawerSettings || id == R.id.btnDrawerNightMode) {
             return
