@@ -27,7 +27,7 @@ MOVED = {
     '=== Ultra RAM: thumbnails can be turned on': 1,
     '=== Gallery view for one folder': 1,
     # Part 3 ran past its 45 minutes with them (the classic extractor's 5,000-file runs).
-    '=== System file picker': 1,
+    '=== System file picker: tapping OpenManager': 1,
     '=== Native extractor': 2,
 }
 
