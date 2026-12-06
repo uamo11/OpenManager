@@ -2610,6 +2610,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     fun selectSameType() {
         adapter.selectSameType()
         Haptics.tap(view)
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            view?.post {
+                android.util.Log.d("OMSelect", "same type: selected=" + selectedFiles.map { it.name }.sorted().joinToString(","))
+            }
+        }
     }
 
     private fun onPasteStateChanged(pasteState: PasteState) {

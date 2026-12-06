@@ -6275,6 +6275,36 @@ else
 fi
 demo ui_style_0; sleep 1; demo close_drawer
 
+log "=== Selection: Select same type adds the files with a selected extension (user request a330, 3.0.5) ==="
+adb shell "rm -rf /sdcard/om_same; mkdir -p /sdcard/om_same/sub; cd /sdcard/om_same; for f in a.png b.png c.PNG d.txt e.jpg; do echo x > \$f; done"
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_same" >/dev/null; sleep 5
+adb logcat -c
+same=""
+if pos=$(node_in_half left a.png); then
+    ry=${pos#* }
+    adb shell input swipe 40 $ry 320 $ry 300; sleep 2
+    if more=$(node_center_by_id btnMoreSelection); then
+        adb shell input tap $more; sleep 2
+        if item=$(find_text "Select same type"); then
+            adb shell input tap $item; sleep 2
+            shot 92_select_same_type
+            same=$(adb logcat -d -s OMSelect 2>/dev/null | grep "same type" | tail -1 | sed 's/.*OMSelect *: //')
+        else
+            shot 92_select_same_type_menu
+        fi
+    fi
+fi
+log "      after selecting a.png: ${same:-nothing logged}"
+if [ "$same" = "same type: selected=a.png,b.png,c.PNG" ]; then
+    pass "Select same type adds b.png and c.PNG (case ignored), not the .txt, the .jpg or the folder"
+else
+    fail "Select same type: '${same:-nothing}' (see 92_select_same_type*)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell rm -rf /sdcard/om_same
+
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat.txt" "$OUT/logcat_end.txt" "$OUT/logcat_video.txt"; then
