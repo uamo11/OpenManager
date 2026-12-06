@@ -6310,6 +6310,197 @@ fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell rm -rf /sdcard/om_same
 
+log "=== System file picker: tapping OpenManager opens OpenManager to pick the file (user request, 3.0.7) ==="
+adb shell "rm -rf /sdcard/0pick; mkdir -p /sdcard/0pick; echo photo > /sdcard/0pick/photo.png"
+adb shell am force-stop $PKG; adb shell am force-stop com.android.documentsui; sleep 1
+adb logcat -c
+adb shell am start -a android.intent.action.GET_CONTENT -t "image/*" -c android.intent.category.OPENABLE >/dev/null 2>&1; sleep 5
+shot 93a_picker
+picked=""; pick_mode=""
+if pos=$(find_text "Show roots" "Mostrar raíces"); then adb shell input tap $pos; sleep 2; fi
+shot 93b_picker_roots
+if pos=$(find_text "OpenManager"); then
+    adb shell input tap $pos; sleep 6
+    pick_mode=$(adb logcat -d -s OMPick 2>/dev/null | grep "mode=" | tail -1 | sed 's/.*OMPick *: //')
+    shot 93c_openmanager_picking
+    if dir=$(node_in_half left 0pick); then
+        adb shell input tap $dir; sleep 3
+        if file=$(node_in_half left photo.png); then
+            adb shell input tap $file; sleep 3
+            picked=$(adb logcat -d -s OMPick 2>/dev/null | grep "result" | tail -1 | sed 's/.*OMPick *: //')
+        fi
+    fi
+fi
+top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "mResumedActivity" | tr -d '\r')
+log "      picker → OpenManager: ${pick_mode:-not opened}; picked: ${picked:-nothing}; now on top: ${top##* u0 }"
+if printf '%s' "$pick_mode" | grep -q "mode=OPEN_FILE" && printf '%s' "$picked" | grep -q "count=1 uri=content://"; then
+    pass "in the system picker OpenManager is an app entry: tapping it opens OpenManager, and tapping a file returns it to the asking app"
+else
+    fail "system picker: mode '${pick_mode:-none}', result '${picked:-none}' (see 93*_picker*)"
+fi
+# Saving a file still lists OpenManager's storage (a root is needed there).
+adb shell am force-stop com.android.documentsui; adb shell am force-stop $PKG
+adb shell am start -a android.intent.action.CREATE_DOCUMENT -t "text/plain" -c android.intent.category.OPENABLE --es android.intent.extra.TITLE om.txt >/dev/null 2>&1; sleep 5
+if pos=$(find_text "Show roots" "Mostrar raíces"); then adb shell input tap $pos; sleep 2; fi
+shot 93d_save_roots
+if find_text "OpenManager" >/dev/null; then
+    pass "when saving a file the picker still offers OpenManager's storage"
+else
+    fail "OpenManager's storage is missing when saving a file (see 93d_save_roots)"
+fi
+adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
+adb shell am force-stop com.android.documentsui; adb shell rm -rf /sdcard/0pick
+
+log "=== Native extractor (om-extract, Rust): before/after, security, corrupt archive, cancel, root below the storage layer (3.0.7) ==="
+X=/sdcard/om_x
+python3 tools/extract-fixtures.py "$OUT/xfix" >> "$REPORT"
+adb shell "rm -rf $X; mkdir -p $X"
+for f in small5000.zip small5000.tar.gz big.zip evil.zip cut.zip; do adb push "$OUT/xfix/$f" $X/ >/dev/null 2>&1; done
+rm -rf "$OUT/xfix"
+PREFS=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+x_native() {  # true|false: the "Fast extraction (native)" setting
+    adb shell am force-stop $PKG; sleep 1
+    adb shell "run-as $PKG sed -i 's#<boolean name=\"key_native_extract\"[^>]*/>##; s#</map>#<boolean name=\"key_native_extract\" value=\"$1\" /></map>#' $PREFS"
+}
+x_pid() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
+x_rss() { adb shell "run-as $PKG cat /proc/$1/status" 2>/dev/null | awk '/VmRSS/{print $2}'; }
+# x_run <archive> <into dir>: the OMExtract line of the job plus the peak RSS growth while it ran.
+x_run() {
+    adb shell "rm -rf $X/$2; mkdir -p $X/$2"
+    adb logcat -c
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+    local pid base peak r line
+    pid=$(x_pid); base=$(x_rss $pid); peak=${base:-0}
+    adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/$1" --es DEMO_EXTRACT_TO "$X/$2" >/dev/null 2>&1
+    line=""
+    for _ in $(seq 1 400); do
+        r=$(x_rss $pid); [ -n "$r" ] && [ "$r" -gt "$peak" ] && peak=$r
+        line=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
+        [ -n "$line" ] && break
+        sleep 0.5
+    done
+    echo "$line peak_rss_kb=$((peak - ${base:-0}))"
+}
+x_ms() { printf '%s' "$1" | grep -o " ms=[0-9]*" | cut -d= -f2; }
+x_peak() { printf '%s' "$1" | grep -o "peak_rss_kb=[0-9-]*" | cut -d= -f2; }
+x_sum() { adb shell "cd $1 2>/dev/null && find . -type f -exec md5sum {} + | sort -k2 | md5sum" 2>/dev/null | cut -c1-12; }
+x_count() { adb shell "find $1 -type f 2>/dev/null | wc -l" | tr -d '\r '; }
+bench=""
+for case in "small5000.zip:s" "small5000.tar.gz:t" "big.zip:b"; do
+    arc=${case%%:*}; tag=${case##*:}
+    x_native true;  nat=$(x_run $arc ${tag}_nat)
+    x_native false; cls=$(x_run $arc ${tag}_cls)
+    sn=$(x_sum $X/${tag}_nat); sc=$(x_sum $X/${tag}_cls); cn=$(x_count $X/${tag}_nat)
+    log "      $arc native: $nat"
+    log "      $arc classic: $cls"
+    log "      $arc files: $cn, same content: $([ -n "$sn" ] && [ "$sn" = "$sc" ] && echo yes || echo "no ($sn vs $sc)")"
+    bench="$bench$arc native_ms=$(x_ms "$nat") classic_ms=$(x_ms "$cls") native_peak_kb=$(x_peak "$nat") classic_peak_kb=$(x_peak "$cls") files=$cn same=$([ "$sn" = "$sc" ] && echo 1 || echo 0) engine=$(printf '%s' "$nat" | grep -o 'engine=[a-z]*')
+"
+    adb shell rm -rf $X/${tag}_nat $X/${tag}_cls
+done
+printf '%s' "$bench" > "$OUT/extract_bench.txt"
+x_native true
+ok_bench=$(python3 - "$OUT/extract_bench.txt" <<'PY'
+import sys
+rows = [dict(kv.split("=", 1) for kv in l.split()[1:]) for l in open(sys.argv[1]) if l.strip()]
+good = len(rows) == 3 and all(r.get("engine") == "engine=jni" or r.get("engine") == "jni" for r in rows)
+good = good and all(r["same"] == "1" and r["native_ms"] and r["classic_ms"] for r in rows)
+good = good and all(int(r["files"]) == n for r, n in zip(rows, [5000, 5000, 1]))
+# Faster on the 5,000 small files (the point of the parallel engine), never much slower elsewhere,
+# and no more than 96 MB of extra memory on the 320 MB file.
+s, t, b = rows
+good = good and int(s["native_ms"]) < int(s["classic_ms"])
+good = good and all(int(r["native_ms"]) <= int(r["classic_ms"]) * 1.2 + 500 for r in rows)
+good = good and int(b["native_peak_kb"]) < 96 * 1024
+print("yes" if good else "no")
+PY
+)
+if [ "$ok_bench" = yes ]; then
+    pass "native extractor: same files as the classic one, faster on 5,000 small files, 320 MB file without a memory spike (see extract_bench.txt)"
+else
+    fail "native extractor benchmark: $(tr '\n' ';' < "$OUT/extract_bench.txt")"
+fi
+
+# Security: ../, absolute names and symlinks leaving the folder are never written.
+evil=$(x_run evil.zip e_out)
+outside=$(adb shell "ls /sdcard/om_evil_up.txt /sdcard/om_evil_abs.txt /sdcard/om_evil_mid.txt /sdcard/om_evil_win.txt /om_evil_abs.txt $X/om_evil_up.txt 2>/dev/null" | wc -l)
+inside=$(adb shell "find $X/e_out -type f" 2>/dev/null | tr -d '\r' | sed "s#$X/e_out/##" | tr '\n' ' ')
+log "      evil.zip: $evil · files written: $inside· outside the folder: $outside"
+if printf '%s' "$evil" | grep -q "code=0" && [ "$outside" -eq 0 ] && [ "$inside" = "evil/good/readme.txt " ] && printf '%s' "$evil" | grep -Eq "unsafe=[4-9]"; then
+    pass "Zip Slip: the ../, absolute and backslash names are refused, the symlinks never leave the folder, the good file is extracted"
+else
+    fail "Zip Slip: $evil · inside '$inside' · outside $outside"
+fi
+
+# A truncated archive fails cleanly (no crash, the job reports the failure).
+cut=$(x_run cut.zip c_out)
+cut_job=$(adb logcat -d -s OMFileJob 2>/dev/null | grep "Finished" | tail -1 | sed 's/.*OMFileJob: //')
+log "      cut.zip: $cut · job: ${cut_job:-?}"
+if printf '%s' "$cut" | grep -q "code=4" && x_pid >/dev/null; then
+    pass "a truncated ZIP is reported as corrupt without crashing"
+else
+    fail "truncated ZIP: '$cut' job '${cut_job:-?}'"
+fi
+
+# Cancel in the middle of the 320 MB file: the folder is removed and no descriptor stays open.
+adb shell "rm -rf $X/k_out; mkdir -p $X/k_out"
+adb logcat -c
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+kpid=$(x_pid)
+adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/big.zip" --es DEMO_EXTRACT_TO "$X/k_out" >/dev/null 2>&1
+cancel_tapped=0
+for _ in $(seq 1 30); do
+    if adb logcat -d -s OMFileJob 2>/dev/null | grep -q "Dialog shown"; then
+        sleep 1
+        if cpos=$(find_text "Cancel" "Cancelar"); then adb shell input tap $cpos; cancel_tapped=1; fi
+        break
+    fi
+    sleep 0.5
+done
+kline=""
+for _ in $(seq 1 40); do
+    kline=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
+    [ -n "$kline" ] && break
+    sleep 0.5
+done
+sleep 1
+left=$(x_count $X/k_out)
+fds=$(adb shell "run-as $PKG ls -l /proc/$kpid/fd" 2>/dev/null | grep -c "om_x")
+log "      cancel: tapped=$cancel_tapped · $kline · files left: $left · descriptors on om_x: $fds · pid $(x_pid) (was $kpid)"
+if [ $cancel_tapped -eq 1 ] && printf '%s' "$kline" | grep -q "code=2" && [ "$left" -eq 0 ] && [ "$fds" -eq 0 ] && [ "$(x_pid)" = "$kpid" ]; then
+    pass "cancelling mid-extraction stops at once, removes the half-made folder and leaves no descriptor open"
+else
+    fail "cancel: tapped=$cancel_tapped '$kline' left=$left fds=$fds"
+fi
+
+# Root: the same engine below the storage layer (/data/media), then the owner, mode and SELinux
+# label of the folder, so the files read normally through /sdcard.
+abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+libdir=$(adb shell "dumpsys package $PKG" | tr -d '\r' | grep -m1 "legacyNativeLibraryDir=" | sed 's/.*=//')
+launcher="$libdir/${abi%%-*}/libomextractbin.so"
+[ "${abi%%-*}" = "x86" ] && [ "$abi" != "x86" ] && launcher="$libdir/x86_64/libomextractbin.so"
+adb shell "su 0 ls $launcher" >/dev/null 2>&1 || launcher=$(adb shell "su 0 find $libdir -name libomextractbin.so" | tr -d '\r' | head -1)
+adb shell "rm -rf $X/r_out $X/f_out"
+t0=$(date +%s%N); fuse_r=$(adb shell "$launcher extract $X/small5000.zip $X/f_out" 2>&1 | tr -d '\r' | grep "^R " | tail -1); t1=$(date +%s%N)
+root_r=$(adb shell "su 0 $launcher extract /data/media/0/om_x/small5000.zip /data/media/0/om_x/r_out --owner-like /data/media/0/om_x" 2>&1 | tr -d '\r' | grep -E "^(R|F|E) " | tr '\n' ' '); t2=$(date +%s%N)
+fuse_ms=$(( (t1 - t0) / 1000000 )); root_ms=$(( (t2 - t1) / 1000000 ))
+owner_dir=$(adb shell "su 0 stat -c %u:%g /data/media/0/om_x" | tr -d '\r')
+owner_file=$(adb shell "su 0 stat -c %u:%g /data/media/0/om_x/r_out/d07/f0007.txt" | tr -d '\r')
+label_dir=$(adb shell "su 0 ls -Zd /data/media/0/om_x" | tr -d '\r' | awk '{print $1}')
+label_file=$(adb shell "su 0 ls -Z /data/media/0/om_x/r_out/d07/f0007.txt" | tr -d '\r' | awk '{print $1}')
+seen=$(x_count $X/r_out)
+app_reads=$(adb shell "run-as $PKG head -c 9 /storage/emulated/0/om_x/r_out/d07/f0007.txt" 2>/dev/null | tr -d '\r')
+log "      launcher $launcher"
+log "      5,000 files through /sdcard: $fuse_ms ms ($fuse_r) · as root on /data/media: $root_ms ms ($root_r)"
+log "      owner folder $owner_dir file $owner_file · label folder $label_dir file $label_file · seen through /sdcard: $seen · the app reads: '$app_reads'"
+printf 'root_below_fuse sdcard_ms=%s root_ms=%s\n' "$fuse_ms" "$root_ms" >> "$OUT/extract_bench.txt"
+if printf '%s' "$root_r" | grep -q "^F [0-9]* R 0 " && [ "$owner_file" = "$owner_dir" ] && [ "$label_file" = "$label_dir" ] && [ "$seen" = 5000 ] && [ "$app_reads" = "file 7" ]; then
+    pass "root mode extracts below the storage layer and the files keep the folder's owner and SELinux label (other apps read them)"
+else
+    fail "root mode: '$root_r' owner $owner_file/$owner_dir label $label_file/$label_dir seen $seen reads '$app_reads'"
+fi
+adb shell "su 0 rm -rf /data/media/0/om_x"; adb shell rm -rf $X
+
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat.txt" "$OUT/logcat_end.txt" "$OUT/logcat_video.txt"; then

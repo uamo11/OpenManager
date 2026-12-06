@@ -2948,4 +2948,10 @@
     <string name="om_translation_invalid_format">不是有效的 JSON：%1$s</string>
     <string name="om_translation_no_strings">此 JSON 中没有可翻译的文本。</string>
     <string name="om_translation_applied">已应用翻译文本；请保存文件以保留更改</string>
+    <string name="settings_native_extract_title">快速解压（原生）</string>
+    <string name="settings_native_extract_summary">使用原生引擎解压 ZIP、tar（gz、bz2、xz、zst）和 7z：多个文件同时解压，并防护恶意压缩包。其他格式使用经典解压器。</string>
+    <string name="settings_native_extract_root_title">以 root 解压到内部存储</string>
+    <string name="settings_native_extract_root_summary">有 root 时直接写入 /data/media，跳过 Android 存储层（文件多时更快）。完成后恢复所有者、权限和 SELinux 标签。</string>
+    <string name="om_extract_unsafe_skipped_format">已跳过 %1$d 个不安全条目（路径超出文件夹）</string>
+    <string name="om_extract_no_space_format">空间不足：需要 %1$s，可用 %2$s</string>
 </resources>

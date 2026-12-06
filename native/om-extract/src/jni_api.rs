@@ -1,0 +1,130 @@
+//! JNI entry points for me.zhanghai.android.files.filejob.NativeExtractor.
+
+use crate::{detect, extract, ExtractError, Options, Progress, Report};
+use jni::objects::{JClass, JObject, JString, JValue};
+use jni::sys::{jint, jlong, jlongArray};
+use jni::JNIEnv;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+pub const FLAG_KEEP_PERMS: i32 = 1;
+pub const FLAG_NO_TIMES: i32 = 2;
+pub const FLAG_NO_SPACE_CHECK: i32 = 4;
+
+/// [code, format, files, dirs, symlinks, bytes, unsafe, conflicts, need, free]
+pub fn result_row(result: &Result<Report, ExtractError>, format: i32) -> [i64; 10] {
+    match result {
+        Ok(r) => [
+            0,
+            format as i64,
+            r.files as i64,
+            r.dirs as i64,
+            r.symlinks as i64,
+            r.bytes as i64,
+            r.unsafe_skipped as i64,
+            r.conflicts as i64,
+            0,
+            0,
+        ],
+        Err(e) => {
+            let (need, free) = match e {
+                ExtractError::NoSpace { need, free } => (*need as i64, *free as i64),
+                _ => (0, 0),
+            };
+            [e.code() as i64, format as i64, 0, 0, 0, 0, 0, 0, need, free]
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeDetect(
+    mut env: JNIEnv,
+    _class: JClass,
+    path: JString,
+) -> jint {
+    let path: String = match env.get_string(&path) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    match std::panic::catch_unwind(|| detect(std::path::Path::new(&path))) {
+        Ok(Ok(Some(f))) => f.code(),
+        _ => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeExtract(
+    mut env: JNIEnv,
+    _class: JClass,
+    src: JString,
+    dest: JString,
+    password: JString,
+    threads: jint,
+    flags: jint,
+    listener: JObject,
+) -> jlongArray {
+    let src: String = env.get_string(&src).map(Into::into).unwrap_or_default();
+    let dest: String = env.get_string(&dest).map(Into::into).unwrap_or_default();
+    let password: Option<String> = if password.is_null() {
+        None
+    } else {
+        env.get_string(&password).ok().map(Into::into)
+    };
+    let opts = Options {
+        threads: threads.max(0) as usize,
+        password,
+        keep_perms: flags & FLAG_KEEP_PERMS != 0,
+        keep_times: flags & FLAG_NO_TIMES == 0,
+        check_space: flags & FLAG_NO_SPACE_CHECK == 0,
+    };
+    let src = PathBuf::from(src);
+    let dest = PathBuf::from(dest);
+    let format = crate::detect(&src).ok().flatten().map(|f| f.code()).unwrap_or(0);
+    let progress = Progress::default();
+    let cancel = AtomicBool::new(false);
+    let result = {
+        let env_ref = &mut env;
+        let listener_ref = &listener;
+        let mut on_tick = |p: &Progress| -> bool {
+            let [files, total_files, bytes, total_bytes] = p.snapshot();
+            let r = env_ref.call_method(
+                listener_ref,
+                "onProgress",
+                "(JJJJ)Z",
+                &[
+                    JValue::Long(files as jlong),
+                    JValue::Long(total_files as jlong),
+                    JValue::Long(bytes as jlong),
+                    JValue::Long(total_bytes as jlong),
+                ],
+            );
+            match r.and_then(|v| v.z()) {
+                Ok(keep_going) => keep_going,
+                Err(_) => {
+                    let _ = env_ref.exception_clear();
+                    false
+                }
+            }
+        };
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            extract(&src, &dest, &opts, &progress, &cancel, &mut on_tick)
+        })) {
+            Ok(r) => r,
+            Err(_) => Err(ExtractError::Internal("panic".into())),
+        }
+    };
+    if let Err(e) = &result {
+        if let Ok(msg) = env.new_string(e.message()) {
+            let _ = env.call_method(&listener, "onError", "(Ljava/lang/String;)V", &[JValue::Object(&msg)]);
+            let _ = env.exception_clear();
+        }
+    }
+    let row = result_row(&result, format);
+    match env.new_long_array(row.len() as i32) {
+        Ok(arr) => {
+            let _ = env.set_long_array_region(&arr, 0, &row);
+            arr.into_raw()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}

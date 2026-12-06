@@ -166,6 +166,12 @@ object Settings {
             RootStrategy::class.java
         )
 
+    val NATIVE_EXTRACT: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(R.string.pref_key_native_extract, R.bool.pref_default_value_native_extract)
+
+    val NATIVE_EXTRACT_ROOT: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(R.string.pref_key_native_extract_root, R.bool.pref_default_value_native_extract_root)
+
     val ARCHIVE_FILE_NAME_ENCODING: SettingLiveData<String> =
         StringSettingLiveData(
             R.string.pref_key_archive_file_name_encoding,

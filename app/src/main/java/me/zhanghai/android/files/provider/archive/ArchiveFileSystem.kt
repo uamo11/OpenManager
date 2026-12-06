@@ -110,6 +110,8 @@ internal class ArchiveFileSystem(
             entry.symbolicLinkTarget.orEmpty()
         }
 
+    fun passwordsSnapshot(): List<String> = synchronized(lock) { passwords.toList() }
+
     fun addPassword(password: String) {
         synchronized(lock) {
             if (!isOpen) {

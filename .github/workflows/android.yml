@@ -24,6 +24,15 @@ jobs:
         java-version: '21'
         cache: 'gradle'
 
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
+
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 

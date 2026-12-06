@@ -1,3 +1,19 @@
+# OpenManager v3.0.7: Extractor nativo en Rust y OpenManager en el selector de archivos
+
+### ⚡ Extracción nativa (om-extract, Rust)
+- Nuevo motor de extracción en Rust para **ZIP, tar, tar.gz, tar.bz2, tar.xz, tar.zst y 7z**. Los demás formatos (RAR, etc.) siguen con el extractor clásico.
+- **ZIP en paralelo**: lee el directorio central una sola vez y descomprime varios archivos a la vez (hasta 4 hilos) con lecturas `pread`, sin bloqueos; deflate va con zlib-rs.
+- Los formatos de flujo (tar y comprimidos, 7z) se leen en streaming con búferes de 256–512 KB, sin cargar archivos enteros en memoria.
+- Cada carpeta se crea una sola vez y el progreso se informa en lotes cada 80 ms.
+- **Seguridad**: nunca escribe entradas con `..`, rutas absolutas ni symlinks que salgan de la carpeta (anti Zip Slip); avisa cuántas omitió. Comprueba el espacio libre antes de empezar.
+- **Cancelar** detiene la extracción al momento y borra la carpeta a medio hacer.
+- **Con root**: si el archivo o la carpeta están en el almacenamiento interno, extrae directo en `/data/media`, saltando la capa FUSE de Android. Después restaura propietario, permisos y etiqueta SELinux, y avisa al escáner multimedia una sola vez.
+- Ajustes → General: «Extracción rápida (nativa)» y «Extraer como root en el almacenamiento interno» (ambos activados).
+
+### 📂 OpenManager en el selector de archivos de Android
+- Cuando una app pide elegir un archivo o foto, OpenManager aparece en el selector del sistema («Archivos») y **tocarlo abre OpenManager** para elegir desde su interfaz (antes se navegaba dentro de «Archivos»). Los dos paneles sirven para elegir, y si la app permite varios archivos, el botón ✓ los devuelve juntos.
+- Al guardar un archivo o elegir una carpeta, el almacenamiento de OpenManager sigue apareciendo en el selector.
+
 # OpenManager v3.0.6: Estilo «Simple» para los iconos de la app
 
 ### 🎨 Iconos de la app

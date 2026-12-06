@@ -2949,4 +2949,10 @@
     <string name="om_translation_invalid_format">Bukan JSON yang valid: %1$s</string>
     <string name="om_translation_no_strings">JSON ini tidak memiliki teks untuk diterjemahkan.</string>
     <string name="om_translation_applied">Teks terjemahan diterapkan; simpan berkas untuk menyimpannya</string>
+    <string name="settings_native_extract_title">Ekstraksi cepat (native)</string>
+    <string name="settings_native_extract_summary">ZIP, tar (gz, bz2, xz, zst) dan 7z dengan mesin native: beberapa file sekaligus dan terlindungi dari arsip berbahaya. Format lain memakai ekstraktor klasik.</string>
+    <string name="settings_native_extract_root_title">Ekstrak sebagai root di penyimpanan internal</string>
+    <string name="settings_native_extract_root_summary">Dengan root, tulis langsung ke /data/media dan lewati lapisan penyimpanan Android (lebih cepat untuk banyak file). Pemilik, izin, dan label SELinux dipulihkan setelahnya.</string>
+    <string name="om_extract_unsafe_skipped_format">%1$d entri tidak aman dilewati (jalur keluar dari folder)</string>
+    <string name="om_extract_no_space_format">Ruang tidak cukup: perlu %1$s, tersedia %2$s</string>
 </resources>

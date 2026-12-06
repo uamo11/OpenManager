@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 185
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.0.6'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 186
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.0.7'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -171,10 +171,64 @@ tasks.register('buildOmSentinel') {
         }
     }
 }
-// Only the APK needs it (unit tests do not): before the native libraries are merged.
+// om-extract (native/om-extract, Rust): the native extractor. Packaged as lib/<abi>/libomextract.so
+// (JNI, NativeExtractor) and libomextractbin.so, a small launcher of that library that the root
+// shell runs on /data/media (RootExtract). Pure Rust codecs: only the NDK's clang to link.
+def omExtractOut = layout.buildDirectory.dir('generated/omExtract/jniLibs')
+android.sourceSets.main.jniLibs.srcDirs += omExtractOut
+tasks.register('buildOmExtract') {
+    def crateDir = rootProject.file('native/om-extract')
+    inputs.dir(new File(crateDir, 'src'))
+    inputs.file(new File(crateDir, 'Cargo.toml'))
+    inputs.file(new File(crateDir, 'Cargo.lock'))
+    outputs.dir(omExtractOut)
+    doLast {
+        def abis = [
+                'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],
+                'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
+                'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
+                'x86'        : ['i686-linux-android', 'i686-linux-android'],
+        ]
+        def home = System.getProperty('user.home')
+        def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
+        def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
+        def ndk = omSentinelNdk.get().asFile
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
+        def api = android.defaultConfig.minSdk
+        omSentinelServices.execOps.exec {
+            commandLine([rustup, 'target', 'add'] + abis.values().collect { it[0] })
+        }
+        abis.each { abi, t ->
+            def triple = t[0]
+            def envName = triple.toUpperCase().replace('-', '_')
+            omSentinelServices.execOps.exec {
+                workingDir crateDir
+                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
+                environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
+                // 16 KB pages (Android 15+ devices that use them).
+                environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
+                commandLine cargo, 'build', '--release', '--locked', '--target', triple
+            }
+            def outDir = omExtractOut.get().dir(abi).asFile
+            outDir.mkdirs()
+            omSentinelServices.fs.copy {
+                from new File(crateDir, "target/${triple}/release/libomextract.so")
+                into outDir
+            }
+            omSentinelServices.fs.copy {
+                from new File(crateDir, "target/${triple}/release/om-extract")
+                into outDir
+                rename { 'libomextractbin.so' }
+            }
+        }
+    }
+}
+// Only the APK needs them (unit tests do not): before the native libraries are merged.
 tasks.configureEach { task ->
     if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
         task.dependsOn 'buildOmSentinel'
+        task.dependsOn 'buildOmExtract'
     }
 }
 

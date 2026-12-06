@@ -236,6 +236,8 @@ object SettingsIconHelper {
             "key_preserve_file_time" -> IconSpec(R.drawable.alarm_icon_white_24dp, COLOR_TEAL)
             "key_enable_input_box_favorites" -> IconSpec(R.drawable.bookmark_icon_white_24dp, COLOR_AMBER)
             "key_sort_file_menu" -> IconSpec(R.drawable.sort_icon_control_normal_24dp, COLOR_INDIGO)
+            "key_native_extract" -> IconSpec(R.drawable.extract_icon_white_24dp, COLOR_ORANGE)
+            "key_native_extract_root" -> IconSpec(R.drawable.ic_perf_bolt_24dp, COLOR_RED)
             "key_archive_file_name_encoding" -> IconSpec(R.drawable.ic_code_24dp, COLOR_VIOLET)
             "key_custom_openmanager_dir" -> IconSpec(R.drawable.directory_icon_white_24dp, COLOR_EMERALD)
 

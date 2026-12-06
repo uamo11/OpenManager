@@ -22,6 +22,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
     - name: Run Unit Tests
       run: |
         chmod +x gradlew
@@ -48,6 +57,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
 
     - name: Build Debug APK
       run: |

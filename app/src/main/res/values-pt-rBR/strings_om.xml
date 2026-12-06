@@ -2955,4 +2955,10 @@
     <string name="om_translation_invalid_format">Não é um JSON válido: %1$s</string>
     <string name="om_translation_no_strings">Este JSON não tem textos para traduzir.</string>
     <string name="om_translation_applied">Textos traduzidos aplicados; salve o arquivo para mantê-los</string>
+    <string name="settings_native_extract_title">Extração rápida (nativa)</string>
+    <string name="settings_native_extract_summary">ZIP, tar (gz, bz2, xz, zst) e 7z com o motor nativo: vários arquivos ao mesmo tempo e protegido contra arquivos maliciosos. Os outros formatos usam o extrator clássico.</string>
+    <string name="settings_native_extract_root_title">Extrair como root no armazenamento interno</string>
+    <string name="settings_native_extract_root_summary">Com root, grava direto em /data/media pulando a camada de armazenamento do Android (mais rápido com muitos arquivos). Depois restaura dono, permissões e rótulo SELinux.</string>
+    <string name="om_extract_unsafe_skipped_format">%1$d entradas inseguras foram ignoradas (caminhos saindo da pasta)</string>
+    <string name="om_extract_no_space_format">Espaço insuficiente: são necessários %1$s, há %2$s livres</string>
 </resources>

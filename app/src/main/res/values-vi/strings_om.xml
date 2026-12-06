@@ -3043,4 +3043,10 @@
     <string name="om_translation_invalid_format">Không phải JSON hợp lệ: %1$s</string>
     <string name="om_translation_no_strings">JSON này không có văn bản để dịch.</string>
     <string name="om_translation_applied">Đã áp dụng văn bản đã dịch; hãy lưu tệp để giữ lại</string>
+    <string name="settings_native_extract_title">Giải nén nhanh (gốc)</string>
+    <string name="settings_native_extract_summary">ZIP, tar (gz, bz2, xz, zst) và 7z bằng engine gốc: nhiều tệp cùng lúc và chống tệp nén độc hại. Các định dạng khác dùng trình giải nén cổ điển.</string>
+    <string name="settings_native_extract_root_title">Giải nén bằng root vào bộ nhớ trong</string>
+    <string name="settings_native_extract_root_summary">Với root, ghi thẳng vào /data/media, bỏ qua lớp lưu trữ của Android (nhanh hơn khi có nhiều tệp). Sau đó khôi phục chủ sở hữu, quyền và nhãn SELinux.</string>
+    <string name="om_extract_unsafe_skipped_format">Đã bỏ qua %1$d mục không an toàn (đường dẫn ra ngoài thư mục)</string>
+    <string name="om_extract_no_space_format">Không đủ dung lượng: cần %1$s, còn trống %2$s</string>
 </resources>

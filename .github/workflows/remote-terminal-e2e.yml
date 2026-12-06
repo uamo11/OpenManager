@@ -22,6 +22,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
     - name: The E2E parts hold every section once
       run: python3 tools/e2e-shard.py tools/remote-terminal-e2e.sh --check
     - name: Run Unit Tests
@@ -56,6 +65,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
 
     - name: Build Debug APK
       run: |
@@ -220,6 +238,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
     - name: Build Debug APK
       run: |
         chmod +x gradlew
@@ -268,6 +295,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
     - name: Build Debug APK
       run: |
         chmod +x gradlew
@@ -309,6 +345,15 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
         cache: 'gradle'
+
+    - name: Cache om-extract (Rust)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/om-extract/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+        restore-keys: om-extract-${{ runner.os }}-
     - name: Build this branch as an older version
       run: |
         chmod +x gradlew

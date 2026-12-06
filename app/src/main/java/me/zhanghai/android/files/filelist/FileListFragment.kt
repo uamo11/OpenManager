@@ -869,6 +869,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             viewModel.resetTo(path)
             if (pickOptions != null) {
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMPick", "mode=${pickOptions.mode} multiple=${pickOptions.allowMultiple} types=${pickOptions.mimeTypes.joinToString { it.value }}")
+                }
                 viewModel.pickOptions = pickOptions
             }
         }
@@ -2274,6 +2277,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             addFlags(flags)
         }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d("OMPick", "result count=${paths.size} uri=${intent.data ?: intent.clipData?.getItemAt(0)?.uri}")
+        }
         requireActivity().run {
             setResult(Activity.RESULT_OK, intent)
             finish()
@@ -3668,6 +3674,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     val selectedFiles: FileItemSet
         get() = if (isAdded) viewModel.selectedFiles else fileItemSetOf()
+
+    /** Another app asked to pick a file or folder (system file picker → OpenManager). */
+    val isPicking: Boolean
+        get() = isAdded && viewModel.pickOptions != null
+
+    /** Hands the selected files (not folders) to the app that asked for them. */
+    fun pickSelectedFiles() {
+        val files = viewModel.selectedFiles.filterTo(fileItemSetOf()) { !it.attributes.isDirectory && !it.isParentDirectoryItem }
+        if (files.isNotEmpty()) {
+            pickFiles(files)
+        }
+    }
 
     val canNavigateUp: Boolean
         get() {

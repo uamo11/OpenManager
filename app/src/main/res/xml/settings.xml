@@ -358,6 +358,21 @@
             android:summary="@string/settings_standard_directories_summary_empty"
             app:iconSpaceReserved="true" />
 
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_native_extract"
+            android:title="@string/settings_native_extract_title"
+            android:summary="@string/settings_native_extract_summary"
+            android:defaultValue="@bool/pref_default_value_native_extract"
+            app:iconSpaceReserved="true" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_native_extract_root"
+            android:title="@string/settings_native_extract_root_title"
+            android:summary="@string/settings_native_extract_root_summary"
+            android:defaultValue="@bool/pref_default_value_native_extract_root"
+            android:dependency="@string/pref_key_native_extract"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.CharsetPreference
             android:key="@string/pref_key_archive_file_name_encoding"
             android:title="@string/settings_archive_file_name_encoding_title"

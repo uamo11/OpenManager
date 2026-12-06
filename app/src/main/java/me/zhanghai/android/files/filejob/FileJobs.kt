@@ -8,7 +8,15 @@ package me.zhanghai.android.files.filejob
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.media.MediaScannerConnection
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
+import com.topjohnwu.superuser.Shell
+import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.provider.archive.archivePasswords
+import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 import android.os.Environment
 import android.widget.Toast
 import androidx.annotation.AnyRes
@@ -469,6 +477,14 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
         ++transferredFileCount
     }
 
+    /** Counters of the native extractor (its totals are known up front, or grow for tar). */
+    fun setNativeProgress(files: Long, totalFiles: Long, bytes: Long, totalBytes: Long) {
+        fileCount = maxOf(totalFiles, files + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        transferredFileCount = files.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        size = maxOf(totalBytes, bytes)
+        transferredSize = bytes
+    }
+
     fun addTransferredFile(path: Path) {
         ++transferredFileCount
         try {
@@ -760,6 +776,114 @@ private fun FileJob.postArchiveNotification(transferInfo: TransferInfo, currentF
     )
 }
 
+/**
+ * Extracts a whole archive with om-extract (Rust, see [NativeExtractor]) into a new folder, as
+ * root on /data/media when the phone grants it and the archive or the folder is on the internal
+ * storage ([RootExtract]). False when the classic extractor should do it instead: another
+ * format, a subfolder of the archive, a folder that already exists (its merge questions), or a
+ * password the classic extractor asks for.
+ */
+@Throws(IOException::class)
+private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolean {
+    if (!Settings.NATIVE_EXTRACT.valueCompat || !NativeExtractor.isAvailable) return false
+    val archiveFile = try {
+        source.archiveFile.asByteStringListPath()
+    } catch (e: Exception) {
+        return false
+    }
+    if (source != archiveFile.createArchiveRootPath()) return false
+    if (!archiveFile.isLinuxPath || !targetDirectory.isLinuxPath) return false
+    val target = targetDirectory.resolveForeign(getTargetFileName(source))
+    if (target.exists(LinkOption.NOFOLLOW_LINKS)) return false
+    val src = archiveFile.toString()
+    val dest = target.toString()
+    if (NativeExtractor.detect(src) == 0) return false
+    val password = try {
+        source.archivePasswords.lastOrNull()
+    } catch (e: Exception) {
+        null
+    }
+    val transferInfo = TransferInfo(ScanInfo(), target)
+    val report = { files: Long, totalFiles: Long, bytes: Long, totalBytes: Long ->
+        transferInfo.setNativeProgress(files, totalFiles, bytes, totalBytes)
+        postCopyMoveNotification(transferInfo, source, CopyMoveType.EXTRACT)
+        !Thread.currentThread().isInterrupted
+    }
+    val startedMs = SystemClock.elapsedRealtime()
+    var engine = "jni"
+    var result: NativeExtractor.Result? = null
+    var lastError: String? = null
+    val onInternalStorage = RootExtract.isOnInternalStorage(src) || RootExtract.isOnInternalStorage(dest)
+    if (Settings.NATIVE_EXTRACT_ROOT.valueCompat && onInternalStorage && Shell.isAppGrantedRoot() == true) {
+        val launcher = NativeExtractor.launcherPath(service)
+        if (launcher != null) {
+            val realSrc = RootExtract.toDataMedia(src) ?: src
+            val realDest = RootExtract.toDataMedia(dest) ?: dest
+            val destParent = File(realDest).parent ?: realDest
+            val destOnStorage = realDest != dest
+            val script = RootExtract.script(
+                launcher, realSrc, realDest, 0,
+                ownerLike = if (destOnStorage) destParent else null,
+                keepPerms = !destOnStorage,
+                password = password,
+                mustExist = listOfNotNull(
+                    File(realSrc).parent?.takeIf { realSrc != src },
+                    destParent.takeIf { destOnStorage }
+                )
+            )
+            result = RootExtract.run(script) { p -> report(p[0], p[1], p[2], p[3]) }
+            if (result != null) engine = "root"
+            // Root could not write there (an odd SELinux policy): try again without it.
+            if (result != null && (result.code == NativeExtractor.CODE_IO || result.code == NativeExtractor.CODE_INTERNAL)) {
+                result = null
+                engine = "jni"
+            }
+        }
+    }
+    if (result == null) {
+        result = NativeExtractor.extract(src, dest, password, 0, 0, object : NativeExtractor.Listener {
+            override fun onProgress(files: Long, totalFiles: Long, bytes: Long, totalBytes: Long): Boolean =
+                report(files, totalFiles, bytes, totalBytes)
+
+            override fun onError(message: String) {
+                lastError = message
+            }
+        })
+    }
+    if (BuildConfig.DEBUG) {
+        Log.d(
+            "OMExtract", "engine=$engine code=${result.code} format=${result.format} files=${result.files} " +
+                "dirs=${result.dirs} bytes=${result.bytes} unsafe=${result.unsafeSkipped} " +
+                "conflicts=${result.conflicts} ms=${SystemClock.elapsedRealtime() - startedMs}"
+        )
+    }
+    return when {
+        result.isSuccess -> {
+            if (engine == "root") {
+                // Written below FUSE: one scan of the new folder instead of one per file.
+                MediaScannerConnection.scanFile(service, arrayOf(dest), null, null)
+            }
+            if (result.unsafeSkipped > 0) {
+                showToast(
+                    service.getString(R.string.om_extract_unsafe_skipped_format, result.unsafeSkipped.toInt()),
+                    Toast.LENGTH_LONG
+                )
+            }
+            true
+        }
+        result.code == NativeExtractor.CODE_CANCELLED -> throw InterruptedIOException()
+        result.shouldFallBack -> false
+        result.code == NativeExtractor.CODE_NO_SPACE -> throw IOException(
+            service.getString(
+                R.string.om_extract_no_space_format,
+                result.need.asFileSize().formatHumanReadable(service),
+                result.free.asFileSize().formatHumanReadable(service)
+            )
+        )
+        else -> throw IOException(lastError ?: "extract failed (${result.code})")
+    }
+}
+
 class CopyFileJob(private val sources: List<Path>, private val targetDirectory: Path) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
@@ -775,6 +899,16 @@ class CopyFileJob(private val sources: List<Path>, private val targetDirectory: 
             throw IOException("Por razones de seguridad, no se pueden copiar dispositivos de flujo continuo (/dev/zero, /dev/urandom)")
         }
         val isExtract = sources.all { it.isArchivePath }
+        val startedMs = SystemClock.elapsedRealtime()
+        // Whole archives go to the native extractor first; what it cannot do stays here.
+        val sources = if (isExtract) {
+            sources.filterNot { extractNatively(it, targetDirectory) }
+        } else {
+            sources
+        }
+        if (sources.isEmpty()) {
+            return
+        }
         val scanInfo = scan(
             sources, if (isExtract) {
                 R.plurals.file_job_extract_scan_notification_title_format
@@ -798,6 +932,12 @@ class CopyFileJob(private val sources: List<Path>, private val targetDirectory: 
             }
             copyRecursively(source, target, isExtract, transferInfo, actionAllInfo)
             throwIfInterrupted()
+        }
+        if (isExtract && BuildConfig.DEBUG) {
+            Log.d(
+                "OMExtract", "engine=classic files=${transferInfo.transferredFileCount} " +
+                    "bytes=${transferInfo.transferredSize} ms=${SystemClock.elapsedRealtime() - startedMs}"
+            )
         }
     }
 

@@ -69,10 +69,14 @@ class StorageDocumentsProvider : DocumentsProvider() {
                     Root.COLUMN_SUMMARY,
                     if (id == "primary") context.getString(R.string.om_documents_internal_storage) else dir.name
                 )
+                // FLAG_EMPTY hides this root only when an app asks to pick a file (GET_CONTENT,
+                // OPEN_DOCUMENT): there the system picker lists OpenManager as an app instead, so
+                // tapping it opens OpenManager itself (user request). Saving a file and picking a
+                // folder still browse it from the picker, which needs a root.
                 add(
                     Root.COLUMN_FLAGS,
                     Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or
-                        Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_SEARCH
+                        Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_SEARCH or FLAG_EMPTY
                 )
                 add(Root.COLUMN_ICON, R.mipmap.launcher_icon)
                 add(Root.COLUMN_AVAILABLE_BYTES, dir.usableSpace)
@@ -204,6 +208,9 @@ class StorageDocumentsProvider : DocumentsProvider() {
     }
 
     companion object {
+        /** Root.FLAG_EMPTY (Android 10); older pickers ignore the bit. */
+        const val FLAG_EMPTY = 1 shl 16
+
         private const val MAX_SEARCH_RESULTS = 200
 
         private val DEFAULT_ROOT_PROJECTION = arrayOf(

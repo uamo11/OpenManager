@@ -1,0 +1,49 @@
+[package]
+name = "om-extract"
+version = "0.1.0"
+edition = "2021"
+description = "OpenManager native extractor: parallel ZIP (pread, no read locks), streaming tar/gz/bz2/xz/zst and 7z, strict anti Zip Slip, cancellation and batched progress. JNI library and root CLI."
+publish = false
+
+[lib]
+name = "omextract"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "om-extract"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+jni = { version = "0.21.1", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2-zlib-rs", "deflate64", "lzma", "xz"] }
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+tar = { version = "0.4.46", default-features = false }
+bzip2 = "0.6"
+lzma-rust2 = "0.26"
+ruzstd = "0.9"
+sevenz-rust2 = "0.27"
+
+[dev-dependencies]
+zip = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2-zlib-rs", "deflate64", "lzma", "xz"] }
+sevenz-rust2 = { version = "0.27", features = ["compress"] }
+tar = "0.4.46"
+bzip2 = "0.6"
+lzma-rust2 = "0.26"
+ruzstd = "0.9"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true
+
+# Tests: dependencies optimized (the codecs), this crate quick to build.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

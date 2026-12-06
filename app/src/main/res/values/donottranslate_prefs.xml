@@ -86,6 +86,10 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <string name="pref_key_native_extract">key_native_extract</string>
+    <bool name="pref_default_value_native_extract">true</bool>
+    <string name="pref_key_native_extract_root">key_native_extract_root</string>
+    <bool name="pref_default_value_native_extract_root">true</bool>
     <string name="pref_key_archive_file_name_encoding">key_archive_file_name_encoding</string>
     <string name="pref_default_value_archive_file_name_encoding">UTF-8</string>
     <string name="pref_key_open_apk_default_action">key_open_apk_default_action</string>

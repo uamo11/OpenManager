@@ -71,6 +71,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.appmanager.InstalledAppsActivity
 import me.zhanghai.android.files.appmanager.running.RunningAppsActivity
 import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.provider.sftp.sftpAuthority
@@ -337,11 +338,23 @@ class FileListActivity : AppActivity() {
             }
             fragmentA = FileListFragment().putArgs(FileListFragment.Args(intentA))
 
-            val intentB = Intent().apply {
-                extraPath = Settings.FILE_LIST_DEFAULT_DIRECTORY_RIGHT.valueCompat
+            // Picking for another app: both panels pick (a tap on a file in either one returns it).
+            val intentB = if (isPickIntent(intent)) {
+                Intent(intent).apply { extraPath = Settings.FILE_LIST_DEFAULT_DIRECTORY_RIGHT.valueCompat }
+            } else {
+                Intent().apply {
+                    extraPath = Settings.FILE_LIST_DEFAULT_DIRECTORY_RIGHT.valueCompat
+                }
             }
             fragmentB = FileListFragment().putArgs(FileListFragment.Args(intentB))
             intent.putExtra(EXTRA_HANDLED_ON_CREATE, true)
+            if (intent.action == Intent.ACTION_GET_CONTENT || intent.action == Intent.ACTION_OPEN_DOCUMENT) {
+                val multiple = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+                Toast.makeText(
+                    this, resources.getQuantityString(R.plurals.file_list_title_open_file, if (multiple) 2 else 1),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
 
             supportFragmentManager.commit {
                 add(R.id.containerPanelA, fragmentA, TAG_PANEL_A)
@@ -867,6 +880,13 @@ class FileListActivity : AppActivity() {
             me.zhanghai.android.files.filejob.FileJobService.copy(
                 listOf(source), java8.nio.file.Paths.get(java.net.URI.create(to)), this
             )
+        }
+        // E2E: extract a whole archive (the extract action of the file menu).
+        intent?.getStringExtra("DEMO_EXTRACT")?.let { archive ->
+            val to = intent.getStringExtra("DEMO_EXTRACT_TO") ?: return@let
+            intent.removeExtra("DEMO_EXTRACT")
+            val root = java8.nio.file.Paths.get(archive).createArchiveRootPath()
+            me.zhanghai.android.files.filejob.FileJobService.copy(listOf(root), java8.nio.file.Paths.get(to), this)
         }
         val action = intent?.getStringExtra("SHOW_DEMO_DIALOG") ?: return
         intent.removeExtra("SHOW_DEMO_DIALOG")
@@ -2124,6 +2144,10 @@ class FileListActivity : AppActivity() {
         }
 
         btnCopyOpposite.setOnClickListener {
+            if (activeFragment.isPicking) {
+                activeFragment.pickSelectedFiles()
+                return@setOnClickListener
+            }
             val selected = activeFragment.selectedFiles
             if (selected.isNotEmpty()) {
                 val opposite = getOppositeFragment(activeFragment)
@@ -2200,7 +2224,25 @@ class FileListActivity : AppActivity() {
         return true
     }
 
+    private fun isPickIntent(intent: Intent): Boolean = intent.action in setOf(
+        Intent.ACTION_GET_CONTENT, Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_CREATE_DOCUMENT,
+        Intent.ACTION_OPEN_DOCUMENT_TREE
+    )
+
     private fun updateSelectionButtons(count: Int) {
+        if (activeFragment.isPicking) {
+            // Picking for another app: the first button returns the selection, the rest do not apply.
+            btnCopyOpposite.setImageResource(R.drawable.check_icon_control_normal_24dp)
+            btnCopyOpposite.imageTintList = android.content.res.ColorStateList.valueOf(OpenManagerPalette.from(this).iconTint)
+            val open = getString(R.string.om_action_open)
+            btnCopyOpposite.contentDescription = open
+            TooltipCompat.setTooltipText(btnCopyOpposite, open)
+            btnMoveOpposite.visibility = View.GONE
+            btnDeleteSelection.visibility = View.GONE
+            btnMoreSelection.visibility = View.GONE
+            tvStatsSubtitle.text = getString(R.string.om_selected_stats_format, count, activeFragment.selectableItemCount)
+            return
+        }
         val isPanelA = (activePanelIndex == 0)
         val isArchive = activeFragment.currentPath.isArchivePath
         val copyVerb = getString(if (isArchive) R.string.om_verb_extract else R.string.om_verb_copy)

@@ -13,6 +13,13 @@ fun Path.archiveAddPassword(password: String) {
     fileSystem.addPassword(password)
 }
 
+/** Passwords typed for this archive while browsing it (the native extractor reuses them). */
+val Path.archivePasswords: List<String>
+    get() {
+        this as? ArchivePath ?: throw ProviderMismatchException(toString())
+        return fileSystem.passwordsSnapshot()
+    }
+
 val Path.archiveFile: Path
     get() {
         this as? ArchivePath ?: throw ProviderMismatchException(toString())
