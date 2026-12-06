@@ -1408,6 +1408,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; Di chuyển</string>
     <string name="om_menu_compress_zip">Nén / thêm vào ZIP...</string>
     <string name="om_menu_invert_selection">Đảo lựa chọn</string>
+    <string name="om_menu_select_same_type">Chọn cùng loại</string>
     <string name="om_saf_picker_open_error_format">Không mở được trình chọn tệp: %1$s</string>
     <string name="om_stats_permission_denied">0 thư mục · 0 tệp · Bị từ chối truy cập</string>
     <string name="om_path_access_error_format">Không truy cập được đường dẫn:\n\n%1$s\n\nLý do: %2$s</string>

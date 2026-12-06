@@ -1409,6 +1409,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; 移动</string>
     <string name="om_menu_compress_zip">压缩 / 添加到 ZIP...</string>
     <string name="om_menu_invert_selection">反选</string>
+    <string name="om_menu_select_same_type">选择同类型</string>
     <string name="om_saf_picker_open_error_format">无法打开文件选择器：%1$s</string>
     <string name="om_stats_permission_denied">0 个文件夹 · 0 个文件 · 权限被拒绝</string>
     <string name="om_path_access_error_format">无法访问路径：\n\n%1$s\n\n原因：%2$s</string>

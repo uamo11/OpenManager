@@ -1,3 +1,11 @@
+# OpenManager v3.0.5: Seleccionar del mismo tipo y actualizaciones sin descargas rotas
+
+### ☑️ Selección
+- Nuevo **Seleccionar del mismo tipo** en el menú ⋮ de la barra de selección, como en MT Manager: añade a la selección todos los archivos con la misma extensión que los ya marcados (sin distinguir mayúsculas). Si hay una carpeta marcada, añade las carpetas.
+
+### 🔄 Actualizaciones
+- Justo después de publicar una versión, la app podía ofrecerla antes de que su APK terminara de subirse, y la descarga fallaba. Ahora, cuando GitHub limita la consulta normal y se usa el feed de versiones, solo se ofrece una versión cuyo APK ya está disponible; si no, se ofrece la anterior.
+
 # OpenManager v3.0.4: Iconos de la app dibujados de verdad, carpeta 3D nueva y estilo Escritorio
 
 ### 🎨 Iconos de la app (barra lateral y barra inferior)

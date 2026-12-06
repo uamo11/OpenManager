@@ -644,10 +644,16 @@ object UpdateChecker {
         return body
     }
 
+    /**
+     * The newest release in GitHub's Atom feed whose APK [isPublished]. The feed also lists a tag
+     * whose release is still building (no APK yet): offering it made the download fail with 404
+     * right after a tag was pushed, so an unpublished one gives way to the newest published one.
+     */
     fun parseReleaseAtomFeed(
         atomXml: String,
         isDebug: Boolean,
-        currentVersion: String = BuildConfig.VERSION_NAME
+        currentVersion: String = BuildConfig.VERSION_NAME,
+        isPublished: (ReleaseInfo) -> Boolean = { true }
     ): ReleaseInfo? {
         return try {
             val entryRegex = Regex("<entry>([\\s\\S]*?)</entry>")
@@ -694,12 +700,14 @@ object UpdateChecker {
 
             if (candidates.isEmpty()) return null
 
-            var bestRelease = candidates.first()
-            for (cand in candidates) {
-                if (isVersionNewer(cand.version, bestRelease.version)) {
-                    bestRelease = cand
+            val newestFirst = candidates.sortedWith { a, b ->
+                when {
+                    isVersionNewer(a.version, b.version) -> -1
+                    isVersionNewer(b.version, a.version) -> 1
+                    else -> 0
                 }
             }
+            val bestRelease = newestFirst.firstOrNull(isPublished) ?: return null
 
             val cleanBody = cleanReleaseNotes(bestRelease.body)
             bestRelease.copy(body = cleanBody, intermediateChangelog = cleanBody)
@@ -867,7 +875,7 @@ object UpdateChecker {
         try {
             val (code, response, _) = executeHttpGet(GITHUB_RELEASES_ATOM_URL)
             if (code == 200 && response.isNotBlank()) {
-                val info = parseReleaseAtomFeed(response, isDebug, curVer)
+                val info = parseReleaseAtomFeed(response, isDebug, curVer, ::isApkPublished)
                 if (info != null) return@withContext info
             }
         } catch (_: Exception) {

@@ -367,6 +367,26 @@ class FileListAdapter(
         }
     }
 
+    /**
+     * Adds to the selection every file of the same type as one already selected (MT Manager's
+     * "select same type"): the same extension, case ignored; a selected folder adds the folders.
+     */
+    fun selectSameType() {
+        val types = selectedFiles.mapTo(HashSet()) { sameTypeKey(it.name, it.attributes.isDirectory) }
+        if (types.isEmpty()) return
+        val filesToSelect = fileItemSetOf()
+        for (index in 0..<itemCount) {
+            val file = getItem(index)
+            if (!file.isParentDirectoryItem && isFileSelectable(file) && file !in selectedFiles &&
+                sameTypeKey(file.name, file.attributes.isDirectory) in types) {
+                filesToSelect.add(file)
+            }
+        }
+        if (filesToSelect.isNotEmpty()) {
+            listener.selectFiles(filesToSelect, true)
+        }
+    }
+
     fun getPositionForFile(file: FileItem): Int = filePositionMap[file.path] ?: -1
 
     fun getItemOrNull(position: Int): FileItem? =
@@ -1251,6 +1271,13 @@ class FileListAdapter(
         get() = Settings.FILE_LIST_ANIMATION.valueCompat && !visualPerformanceMode && itemCount <= 150
 
     companion object {
+        /** The type [selectSameType] compares: "/" for folders, else the lower-case extension. */
+        fun sameTypeKey(name: String, isDirectory: Boolean): String {
+            if (isDirectory) return "/"
+            val dot = name.lastIndexOf('.')
+            return if (dot <= 0 || dot == name.length - 1) "" else name.substring(dot + 1).lowercase()
+        }
+
         /** Files whose thumbnail failed (path|modified|size), newest 4000; used on the main thread. */
         private val failedThumbnails = object : LinkedHashMap<String, Boolean>(256, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 4000

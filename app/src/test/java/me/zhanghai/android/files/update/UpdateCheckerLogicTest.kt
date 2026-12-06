@@ -187,6 +187,36 @@ class UpdateCheckerLogicTest {
     }
 
     @Test
+    fun atomFeedSkipsATagWhoseApkIsNotUploadedYet() {
+        // GitHub's feed lists a tag pushed a few minutes ago while its release still builds: its
+        // APK link answers 404 (3.0.4 "da error al descargarla").
+        val atom = """
+            <feed>
+              <entry>
+                <id>tag:github.com,2008:Repository/1438677536/v3.0.4</id>
+                <title>v3.0.4</title>
+                <link rel="alternate" type="text/html" href="https://github.com/uamo11/OpenManager/releases/tag/v3.0.4"/>
+                <content type="html"></content>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/1438677536/v3.0.3</id>
+                <title>OpenManager v3.0.3</title>
+                <link rel="alternate" type="text/html" href="https://github.com/uamo11/OpenManager/releases/tag/v3.0.3"/>
+                <content type="html">&lt;p&gt;Uninstall&lt;/p&gt;</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val published = UpdateChecker.parseReleaseAtomFeed(atom, isDebug = false, currentVersion = "3.0.2") {
+            it.version != "3.0.4"
+        }
+        assertEquals("3.0.3", published!!.version)
+        assertTrue(published.targetAsset.downloadUrl.endsWith("v3.0.3/OpenManager-v3.0.3-release.apk"))
+        assertNull(UpdateChecker.parseReleaseAtomFeed(atom, isDebug = false, currentVersion = "3.0.2") { false })
+        // Without the check (tests, old behavior) the newest tag wins.
+        assertEquals("3.0.4", UpdateChecker.parseReleaseAtomFeed(atom, isDebug = false, currentVersion = "3.0.2")!!.version)
+    }
+
+    @Test
     fun testCleanReleaseNotesStripsOldReleasesAndMarkdownClutter() {
         val rawNotes = """
             # OpenManager v1.9.67: UI Scale and Inset Fixes

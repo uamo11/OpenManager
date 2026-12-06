@@ -1409,6 +1409,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; Mover</string>
     <string name="om_menu_compress_zip">Compactar / adicionar ao ZIP...</string>
     <string name="om_menu_invert_selection">Inverter seleção</string>
+    <string name="om_menu_select_same_type">Selecionar do mesmo tipo</string>
     <string name="om_saf_picker_open_error_format">Não foi possível abrir o seletor de arquivos: %1$s</string>
     <string name="om_stats_permission_denied">0 pastas · 0 arquivos · Permissão negada</string>
     <string name="om_path_access_error_format">Não foi possível acessar o caminho:\n\n%1$s\n\nMotivo: %2$s</string>

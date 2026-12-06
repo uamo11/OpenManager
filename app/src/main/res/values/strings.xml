@@ -2295,6 +2295,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; Move</string>
     <string name="om_menu_compress_zip">Compress / Add to ZIP...</string>
     <string name="om_menu_invert_selection">Invert selection</string>
+    <string name="om_menu_select_same_type">Select same type</string>
 
     <!-- OpenManager FileListFragment Localization (Batch 2E) -->
     <string name="om_saf_picker_open_error_format">Could not open file picker: %1$s</string>

@@ -3709,6 +3709,9 @@ class FileListActivity : AppActivity() {
             if (currentSelected < totalSelectable) {
                 add(0, 7, 0, getString(R.string.om_menu_select_all))
             }
+            if (currentSelected < totalSelectable) {
+                add(0, 17, 0, getString(R.string.om_menu_select_same_type))
+            }
             add(0, 4, 0, getString(R.string.om_menu_invert_selection))
             add(0, 1, 0, getString(R.string.om_action_uncheck_all))
         }
@@ -3806,6 +3809,10 @@ class FileListActivity : AppActivity() {
                 }
                 4 -> {
                     activeFragment.invertSelection()
+                    true
+                }
+                17 -> {
+                    activeFragment.selectSameType()
                     true
                 }
                 5 -> {

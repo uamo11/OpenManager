@@ -2191,6 +2191,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; Mover</string>
     <string name="om_menu_compress_zip">Comprimir / Añadir a ZIP...</string>
     <string name="om_menu_invert_selection">Invertir selección</string>
+    <string name="om_menu_select_same_type">Seleccionar del mismo tipo</string>
 
     <!-- OpenManager FileListFragment Localization (Batch 2E) -->
     <string name="om_saf_picker_open_error_format">No se pudo abrir el administrador de archivos: %1$s</string>

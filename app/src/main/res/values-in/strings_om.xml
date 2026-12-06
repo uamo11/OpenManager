@@ -1408,6 +1408,7 @@
     <string name="om_mt_move_left_short">&lt;&lt; Pindahkan</string>
     <string name="om_menu_compress_zip">Kompres / tambahkan ke ZIP...</string>
     <string name="om_menu_invert_selection">Balik pilihan</string>
+    <string name="om_menu_select_same_type">Pilih jenis yang sama</string>
     <string name="om_saf_picker_open_error_format">Gagal membuka pemilih file: %1$s</string>
     <string name="om_stats_permission_denied">0 folder · 0 file · Izin ditolak</string>
     <string name="om_path_access_error_format">Tidak bisa mengakses jalur:\n\n%1$s\n\nAlasan: %2$s</string>

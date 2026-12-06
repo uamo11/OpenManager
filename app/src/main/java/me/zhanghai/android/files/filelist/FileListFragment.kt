@@ -2607,6 +2607,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         Haptics.tap(view)
     }
 
+    fun selectSameType() {
+        adapter.selectSameType()
+        Haptics.tap(view)
+    }
+
     private fun onPasteStateChanged(pasteState: PasteState) {
         updateBottomToolbar()
     }
