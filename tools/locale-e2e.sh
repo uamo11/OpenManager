@@ -121,6 +121,11 @@ if [ -n "$pos" ]; then
             [ "$again" = "$pos" ] && break
             pos=$again
         done
+        # Found at the bottom edge (under the navigation bar): a tap there hits Back, so bring it up.
+        if [ "${pos#* }" -gt $(( ${screen_h:-2400} - 260 )) ]; then
+            adb shell input swipe 540 1600 540 900 300; sleep 2
+            pos=$(find_contains "Language" "Idioma") || break
+        fi
         adb shell input tap $pos; sleep 2
         find_contains "Cancel" "Cancelar" >/dev/null && break
         log "      the tap on Language did not open the list, trying again"
