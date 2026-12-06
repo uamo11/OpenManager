@@ -1060,10 +1060,12 @@
     <string name="settings_ui_icon_style_opt_0_desc">Round badges, as always</string>
     <string name="settings_ui_icon_style_opt_1_desc">Full-color 3D icons with depth and shine</string>
     <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
+    <string name="settings_ui_icon_style_opt_3_desc">The usual badges with slightly rounded corners and a soft gradient</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
         <item>Modern</item>
+        <item>Simple</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Light background (adaptive)</item>

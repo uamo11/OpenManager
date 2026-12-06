@@ -245,10 +245,12 @@
     <string name="settings_ui_icon_style_opt_0_desc">Emblemas redondos, como sempre</string>
     <string name="settings_ui_icon_style_opt_1_desc">Ícones 3D coloridos, com volume e brilho</string>
     <string name="settings_ui_icon_style_opt_2_desc">Ícones de contorno arredondado com preenchimento suave</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Os emblemas de sempre com cantos levemente arredondados e degradê suave</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
         <item>Moderno</item>
+        <item>Simples</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Fundo claro (adaptável)</item>

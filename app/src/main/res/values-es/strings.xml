@@ -956,10 +956,12 @@
     <string name="settings_ui_icon_style_opt_0_desc">Insignias redondas, como siempre</string>
     <string name="settings_ui_icon_style_opt_1_desc">Iconos 3D a todo color, con volumen y brillo</string>
     <string name="settings_ui_icon_style_opt_2_desc">Iconos de contorno redondeado con relleno suave</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Las insignias de siempre con esquinas un poco redondeadas y degradado suave</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clásico (por defecto)</item>
         <item>3D</item>
         <item>Moderno</item>
+        <item>Simple</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Fondo claro (adaptativo)</item>

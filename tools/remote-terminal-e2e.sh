@@ -6202,7 +6202,7 @@ fi
 demo icon_style_0; sleep 1
 adb shell rm -rf /sdcard/om_icons
 
-log "=== App icon styles: Classic, 3D and Modern for the side bar and the bottom bar (3.0.2, drawn icons 3.0.4) ==="
+log "=== App icon styles: Classic, 3D, Modern and Simple for the side bar and the bottom bar (3.0.2, drawn icons 3.0.4, Simple 3.0.6) ==="
 # ui_shot <style>: the main screen (bottom bar) and the open side bar in that style.
 ui_shot() {
     demo "ui_style_$1"; sleep 2
@@ -6228,38 +6228,43 @@ drawer_timing() {
 # A folder that exists (om_icons was just removed: its error toast covered the bottom bar).
 jump_to /sdcard/
 adb logcat -c
-ui_shot 0; ui_shot 1; ui_shot 2
+ui_shot 0; ui_shot 1; ui_shot 2; ui_shot 3
 # The side bar's icon column, and the bottom bar row.
 drawer_diff=$(python3 tools/region-diff.py 0.02 0.14 0.2 0.8 "$OUT/ui_drawer_0.raw" "$OUT/ui_drawer_1.raw" "$OUT/ui_drawer_2.raw")
 bar_diff=$(python3 tools/region-diff.py 0 1 0.885 0.935 "$OUT/ui_bar_0.raw" "$OUT/ui_bar_1.raw" "$OUT/ui_bar_2.raw")
 styled=$(adb logcat -d -s OMUiIconStyle 2>/dev/null | sed 's/.*OMUiIconStyle *: //' | tr '\n' ';')
 log "      side bar icons, mean pixel difference: $drawer_diff · bottom bar: $bar_diff"
 log "      applied: $styled"
-if printf '%s' "$drawer_diff" | grep -q "^yes" && printf '%s' "$bar_diff" | grep -q "^yes" && printf '%s' "$styled" | grep -q "style=1 drawer icons=12 bar buttons=5" && printf '%s' "$styled" | grep -q "style=2 drawer icons=12 bar buttons=5"; then
-    pass "the three app icon styles draw the side bar and the bottom bar differently, with their own drawn icons in 3D and Modern (see 91_ui_style_*)"
+# Simple only rounds the corners of the badges: a small change, but not none.
+simple_diff=$(python3 tools/region-diff.py 0.02 0.14 0.2 0.8 "$OUT/ui_drawer_0.raw" "$OUT/ui_drawer_3.raw" | awk '{print $2}')
+log "      side bar, classic vs simple: ${simple_diff:-?}"
+simple_ok=$(python3 -c "import sys; print('yes' if float(sys.argv[1] or 0) >= 0.5 else 'no')" "${simple_diff:-0}")
+if printf '%s' "$drawer_diff" | grep -q "^yes" && printf '%s' "$bar_diff" | grep -q "^yes" && printf '%s' "$styled" | grep -q "style=1 drawer icons=12 bar buttons=5" && printf '%s' "$styled" | grep -q "style=2 drawer icons=12 bar buttons=5" && printf '%s' "$styled" | grep -q "style=3 drawer icons=12 bar buttons=5" && [ "$simple_ok" = yes ]; then
+    pass "the app icon styles draw the side bar and the bottom bar differently: drawn icons in 3D and Modern, rounded badges in Simple (see 91_ui_style_*)"
 else
-    fail "app icon styles: side bar '$drawer_diff', bottom bar '$bar_diff', applied '$styled' (see 91_ui_style_*)"
+    fail "app icon styles: side bar '$drawer_diff', bottom bar '$bar_diff', simple '$simple_diff', applied '$styled' (see 91_ui_style_*)"
 fi
 best() { printf '%s\n%s\n' "$1" "$2" | sort -n -k1,1 | head -1; }
 u0=$(best "$(drawer_timing 0)" "$(drawer_timing 0)")
 u1=$(best "$(drawer_timing 1)" "$(drawer_timing 1)")
 u2=$(best "$(drawer_timing 2)" "$(drawer_timing 2)")
-log "      opening and closing the side bar, p90 ms / janky % / frames: classic $u0 · 3D $u1 · modern $u2"
+u3=$(best "$(drawer_timing 3)" "$(drawer_timing 3)")
+log "      opening and closing the side bar, p90 ms / janky % / frames: classic $u0 · 3D $u1 · modern $u2 · simple $u3"
 pss=$(adb shell dumpsys meminfo $PKG 2>/dev/null | grep -m1 "TOTAL PSS\|TOTAL:" | grep -o "[0-9]\+" | head -1)
-log "      memory after the three app icon styles: ${pss:-?} KB PSS"
+log "      memory after the four app icon styles: ${pss:-?} KB PSS"
 ok=$(python3 -c "
 import sys
-c,a,b=[list(map(float,x.split())) for x in sys.argv[1:4]]
-print('yes' if all(s[2]>=20 and s[0]<=c[0]*1.25+8 and s[1]<=c[1]+15 for s in (a,b)) else 'no')" "$u0" "$u1" "$u2")
+c,*rest=[list(map(float,x.split())) for x in sys.argv[1:5]]
+print('yes' if all(s[2]>=20 and s[0]<=c[0]*1.25+8 and s[1]<=c[1]+15 for s in rest) else 'no')" "$u0" "$u1" "$u2" "$u3")
 if [ "$ok" = yes ]; then
-    pass "3D and Modern open the side bar as smoothly as Classic (p90 within 25% + 8 ms, janky frames within 15 points)"
+    pass "3D, Modern and Simple open the side bar as smoothly as Classic (p90 within 25% + 8 ms, janky frames within 15 points)"
 else
-    fail "an app icon style makes the side bar slower: classic $u0 · 3D $u1 · modern $u2"
+    fail "an app icon style makes the side bar slower: classic $u0 · 3D $u1 · modern $u2 · simple $u3"
 fi
 # Stability: 30 style switches while the side bar opens and closes.
 adb logcat -c
 for i in $(seq 1 30); do
-    demo "ui_style_$((i % 3))"
+    demo "ui_style_$((i % 4))"
     if [ $((i % 2)) = 0 ]; then demo drawer; else demo close_drawer; fi
 done
 sleep 3

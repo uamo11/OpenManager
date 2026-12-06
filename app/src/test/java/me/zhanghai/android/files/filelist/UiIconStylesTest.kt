@@ -22,6 +22,7 @@ class UiIconStylesTest {
         assertEquals(UiIconStyles.CLASSIC, UiIconStyles.parse("9"))
         assertEquals(UiIconStyles.THREE_D, UiIconStyles.parse("1"))
         assertEquals(UiIconStyles.MODERN, UiIconStyles.parse(" 2 "))
+        assertEquals(UiIconStyles.SIMPLE, UiIconStyles.parse("3"))
     }
 
     @Test
@@ -48,6 +49,21 @@ class UiIconStylesTest {
             assertEquals(icons.size, icons.toSet().size)
         }
         assertEquals(R.drawable.arrow_back_chevron_white_24dp, UiIconStyles.barIcon(R.id.btnBottomBack, UiIconStyles.CLASSIC))
+    }
+
+    @Test
+    fun simpleKeepsTheClassicGlyphsAndOnlyChangesTheBadge() {
+        assertTrue(UiIconStyles.usesClassicGlyphs(UiIconStyles.SIMPLE))
+        assertFalse(UiIconStyles.usesClassicGlyphs(UiIconStyles.THREE_D))
+        assertEquals(UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.CLASSIC),
+            UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.SIMPLE))
+        assertEquals(UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.CLASSIC),
+            UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.SIMPLE))
+        // The gradient: lighter at the top, darker at the bottom, alpha kept.
+        val badge = 0xFF282828.toInt()
+        assertTrue(UiIconStyles.shade(badge, 0.14f) and 0xFF > badge and 0xFF)
+        assertTrue(UiIconStyles.shade(badge, -0.10f) and 0xFF < badge and 0xFF)
+        assertEquals(0xFF, UiIconStyles.shade(badge, 0.5f) ushr 24)
     }
 
     @Test

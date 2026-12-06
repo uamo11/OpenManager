@@ -888,7 +888,7 @@ class FileListActivity : AppActivity() {
                     "jump_to_path" -> showJumpToPathDialog()
                     "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
-                    "ui_style_0", "ui_style_1", "ui_style_2" ->
+                    "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))
                     "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot" ->
                         handleToolsDemo(action)
@@ -2653,9 +2653,12 @@ class FileListActivity : AppActivity() {
                 icon.setTag(R.id.tag_ui_icon_size, icon.layoutParams.width)
             }
             icon.setImageResource(res)
-            if (style == UiIconStyles.CLASSIC) {
-                frame.setTag(R.id.tag_ui_icon_bg, false)
+            if (UiIconStyles.usesClassicGlyphs(style)) {
+                // Classic: the round badge; Simple: a rounded square (applyPaletteToDrawerTree
+                // paints either in the palette's badge color).
+                frame.setTag(R.id.tag_ui_icon_bg, if (style == UiIconStyles.SIMPLE) TAG_SIMPLE_BADGE else false)
                 frame.setBackgroundResource(R.drawable.drawer_icon_circle)
+                if (style == UiIconStyles.SIMPLE) drawn++
                 icon.layoutParams = icon.layoutParams.apply {
                     width = icon.getTag(R.id.tag_ui_icon_size) as Int
                     height = width
@@ -2681,7 +2684,7 @@ class FileListActivity : AppActivity() {
             val res = UiIconStyles.barIcon(button.id, style) ?: continue
             button.setImageResource(res)
             ImageViewCompat.setImageTintList(
-                button, if (style == UiIconStyles.CLASSIC) ColorStateList.valueOf(palette.iconTint) else null
+                button, if (UiIconStyles.usesClassicGlyphs(style)) ColorStateList.valueOf(palette.iconTint) else null
             )
         }
         if (BuildConfig.DEBUG) {
@@ -2717,7 +2720,14 @@ class FileListActivity : AppActivity() {
         } else if (view is android.widget.FrameLayout && view.background != null &&
             id != R.id.layoutDrawerHeader
         ) {
-            ViewCompat.setBackgroundTintList(view, ColorStateList.valueOf(palette.drawerCircleBg))
+            if (view.getTag(R.id.tag_ui_icon_bg) == TAG_SIMPLE_BADGE) {
+                // The Simple app icon style: a rounded square with a soft gradient (a tint would
+                // flatten it), built in the badge color.
+                ViewCompat.setBackgroundTintList(view, null)
+                view.background = UiIconStyles.simpleBadge(this, palette.drawerCircleBg)
+            } else {
+                ViewCompat.setBackgroundTintList(view, ColorStateList.valueOf(palette.drawerCircleBg))
+            }
         } else if (view is TextView) {
             var role = view.getTag(R.id.tag_palette_role) as? String
             if (role == null) {
@@ -3846,6 +3856,8 @@ class FileListActivity : AppActivity() {
 
     companion object {
         /** Side bar rows whose icon sits in a badge (the app icon style restyles it). */
+        /** tag_ui_icon_bg of a side bar badge in the Simple app icon style. */
+        private const val TAG_SIMPLE_BADGE = "simple"
         private val DRAWER_ICON_ROWS = intArrayOf(
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads, R.id.drawerItemAndroidData,
             R.id.drawerItemAddStorage, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,

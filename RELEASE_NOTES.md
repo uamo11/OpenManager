@@ -1,3 +1,9 @@
+# OpenManager v3.0.6: Estilo «Simple» para los iconos de la app
+
+### 🎨 Iconos de la app
+- Nuevo estilo **Simple** en **Ajustes → Apariencia → Iconos de la app**: los mismos iconos y colores de siempre, con la insignia como un cuadrado de esquinas un poco redondeadas y un degradado suave (algo más clara arriba) en lugar del círculo.
+- Sigue los colores del tema (claro, oscuro, AMOLED) igual que el clásico.
+
 # OpenManager v3.0.5: Seleccionar del mismo tipo y actualizaciones sin descargas rotas
 
 ### ☑️ Selección

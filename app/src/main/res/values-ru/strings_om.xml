@@ -245,10 +245,12 @@
     <string name="settings_ui_icon_style_opt_0_desc">Круглые значки, как всегда</string>
     <string name="settings_ui_icon_style_opt_1_desc">Цветные объёмные 3D-иконки с бликом</string>
     <string name="settings_ui_icon_style_opt_2_desc">Иконки со скруглённым контуром и мягкой заливкой</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Обычные значки со слегка скруглёнными углами и мягким градиентом</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>
         <item>Современный</item>
+        <item>Простой</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Светлый фон (адаптивный)</item>

@@ -5,6 +5,11 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.settings.Settings
@@ -16,16 +21,20 @@ import me.zhanghai.android.files.util.valueCompat
  * (3.0.4) swap in real drawn icons from tools/icons/gen_ui_icons.py: full-color objects with depth
  * and shine, or rounded outlines with a soft fill. They keep their own colors (no tint) and have
  * no badge behind them. Nothing is built at run time: they are vector drawables like the others.
+ * Simple (3.0.6) keeps the classic glyphs and colors on a badge with slightly rounded corners and a
+ * soft top-to-bottom gradient instead of the circle.
  */
 object UiIconStyles {
 
     const val CLASSIC = 0
     const val THREE_D = 1
     const val MODERN = 2
+    const val SIMPLE = 3
 
     fun parse(value: String?): Int = when (value?.trim()) {
         "1" -> THREE_D
         "2" -> MODERN
+        "3" -> SIMPLE
         else -> CLASSIC
     }
 
@@ -61,9 +70,39 @@ object UiIconStyles {
 
     /** The side bar icon of [rowId] in [style]; null when the row has none. */
     @DrawableRes
-    fun drawerIcon(rowId: Int, style: Int): Int? = DRAWER[rowId]?.get(style.coerceIn(CLASSIC, MODERN))
+    fun drawerIcon(rowId: Int, style: Int): Int? = DRAWER[rowId]?.get(column(style))
 
     /** The bottom bar icon of [buttonId] in [style]; null when the button has none. */
     @DrawableRes
-    fun barIcon(buttonId: Int, style: Int): Int? = BAR[buttonId]?.get(style.coerceIn(CLASSIC, MODERN))
+    fun barIcon(buttonId: Int, style: Int): Int? = BAR[buttonId]?.get(column(style))
+
+    /** Simple draws the classic glyphs (only the badge changes). */
+    private fun column(style: Int): Int = if (style in THREE_D..MODERN) style else CLASSIC
+
+    /** Whether [style] draws the classic glyphs, tinted by the theme. */
+    fun usesClassicGlyphs(style: Int): Boolean = style == CLASSIC || style == SIMPLE
+
+    /**
+     * The Simple style's badge in the theme's badge [color]: a rounded square (10 dp of 36 dp), a
+     * little lighter at the top than at the bottom, with a faint light rim.
+     */
+    fun simpleBadge(context: Context, @ColorInt color: Int): Drawable {
+        val d = context.resources.displayMetrics.density
+        return GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(shade(color, 0.14f), shade(color, -0.10f))
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 10f * d
+            setStroke((1f * d).toInt().coerceAtLeast(1), shade(color, 0.22f))
+        }
+    }
+
+    /** [color] mixed toward white (t > 0) or black (t < 0). */
+    @ColorInt
+    fun shade(@ColorInt color: Int, t: Float): Int {
+        val target = if (t >= 0) 255 else 0
+        val k = kotlin.math.abs(t).coerceIn(0f, 1f)
+        fun ch(c: Int) = (c + (target - c) * k).toInt().coerceIn(0, 255)
+        return Color.argb(Color.alpha(color), ch(Color.red(color)), ch(Color.green(color)), ch(Color.blue(color)))
+    }
 }

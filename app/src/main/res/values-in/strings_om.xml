@@ -245,10 +245,12 @@
     <string name="settings_ui_icon_style_opt_0_desc">Lencana bulat, seperti biasa</string>
     <string name="settings_ui_icon_style_opt_1_desc">Ikon 3D penuh warna dengan volume dan kilau</string>
     <string name="settings_ui_icon_style_opt_2_desc">Ikon garis bulat dengan isian lembut</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Lencana biasa dengan sudut sedikit membulat dan gradasi lembut</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Klasik (bawaan)</item>
         <item>3D</item>
         <item>Modern</item>
+        <item>Sederhana</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Latar terang (adaptif)</item>

@@ -383,6 +383,10 @@ object SettingsIconHelper {
                 ChoiceOptionSpec(
                     R.drawable.uimodern_terminal, COLOR_EMERALD,
                     subtitle = context.getString(R.string.settings_ui_icon_style_opt_2_desc), preserveOriginalColors = true
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.ui_style_simple, COLOR_SLATE,
+                    subtitle = context.getString(R.string.settings_ui_icon_style_opt_3_desc), preserveOriginalColors = true
                 )
             )
             "key_launcher_icon" -> listOf(
