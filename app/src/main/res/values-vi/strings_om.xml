@@ -234,15 +234,17 @@
     <string name="settings_file_icon_style_opt_0_desc">Huy hiệu giống MT Manager</string>
     <string name="settings_file_icon_style_opt_1_desc">Ô bóng và thư mục 3D</string>
     <string name="settings_file_icon_style_opt_2_desc">Tờ giấy có nhãn màu</string>
+    <string name="settings_file_icon_style_opt_3_desc">Thư mục vàng và trang giấy trắng, phong cách Windows 11</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Cổ điển (mặc định)</item>
         <item>3D</item>
         <item>Giấy</item>
+        <item>Máy tính</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Biểu tượng ứng dụng (thanh bên và nút)</string>
     <string name="settings_ui_icon_style_opt_0_desc">Huy hiệu tròn, như trước</string>
-    <string name="settings_ui_icon_style_opt_1_desc">Ô màu bóng, có chiều sâu</string>
-    <string name="settings_ui_icon_style_opt_2_desc">Ô dịu với góc bo tròn</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Biểu tượng 3D nhiều màu, có khối và độ bóng</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Biểu tượng viền bo tròn với nền dịu</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Cổ điển (mặc định)</item>
         <item>3D</item>

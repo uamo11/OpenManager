@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Generates OpenManager's two extra file icon styles (Settings > Appearance > Icon style).
+"""Generates OpenManager's extra file icon styles (Settings > Appearance > Icon style).
 
   3D     file3d_*:    a glossy tile (gradient, top gloss, rim light, soft shadow) with a white
                       pictogram; folders are a 3D folder with a sheet inside. Gradients need API 24,
                       so drawable-v24 gets them and drawable/ gets the same icon flat (Android 6).
+  Desktop filedesk_*:  (3.0.4) manila folders and white sheets with a folded corner and the type
+                      as a colored badge or pictogram; gradients from API 24 as for 3D.
   Paper  filepaper_*: a paper sheet with a folded corner, the type's color on the fold and on a
                       band with the extension, or a pictogram; folders are flat two-tone.
 
@@ -259,8 +261,8 @@ TYPES = {
 }
 
 # Folders: 3D (back top/bottom, front top/mid/bottom) and paper (front, back)
-FOLDER_3D = {"directory": ("#3C7BE0", "#1F55B0", "#8CC0FF", "#4A92F5", "#2A6AD0"),
-             "parent_directory": ("#E89A10", "#B86D00", "#FFDA8A", "#FFB52E", "#E58E00")}
+FOLDER_3D = {"directory": (("#E39A12", "#B8700A"), "#FFE07A", "#F5A623", True),
+             "parent_directory": (("#2F6FD0", "#1D4F9E"), "#8CC4FF", "#3A86E8", False)}
 FOLDER_PAPER = {"directory": ("#4A90E2", "#2F6DB5"), "parent_directory": ("#14B8A6", "#0D8577")}
 
 
@@ -301,25 +303,81 @@ def glyph3d(shapes):
     return [place(shadow, 0.86, 12, 11.75), place(shapes, 0.86, 12, 11.3)]
 
 
-def folder3d(back_top, back_bottom, front_top, front_mid, front_bottom, arrow=False):
-    back = ("M3.9,3.6 H8.9 C9.3,3.6 9.6,3.75 9.9,4.0 L11.6,5.6 H20.1 A1.6,1.6 0 0 1 21.7,7.2 V17.8 "
-            "A1.6,1.6 0 0 1 20.1,19.4 H3.9 A1.6,1.6 0 0 1 2.3,17.8 V5.2 A1.6,1.6 0 0 1 3.9,3.6 Z")
-    front = ("M2.1,10.0 A1.7,1.7 0 0 1 3.8,8.3 H20.2 A1.7,1.7 0 0 1 21.9,10.1 L21.4,18.9 "
-             "A1.8,1.8 0 0 1 19.6,20.6 H4.4 A1.8,1.8 0 0 1 2.6,18.9 Z")
+def folder3d(back, front_top, front_bottom, paper=True, arrow=False):
+    """A deep folder (3.0.4): back panel with its tab, sheets inside, and a front flap that leans
+    toward you (wider than the back), with a gloss, a rim light and a soft shadow under it."""
+    b_top, b_bot = back
     out = [
-        fill(rrect(2.8, 18.4, 21.2, 22.3, 1.9), "#000000", 0.12),
-        fill(rrect(3.4, 18.6, 20.6, 21.6, 1.5), "#000000", 0.16),
-        fill(back, lin(12, 3.6, 12, 19.4, (0, back_top), (1, back_bottom))),
-        fill(rrect(4.6, 6.6, 19.4, 15.4, 0.9), lin(12, 6.6, 12, 15.4, (0, "#FFFFFF"), (1, "#DCE3EC"))),
-        stroke(poly([(6.4, 9.0), (14.2, 9.0)], False), "#B9C4D2", 0.7),
-        fill(front, lin(12, 8.3, 12, 20.6, (0, front_top), (0.5, front_mid), (1, front_bottom))),
-        fill("M2.1,10.0 A1.7,1.7 0 0 1 3.8,8.3 H20.2 A1.7,1.7 0 0 1 21.9,10.1 L21.8,12.2 "
-             "C15.6,13.2 8.4,13.2 2.2,12.2 Z", lin(12, 8.3, 12, 13, (0, "#66FFFFFF"), (1, "#08FFFFFF"))),
-        stroke(poly([(3.8, 8.75), (20.2, 8.75)], False), "#B3FFFFFF", 0.55),
+        fill(ellipse(12, 21.6, 10.2, 1.5), "#000000", 0.13),
+        fill(ellipse(12, 21.3, 8.6, 0.9), "#000000", 0.15),
+        fill("M3.6,3.0 H9.2 C9.7,3.0 10.1,3.2 10.4,3.6 L11.7,5.3 H20.4 A1.6,1.6 0 0 1 22.0,6.9 V18.6 "
+             "A1.6,1.6 0 0 1 20.4,20.2 H3.6 A1.6,1.6 0 0 1 2.0,18.6 V4.6 A1.6,1.6 0 0 1 3.6,3.0 Z",
+             lin(12, 3, 12, 20, (0, b_top), (1, b_bot))),
+        stroke("M3.0,4.4 A1.2,1.2 0 0 1 3.9,3.5 H9.1", "#FFFFFF", 0.5, 0.45),
+    ]
+    if paper:
+        out += [
+            fill(rrect(4.4, 6.2, 19.0, 15.5, 0.7), lin(12, 6.2, 12, 15.5, (0, "#F2F5F9"), (1, "#C9D2DE"))),
+            fill(rrect(5.4, 7.4, 20.0, 15.5, 0.7), lin(12, 7.4, 12, 15.5, (0, "#FFFFFF"), (1, "#DDE4EC"))),
+            stroke(poly([(7.2, 9.4), (15.6, 9.4)], False), "#B8C3D1", 0.6),
+            stroke(poly([(7.2, 11.0), (17.4, 11.0)], False), "#C8D1DC", 0.6),
+        ]
+    front = ("M1.3,10.6 A1.5,1.5 0 0 1 2.8,9.1 H21.4 A1.5,1.5 0 0 1 22.8,10.8 L21.6,19.0 "
+             "A1.7,1.7 0 0 1 19.9,20.6 H4.1 A1.7,1.7 0 0 1 2.4,19.0 Z")
+    out += [
+        fill(rect(2.0, 9.2, 22.0, 10.4), "#000000", 0.16),
+        fill(front, lin(12, 9.1, 12, 20.6, (0, front_top), (0.55, mix(front_top, front_bottom, 0.55)), (1, front_bottom))),
+        fill("M1.3,10.6 A1.5,1.5 0 0 1 2.8,9.1 H21.4 A1.5,1.5 0 0 1 22.8,10.8 L22.5,12.9 "
+             "C15.8,13.9 8.2,13.9 1.6,12.9 Z", lin(12, 9.1, 12, 13.6, (0, "#80FFFFFF"), (1, "#05FFFFFF"))),
+        stroke(poly([(2.9, 9.55), (21.3, 9.55)], False), "#FFFFFF", 0.55, 0.8),
+        stroke("M2.6,19.2 A1.5,1.5 0 0 0 4.1,20.3 H19.9 A1.5,1.5 0 0 0 21.4,19.2", "#000000", 0.5, 0.18),
     ]
     if arrow:
-        a = [fill("M12,10.3 L7.9,14.4 H10.6 V18.3 H13.4 V14.4 H16.1 Z", "#FFFFFF")]
-        out += [place([dict(a[0], fill="#000000", alpha=0.25)], 1, 12, 12.45), place(a, 1, 12, 12)]
+        a = [fill("M12,10.9 L7.8,15.1 H10.5 V19.0 H13.5 V15.1 H16.2 Z", "#FFFFFF")]
+        out += [place([dict(a[0], fill="#000000", alpha=0.22)], 1, 12, 12.45), place(a, 1, 12, 12)]
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Desktop (3.0.4): manila folders and white sheets with a folded corner, like a desktop's
+# file explorer; the type shows as a colored badge with its extension, or a colored pictogram.
+
+DESK_SHEET = ("M5.6,1.6 H14.4 L19.8,7.0 V21.0 A1.4,1.4 0 0 1 18.4,22.4 H5.6 A1.4,1.4 0 0 1 4.2,21.0 "
+              "V3.0 A1.4,1.4 0 0 1 5.6,1.6 Z")
+
+
+def folder_desk(arrow=False):
+    out = [
+        fill("M3.4,4.0 H8.6 C9.0,4.0 9.4,4.15 9.7,4.45 L11.4,6.0 H20.6 A1.4,1.4 0 0 1 22.0,7.4 V18.6 "
+             "A1.4,1.4 0 0 1 20.6,20.0 H3.4 A1.4,1.4 0 0 1 2.0,18.6 V5.4 A1.4,1.4 0 0 1 3.4,4.0 Z",
+             lin(12, 4, 12, 20, (0, "#E0A022"), (1, "#C98712"))),
+        fill(rrect(4.0, 7.0, 20.0, 13.0, 0.6), "#FFFFFF"),
+        fill("M2.0,10.0 A1.4,1.4 0 0 1 3.4,8.6 H9.6 C10.0,8.6 10.4,8.45 10.7,8.2 L12.0,7.3 C12.3,7.1 12.6,7.0 13.0,7.0 "
+             "H20.6 A1.4,1.4 0 0 1 22.0,8.4 V18.6 A1.4,1.4 0 0 1 20.6,20.0 H3.4 A1.4,1.4 0 0 1 2.0,18.6 Z",
+             lin(12, 7, 12, 20, (0, "#FFD866"), (1, "#F6B928"))),
+        stroke("M2.5,9.9 A1.0,1.0 0 0 1 3.4,9.1 H9.6 C10.1,9.1 10.6,8.9 10.9,8.65 L12.2,7.75 C12.5,7.55 12.75,7.5 13.0,7.5 H20.6",
+               "#FFFFFF", 0.45, 0.6),
+    ]
+    if arrow:
+        out.append(fill("M12,10.4 L8.2,14.2 H10.7 V17.8 H13.3 V14.2 H15.8 Z", "#8A5A00", 0.85))
+    return out
+
+
+def desk_file(color, pictogram, text):
+    out = [
+        place([fill(DESK_SHEET, "#000000", 0.14)], 1, 12, 12.45),
+        fill(DESK_SHEET, lin(12, 1.6, 12, 22.4, (0, "#FFFFFF"), (1, "#EEF1F5"))),
+        stroke(DESK_SHEET, "#A9B2BE", 0.45),
+        fill("M14.4,1.6 V5.6 A1.4,1.4 0 0 0 15.8,7.0 H19.8 Z", lin(14.4, 7, 19.8, 1.6, (0, "#FFFFFF"), (1, "#D5DBE3"))),
+        stroke("M14.4,1.6 V5.6 A1.4,1.4 0 0 0 15.8,7.0 H19.8", "#A9B2BE", 0.45),
+    ]
+    if text:
+        out += [stroke(poly([(7.0, y), (x2, y)], False), "#C3CAD4", 0.9) for y, x2 in ((5.0, 12.4), (7.6, 12.4), (10.2, 17.0))]
+        out.append(fill(rrect(2.6, 13.0, 15.4, 20.4, 1.3),
+                        lin(9, 13, 9, 20.4, (0, mix(color, "#FFFFFF", 0.12)), (1, mix(color, "#000000", 0.12)))))
+        out += label(text, 9.0, 16.7, 3.4 if len(text) <= 3 else 2.9, "#FFFFFF")
+    else:
+        out.append(place(glyph(pictogram, color), 0.72, 12, 13.6))
     return out
 
 
@@ -496,8 +554,10 @@ def build():
         content = glyph3d(letter if g3 else glyph(pict, "#FFFFFF"))
         icons["file3d_%s_icon" % name] = tile3d(top, bottom, content)
         icons["filepaper_%s_icon" % name] = paper(pcolor, pict, text)
-    for name, cols in FOLDER_3D.items():
-        icons["file3d_%s_icon" % name] = folder3d(*cols, arrow=name == "parent_directory")
+        icons["filedesk_%s_icon" % name] = desk_file(pcolor, pict, text)
+    for name, (back, top, bottom, paper_inside) in FOLDER_3D.items():
+        icons["file3d_%s_icon" % name] = folder3d(back, top, bottom, paper_inside, arrow=name == "parent_directory")
+        icons["filedesk_%s_icon" % name] = folder_desk(arrow=name == "parent_directory")
     for name, cols in FOLDER_PAPER.items():
         icons["filepaper_%s_icon" % name] = folder_paper(*cols, arrow=name == "parent_directory")
     return icons
@@ -506,7 +566,7 @@ def build():
 def main():
     icons = build()
     for name, shapes in icons.items():
-        if name.startswith("file3d_"):
+        if name.startswith("file3d_") or name.startswith("filedesk_"):
             os.makedirs(os.path.join(RES, "drawable-v24"), exist_ok=True)
             with open(os.path.join(RES, "drawable-v24", name + ".xml"), "w") as out:
                 out.write(android_xml(shapes))
@@ -528,7 +588,7 @@ def main():
                 defs = []
                 counter = [0]
                 rows = []
-                for prefix in ("file3d_", "filepaper_"):
+                for prefix in ("file3d_", "filepaper_", "filedesk_"):
                     rows.append([prefix + n for n in names])
                 width = cols * (size + pad) + pad
                 height = 0

@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filelist
 import me.zhanghai.android.files.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -24,25 +25,40 @@ class UiIconStylesTest {
     }
 
     @Test
-    fun everySideBarRowHasItsOwnColor() {
+    fun everySideBarRowAndBarButtonHasItsOwn3dAndModernIcon() {
         val rows = intArrayOf(
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads, R.id.drawerItemAndroidData,
             R.id.drawerItemAddStorage, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
             R.id.drawerItemConnections, R.id.drawerItemRecycleBin
         )
-        val colors = rows.map { UiIconStyles.drawerColor(it) }
-        assertEquals("two rows share a color", colors.size, colors.toSet().size)
-        colors.forEach { assertEquals("not opaque", 0xFF, it ushr 24) }
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN)) {
+            val icons = rows.map { UiIconStyles.drawerIcon(it, style) }
+            assertTrue("a row has no icon in style $style", icons.all { it != null })
+            assertEquals("two rows share an icon in style $style", icons.size, icons.toSet().size)
+        }
+        for (row in rows) {
+            assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.CLASSIC), UiIconStyles.drawerIcon(row, UiIconStyles.THREE_D))
+            assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.THREE_D), UiIconStyles.drawerIcon(row, UiIconStyles.MODERN))
+        }
+        val buttons = intArrayOf(R.id.btnBottomBack, R.id.btnBottomForward, R.id.btnBottomAdd, R.id.btnBottomSwap, R.id.btnBottomHome)
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN)) {
+            val icons = buttons.map { UiIconStyles.barIcon(it, style) }
+            assertTrue(icons.all { it != null })
+            assertEquals(icons.size, icons.toSet().size)
+        }
+        assertEquals(R.drawable.arrow_back_chevron_white_24dp, UiIconStyles.barIcon(R.id.btnBottomBack, UiIconStyles.CLASSIC))
     }
 
     @Test
-    fun previewIconsWorkOnAndroid6AndThe3dOneHasItsGradientFromAndroid7() {
+    fun drawnIconsWorkOnAndroid6AndThe3dOnesHaveTheirGradientsFromAndroid7() {
         val res = File("src/main/res").takeIf { it.isDirectory } ?: File("app/src/main/res")
-        for (name in listOf("ui_style_classic", "ui_style_3d", "ui_style_modern")) {
-            val text = File(res, "drawable/$name.xml").readText()
-            assertFalse("$name has a gradient in drawable/ (needs API 24)", text.contains("aapt:attr"))
+        val drawn = File(res, "drawable").listFiles { f -> f.name.startsWith("ui3d_") || f.name.startsWith("uimodern_") }!!
+        assertTrue("drawn app icons missing: ${drawn.size}", drawn.size >= 34)
+        for (file in drawn) {
+            assertFalse("${file.name} has a gradient in drawable/ (needs API 24)", file.readText().contains("aapt:attr"))
+            assertTrue("${file.name} has no drawable-v24 version", File(res, "drawable-v24/${file.name}").isFile)
         }
-        assertTrue(File(res, "drawable-v24/ui_style_3d.xml").readText().contains("<gradient"))
+        assertTrue(File(res, "drawable-v24/ui3d_terminal.xml").readText().contains("<gradient"))
     }
 }

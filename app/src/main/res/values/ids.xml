@@ -3,6 +3,7 @@
     <item name="tag_palette_role" type="id" />
     <item name="tag_ui_icon_tint" type="id" />
     <item name="tag_ui_icon_bg" type="id" />
+    <item name="tag_ui_icon_size" type="id" />
     <item name="om_editor_original_color" type="id" />
     <item name="om_payload_toggle_all" type="id" />
     <item name="om_apps_batch_select_all" type="id" />

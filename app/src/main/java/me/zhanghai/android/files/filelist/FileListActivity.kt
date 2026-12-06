@@ -886,7 +886,7 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
-                    "icon_style_0", "icon_style_1", "icon_style_2" ->
+                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
                     "ui_style_0", "ui_style_1", "ui_style_2" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))
@@ -2626,8 +2626,9 @@ class FileListActivity : AppActivity() {
     }
 
     /**
-     * The app icon style (UiIconStyles): side bar icons on colored tiles, bar buttons on tiles.
-     * Classic puts back the round badges and plain buttons. Built from shapes, once per change.
+     * The app icon style (UiIconStyles): in 3D and Modern the side bar and the bottom bar show real
+     * drawn icons in their own colors (no badge, no tint); Classic puts back the badges and the
+     * theme-tinted glyphs.
      */
     private var appliedUiIconStyle = -1
 
@@ -2640,58 +2641,51 @@ class FileListActivity : AppActivity() {
             return
         }
         appliedUiIconStyle = style
-        val dark = palette.isDark
-        var tiles = 0
+        val density = resources.displayMetrics.density
+        var drawn = 0
         for (rowId in DRAWER_ICON_ROWS) {
             val row = findViewById<ViewGroup>(rowId) ?: continue
             val frame = row.getChildAt(0) as? FrameLayout ?: continue
             val icon = frame.getChildAt(0) as? ImageView ?: continue
+            val res = UiIconStyles.drawerIcon(rowId, style) ?: continue
             if (icon.getTag(R.id.tag_ui_icon_tint) == null) {
                 icon.setTag(R.id.tag_ui_icon_tint, ImageViewCompat.getImageTintList(icon) ?: ColorStateList.valueOf(palette.drawerIconTint))
+                icon.setTag(R.id.tag_ui_icon_size, icon.layoutParams.width)
             }
-            val color = UiIconStyles.drawerColor(rowId)
-            val tile = UiIconStyles.drawerTile(this, style, color, dark)
-            if (tile == null) {
+            icon.setImageResource(res)
+            if (style == UiIconStyles.CLASSIC) {
                 frame.setTag(R.id.tag_ui_icon_bg, false)
                 frame.setBackgroundResource(R.drawable.drawer_icon_circle)
+                icon.layoutParams = icon.layoutParams.apply {
+                    width = icon.getTag(R.id.tag_ui_icon_size) as Int
+                    height = width
+                }
                 ImageViewCompat.setImageTintList(icon, icon.getTag(R.id.tag_ui_icon_tint) as ColorStateList)
                 // The palette's badge color and icon roles, as applyDrawerPalette set them.
                 applyPaletteToDrawerTree(frame, palette)
             } else {
+                // The icon fills the badge's place; it has its own colors.
                 frame.setTag(R.id.tag_ui_icon_bg, true)
                 ViewCompat.setBackgroundTintList(frame, null)
-                frame.background = tile
-                ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(UiIconStyles.drawerIconColor(style, color, dark)!!))
-                tiles++
+                frame.background = null
+                icon.layoutParams = icon.layoutParams.apply {
+                    width = (32 * density).toInt()
+                    height = width
+                }
+                ImageViewCompat.setImageTintList(icon, null)
+                drawn++
             }
         }
-        val barButtons = listOf(
-            btnBottomBack, btnBottomForward, btnBottomAdd, btnBottomSwap, btnBottomHome,
-            btnSelectionClose, btnSelectAll, btnCopyOpposite, btnMoveOpposite, btnDeleteSelection, btnMoreSelection
-        )
-        val headerButtons = listOfNotNull(
-            findViewById<ImageView>(R.id.btnDrawerNightMode), findViewById<ImageView>(R.id.btnDrawerSettings)
-        )
-        for (button in barButtons + headerButtons) {
-            if (button.getTag(R.id.tag_ui_icon_bg) == null) {
-                button.setTag(R.id.tag_ui_icon_bg, button.background?.constantState ?: false)
-            }
-            val header = button in headerButtons
-            val background = UiIconStyles.barBackground(
-                this, style, palette.accentColor, dark,
-                widthDp = if (header) 34f else 40f, heightDp = if (header) 34f else 32f
+        val barButtons = listOf(btnBottomBack, btnBottomForward, btnBottomAdd, btnBottomSwap, btnBottomHome)
+        for (button in barButtons) {
+            val res = UiIconStyles.barIcon(button.id, style) ?: continue
+            button.setImageResource(res)
+            ImageViewCompat.setImageTintList(
+                button, if (style == UiIconStyles.CLASSIC) ColorStateList.valueOf(palette.iconTint) else null
             )
-            if (background == null) {
-                val original = button.getTag(R.id.tag_ui_icon_bg) as? android.graphics.drawable.Drawable.ConstantState
-                button.background = original?.newDrawable(resources)?.mutate()
-                ImageViewCompat.setImageTintList(button, ColorStateList.valueOf(palette.iconTint))
-            } else {
-                button.background = background
-                ImageViewCompat.setImageTintList(button, ColorStateList.valueOf(UiIconStyles.barIconColor(style, palette.accentColor, dark)!!))
-            }
         }
         if (BuildConfig.DEBUG) {
-            android.util.Log.d("OMUiIconStyle", "style=$style drawer tiles=$tiles bar buttons=${barButtons.size + headerButtons.size}")
+            android.util.Log.d("OMUiIconStyle", "style=$style drawer icons=$drawn bar buttons=${barButtons.size}")
         }
     }
 
@@ -2710,8 +2704,8 @@ class FileListActivity : AppActivity() {
     }
 
     private fun applyPaletteToDrawerTree(view: View, palette: OpenManagerPalette) {
-        // A badge in the 3D or Modern app icon style keeps its own colors (a tint turned the
-        // colored tiles gray).
+        // A side bar icon in the 3D or Modern app icon style keeps its own colors (a tint turned
+        // them gray).
         if (view.getTag(R.id.tag_ui_icon_bg) == true) return
         val id = view.id
         if (id == R.id.btnDrawerSettings || id == R.id.btnDrawerNightMode) {

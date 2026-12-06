@@ -6123,7 +6123,7 @@ else
     pass "every exported screen survives an empty intent and a missing file"
 fi
 
-log "=== Icon styles: Classic, 3D and Paper for folders, files, .. and the back arrow (3.0.0, arrow 3.0.3) ==="
+log "=== Icon styles: Classic, 3D, Paper and Desktop for folders, files, .. and the back arrow (3.0.0, arrow 3.0.3, Desktop 3.0.4) ==="
 # One file of each type, a subfolder, and a big folder of 2400 mixed files for the scroll timing.
 adb shell "rm -rf /sdcard/om_icons; mkdir -p /sdcard/om_icons/sub /sdcard/om_icons/big; cd /sdcard/om_icons; for e in apk zip arsc mp3 ics pem kt vcf dex epub eml ttf bin png pdf odp sh so ods txt mp4 docx xlsx pptx xml elf; do echo x > sample.\$e; done; cd big; i=0; while [ \$i -lt 300 ]; do for e in apk zip mp3 png pdf txt xml so; do echo > f\$i.\$e; done; i=\$((i+1)); done"
 # icon_shot <style>: the list of /sdcard/om_icons in that style, as a screenshot and a raw dump.
@@ -6149,16 +6149,16 @@ scroll_timing() {
     echo "${p90:-0} ${janky:-0} ${frames:-0}"
 }
 adb logcat -c
-icon_shot 0; icon_shot 1; icon_shot 2
+icon_shot 0; icon_shot 1; icon_shot 2; icon_shot 3
 arrows=$(adb logcat -d -s OMIconStyle 2>/dev/null | grep "back arrow" | sed 's/.*OMIconStyle *: //' | tr '\n' ';')
-differ=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_1.raw" "$OUT/icons_2.raw")
+differ=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_1.raw" "$OUT/icons_2.raw" "$OUT/icons_3.raw")
 log "      icon column, mean pixel difference: $differ"
 log "      back arrow: $arrows"
 # 3.0.3: the back arrow keeps the theme's color in every style (it was amber in 3D).
 arrow_colors=$(printf '%s' "$arrows" | tr ';' '\n' | grep -o "color=#[0-9A-F]*" | sort -u | wc -l)
 arrow_styles=$(printf '%s' "$arrows" | tr ';' '\n' | grep -o "style=[0-9]" | sort -u | wc -l)
-if printf '%s' "$differ" | grep -q "^yes" && [ "$arrow_colors" -eq 1 ] && [ "$arrow_styles" -ge 2 ]; then
-    pass "the three icon styles draw the list differently, and the back arrow keeps the theme's color in all of them"
+if printf '%s' "$differ" | grep -q "^yes" && [ "$arrow_colors" -eq 1 ] && [ "$arrow_styles" -ge 3 ]; then
+    pass "the four icon styles draw the list differently, and the back arrow keeps the theme's color in all of them"
 else
     fail "icon styles: column colors differ '$differ', back arrow '$arrows' (see 90_icons_style_*)"
 fi
@@ -6167,24 +6167,25 @@ best() { printf '%s\n%s\n' "$1" "$2" | sort -n -k1,1 | head -1; }
 t0=$(best "$(scroll_timing 0)" "$(scroll_timing 0)")
 t1=$(best "$(scroll_timing 1)" "$(scroll_timing 1)")
 t2=$(best "$(scroll_timing 2)" "$(scroll_timing 2)")
-log "      scrolling 2400 files, p90 ms / janky % / frames: classic $t0 · 3D $t1 · paper $t2"
+t3=$(best "$(scroll_timing 3)" "$(scroll_timing 3)")
+log "      scrolling 2400 files, p90 ms / janky % / frames: classic $t0 · 3D $t1 · paper $t2 · desktop $t3"
 pss=$(adb shell dumpsys meminfo $PKG 2>/dev/null | grep -m1 "TOTAL PSS\|TOTAL:" | grep -o "[0-9]\+" | head -1)
-log "      memory after the three styles: ${pss:-?} KB PSS"
+log "      memory after the four styles: ${pss:-?} KB PSS"
 ok=$(python3 -c "
 import sys
-c,a,b=[list(map(float,x.split())) for x in sys.argv[1:4]]
-good=all(s[2]>=30 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in (a,b))
-print('yes' if good else 'no')" "$t0" "$t1" "$t2")
+c,*rest=[list(map(float,x.split())) for x in sys.argv[1:5]]
+good=all(s[2]>=30 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in rest)
+print('yes' if good else 'no')" "$t0" "$t1" "$t2" "$t3")
 if [ "$ok" = yes ]; then
-    pass "3D and Paper scroll as smoothly as Classic (p90 within 8 ms, janky frames within 15 points)"
+    pass "3D, Paper and Desktop scroll as smoothly as Classic (p90 within 8 ms, janky frames within 15 points)"
 else
-    fail "an icon style scrolls slower than Classic: classic $t0 · 3D $t1 · paper $t2"
+    fail "an icon style scrolls slower than Classic: classic $t0 · 3D $t1 · paper $t2 · desktop $t3"
 fi
 # Stability: switching styles 24 times while the big folder scrolls.
 adb logcat -c
 jump_to /sdcard/om_icons/big/
 for i in $(seq 1 24); do
-    demo "icon_style_$((i % 3))"
+    demo "icon_style_$((i % 4))"
     adb shell input swipe 270 1700 270 900 80
 done
 sleep 3
@@ -6201,7 +6202,7 @@ fi
 demo icon_style_0; sleep 1
 adb shell rm -rf /sdcard/om_icons
 
-log "=== App icon styles: Classic, 3D and Modern for the side bar and the bottom bar (3.0.2) ==="
+log "=== App icon styles: Classic, 3D and Modern for the side bar and the bottom bar (3.0.2, drawn icons 3.0.4) ==="
 # ui_shot <style>: the main screen (bottom bar) and the open side bar in that style.
 ui_shot() {
     demo "ui_style_$1"; sleep 2
@@ -6234,8 +6235,8 @@ bar_diff=$(python3 tools/region-diff.py 0 1 0.885 0.935 "$OUT/ui_bar_0.raw" "$OU
 styled=$(adb logcat -d -s OMUiIconStyle 2>/dev/null | sed 's/.*OMUiIconStyle *: //' | tr '\n' ';')
 log "      side bar icons, mean pixel difference: $drawer_diff · bottom bar: $bar_diff"
 log "      applied: $styled"
-if printf '%s' "$drawer_diff" | grep -q "^yes" && printf '%s' "$bar_diff" | grep -q "^yes" && printf '%s' "$styled" | grep -q "style=1 drawer tiles=12" && printf '%s' "$styled" | grep -q "style=2 drawer tiles=12"; then
-    pass "the three app icon styles draw the side bar and the bottom bar differently (see 91_ui_style_*)"
+if printf '%s' "$drawer_diff" | grep -q "^yes" && printf '%s' "$bar_diff" | grep -q "^yes" && printf '%s' "$styled" | grep -q "style=1 drawer icons=12 bar buttons=5" && printf '%s' "$styled" | grep -q "style=2 drawer icons=12 bar buttons=5"; then
+    pass "the three app icon styles draw the side bar and the bottom bar differently, with their own drawn icons in 3D and Modern (see 91_ui_style_*)"
 else
     fail "app icon styles: side bar '$drawer_diff', bottom bar '$bar_diff', applied '$styled' (see 91_ui_style_*)"
 fi

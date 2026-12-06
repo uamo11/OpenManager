@@ -1,3 +1,16 @@
+# OpenManager v3.0.4: Iconos de la app dibujados de verdad, carpeta 3D nueva y estilo Escritorio
+
+### 🎨 Iconos de la app (barra lateral y barra inferior)
+- En **3D** y **Moderno** cada entrada de la barra lateral tiene ahora su propio icono dibujado, no el mismo símbolo sobre una ficha: un teléfono para Raíz, una tarjeta SD, una bandeja de descargas, una carpeta con Android, el robot de Apktool, cuatro fichas de colores para Aplicaciones, un chip para Apps en ejecución, un bloc con lápiz, una ventana de terminal, un globo para Conexiones y una papelera.
+  - **3D**: a todo color, con volumen, sombra y brillo.
+  - **Moderno**: contorno redondeado con relleno suave.
+- Los botones de la barra inferior (atrás, adelante, nuevo, intercambiar paneles e inicio) también tienen su versión 3D y Moderna.
+- Son iconos vectoriales como los demás: no se dibuja nada al vuelo ni gastan más memoria.
+
+### 📁 Iconos de carpetas y archivos
+- **Carpeta 3D nueva**: amarilla, más profunda, con hojas dentro, la tapa delantera inclinada hacia ti, brillo y sombra. La carpeta «..» es azul con su flecha.
+- **Nuevo estilo «Escritorio»**, al estilo de Windows 11: carpetas amarillas y hojas blancas con la esquina doblada; el tipo se ve con una etiqueta de color (PDF, APK, DOC…) o un pictograma de color.
+
 # OpenManager v3.0.3: Desinstalar apps vuelve a funcionar
 
 ### 📱 Aplicaciones

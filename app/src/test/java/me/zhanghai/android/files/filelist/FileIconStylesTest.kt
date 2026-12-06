@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The three icon styles (3.0.0): every icon has its 3D and Paper version, safe on Android 6. */
+/** The icon styles (3.0.0, Desktop 3.0.4): every icon has its 3D, Paper and Desktop version, safe on Android 6. */
 class FileIconStylesTest {
 
     private fun res(): File =
@@ -30,9 +30,13 @@ class FileIconStylesTest {
             assertTrue("no style row for $icon", icon in FileIconStyles.classicIcons)
             val three = FileIconStyles.styled(icon, FileIconStyles.THREE_D)
             val paper = FileIconStyles.styled(icon, FileIconStyles.PAPER)
+            val desktop = FileIconStyles.styled(icon, FileIconStyles.DESKTOP)
             assertNotEquals(icon, three)
             assertNotEquals(icon, paper)
             assertNotEquals(three, paper)
+            assertNotEquals(icon, desktop)
+            assertNotEquals(three, desktop)
+            assertNotEquals(paper, desktop)
             assertEquals(icon, FileIconStyles.styled(icon, FileIconStyles.CLASSIC))
             // A styled icon maps to itself (MimeType.iconRes is styled, the list styles it again).
             assertEquals(three, FileIconStyles.styled(three, FileIconStyles.THREE_D))
@@ -48,6 +52,7 @@ class FileIconStylesTest {
         assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse("x"))
         assertEquals(FileIconStyles.THREE_D, FileIconStyles.parse("1"))
         assertEquals(FileIconStyles.PAPER, FileIconStyles.parse("2"))
+        assertEquals(FileIconStyles.DESKTOP, FileIconStyles.parse("3"))
     }
 
     @Test
@@ -55,8 +60,8 @@ class FileIconStylesTest {
         val res = res()
         val drawable = File(res, "drawable")
         val v24 = File(res, "drawable-v24")
-        val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") }!!
-        assertTrue("generated icons missing: ${styled.size}", styled.size >= 58)
+        val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") || f.name.startsWith("filedesk_") }!!
+        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87)
         for (file in styled) {
             val text = file.readText()
             // minSdk 23: no gradients (aapt:attr) in drawable/, they need API 24.
@@ -66,7 +71,7 @@ class FileIconStylesTest {
             for (path in Regex("pathData=\"([^\"]*)\"").findAll(text)) {
                 assertTrue("${file.name}: bad path ${path.groupValues[1]}", Regex("^[MmLlHhVvCcSsQqTtAaZz0-9.,\\- ]+$").matches(path.groupValues[1]))
             }
-            if (file.name.startsWith("file3d_")) {
+            if (file.name.startsWith("file3d_") || file.name.startsWith("filedesk_")) {
                 val withGradients = File(v24, file.name)
                 assertTrue("${file.name} has no drawable-v24 version", withGradients.isFile)
                 assertTrue("${file.name}: drawable-v24 has no gradient", withGradients.readText().contains("<gradient"))

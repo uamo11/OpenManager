@@ -1049,15 +1049,17 @@
     <string name="settings_file_icon_style_opt_0_desc">Badges like MT Manager</string>
     <string name="settings_file_icon_style_opt_1_desc">Glossy tiles and 3D folders</string>
     <string name="settings_file_icon_style_opt_2_desc">Paper sheets with a colored label</string>
+    <string name="settings_file_icon_style_opt_3_desc">Manila folders and white sheets, Windows 11 style</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
         <item>Paper</item>
+        <item>Desktop</item>
     </string-array>
     <string name="settings_ui_icon_style_title">App icons (side bar and buttons)</string>
     <string name="settings_ui_icon_style_opt_0_desc">Round badges, as always</string>
-    <string name="settings_ui_icon_style_opt_1_desc">Glossy colored tiles with depth</string>
-    <string name="settings_ui_icon_style_opt_2_desc">Soft tiles with rounded corners</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Full-color 3D icons with depth and shine</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>

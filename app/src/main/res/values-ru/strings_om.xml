@@ -234,15 +234,17 @@
     <string name="settings_file_icon_style_opt_0_desc">Значки как в MT Manager</string>
     <string name="settings_file_icon_style_opt_1_desc">Глянцевые плитки и объёмные папки</string>
     <string name="settings_file_icon_style_opt_2_desc">Листы бумаги с цветной меткой</string>
+    <string name="settings_file_icon_style_opt_3_desc">Жёлтые папки и белые листы в стиле Windows 11</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>
         <item>Бумага</item>
+        <item>Рабочий стол</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Значки приложения (боковая панель и кнопки)</string>
     <string name="settings_ui_icon_style_opt_0_desc">Круглые значки, как всегда</string>
-    <string name="settings_ui_icon_style_opt_1_desc">Цветные плитки с бликом и объёмом</string>
-    <string name="settings_ui_icon_style_opt_2_desc">Мягкие плитки со скруглёнными углами</string>
+    <string name="settings_ui_icon_style_opt_1_desc">Цветные объёмные 3D-иконки с бликом</string>
+    <string name="settings_ui_icon_style_opt_2_desc">Иконки со скруглённым контуром и мягкой заливкой</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>

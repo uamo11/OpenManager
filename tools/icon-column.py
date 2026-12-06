@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compares the icon column of a file list (left 12% of the screen, below the toolbar) in raw
-`screencap` dumps (no -p) of the three icon styles: the mean per-pixel difference of each pair.
-Prints "yes a b c" when every pair differs by at least 12 (0-765 scale), else "no a b c".
-Usage: icon-column.py <classic.raw> <3d.raw> <paper.raw>"""
+`screencap` dumps (no -p) of the icon styles: the mean per-pixel difference of each pair.
+Prints "yes ..." when every pair differs by at least 12 (0-765 scale), else "no ...".
+Usage: icon-column.py <classic.raw> <3d.raw> <paper.raw> [<desktop.raw>]"""
 import struct, sys
 
 
@@ -26,7 +26,8 @@ def column(dump, top=260, bottom_margin=320):
     return out
 
 
-cols = [column(load(p)) for p in sys.argv[1:4]]
+NAMES = ["classic", "3D", "paper", "desktop"]
+cols = [column(load(p)) for p in sys.argv[1:5]]
 
 
 def diff(a, b):
@@ -34,5 +35,7 @@ def diff(a, b):
     return sum(abs(a[i][0] - b[i][0]) + abs(a[i][1] - b[i][1]) + abs(a[i][2] - b[i][2]) for i in range(n)) / max(n, 1)
 
 
-d = [diff(cols[0], cols[1]), diff(cols[0], cols[2]), diff(cols[1], cols[2])]
-print(("yes" if min(d) >= 12 else "no") + " classic-3D %.0f classic-paper %.0f 3D-paper %.0f" % tuple(d))
+pairs = [(i, j) for i in range(len(cols)) for j in range(i + 1, len(cols))]
+d = [diff(cols[i], cols[j]) for i, j in pairs]
+print(("yes" if min(d) >= 12 else "no") + " " + " ".join(
+    "%s-%s %.0f" % (NAMES[i], NAMES[j], v) for (i, j), v in zip(pairs, d)))
