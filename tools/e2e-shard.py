@@ -26,6 +26,9 @@ FINAL = '=== Crash audit'
 MOVED = {
     '=== Ultra RAM: thumbnails can be turned on': 1,
     '=== Gallery view for one folder': 1,
+    # Part 3 ran past its 45 minutes with them (the classic extractor's 5,000-file runs).
+    '=== System file picker': 1,
+    '=== Native extractor': 2,
 }
 
 HEADER = re.compile(r'^log "=== ')

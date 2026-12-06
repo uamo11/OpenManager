@@ -61,3 +61,20 @@ data = open(os.path.join(out, "small5000.zip"), "rb").read()
 open(os.path.join(out, "cut.zip"), "wb").write(data[: len(data) // 2])
 for f in sorted(os.listdir(out)):
     print(f, os.path.getsize(os.path.join(out, f)))
+
+
+# What `cd <out> && find . -type f -exec md5sum {} + | sort -k2 | md5sum` prints on the device for
+# the extracted tree (first 12 hex digits), to check the extractors against the archive itself.
+def tree_sum(entries):
+    import hashlib
+    lines = sorted(f"{hashlib.md5(b).hexdigest()}  ./{n}\n" for n, b in entries)
+    lines.sort(key=lambda l: l.split("  ", 1)[1])
+    return hashlib.md5("".join(lines).encode()).hexdigest()[:12]
+
+
+print("tree small5000.zip", tree_sum(files))
+print("tree small5000.tar.gz", tree_sum(files))
+big = io.BytesIO()
+with zipfile.ZipFile(os.path.join(out, "big.zip")) as z:
+    big_entries = [(n, z.read(n)) for n in z.namelist()]
+print("tree big.zip", tree_sum(big_entries))

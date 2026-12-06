@@ -6314,12 +6314,15 @@ log "=== System file picker: tapping OpenManager opens OpenManager to pick the f
 adb shell "rm -rf /sdcard/0pick; mkdir -p /sdcard/0pick; echo photo > /sdcard/0pick/photo.png"
 adb shell am force-stop $PKG; adb shell am force-stop com.android.documentsui; sleep 1
 adb logcat -c
-adb shell am start -a android.intent.action.GET_CONTENT -t "image/*" -c android.intent.category.OPENABLE >/dev/null 2>&1; sleep 5
+# The system picker itself (from the shell an implicit intent may show a chooser first).
+DOCS_UI=com.android.documentsui/.picker.PickActivity
+adb shell am start -n $DOCS_UI -a android.intent.action.GET_CONTENT -t "image/*" -c android.intent.category.OPENABLE >/dev/null 2>&1; sleep 5
 shot 93a_picker
 picked=""; pick_mode=""
 if pos=$(find_text "Show roots" "Mostrar raíces"); then adb shell input tap $pos; sleep 2; fi
 shot 93b_picker_roots
-if pos=$(find_text "OpenManager"); then
+# The entry of the side drawer (left half), not the "Browse files in other apps" tile behind it.
+if pos=$(node_in_half left OpenManager); then
     adb shell input tap $pos; sleep 6
     pick_mode=$(adb logcat -d -s OMPick 2>/dev/null | grep "mode=" | tail -1 | sed 's/.*OMPick *: //')
     shot 93c_openmanager_picking
@@ -6340,10 +6343,11 @@ else
 fi
 # Saving a file still lists OpenManager's storage (a root is needed there).
 adb shell am force-stop com.android.documentsui; adb shell am force-stop $PKG
-adb shell am start -a android.intent.action.CREATE_DOCUMENT -t "text/plain" -c android.intent.category.OPENABLE --es android.intent.extra.TITLE om.txt >/dev/null 2>&1; sleep 5
+adb shell am start -n $DOCS_UI -a android.intent.action.CREATE_DOCUMENT -t "text/plain" -c android.intent.category.OPENABLE --es android.intent.extra.TITLE om.txt >/dev/null 2>&1; sleep 5
 if pos=$(find_text "Show roots" "Mostrar raíces"); then adb shell input tap $pos; sleep 2; fi
 shot 93d_save_roots
-if find_text "OpenManager" >/dev/null; then
+top_save=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "mResumedActivity" | tr -d '\r')
+if printf '%s' "$top_save" | grep -q documentsui && node_in_half left OpenManager >/dev/null; then
     pass "when saving a file the picker still offers OpenManager's storage"
 else
     fail "OpenManager's storage is missing when saving a file (see 93d_save_roots)"
@@ -6353,7 +6357,7 @@ adb shell am force-stop com.android.documentsui; adb shell rm -rf /sdcard/0pick
 
 log "=== Native extractor (om-extract, Rust): before/after, security, corrupt archive, cancel, root below the storage layer (3.0.7) ==="
 X=/sdcard/om_x
-python3 tools/extract-fixtures.py "$OUT/xfix" >> "$REPORT"
+python3 tools/extract-fixtures.py "$OUT/xfix" > "$OUT/xfix_sums.txt"; cat "$OUT/xfix_sums.txt" >> "$REPORT"
 adb shell "rm -rf $X; mkdir -p $X"
 for f in small5000.zip small5000.tar.gz big.zip evil.zip cut.zip; do adb push "$OUT/xfix/$f" $X/ >/dev/null 2>&1; done
 rm -rf "$OUT/xfix"
@@ -6364,7 +6368,8 @@ x_native() {  # true|false: the "Fast extraction (native)" setting
 }
 x_pid() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
 x_rss() { adb shell "run-as $PKG cat /proc/$1/status" 2>/dev/null | awk '/VmRSS/{print $2}'; }
-# x_run <archive> <into dir>: the OMExtract line of the job plus the peak RSS growth while it ran.
+# x_run <archive> <into dir> [max seconds]: the OMExtract line of the job plus the peak RSS growth
+# while it ran; "timeout" (and the app stopped) when it takes longer.
 x_run() {
     adb shell "rm -rf $X/$2; mkdir -p $X/$2"
     adb logcat -c
@@ -6373,28 +6378,37 @@ x_run() {
     pid=$(x_pid); base=$(x_rss $pid); peak=${base:-0}
     adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/$1" --es DEMO_EXTRACT_TO "$X/$2" >/dev/null 2>&1
     line=""
-    for _ in $(seq 1 400); do
+    local until=$(( $(date +%s) + ${3:-200} ))
+    while [ "$(date +%s)" -lt $until ]; do
         r=$(x_rss $pid); [ -n "$r" ] && [ "$r" -gt "$peak" ] && peak=$r
         line=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
         [ -n "$line" ] && break
         sleep 0.5
     done
+    if [ -z "$line" ]; then
+        local done_files
+        done_files=$(x_count $X/$2)
+        adb shell am force-stop $PKG; sleep 1
+        line="engine=timeout ms=$(( ${3:-200} * 1000 ))+ files_after_cap=$done_files"
+    fi
     echo "$line peak_rss_kb=$((peak - ${base:-0}))"
 }
-x_ms() { printf '%s' "$1" | grep -o " ms=[0-9]*" | cut -d= -f2; }
+x_ms() { printf '%s' "$1" | grep -o "ms=[0-9]*+*" | head -1 | cut -d= -f2; }
 x_peak() { printf '%s' "$1" | grep -o "peak_rss_kb=[0-9-]*" | cut -d= -f2; }
 x_sum() { adb shell "cd $1 2>/dev/null && find . -type f -exec md5sum {} + | sort -k2 | md5sum" 2>/dev/null | cut -c1-12; }
 x_count() { adb shell "find $1 -type f 2>/dev/null | wc -l" | tr -d '\r '; }
 bench=""
 for case in "small5000.zip:s" "small5000.tar.gz:t" "big.zip:b"; do
     arc=${case%%:*}; tag=${case##*:}
-    x_native true;  nat=$(x_run $arc ${tag}_nat)
-    x_native false; cls=$(x_run $arc ${tag}_cls)
-    sn=$(x_sum $X/${tag}_nat); sc=$(x_sum $X/${tag}_cls); cn=$(x_count $X/${tag}_nat)
+    # The classic extractor reopens the archive for every entry: give it 120 s on 5,000 files.
+    x_native true;  nat=$(x_run $arc ${tag}_nat 200)
+    x_native false; cls=$(x_run $arc ${tag}_cls 120)
+    want=$(grep "^tree $arc " "$OUT/xfix_sums.txt" | awk '{print $3}')
+    sn=$(x_sum $X/${tag}_nat/*); sc=$(x_sum $X/${tag}_cls/*); cn=$(x_count $X/${tag}_nat)
     log "      $arc native: $nat"
     log "      $arc classic: $cls"
-    log "      $arc files: $cn, same content: $([ -n "$sn" ] && [ "$sn" = "$sc" ] && echo yes || echo "no ($sn vs $sc)")"
-    bench="$bench$arc native_ms=$(x_ms "$nat") classic_ms=$(x_ms "$cls") native_peak_kb=$(x_peak "$nat") classic_peak_kb=$(x_peak "$cls") files=$cn same=$([ "$sn" = "$sc" ] && echo 1 || echo 0) engine=$(printf '%s' "$nat" | grep -o 'engine=[a-z]*')
+    log "      $arc files: $cn · content native $sn classic ${sc:-—} expected $want"
+    bench="$bench$arc native_ms=$(x_ms "$nat") classic_ms=$(x_ms "$cls") native_peak_kb=$(x_peak "$nat") classic_peak_kb=$(x_peak "$cls") files=$cn same=$([ "$sn" = "$want" ] && echo 1 || echo 0) classic_same=$([ "$sc" = "$want" ] && echo 1 || echo 0) $(printf '%s' "$nat" | grep -o 'engine=[a-z]*') classic_$(printf '%s' "$cls" | grep -o 'engine=[a-z]*')
 "
     adb shell rm -rf $X/${tag}_nat $X/${tag}_cls
 done
@@ -6403,15 +6417,15 @@ x_native true
 ok_bench=$(python3 - "$OUT/extract_bench.txt" <<'PY'
 import sys
 rows = [dict(kv.split("=", 1) for kv in l.split()[1:]) for l in open(sys.argv[1]) if l.strip()]
-good = len(rows) == 3 and all(r.get("engine") == "engine=jni" or r.get("engine") == "jni" for r in rows)
+ms = lambda v: int(v.rstrip("+"))  # "120000+": the classic one did not finish in its time
+good = len(rows) == 3 and all(r.get("engine") == "jni" for r in rows)
+# Same files as the archive holds (md5 of every file, checked against the host).
 good = good and all(r["same"] == "1" and r["native_ms"] and r["classic_ms"] for r in rows)
 good = good and all(int(r["files"]) == n for r, n in zip(rows, [5000, 5000, 1]))
-# Faster on the 5,000 small files (the point of the parallel engine), never much slower elsewhere,
-# and no more than 96 MB of extra memory on the 320 MB file.
-s, t, b = rows
-good = good and int(s["native_ms"]) < int(s["classic_ms"])
-good = good and all(int(r["native_ms"]) <= int(r["classic_ms"]) * 1.2 + 500 for r in rows)
-good = good and int(b["native_peak_kb"]) < 96 * 1024
+# Faster than the classic extractor in every case, and no more than 96 MB of extra memory on
+# the 320 MB file.
+good = good and all(ms(r["native_ms"]) < ms(r["classic_ms"]) for r in rows)
+good = good and int(rows[2]["native_peak_kb"]) < 96 * 1024
 print("yes" if good else "no")
 PY
 )
