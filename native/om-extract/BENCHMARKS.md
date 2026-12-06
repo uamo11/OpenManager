@@ -38,7 +38,24 @@ extractor clásico). En cada caso compara el tiempo del trabajo (log `OMExtract 
 VmRSS de la app mientras extrae y el md5 de todos los archivos de las dos salidas. Los resultados
 quedan en `extract_bench.txt` del artefacto de la E2E.
 
-<!-- ci-results -->
+Resultados del emulador de CI (2 núcleos, API 29, `/sdcard`):
+
+| Escenario | om-extract (después) | Extractor clásico (antes) | Mejora |
+|---|---|---|---|
+| 5.000 archivos (zip) | **0,21 s**, +8,7 MB de RAM | más de 120 s (se cortó con 1.686 archivos) | más de 560× |
+| 5.000 archivos (tar.gz) | **0,31 s**, +6,8 MB | más de 120 s (se cortó con 1.437 archivos) | más de 390× |
+| 320 MB (zip) | **0,48 s ≈ 660 MB/s**, +3,8 MB | 4,03 s ≈ 80 MB/s, +4,4 MB | 8,3× |
+
+En los tres casos, el md5 de todos los archivos extraídos por om-extract coincide con el que
+calcula el host desde el propio archivo (`tools/extract-fixtures.py`, `tree …`). El extractor
+clásico vuelve a abrir el archivo para cada entrada, por eso con miles de archivos pequeños el
+coste crece con el número de entradas.
+
+Modo root en el mismo emulador (Android 10 usa sdcardfs, no FUSE): 5.000 archivos en 323 ms por
+`/sdcard` y 300 ms como root en `/data/media`, con propietario `media_rw` (1023:1023) y etiqueta
+`media_rw_data_file` iguales a los de la carpeta, visibles desde `/sdcard` y legibles por la app.
+En teléfonos con Android 11 o superior (FUSE) la diferencia debería ser mayor; falta medirlo en un
+dispositivo real.
 
 ## Pruebas de seguridad y estabilidad
 

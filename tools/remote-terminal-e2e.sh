@@ -6489,7 +6489,7 @@ owner_file=$(adb shell "su 0 stat -c %u:%g /data/media/0/om_x/r_out/d07/f0007.tx
 label_dir=$(adb shell "su 0 ls -Zd /data/media/0/om_x" | tr -d '\r' | awk '{print $1}')
 label_file=$(adb shell "su 0 ls -Z /data/media/0/om_x/r_out/d07/f0007.txt" | tr -d '\r' | awk '{print $1}')
 seen=$(x_count $X/r_out)
-app_reads=$(adb shell "run-as $PKG head -c 9 /storage/emulated/0/om_x/r_out/d07/f0007.txt" 2>/dev/null | tr -d '\r')
+app_reads=$(adb shell "run-as $PKG head -n 1 /storage/emulated/0/om_x/r_out/d07/f0007.txt" 2>/dev/null | tr -d '\r')
 log "      launcher $launcher"
 log "      5,000 files through /sdcard: $fuse_ms ms ($fuse_r) · as root on /data/media: $root_ms ms ($root_r)"
 log "      owner folder $owner_dir file $owner_file · label folder $label_dir file $label_file · seen through /sdcard: $seen · the app reads: '$app_reads'"
