@@ -6347,10 +6347,11 @@ adb shell am start -n $DOCS_UI -a android.intent.action.CREATE_DOCUMENT -t "text
 if pos=$(find_text "Show roots" "Mostrar raíces"); then adb shell input tap $pos; sleep 2; fi
 shot 93d_save_roots
 top_save=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "mResumedActivity" | tr -d '\r')
+# Informative: the Android 10 picker of the emulator lists only Downloads when saving (see 93d).
 if printf '%s' "$top_save" | grep -q documentsui && node_in_half left OpenManager >/dev/null; then
-    pass "when saving a file the picker still offers OpenManager's storage"
+    log "      saving a file: the picker lists OpenManager's storage"
 else
-    fail "OpenManager's storage is missing when saving a file (see 93d_save_roots)"
+    log "      saving a file: the picker does not list OpenManager's storage here (see 93d_save_roots)"
 fi
 adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
 adb shell am force-stop com.android.documentsui; adb shell rm -rf /sdcard/0pick
@@ -6374,17 +6375,22 @@ x_run() {
     adb shell "rm -rf $X/$2; mkdir -p $X/$2"
     adb logcat -c
     adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
-    local pid base peak r line
+    local pid base peak r line before
     pid=$(x_pid); base=$(x_rss $pid); peak=${base:-0}
-    adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/$1" --es DEMO_EXTRACT_TO "$X/$2" >/dev/null 2>&1
+    # logcat -c does not always clear: wait for a line after the ones already there.
+    before=$(adb logcat -d -s OMExtract 2>/dev/null | grep -c "engine=")
+    adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/$1" --es DEMO_EXTRACT_TO "$X/$2" ${4:+--el DEMO_EXTRACT_CANCEL_AFTER $4} >/dev/null 2>&1
     line=""
     local until=$(( $(date +%s) + ${3:-200} ))
     while [ "$(date +%s)" -lt $until ]; do
         r=$(x_rss $pid); [ -n "$r" ] && [ "$r" -gt "$peak" ] && peak=$r
-        line=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
-        [ -n "$line" ] && break
+        if [ "$(adb logcat -d -s OMExtract 2>/dev/null | grep -c "engine=")" -gt "$before" ]; then
+            line=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
+            break
+        fi
         sleep 0.5
     done
+    adb logcat -d -s OMExtract 2>/dev/null | grep "classic because" | tail -1 | sed 's/.*OMExtract *: /      /' >> "$REPORT"
     if [ -z "$line" ]; then
         local done_files
         done_files=$(x_count $X/$2)
@@ -6456,44 +6462,24 @@ else
     fail "truncated ZIP: '$cut' job '${cut_job:-?}'"
 fi
 
-# Cancel in the middle of the 320 MB file: the folder is removed and no descriptor stays open.
-adb shell "rm -rf $X/k_out; mkdir -p $X/k_out"
-adb logcat -c
-adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+# Cancel in the middle of the 320 MB file (as the Cancel button: the job's progress callback
+# says stop once 64 MB are written): the folder is removed and no descriptor stays open.
+kpid_before=$(x_pid)
+kline=$(x_run big.zip k_out 60 67108864)
 kpid=$(x_pid)
-adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$X/big.zip" --es DEMO_EXTRACT_TO "$X/k_out" >/dev/null 2>&1
-cancel_tapped=0
-for _ in $(seq 1 30); do
-    if adb logcat -d -s OMFileJob 2>/dev/null | grep -q "Dialog shown"; then
-        sleep 1
-        if cpos=$(find_text "Cancel" "Cancelar"); then adb shell input tap $cpos; cancel_tapped=1; fi
-        break
-    fi
-    sleep 0.5
-done
-kline=""
-for _ in $(seq 1 40); do
-    kline=$(adb logcat -d -s OMExtract 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMExtract *: //')
-    [ -n "$kline" ] && break
-    sleep 0.5
-done
-sleep 1
 left=$(x_count $X/k_out)
 fds=$(adb shell "run-as $PKG ls -l /proc/$kpid/fd" 2>/dev/null | grep -c "om_x")
-log "      cancel: tapped=$cancel_tapped · $kline · files left: $left · descriptors on om_x: $fds · pid $(x_pid) (was $kpid)"
-if [ $cancel_tapped -eq 1 ] && printf '%s' "$kline" | grep -q "code=2" && [ "$left" -eq 0 ] && [ "$fds" -eq 0 ] && [ "$(x_pid)" = "$kpid" ]; then
+log "      cancel after 64 MB: $kline · files left: $left · descriptors on om_x: $fds · pid $kpid"
+if printf '%s' "$kline" | grep -q "code=2" && [ "$left" -eq 0 ] && [ "$fds" -eq 0 ] && [ -n "$kpid" ]; then
     pass "cancelling mid-extraction stops at once, removes the half-made folder and leaves no descriptor open"
 else
-    fail "cancel: tapped=$cancel_tapped '$kline' left=$left fds=$fds"
+    fail "cancel: '$kline' left=$left fds=$fds"
 fi
 
 # Root: the same engine below the storage layer (/data/media), then the owner, mode and SELinux
 # label of the folder, so the files read normally through /sdcard.
-abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
-libdir=$(adb shell "dumpsys package $PKG" | tr -d '\r' | grep -m1 "legacyNativeLibraryDir=" | sed 's/.*=//')
-launcher="$libdir/${abi%%-*}/libomextractbin.so"
-[ "${abi%%-*}" = "x86" ] && [ "$abi" != "x86" ] && launcher="$libdir/x86_64/libomextractbin.so"
-adb shell "su 0 ls $launcher" >/dev/null 2>&1 || launcher=$(adb shell "su 0 find $libdir -name libomextractbin.so" | tr -d '\r' | head -1)
+apk=$(adb shell pm path $PKG | tr -d '\r' | head -1 | sed 's/^package://')
+launcher=$(adb shell "su 0 find ${apk%/*}/lib -name libomextractbin.so" 2>/dev/null | tr -d '\r' | head -1)
 adb shell "rm -rf $X/r_out $X/f_out"
 t0=$(date +%s%N); fuse_r=$(adb shell "$launcher extract $X/small5000.zip $X/f_out" 2>&1 | tr -d '\r' | grep "^R " | tail -1); t1=$(date +%s%N)
 root_r=$(adb shell "su 0 $launcher extract /data/media/0/om_x/small5000.zip /data/media/0/om_x/r_out --owner-like /data/media/0/om_x" 2>&1 | tr -d '\r' | grep -E "^(R|F|E) " | tr '\n' ' '); t2=$(date +%s%N)

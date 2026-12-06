@@ -36,6 +36,10 @@ object NativeExtractor {
     const val CODE_DEST_EXISTS = 8
     const val CODE_INTERNAL = 9
 
+    /** E2E only (debug builds): extractions stop as if cancelled after this many bytes. */
+    @Volatile
+    var debugCancelAfterBytes: Long = 0
+
     private val loaded: Boolean by lazy {
         try {
             System.loadLibrary("omextract")

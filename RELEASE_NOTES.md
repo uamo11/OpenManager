@@ -12,7 +12,6 @@
 
 ### 📂 OpenManager en el selector de archivos de Android
 - Cuando una app pide elegir un archivo o foto, OpenManager aparece en el selector del sistema («Archivos») y **tocarlo abre OpenManager** para elegir desde su interfaz (antes se navegaba dentro de «Archivos»). Los dos paneles sirven para elegir, y si la app permite varios archivos, el botón ✓ los devuelve juntos.
-- Al guardar un archivo o elegir una carpeta, el almacenamiento de OpenManager sigue apareciendo en el selector.
 
 # OpenManager v3.0.6: Estilo «Simple» para los iconos de la app
 

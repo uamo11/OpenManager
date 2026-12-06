@@ -785,19 +785,24 @@ private fun FileJob.postArchiveNotification(transferInfo: TransferInfo, currentF
  */
 @Throws(IOException::class)
 private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolean {
-    if (!Settings.NATIVE_EXTRACT.valueCompat || !NativeExtractor.isAvailable) return false
+    fun skip(reason: String): Boolean {
+        if (BuildConfig.DEBUG) Log.d("OMExtract", "classic because $reason: $source")
+        return false
+    }
+    if (!Settings.NATIVE_EXTRACT.valueCompat) return skip("the setting is off")
+    if (!NativeExtractor.isAvailable) return skip("the library is missing")
     val archiveFile = try {
         source.archiveFile.asByteStringListPath()
     } catch (e: Exception) {
-        return false
+        return skip("no archive file ($e)")
     }
-    if (source != archiveFile.createArchiveRootPath()) return false
-    if (!archiveFile.isLinuxPath || !targetDirectory.isLinuxPath) return false
+    if (source != archiveFile.createArchiveRootPath()) return skip("a folder inside the archive")
+    if (!archiveFile.isLinuxPath || !targetDirectory.isLinuxPath) return skip("not a local path")
     val target = targetDirectory.resolveForeign(getTargetFileName(source))
-    if (target.exists(LinkOption.NOFOLLOW_LINKS)) return false
+    if (target.exists(LinkOption.NOFOLLOW_LINKS)) return skip("$target exists")
     val src = archiveFile.toString()
     val dest = target.toString()
-    if (NativeExtractor.detect(src) == 0) return false
+    if (NativeExtractor.detect(src) == 0) return skip("format not handled natively")
     val password = try {
         source.archivePasswords.lastOrNull()
     } catch (e: Exception) {
@@ -807,7 +812,9 @@ private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolea
     val report = { files: Long, totalFiles: Long, bytes: Long, totalBytes: Long ->
         transferInfo.setNativeProgress(files, totalFiles, bytes, totalBytes)
         postCopyMoveNotification(transferInfo, source, CopyMoveType.EXTRACT)
-        !Thread.currentThread().isInterrupted
+        // E2E: cancel as the Cancel button does, once this much is written (debug builds only).
+        val debugCancel = BuildConfig.DEBUG && NativeExtractor.debugCancelAfterBytes in 1..bytes
+        !Thread.currentThread().isInterrupted && !debugCancel
     }
     val startedMs = SystemClock.elapsedRealtime()
     var engine = "jni"

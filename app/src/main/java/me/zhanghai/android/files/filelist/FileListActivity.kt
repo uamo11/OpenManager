@@ -885,6 +885,8 @@ class FileListActivity : AppActivity() {
         intent?.getStringExtra("DEMO_EXTRACT")?.let { archive ->
             val to = intent.getStringExtra("DEMO_EXTRACT_TO") ?: return@let
             intent.removeExtra("DEMO_EXTRACT")
+            me.zhanghai.android.files.filejob.NativeExtractor.debugCancelAfterBytes =
+                intent.getLongExtra("DEMO_EXTRACT_CANCEL_AFTER", 0L)
             val root = java8.nio.file.Paths.get(archive).createArchiveRootPath()
             me.zhanghai.android.files.filejob.FileJobService.copy(listOf(root), java8.nio.file.Paths.get(to), this)
         }
