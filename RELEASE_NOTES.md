@@ -13,6 +13,10 @@
 ### 📂 OpenManager en el selector de archivos de Android
 - Cuando una app pide elegir un archivo o foto, OpenManager aparece en el selector del sistema («Archivos») y **tocarlo abre OpenManager** para elegir desde su interfaz (antes se navegaba dentro de «Archivos»). Los dos paneles sirven para elegir, y si la app permite varios archivos, el botón ✓ los devuelve juntos.
 
+### 🛠️ Recompilar APK
+- Los archivos de `res/raw` (por ejemplo `firebase_common_keep.xml` con `tools:keep`) se copian tal cual en vez de compilarse: la recompilación ya no falla con «Unknown attribute name 'tools:keep'».
+- Si un smali no se puede ensamblar, la recompilación se detiene con el error y el nombre del DEX, en vez de generar un APK sin `classes.dex` que no arranca.
+
 # OpenManager v3.0.6: Estilo «Simple» para los iconos de la app
 
 ### 🎨 Iconos de la app

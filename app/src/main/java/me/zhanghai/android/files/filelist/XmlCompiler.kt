@@ -31,7 +31,8 @@ object XmlCompiler {
 
     /** True for a file that goes into an APK as binary XML. */
     fun isCompiledXmlPath(relPath: String): Boolean =
-        relPath == "AndroidManifest.xml" || (relPath.startsWith("res/") && relPath.endsWith(".xml"))
+        relPath == "AndroidManifest.xml" || (relPath.startsWith("res/") && relPath.endsWith(".xml") &&
+            !relPath.startsWith("res/raw/") && !relPath.startsWith("res/raw-"))
 
     /** Text XML (not already binary): starts with '<' after an optional BOM and blanks. */
     fun isTextXml(bytes: ByteArray): Boolean {

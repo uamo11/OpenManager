@@ -56,6 +56,45 @@ class XmlCompilerTest {
     }
 
     @Test
+    fun rawXmlIsCopiedAndBrokenSmaliStopsTheBuild() {
+        val dir = Files.createTempDirectory("xmlc").toFile()
+        try {
+            val project = File(dir, "project").apply { mkdirs() }
+            val table = XmlCompiler.loadTable(project)
+            File(project, "AndroidManifest.xml.orig").writeBytes(XmlCompiler.compile(manifest, table))
+            File(project, "AndroidManifest.xml").writeText(manifest, StandardCharsets.UTF_8)
+            File(project, "apktool.yml").writeText("version: 2.9.3\n")
+            val keep = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<resources xmlns:tools=\"http://schemas.android.com/tools\"\n" +
+                "    tools:keep=\"@string/firebase_common_keep\" />\n"
+            File(project, "res/raw").mkdirs()
+            File(project, "res/raw/firebase_common_keep.xml").writeText(keep, StandardCharsets.UTF_8)
+            val apk = File(dir, "out.apk")
+            ApktoolEngine.recompileApk(project, apk, ApktoolEngine.RecompileOptions(forceOverwrite = true))
+            val raw = ZipFile(apk).use { zip -> zip.getInputStream(zip.getEntry("res/raw/firebase_common_keep.xml")).readBytes() }
+            assertTrue("res/raw goes in byte for byte", raw.contentEquals(keep.toByteArray(StandardCharsets.UTF_8)))
+
+            // Smali that does not assemble: an error, never an APK without classes.dex.
+            File(project, "smali/a").mkdirs()
+            File(project, "smali/a/B.smali").writeText(
+                ".class public La/B;\n.super Ljava/lang/Object;\n.method public x()V\n    not-an-instruction v0\n.end method\n",
+                StandardCharsets.UTF_8
+            )
+            apk.delete()
+            val failed = try {
+                ApktoolEngine.recompileApk(project, apk, ApktoolEngine.RecompileOptions(forceOverwrite = true))
+                null
+            } catch (e: java.io.IOException) {
+                e
+            }
+            assertTrue("broken smali fails the build", failed?.message?.contains("classes.dex") == true)
+            assertFalse("no APK is written", apk.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun anEditedManifestGoesIntoTheApkCompiled() {
         val dir = Files.createTempDirectory("xmlc").toFile()
         try {
@@ -84,5 +123,9 @@ class XmlCompilerTest {
         assertTrue(XmlCompiler.isCompiledXmlPath("AndroidManifest.xml"))
         assertTrue(XmlCompiler.isCompiledXmlPath("res/layout/main.xml"))
         assertFalse(XmlCompiler.isCompiledXmlPath("assets/config.xml"))
+        // res/raw is copied as it is (a firebase keep file with tools:keep failed the rebuild).
+        assertFalse(XmlCompiler.isCompiledXmlPath("res/raw/firebase_common_keep.xml"))
+        assertFalse(XmlCompiler.isCompiledXmlPath("res/raw-v21/keep.xml"))
+        assertTrue(XmlCompiler.isCompiledXmlPath("res/rawish/a.xml"))
     }
 }

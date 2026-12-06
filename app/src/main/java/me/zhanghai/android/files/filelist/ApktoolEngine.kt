@@ -479,8 +479,11 @@ object ApktoolEngine {
                     }
                 }
 
-                if (!assembleSuccess && lastAssembleError != null) {
-                    listener?.onLog("W: Smali assembly warning for $dexName: ${lastAssembleError.message}")
+                // Never an APK without this DEX (or with the stale one): the app would not start.
+                if (!assembleSuccess) {
+                    val reason = lastAssembleError?.message ?: "smali reported errors (see the log above)"
+                    listener?.onLog("E: Cannot assemble $dexName: $reason")
+                    throw java.io.IOException("Cannot assemble $dexName from ${sDir.name}: $reason", lastAssembleError)
                 }
             }
         }
