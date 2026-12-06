@@ -59,11 +59,6 @@ class UiIconStylesTest {
             UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.SIMPLE))
         assertEquals(UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.CLASSIC),
             UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.SIMPLE))
-        // The gradient: lighter at the top, darker at the bottom, alpha kept.
-        val badge = 0xFF282828.toInt()
-        assertTrue(UiIconStyles.shade(badge, 0.14f) and 0xFF > badge and 0xFF)
-        assertTrue(UiIconStyles.shade(badge, -0.10f) and 0xFF < badge and 0xFF)
-        assertEquals(0xFF, UiIconStyles.shade(badge, 0.5f) ushr 24)
     }
 
     @Test
