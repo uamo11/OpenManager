@@ -446,8 +446,10 @@ object ApktoolEngine {
                 listener?.onProgress(localizedText(R.string.om_prog_assembling, "Assembling %1\$s (%2\$d smali files)…", dexName, smaliFiles.size), "", -1)
 
                 // The original DEX format first (an app for old Android keeps loading there), then
-                // newer ones for code that needs newer instructions.
-                val apiLevels = listOfNotNull(originalApi, options.apiLevel, 34, 30, 28).distinct()
+                // the oldest newer ones for code that needs newer instructions: DEX 038 (Android 8)
+                // and 039 (Android 9) before 040, which Android 10 and older refuse ("Dex version
+                // 040 is not supported", a323).
+                val apiLevels = listOfNotNull(originalApi, 26, 28, options.apiLevel).distinct()
                 var assembleSuccess = false
                 var lastAssembleError: Throwable? = null
 

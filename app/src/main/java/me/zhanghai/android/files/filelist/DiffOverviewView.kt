@@ -171,6 +171,13 @@ class DiffOverviewView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // Where the finger leaves counts too: the last move may come before the end of the
+                // drag, and the list then stopped a screenful short of the bottom.
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    val target = seekTarget(event.y, height, n, visible)
+                    first = target
+                    onSeek?.invoke(target)
+                }
                 dragging = false
                 if (BuildConfig.DEBUG) android.util.Log.d("OMCompare", "thumb first=$first visible=$visible items=$n")
                 if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
