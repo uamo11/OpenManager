@@ -253,10 +253,14 @@ def main():
     icons = build()
     for name, shapes in icons.items():
         os.makedirs(os.path.join(RES, "drawable-v24"), exist_ok=True)
-        with open(os.path.join(RES, "drawable-v24", name + ".xml"), "w") as out:
-            out.write(android_xml(shapes))
-        with open(os.path.join(RES, "drawable", name + ".xml"), "w") as out:
-            out.write(android_xml(shapes, flat=True))
+        for folder, flat in (("drawable-v24", False), ("drawable", True)):
+            text = android_xml(shapes, flat=flat)
+            if "_bar_" in name:
+                # The bottom bar shows its icons at their own size: a bit bigger than the 24 dp glyphs.
+                text = text.replace('android:width="24dp"', 'android:width="28dp"').replace(
+                    'android:height="24dp"', 'android:height="28dp"')
+            with open(os.path.join(RES, folder, name + ".xml"), "w") as out:
+                out.write(text)
     print("wrote %d icons" % len(icons))
     if "--preview" in sys.argv:
         import resvg_py
