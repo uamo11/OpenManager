@@ -1,3 +1,13 @@
+# OpenManager v3.0.3: Desinstalar apps vuelve a funcionar
+
+### 📱 Aplicaciones
+- **Desinstalar app** no hacía nada en Android 9 y posteriores: tras las dos confirmaciones no aparecía el diálogo del sistema. Faltaba el permiso que Android exige para abrirlo (`REQUEST_DELETE_PACKAGES`); ahora el diálogo sale, también al desinstalar desde la ventana de un APK.
+- Si el diálogo del sistema no puede abrirse, la app se desinstala con root o Shizuku cuando están disponibles; si no, se avisa en lugar de no hacer nada.
+- Al volver del diálogo, la lista quita la app desinstalada sin tener que refrescar.
+
+### 🎨 Iconos
+- La flecha de volver de la barra superior mantiene el color del tema en todos los estilos de iconos (en 3D salía ámbar).
+
 # OpenManager v3.0.2: Tres estilos para los iconos de la app
 
 ### 🎨 Iconos de la app: Clásico, 3D y Moderno

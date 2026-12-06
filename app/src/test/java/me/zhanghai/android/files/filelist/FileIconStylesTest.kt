@@ -10,7 +10,6 @@ import me.zhanghai.android.files.file.MimeTypeIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -49,16 +48,6 @@ class FileIconStylesTest {
         assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse("x"))
         assertEquals(FileIconStyles.THREE_D, FileIconStyles.parse("1"))
         assertEquals(FileIconStyles.PAPER, FileIconStyles.parse("2"))
-    }
-
-    @Test
-    fun backArrowHasTheStyleColorAndClassicKeepsTheTheme() {
-        assertNull(FileIconStyles.backArrowColor(FileIconStyles.CLASSIC, lightToolbar = false))
-        val amberDark = FileIconStyles.backArrowColor(FileIconStyles.THREE_D, lightToolbar = false)
-        val amberLight = FileIconStyles.backArrowColor(FileIconStyles.THREE_D, lightToolbar = true)
-        val tealDark = FileIconStyles.backArrowColor(FileIconStyles.PAPER, lightToolbar = false)
-        assertNotEquals(amberDark, amberLight)
-        assertNotEquals(amberDark, tealDark)
     }
 
     @Test

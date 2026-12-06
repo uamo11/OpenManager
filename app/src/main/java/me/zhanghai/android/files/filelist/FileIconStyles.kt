@@ -92,15 +92,4 @@ object FileIconStyles {
 
     /** Every classic icon the styles redraw (tests). */
     val classicIcons: List<Int> get() = TABLE.map { it[0] }
-
-    /**
-     * The toolbar's back arrow in [style]: the color of its ".." folder (amber for 3D, teal for
-     * Paper), darker on a light toolbar; null keeps the theme's icon color (Classic).
-     */
-    @ColorInt
-    fun backArrowColor(style: Int, lightToolbar: Boolean): Int? = when (style) {
-        THREE_D -> if (lightToolbar) 0xFFD97706.toInt() else 0xFFFFB52E.toInt()
-        PAPER -> if (lightToolbar) 0xFF0F8A7C.toInt() else 0xFF2DD4BF.toInt()
-        else -> null
-    }
 }

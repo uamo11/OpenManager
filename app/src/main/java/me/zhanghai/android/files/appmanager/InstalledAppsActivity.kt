@@ -314,6 +314,51 @@ class InstalledAppsActivity : AppActivity() {
     override fun onResume() {
         super.onResume()
         applyVisualTheme()
+        // Back from the system's uninstall dialog: the list drops the app if it is gone.
+        pendingUninstall?.let { pkg ->
+            pendingUninstall = null
+            if (!isInstalled(pkg)) loadApps(forceRefresh = true)
+        }
+    }
+
+    /** The package the system's uninstall dialog was opened for (refresh on return). */
+    private var pendingUninstall: String? = null
+
+    private fun isInstalled(pkg: String): Boolean = try {
+        packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Uninstalls [pkg] through the system's dialog (it needs REQUEST_DELETE_PACKAGES, without it
+     * Android 9+ ignores the request and nothing happened, #a328). When the dialog cannot open,
+     * root or Shizuku uninstall it directly.
+     */
+    private fun uninstallOne(pkg: String) {
+        val opened = try {
+            startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("OMApps", "uninstall dialog for $pkg failed: $e")
+            false
+        }
+        if (opened) {
+            pendingUninstall = pkg
+            return
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = PrivilegedCommand.run("pm uninstall ${pkg.escapeShellArg()}")
+            withContext(Dispatchers.Main) {
+                when {
+                    result.via == PrivilegedCommand.Via.NONE ->
+                        Toast.makeText(this@InstalledAppsActivity, R.string.om_apps_needs_root_or_shizuku, Toast.LENGTH_LONG).show()
+                    result.isSuccess && !isInstalled(pkg) -> loadApps(forceRefresh = true)
+                    else -> Toast.makeText(this@InstalledAppsActivity, getString(R.string.om_apps_batch_done, 0, 1), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     override fun onStop() {
@@ -1021,10 +1066,7 @@ class InstalledAppsActivity : AppActivity() {
                 msg2 = getString(R.string.om_app_uninstall_confirm2_msg, app.label, app.packageName),
                 actionLabel = getString(R.string.om_app_uninstall_btn)
             ) {
-                try {
-                    val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
-                    startActivity(intent)
-                } catch (_: Exception) {}
+                uninstallOne(app.packageName)
             }
         }
 

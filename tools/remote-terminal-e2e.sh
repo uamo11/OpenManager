@@ -6123,7 +6123,7 @@ else
     pass "every exported screen survives an empty intent and a missing file"
 fi
 
-log "=== Icon styles: Classic, 3D and Paper for folders, files, .. and the back arrow (3.0.0) ==="
+log "=== Icon styles: Classic, 3D and Paper for folders, files, .. and the back arrow (3.0.0, arrow 3.0.3) ==="
 # One file of each type, a subfolder, and a big folder of 2400 mixed files for the scroll timing.
 adb shell "rm -rf /sdcard/om_icons; mkdir -p /sdcard/om_icons/sub /sdcard/om_icons/big; cd /sdcard/om_icons; for e in apk zip arsc mp3 ics pem kt vcf dex epub eml ttf bin png pdf odp sh so ods txt mp4 docx xlsx pptx xml elf; do echo x > sample.\$e; done; cd big; i=0; while [ \$i -lt 300 ]; do for e in apk zip mp3 png pdf txt xml so; do echo > f\$i.\$e; done; i=\$((i+1)); done"
 # icon_shot <style>: the list of /sdcard/om_icons in that style, as a screenshot and a raw dump.
@@ -6154,8 +6154,11 @@ arrows=$(adb logcat -d -s OMIconStyle 2>/dev/null | grep "back arrow" | sed 's/.
 differ=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_1.raw" "$OUT/icons_2.raw")
 log "      icon column, mean pixel difference: $differ"
 log "      back arrow: $arrows"
-if printf '%s' "$differ" | grep -q "^yes" && printf '%s' "$arrows" | grep -q "style=1 color=#FFFFB52E" && printf '%s' "$arrows" | grep -q "style=2 color=#FF2DD4BF"; then
-    pass "the three icon styles draw the list differently, and the back arrow turns amber (3D) and teal (Paper)"
+# 3.0.3: the back arrow keeps the theme's color in every style (it was amber in 3D).
+arrow_colors=$(printf '%s' "$arrows" | tr ';' '\n' | grep -o "color=#[0-9A-F]*" | sort -u | wc -l)
+arrow_styles=$(printf '%s' "$arrows" | tr ';' '\n' | grep -o "style=[0-9]" | sort -u | wc -l)
+if printf '%s' "$differ" | grep -q "^yes" && [ "$arrow_colors" -eq 1 ] && [ "$arrow_styles" -ge 2 ]; then
+    pass "the three icon styles draw the list differently, and the back arrow keeps the theme's color in all of them"
 else
     fail "icon styles: column colors differ '$differ', back arrow '$arrows' (see 90_icons_style_*)"
 fi

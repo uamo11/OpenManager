@@ -2579,10 +2579,10 @@ class FileListActivity : AppActivity() {
         Settings.SINGLE_PANEL.observe(this) { applyPanelLayout() }
     }
 
-    /** The back arrow takes the icon style's color (amber for 3D, teal for Paper). */
+    /** The back arrow keeps the theme's icon color in every icon style (3.0.3: it was amber in 3D). */
     private fun applyBackArrowColor(palette: OpenManagerPalette = OpenManagerPalette.from(this)) {
         if (!::btnMainBack.isInitialized) return
-        val color = FileIconStyles.backArrowColor(FileIconStyles.current, palette.isLightStatusBar) ?: palette.iconTint
+        val color = palette.iconTint
         ImageViewCompat.setImageTintList(btnMainBack, ColorStateList.valueOf(color))
         if (BuildConfig.DEBUG) {
             android.util.Log.d("OMIconStyle", "back arrow style=${FileIconStyles.current} color=#%08X".format(color))
