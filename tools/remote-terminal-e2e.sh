@@ -6182,6 +6182,45 @@ if [ -n "$(echo $tap | tr -d ' ')" ]; then
 fi
 adb logcat -d > "$OUT/logcat_dex.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_dex.txt"; then fail "crash in the DEX editor"; fi
+# Light theme + Material 3: the back arrow was white on the white toolbar (默默, 3.1.2).
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $SETTINGS --es DEMO_MD3 on --es DEMO_THEME_COLOR color_primary --es DEMO_THEME light >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.dex.DexEditorActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_dex/classes.dex" >/dev/null 2>&1
+sleep 8
+shot 94e_dex_light_back_arrow
+adb exec-out screencap > "$OUT/dex_light.raw" 2>/dev/null
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex_light.xml" 2>/dev/null
+arrow=$(python3 - "$OUT/dex_light.raw" "$OUT/ui_dex_light.xml" <<'PY2'
+import collections, re, struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8]); header = len(raw) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'content-desc="(Navigate up|Desplazarse hacia arriba|Navegar hacia arriba)"', n):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        px = []
+        for y in range(y1, min(y2, h)):
+            for x in range(x1, min(x2, w)):
+                o = header + (y * w + x) * 4
+                px.append(0.299 * raw[o] + 0.587 * raw[o + 1] + 0.114 * raw[o + 2])
+        bg = collections.Counter(int(p) // 8 for p in px).most_common(1)[0][0] * 8 + 4
+        ink = sum(1 for p in px if abs(p - bg) > 90)
+        print(int(bg), ink); sys.exit(0)
+print("none 0")
+PY2
+)
+read -r arrow_bg arrow_ink <<< "$arrow"
+log "      DEX editor, light theme: back button background luminance $arrow_bg, contrasting pixels $arrow_ink"
+if [ "$arrow_bg" != none ] && [ "${arrow_bg:-0}" -gt 150 ] && [ "${arrow_ink:-0}" -ge 30 ]; then
+    pass "the DEX editor's back arrow is visible on the light toolbar"
+else
+    fail "the DEX editor's back arrow is not visible in the light theme (bg $arrow_bg, ink $arrow_ink)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $SETTINGS --es DEMO_MD3 off --es DEMO_THEME_COLOR color_primary --es DEMO_THEME dark >/dev/null 2>&1; sleep 3
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_dex
 rm -f "$OUT/classes.dex"

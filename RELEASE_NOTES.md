@@ -1,3 +1,24 @@
+# OpenManager v3.1.2: búsqueda, tamaño de carpetas y duplicados en Rust; arranque más rápido
+
+### ⚡ Recorrer carpetas desde código nativo (petición de a284)
+- **Buscar**, el **tamaño de una carpeta** en Propiedades y el **buscador de duplicados** ya recorren las carpetas con el motor en Rust (om-extract):
+  - lee cada carpeta con `getdents64` en bloques de 64 KB (Android pide unos 4 KB cada vez) y, cuando necesita el tamaño, usa `fstatat` relativo a la carpeta ya abierta;
+  - la búsqueda por nombre no consulta los atributos de cada archivo: el tipo viene con el nombre;
+  - varias carpetas se leen a la vez, porque en el almacenamiento compartido (FUSE) el tiempo se va en esperar, no en el procesador;
+  - los enlaces simbólicos no se siguen (sin bucles ni salir de la carpeta).
+- Si la carpeta no se puede leer así (por ejemplo, red o rutas que necesitan root), se usa el método anterior.
+
+### 🧬 Duplicados con XXH3 y BLAKE3
+- La primera criba (los primeros y últimos 16 KB) usa **XXH3** y la confirmación del archivo completo usa **BLAKE3** (con NEON en ARM) en vez de SHA-256, repartiendo los archivos entre varios núcleos.
+- Mismo resultado que antes: conserva el más antiguo de cada grupo y marca las copias.
+
+### 🚀 Baseline Profile
+- La app incluye un perfil de arranque (Baseline Profile + `profileinstaller`), para que Android compile por adelantado el código que se usa al abrir la app.
+
+### 🎨 Interfaz
+- La flecha de volver del **editor DEX** y del editor de clases ya se ve con el tema claro / Material 3 (era blanca sobre blanco; reporte de 默默). Lo mismo en los editores ARSC, HEX y el visor DOCX.
+- Los **archivos y carpetas ocultos** (`.nombre`) se muestran atenuados, como en MT Manager (petición de 默默).
+
 # OpenManager v3.1.1: diccionarios MDict (.mdx / .mdd)
 
 ### 📚 Extraer y crear diccionarios MDict (petición de song shougen)
