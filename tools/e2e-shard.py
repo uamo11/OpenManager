@@ -31,6 +31,7 @@ MOVED = {
     '=== Native extractor': 2,
     '=== Create archive: compression levels': 1,
     '=== Text editor: floating menu': 2,
+    '=== Monkey: 4,000 random taps': 3,
 }
 
 HEADER = re.compile(r'^log "=== ')

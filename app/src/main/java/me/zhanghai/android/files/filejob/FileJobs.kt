@@ -96,6 +96,7 @@ import me.zhanghai.android.files.provider.common.setSeLinuxContext
 import me.zhanghai.android.files.provider.common.toByteString
 import me.zhanghai.android.files.provider.common.toModeString
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.libarchive.Archive
 import me.zhanghai.android.files.util.asFileName
 import me.zhanghai.android.files.util.createInstallPackageIntent
 import me.zhanghai.android.files.util.createIntent
@@ -664,6 +665,8 @@ class ArchiveFileJob(
 ) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
+        val startedMs = SystemClock.elapsedRealtime()
+        if (archiveNatively(startedMs)) return
         val scanInfo = scan(sources, R.plurals.file_job_archive_scan_notification_title_format)
         val channel = archiveFile.newByteChannel(
             StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
@@ -681,6 +684,9 @@ class ArchiveFileJob(
                 }
             }
             successful = true
+            if (BuildConfig.DEBUG) {
+                Log.d("OMArchive", "engine=libarchive ms=${SystemClock.elapsedRealtime() - startedMs} -> $archiveFile")
+            }
         } finally {
             if (!successful) {
                 try {
@@ -691,6 +697,54 @@ class ArchiveFileJob(
                     e.printStackTrace()
                 }
             }
+        }
+    }
+
+    /**
+     * A .zip without a password is written by om-extract (Rust, 3.1.0): the files are deflated
+     * on up to four cores and the parts joined without inflating them again. False: libarchive
+     * writes it (other formats, a password, a path that is not local, or the engine declined).
+     */
+    @Throws(IOException::class)
+    private fun archiveNatively(startedMs: Long): Boolean {
+        fun skip(reason: String): Boolean {
+            if (BuildConfig.DEBUG) Log.d("OMArchive", "libarchive because $reason")
+            return false
+        }
+        if (format != Archive.FORMAT_ZIP || filter != Archive.FILTER_NONE) return skip("not a plain zip")
+        if (password != null) return skip("a password (AES is written by libarchive)")
+        if (!Settings.NATIVE_EXTRACT.valueCompat) return skip("the native setting is off")
+        if (BuildConfig.DEBUG && NativeExtractor.debugForceClassicArchive) return skip("E2E asked for it")
+        if (!NativeExtractor.isAvailable) return skip("the library is missing")
+        if (!archiveFile.isLinuxPath || sources.any { !it.isLinuxPath }) return skip("not a local path")
+        val transferInfo = TransferInfo(ScanInfo(), archiveFile)
+        var lastError: String? = null
+        val result = NativeExtractor.zip(
+            sources.map { it.toString() }, archiveFile.toString(), 0, level,
+            object : NativeExtractor.Listener {
+                override fun onProgress(files: Long, totalFiles: Long, bytes: Long, totalBytes: Long): Boolean {
+                    transferInfo.setNativeProgress(files, totalFiles, bytes, totalBytes)
+                    postArchiveNotification(transferInfo, archiveFile)
+                    return !Thread.currentThread().isInterrupted
+                }
+
+                override fun onError(message: String) {
+                    lastError = message
+                }
+            }
+        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                "OMArchive", "engine=native code=${result.code} files=${result.files} dirs=${result.dirs} " +
+                    "in=${result.bytesIn} out=${result.bytesOut} parts=${result.parts} " +
+                    "ms=${SystemClock.elapsedRealtime() - startedMs} -> $archiveFile"
+            )
+        }
+        return when (result.code) {
+            NativeExtractor.CODE_OK -> true
+            NativeExtractor.CODE_CANCELLED -> throw InterruptedIOException()
+            NativeExtractor.CODE_UNSUPPORTED, NativeExtractor.CODE_INTERNAL -> skip("the engine declined: $lastError")
+            else -> throw IOException(lastError ?: "zip failed (${result.code})")
         }
     }
 

@@ -6955,7 +6955,89 @@ if [ "$lvl_check" = "l0.zip:ok l5.zip:ok l5.tar.xz:ok" ]; then
 else
     fail "the archives made at a level do not read back correctly: ${lvl_check:-?}"
 fi
+# 3.1.0: a plain .zip is written by om-extract (Rust) on several cores; libarchive before.
+# zb_make <name> <classic true|false>: the OMArchive line of that job.
+python3 -c "
+import random
+random.seed(3)
+words = [w * random.randint(1, 3) for w in ('alpha', 'beta', 'gamma', 'delta', 'zip', 'rust', 'core', 'panel')]
+for k in range(4):
+    with open('$OUT/zb%d.txt' % k, 'w') as f:
+        for i in range(330000):
+            f.write(' '.join(random.choice(words) for _ in range(9)) + ' %d\n' % (i * (k + 7) % 99991))
+"
+adb shell "rm -rf $L/big; mkdir -p $L/big"
+for k in 0 1 2 3; do adb push "$OUT/zb$k.txt" $L/big/zb$k.txt >/dev/null; done
+zb_make() {
+    local before line i
+    adb shell rm -f "$L/$1"
+    before=$(adb logcat -d -s OMArchive 2>/dev/null | grep -c "engine=")
+    adb shell am start -n "$MAIN" --es DEMO_ARCHIVE $L/big --es DEMO_ARCHIVE_TO "$L/$1" --ei DEMO_ARCHIVE_LEVEL 3 --ez DEMO_ARCHIVE_CLASSIC $2 >/dev/null 2>&1
+    for i in $(seq 1 240); do
+        if [ "$(adb logcat -d -s OMArchive 2>/dev/null | grep -c "engine=")" -gt "$before" ]; then
+            line=$(adb logcat -d -s OMArchive 2>/dev/null | grep "engine=" | tail -1 | sed 's/.*OMArchive *: //')
+            break
+        fi
+        sleep 0.5
+    done
+    echo "${line:-timeout}"
+}
+zb_native=$(zb_make zb_native.zip false)
+zb_classic=$(zb_make zb_classic.zip true)
+log "      zip of 4 text files ($(du -sh "$OUT"/zb?.txt 2>/dev/null | awk '{s+=$1} END {print s}') MB): native: $zb_native"
+log "      same with libarchive: $zb_classic"
+adb logcat -d -s OMArchive 2>/dev/null | grep "because" | tail -2 | sed 's/^/      /' >> "$REPORT"
+zb_nms=$(printf '%s' "$zb_native" | grep -o "ms=[0-9]*" | cut -d= -f2)
+zb_cms=$(printf '%s' "$zb_classic" | grep -o "ms=[0-9]*" | cut -d= -f2)
+adb pull "$L/zb_native.zip" "$OUT/zb_native.zip" >/dev/null 2>&1
+zb_same=$(python3 - "$OUT" <<'PYZ'
+import os, sys, zipfile
+out = sys.argv[1]
+z = zipfile.ZipFile(os.path.join(out, "zb_native.zip"))
+ok = z.testzip() is None
+for k in range(4):
+    info = next(i for i in z.infolist() if i.filename.endswith("zb%d.txt" % k))
+    ok = ok and z.read(info) == open(os.path.join(out, "zb%d.txt" % k), "rb").read() and info.compress_type == zipfile.ZIP_DEFLATED
+print("same" if ok else "different")
+PYZ
+)
+log "      native zip read back on the host: ${zb_same:-?} · native ${zb_nms:-?} ms vs libarchive ${zb_cms:-?} ms"
+if printf '%s' "$zb_native" | grep -q "engine=native code=0" && [ "$zb_same" = "same" ]; then
+    pass "a plain .zip is written by the Rust engine and opens with the same content (${zb_nms} ms)"
+else
+    fail "the Rust zip engine did not write the archive ($zb_native, content ${zb_same:-?})"
+fi
+if [ -n "$zb_nms" ] && [ -n "$zb_cms" ] && [ "$zb_nms" -lt "$zb_cms" ]; then
+    pass "the Rust zip is faster than libarchive on the same files (${zb_nms} ms vs ${zb_cms} ms)"
+else
+    fail "the Rust zip was not faster (${zb_nms:-?} ms vs ${zb_cms:-?} ms)"
+fi
 adb shell "rm -rf $L"
+
+log "=== Monkey: 4,000 random taps, swipes and keys inside the app (bug hunt, 3.1.0) ==="
+# Only com.y.om, no system keys, fixed seed (a crash can be replayed with the same seed).
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+adb logcat -c
+mk_seed=3101
+adb shell monkey -p $PKG -s $mk_seed --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 \
+    -v 4000 > "$OUT/monkey.txt" 2>&1
+mk_end=$(grep -E "Monkey finished|// CRASH|// NOT RESPONDING|aborted" "$OUT/monkey.txt" | head -3 | tr '\n' ' ')
+log "      monkey seed $mk_seed: ${mk_end:-?}"
+adb logcat -d -b crash 2>/dev/null | grep -A14 "FATAL EXCEPTION" | head -30 > "$OUT/monkey_crash.txt"
+if grep -q "// CRASH" "$OUT/monkey.txt" || [ -s "$OUT/monkey_crash.txt" ]; then
+    sed 's/^/      /' "$OUT/monkey_crash.txt" | head -20 | tee -a "$REPORT"
+    grep -A12 "// CRASH" "$OUT/monkey.txt" | head -14 | sed 's/^/      /' | tee -a "$REPORT"
+    fail "the monkey found a crash (seed $mk_seed, see monkey.txt)"
+elif grep -q "// NOT RESPONDING" "$OUT/monkey.txt"; then
+    grep -A6 "// NOT RESPONDING" "$OUT/monkey.txt" | head -8 | sed 's/^/      /' | tee -a "$REPORT"
+    fail "the monkey found an ANR (seed $mk_seed, see monkey.txt)"
+elif grep -q "Monkey finished" "$OUT/monkey.txt"; then
+    pass "4,000 random events inside the app: no crash, no ANR (seed $mk_seed)"
+else
+    fail "the monkey stopped early: $(tail -3 "$OUT/monkey.txt" | tr '\n' ' ')"
+fi
+adb shell am force-stop $PKG; sleep 1
 
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true

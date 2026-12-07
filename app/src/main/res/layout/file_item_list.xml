@@ -70,10 +70,12 @@
             android:src="@drawable/checkable_badge_18dp" />
     </FrameLayout>
 
+    <!-- Room before the panel's edge for the size (song shougen, a352: it touched the border). -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:layout_marginEnd="10dp"
         android:duplicateParentState="true"
         android:orientation="vertical">
 

@@ -2996,4 +2996,8 @@
     <string name="om_editor_action_customize">Настроить меню</string>
     <string name="om_editor_action_customize_title">Кнопки плавающего меню</string>
     <string name="om_editor_action_no_app">Нет приложения, чтобы открыть это</string>
+    <string name="om_font_preview_hint">Введите текст для просмотра</string>
+    <string name="om_font_preview_default">Съешь же ещё этих мягких французских булок 0123456789 中文</string>
+    <string name="om_font_preview_size">Ваш текст · %1$d sp</string>
+    <string name="om_font_sample_scripts">Другие письменности</string>
 </resources>

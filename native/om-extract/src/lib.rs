@@ -11,6 +11,7 @@
 //!   is checked before writing.
 
 pub mod cli;
+pub mod compress;
 pub mod safe;
 mod sevenz;
 mod streams;

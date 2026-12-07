@@ -371,26 +371,36 @@ class HexBuffer(val source: HexSource) {
     }
 
     /** Calls [onMatch] for each match from [startOffset] on, not overlapping, while it returns true. */
+    /**
+     * Boyer–Moore–Horspool over 1 MB chunks: after a mismatch the window jumps by up to the
+     * pattern's length instead of one byte (3.1.0; "find all" in a 60 MB file was byte by byte).
+     */
     private fun scanForward(pattern: ByteArray, startOffset: Long, ignoreCase: Boolean, isActive: () -> Boolean, onMatch: (Long) -> Boolean) {
-        val p = if (ignoreCase) fold(pattern) else pattern
-        val last = size - pattern.size
+        val m = pattern.size
+        val last = size - m
         if (last < 0) return
-        val buf = ByteArray(CHUNK + pattern.size - 1)
-        var pos = startOffset.coerceIn(0, last)
-        var nextAllowed = pos
-        while (pos <= last) {
+        val t = if (ignoreCase) FOLD_TABLE else IDENTITY_TABLE
+        val p = ByteArray(m) { t[pattern[it].toInt() and 0xFF] }
+        val skip = IntArray(256) { m }
+        for (j in 0 until m - 1) skip[p[j].toInt() and 0xFF] = m - 1 - j
+        val buf = ByteArray(CHUNK + m - 1)
+        var at = startOffset.coerceIn(0, last)
+        while (at <= last) {
             if (!isActive()) return
-            val candidates = minOf(CHUNK.toLong(), last - pos + 1).toInt()
-            read(pos, buf, 0, candidates + pattern.size - 1)
-            for (i in 0 until candidates) {
-                val at = pos + i
-                if (at < nextAllowed) continue
-                if (matches(buf, i, p, ignoreCase)) {
-                    if (!onMatch(at)) return
-                    nextAllowed = at + pattern.size
+            val candidates = minOf(CHUNK.toLong(), last - at + 1).toInt()
+            read(at, buf, 0, candidates + m - 1)
+            var i = 0
+            while (i < candidates) {
+                var j = m - 1
+                while (j >= 0 && t[buf[i + j].toInt() and 0xFF] == p[j]) j--
+                if (j < 0) {
+                    if (!onMatch(at + i)) return
+                    i += m
+                } else {
+                    i += skip[t[buf[i + m - 1].toInt() and 0xFF].toInt() and 0xFF]
                 }
             }
-            pos += candidates
+            at += i
         }
     }
 
@@ -409,6 +419,8 @@ class HexBuffer(val source: HexSource) {
         const val CHUNK = 1024 * 1024
 
         private fun fold(b: Byte): Byte = if (b in 'A'.code.toByte()..'Z'.code.toByte()) (b + 32).toByte() else b
+        private val IDENTITY_TABLE = ByteArray(256) { it.toByte() }
+        private val FOLD_TABLE = ByteArray(256) { fold(it.toByte()) }
         private fun fold(bytes: ByteArray): ByteArray = ByteArray(bytes.size) { fold(bytes[it]) }
     }
 }

@@ -110,6 +110,41 @@ object NativeExtractor {
         listener: Listener
     ): Result = Result(nativeExtract(src, dest, password, threads, flags, listener) ?: longArrayOf(CODE_INTERNAL.toLong()))
 
+    /** [code, files, dirs, symlinks, bytesIn, bytesOut, parts] of [zip]. */
+    class ZipResult(row: LongArray) {
+        val code: Int = row.getOrElse(0) { CODE_INTERNAL.toLong() }.toInt()
+        val files: Long = row.getOrElse(1) { 0 }
+        val dirs: Long = row.getOrElse(2) { 0 }
+        val symlinks: Long = row.getOrElse(3) { 0 }
+        val bytesIn: Long = row.getOrElse(4) { 0 }
+        val bytesOut: Long = row.getOrElse(5) { 0 }
+        val parts: Long = row.getOrElse(6) { 0 }
+    }
+
+    /** E2E only (debug builds): "Create archive" uses libarchive, to compare both. */
+    @Volatile
+    var debugForceClassicArchive: Boolean = false
+
+    /**
+     * Blocking: a ZIP of [sources] (each by its own name, folders recursively) at [dest], which
+     * must not exist. [level]: -1 default, 0 stored, 1–9 deflate. [threads] 0: min(cores, 4).
+     */
+    fun zip(sources: List<String>, dest: String, threads: Int, level: Int, listener: Listener): ZipResult =
+        if (!loaded) {
+            ZipResult(longArrayOf(CODE_UNSUPPORTED.toLong()))
+        } else {
+            ZipResult(nativeZip(sources.toTypedArray(), dest, threads, level, listener) ?: longArrayOf(CODE_INTERNAL.toLong()))
+        }
+
+    @JvmStatic
+    private external fun nativeZip(
+        sources: Array<String>,
+        dest: String,
+        threads: Int,
+        level: Int,
+        listener: Listener
+    ): LongArray?
+
     @JvmStatic
     private external fun nativeDetect(path: String): Int
 

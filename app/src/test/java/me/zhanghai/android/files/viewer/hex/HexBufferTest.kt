@@ -158,4 +158,36 @@ class HexBufferTest {
     }
 
     private fun patternByte(p: Long): Byte = ((p * 31) xor (p ushr 7)).toByte()
+
+    /** The Horspool scan finds exactly what a byte-by-byte scan finds, across 1 MB chunks too. */
+    @Test
+    fun testFindAllMatchesNaiveScanAcrossChunks() {
+        val rnd = java.util.Random(11)
+        val data = ByteArray(HexBuffer.CHUNK * 2 + 777) { "abAB\u0000x"[rnd.nextInt(6)].code.toByte() }
+        // A match straddling the first chunk boundary.
+        "aBaBa".toByteArray().copyInto(data, HexBuffer.CHUNK - 2)
+        val buffer = HexBuffer(data)
+        for (pattern in listOf("a", "ab", "aba", "abab", "aBaBa", "xa", "\u0000\u0000a")) {
+            for (ignoreCase in listOf(false, true)) {
+                val bytes = pattern.toByteArray()
+                assertEquals("$pattern ignoreCase=$ignoreCase", naive(data, bytes, ignoreCase),
+                    buffer.findAll(bytes, ignoreCase))
+            }
+        }
+        val from = HexBuffer.CHUNK - 10L
+        val expected = (from.toInt()..data.size - 5).first { i ->
+            "ababa".indices.all { (data[i + it].toInt() or 0x20).toByte() == "ababa"[it].code.toByte() }
+        }.toLong()
+        assertEquals(expected, buffer.searchText("ABABA", from, forward = true, ignoreCase = true))
+    }
+
+    private fun naive(data: ByteArray, p: ByteArray, ignoreCase: Boolean): List<Long> {
+        fun f(b: Byte) = if (ignoreCase && b in 'A'.code.toByte()..'Z'.code.toByte()) (b + 32).toByte() else b
+        val out = ArrayList<Long>()
+        var i = 0
+        while (i <= data.size - p.size) {
+            if (p.indices.all { f(data[i + it]) == f(p[it]) }) { out += i.toLong(); i += p.size } else i++
+        }
+        return out
+    }
 }

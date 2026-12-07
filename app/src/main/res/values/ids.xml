@@ -12,4 +12,5 @@
     <item name="om_apps_batch_disable" type="id" />
     <item name="om_apps_batch_enable" type="id" />
     <item name="om_apps_batch_uninstall" type="id" />
+    <item name="fontPreviewEdit" type="id" />
 </resources>

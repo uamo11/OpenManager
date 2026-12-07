@@ -2974,4 +2974,8 @@
     <string name="om_editor_action_customize">Sesuaikan menu</string>
     <string name="om_editor_action_customize_title">Tombol menu mengambang</string>
     <string name="om_editor_action_no_app">Tidak ada aplikasi yang bisa membuka ini</string>
+    <string name="om_font_preview_hint">Ketik untuk pratinjau</string>
+    <string name="om_font_preview_default">Muharjo seorang xenofobia universal yang takut pada warga jazirah 0123456789 中文</string>
+    <string name="om_font_preview_size">Teks Anda · %1$d sp</string>
+    <string name="om_font_sample_scripts">Aksara lain</string>
 </resources>

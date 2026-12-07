@@ -903,6 +903,8 @@ class FileListActivity : AppActivity() {
                     me.zhanghai.android.libarchive.Archive.FILTER_NONE
             }
             val choice = intent.getIntExtra("DEMO_ARCHIVE_LEVEL", 3)
+            me.zhanghai.android.files.filejob.NativeExtractor.debugForceClassicArchive =
+                intent.getBooleanExtra("DEMO_ARCHIVE_CLASSIC", false)
             val totalRam = android.app.ActivityManager.MemoryInfo().also {
                 getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
             }.totalMem

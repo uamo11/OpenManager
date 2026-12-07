@@ -2973,4 +2973,8 @@
     <string name="om_editor_action_customize">自定义菜单</string>
     <string name="om_editor_action_customize_title">浮动菜单按钮</string>
     <string name="om_editor_action_no_app">没有应用可以打开此内容</string>
+    <string name="om_font_preview_hint">输入文字以预览</string>
+    <string name="om_font_preview_default">永和九年，岁在癸丑，暮春之初 The quick brown fox 0123456789</string>
+    <string name="om_font_preview_size">自定义文字 · %1$d sp</string>
+    <string name="om_font_sample_scripts">其他文字</string>
 </resources>

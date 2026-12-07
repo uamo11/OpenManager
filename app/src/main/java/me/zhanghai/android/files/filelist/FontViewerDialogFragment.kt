@@ -53,6 +53,45 @@ class FontViewerDialogFragment : AppCompatDialogFragment() {
         }
 
         val sampleViews = mutableListOf<TextView>()
+        // Your own text in the font, like MT and NP (a352): useful for Chinese and other scripts.
+        val previewSizeLabel = TextView(context).apply {
+            textSize = 12f
+            setTextColor(secondaryColor)
+            setPadding(0, padTopLabel, 0, padBottomSample / 2)
+        }
+        val previewEdit = android.widget.EditText(context).apply {
+            setText(R.string.om_font_preview_default)
+            hint = getString(R.string.om_font_preview_hint)
+            textSize = PREVIEW_DEFAULT_SP.toFloat()
+            typeface = Typeface.DEFAULT
+            setTextColor(primaryColor)
+            minLines = 2
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            id = R.id.fontPreviewEdit
+        }
+        fun showSize(sp: Int) {
+            previewSizeLabel.text = getString(R.string.om_font_preview_size, sp)
+            previewEdit.textSize = sp.toFloat()
+        }
+        val sizeBar = android.widget.SeekBar(context).apply {
+            max = PREVIEW_MAX_SP - PREVIEW_MIN_SP
+            progress = PREVIEW_DEFAULT_SP - PREVIEW_MIN_SP
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                    showSize(PREVIEW_MIN_SP + value)
+                }
+                override fun onStartTrackingTouch(bar: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(bar: android.widget.SeekBar) {}
+            })
+        }
+        showSize(PREVIEW_DEFAULT_SP)
+        sampleViews.add(previewEdit)
+        container.addView(previewSizeLabel)
+        container.addView(sizeBar)
+        container.addView(previewEdit)
         fun addSample(label: String, sample: String, sizeSp: Float) {
             val labelView = TextView(context).apply {
                 text = label
@@ -77,6 +116,7 @@ class FontViewerDialogFragment : AppCompatDialogFragment() {
         addSample(getString(R.string.om_font_sample_lower), "a b c d e f g h i j k l m n ñ o p q r s t u v w x y z", 20f)
         addSample(getString(R.string.om_font_sample_numbers), "0 1 2 3 4 5 6 7 8 9 ! @ # $ % & * ( ) _ +", 22f)
         addSample(getString(R.string.om_font_sample_headline), "OpenManager Font Viewer", 28f)
+        addSample(getString(R.string.om_font_sample_scripts), "中文 漢字 永和九年 · ひらがな カタカナ · 한국어 · Кириллица · Ελληνικά · العربية", 20f)
 
         val appContext = context.applicationContext
         lifecycleScope.launch {
@@ -124,6 +164,10 @@ class FontViewerDialogFragment : AppCompatDialogFragment() {
     }
 
     companion object {
+        private const val PREVIEW_MIN_SP = 12
+        private const val PREVIEW_MAX_SP = 96
+        private const val PREVIEW_DEFAULT_SP = 32
+
         fun show(path: Path, fragmentManager: androidx.fragment.app.FragmentManager) {
             FontViewerDialogFragment().putArgs(Args(path)).show(fragmentManager, null)
         }

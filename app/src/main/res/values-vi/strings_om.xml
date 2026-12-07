@@ -3068,4 +3068,8 @@
     <string name="om_editor_action_customize">Tùy chỉnh menu</string>
     <string name="om_editor_action_customize_title">Các nút của menu nổi</string>
     <string name="om_editor_action_no_app">Không có ứng dụng nào mở được</string>
+    <string name="om_font_preview_hint">Nhập chữ để xem trước</string>
+    <string name="om_font_preview_default">Tiếng Việt có dấu: ăâđêôơư 0123456789 中文</string>
+    <string name="om_font_preview_size">Văn bản của bạn · %1$d sp</string>
+    <string name="om_font_sample_scripts">Hệ chữ khác</string>
 </resources>

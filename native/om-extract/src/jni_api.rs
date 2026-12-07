@@ -128,3 +128,82 @@ pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_na
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+/// [code, files, dirs, symlinks, bytesIn, bytesOut, parts]
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeZip(
+    mut env: JNIEnv,
+    _class: JClass,
+    sources: jni::objects::JObjectArray,
+    dest: JString,
+    threads: jint,
+    level: jint,
+    listener: JObject,
+) -> jlongArray {
+    use crate::compress::{compress_zip, CompressOptions};
+    let mut paths = Vec::new();
+    let count = env.get_array_length(&sources).unwrap_or(0);
+    for i in 0..count {
+        if let Ok(obj) = env.get_object_array_element(&sources, i) {
+            let s: JString = obj.into();
+            let path: Option<String> = env.get_string(&s).ok().map(Into::into);
+            if let Some(p) = path {
+                paths.push(PathBuf::from(p));
+            }
+            let _ = env.delete_local_ref(s);
+        }
+    }
+    let dest: String = env.get_string(&dest).map(Into::into).unwrap_or_default();
+    let dest = PathBuf::from(dest);
+    let opts = CompressOptions { threads: threads.max(0) as usize, level };
+    let progress = Progress::default();
+    let cancel = AtomicBool::new(false);
+    let result = {
+        let env_ref = &mut env;
+        let listener_ref = &listener;
+        let mut on_tick = |p: &Progress| -> bool {
+            let [files, total_files, bytes, total_bytes] = p.snapshot();
+            let r = env_ref.call_method(
+                listener_ref,
+                "onProgress",
+                "(JJJJ)Z",
+                &[
+                    JValue::Long(files as jlong),
+                    JValue::Long(total_files as jlong),
+                    JValue::Long(bytes as jlong),
+                    JValue::Long(total_bytes as jlong),
+                ],
+            );
+            match r.and_then(|v| v.z()) {
+                Ok(keep_going) => keep_going,
+                Err(_) => {
+                    let _ = env_ref.exception_clear();
+                    false
+                }
+            }
+        };
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compress_zip(&paths, &dest, &opts, &progress, &cancel, &mut on_tick)
+        })) {
+            Ok(r) => r,
+            Err(_) => Err(ExtractError::Internal("panic".into())),
+        }
+    };
+    let row: [i64; 7] = match &result {
+        Ok(r) => [0, r.files as i64, r.dirs as i64, r.symlinks as i64, r.bytes_in as i64, r.bytes_out as i64, r.parts as i64],
+        Err(e) => {
+            if let Ok(msg) = env.new_string(e.message()) {
+                let _ = env.call_method(&listener, "onError", "(Ljava/lang/String;)V", &[JValue::Object(&msg)]);
+                let _ = env.exception_clear();
+            }
+            [e.code() as i64, 0, 0, 0, 0, 0, 0]
+        }
+    };
+    match env.new_long_array(row.len() as i32) {
+        Ok(arr) => {
+            let _ = env.set_long_array_region(&arr, 0, &row);
+            arr.into_raw()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
