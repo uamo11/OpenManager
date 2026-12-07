@@ -943,6 +943,12 @@ class FileListAdapter(
                         onError = { _, _ ->
                             isVisible = false
                             failedThumbnails[thumbnailKey] = true
+                            // The video icon shows instead: no play mark on it.
+                            if (holder.boundBadgeRes == R.drawable.video_badge_icon_18dp) {
+                                holder.boundBadgeRes = 0
+                                holder.badgeImage.setImageDrawable(null)
+                                holder.badgeImage.isVisible = false
+                            }
                         },
                         onSuccess = { _, _ ->
                             val targetIcon = holder.thumbnailIconImage ?: holder.iconImage
@@ -979,6 +985,9 @@ class FileListAdapter(
                 }
             } else if (file.attributesNoFollowLinks.isEncrypted()) {
                 R.drawable.encrypted_badge_icon_18dp
+            } else if (file.mimeType.isVideo && holder.thumbnailImage.isVisible) {
+                // A video's thumbnail looked like a photo (Valknut): a play mark, as MT does.
+                R.drawable.video_badge_icon_18dp
             } else {
                 0
             }

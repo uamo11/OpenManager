@@ -33,6 +33,8 @@ MOVED = {
     '=== MDict dictionaries': 1,
     # Part 3 ran into its time limit in the monkey with it (3.1.2).
     '=== Native folder walk': 2,
+    '=== Apktool: decompile': 2,
+    '=== Hidden files are drawn faded': 2,
     '=== Text editor: floating menu': 2,
     '=== Monkey: 4,000 random taps': 3,
 }

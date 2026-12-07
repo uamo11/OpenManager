@@ -970,6 +970,37 @@ class FileListActivity : AppActivity() {
                             activeFragment.showKeystoreGeneratorDialog()
                         }
                     }
+                    "apktool_roundtrip" -> {
+                        // E2E: decompile DEMO_FILE, add a res/raw XML with tools:keep (Vitali's
+                        // build failed on firebase_common_keep.xml), recompile and sign next to it.
+                        val apk = java.io.File(demoFile ?: return@postDelayed)
+                        Thread {
+                            val tag = "OMApktoolE2E"
+                            val started = android.os.SystemClock.elapsedRealtime()
+                            try {
+                                val project = java.io.File(cacheDir, "e2e_apktool")
+                                project.deleteRecursively()
+                                ApktoolEngine.decompileApk(apk, project, ApktoolEngine.DecompileOptions(forceOverwrite = true))
+                                val decoded = java.io.File(project, "AndroidManifest.xml").readText()
+                                android.util.Log.i(tag, "decompiled manifestChars=${decoded.length} smali=${java.io.File(project, "smali").isDirectory}")
+                                java.io.File(project, "res/raw").apply { mkdirs() }.resolve("om_keep.xml").writeText(
+                                    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                                        "<resources xmlns:tools=\"http://schemas.android.com/tools\"\n" +
+                                        "    tools:keep=\"@string/*\" />\n"
+                                )
+                                val unsigned = java.io.File(apk.parentFile, "rebuilt_unsigned.apk")
+                                val out = java.io.File(apk.parentFile, "rebuilt.apk")
+                                unsigned.delete(); out.delete()
+                                ApktoolEngine.recompileApk(project, unsigned, ApktoolEngine.RecompileOptions(forceOverwrite = true))
+                                ApkSignerHelper.signFileDirect(unsigned, out)
+                                unsigned.delete()
+                                project.deleteRecursively()
+                                android.util.Log.i(tag, "roundtrip ok bytes=${out.length()} ms=${android.os.SystemClock.elapsedRealtime() - started} out=$out")
+                            } catch (t: Throwable) {
+                                android.util.Log.e(tag, "roundtrip failed: $t", t)
+                            }
+                        }.start()
+                    }
                     "apktool_hub" -> {
                         if (this::fragmentA.isInitialized) {
                             ApktoolHelper.showApktoolHubDialog(this, activeFragment.currentPath)

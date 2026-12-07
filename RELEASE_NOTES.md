@@ -1,3 +1,12 @@
+# OpenManager v3.1.3: vídeos reconocibles y más pruebas de Apktool
+
+### 🎬 Vídeos con miniatura
+- Las miniaturas de los vídeos llevan una pequeña marca de ▶ en la esquina, para no confundirlos con fotos (reporte de Valknut). Si el vídeo no tiene miniatura, se ve su icono de vídeo como antes.
+
+### 🧪 Pruebas
+- Nueva prueba automática de **Apktool** de principio a fin: descompila un APK real, añade un XML en `res/raw` con `tools:keep` (el caso que fallaba a Vitali en 3.0.1, corregido desde 3.0.7), recompila, firma y comprueba el APK con `apksigner` y `aapt2`.
+- Nueva prueba de que los **archivos ocultos** se ven atenuados (3.1.2, petición de 默默).
+
 # OpenManager v3.1.2: búsqueda, tamaño de carpetas y duplicados en Rust; arranque más rápido
 
 ### ⚡ Recorrer carpetas desde código nativo (petición de a284)

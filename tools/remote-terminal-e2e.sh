@@ -2629,6 +2629,17 @@ if [ "${thumbs:-0}" -ge 1 ]; then
 else
     fail "Ultra RAM still shows no thumbnails after turning them on"
 fi
+# A video's thumbnail carries a play mark, so it does not look like a photo (Valknut, 3.1.3).
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_video_badge.xml" 2>/dev/null
+video_rows=$(grep -o 'text="[^"]*\.mp4"' "$OUT/ui_video_badge.xml" | wc -l | tr -d ' ')
+video_badges=$(grep -o 'resource-id="[^"]*:id/badgeImage"' "$OUT/ui_video_badge.xml" | wc -l | tr -d ' ')
+log "      Movies: $video_rows video rows, $video_badges play marks (see 47)"
+if [ "${video_rows:-0}" -ge 1 ] && [ "${video_badges:-0}" -ge 1 ]; then
+    pass "video thumbnails carry a play mark ($video_badges of $video_rows)"
+else
+    fail "video thumbnails have no play mark ($video_badges of $video_rows)"
+fi
 
 log "=== Gallery view for one folder: big tiles, no names, resolution label ==="
 # set_view <view label> <scope label>: ⋮ > Sort and view > View… (button) > choice > OK.
@@ -6934,6 +6945,104 @@ else
     fail "MDict UI: Extract in menu=$md_menu, MDict option=$md_radio (see 96a/96b)"
 fi
 adb shell "rm -rf $M"
+
+log "=== Apktool: decompile, a res/raw XML with tools:keep, recompile and sign (Vitali, Valknut; 3.1.3) ==="
+adb shell rm -rf /sdcard/om_apktool; adb shell mkdir -p /sdcard/om_apktool
+src_apk=""
+for p in com.android.egg com.android.providers.userdictionary com.android.calculator2 com.android.documentsui; do
+    path=$(adb shell pm path $p 2>/dev/null | tr -d '\r' | head -1 | sed 's/^package://')
+    [ -n "$path" ] && { src_apk=$path; src_pkg=$p; break; }
+done
+log "      source APK: ${src_apk:-none} (${src_pkg:-})"
+adb shell cp "$src_apk" /sdcard/om_apktool/source.apk
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG apktool_roundtrip --es DEMO_FILE /storage/emulated/0/om_apktool/source.apk >/dev/null 2>&1
+at_line=""
+for _ in $(seq 1 240); do
+    at_line=$(adb logcat -d -s OMApktoolE2E 2>/dev/null | grep -E "roundtrip (ok|failed)" | tail -1 | sed 's/.*OMApktoolE2E: //')
+    [ -n "$at_line" ] && break
+    sleep 1
+done
+log "      $(adb logcat -d -s OMApktoolE2E 2>/dev/null | grep decompiled | tail -1 | sed 's/.*OMApktoolE2E: //')"
+log "      ${at_line:-no result in 240 s}"
+rm -f "$OUT/rebuilt.apk"
+adb pull /sdcard/om_apktool/rebuilt.apk "$OUT/rebuilt.apk" >/dev/null 2>&1 || true
+bt=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+sig=$("$bt/apksigner" verify "$OUT/rebuilt.apk" >/dev/null 2>&1 && echo ok || echo bad)
+badging=$("$bt/aapt2" dump badging "$OUT/rebuilt.apk" 2>/dev/null | grep -o "package: name='[^']*'" | head -1)
+raw=$(python3 - "$OUT/rebuilt.apk" <<'PY2'
+import sys, zipfile
+try:
+    z = zipfile.ZipFile(sys.argv[1])
+    keep = z.read("res/raw/om_keep.xml").decode("utf-8", "replace")
+    manifest = z.read("AndroidManifest.xml")
+    print("raw-text" if "tools:keep" in keep else "raw-changed", "manifest-binary" if manifest[:2] == b"\x03\x00" else "manifest-text", "dex" if any(n.endswith(".dex") for n in z.namelist()) else "no-dex")
+except Exception as e:
+    print("error", type(e).__name__)
+PY2
+)
+log "      rebuilt APK: signature $sig · $badging · $raw"
+if printf '%s' "$at_line" | grep -q "roundtrip ok" && [ "$sig" = ok ] && [ "$badging" = "package: name='$src_pkg'" ] \
+    && [ "$raw" = "raw-text manifest-binary dex" ]; then
+    pass "Apktool round trip: decompiled, a tools:keep XML in res/raw went in as it is, recompiled and signed APK parses as $src_pkg"
+else
+    fail "Apktool round trip failed ($at_line · $sig · $badging · $raw)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_apktool
+
+log "=== Hidden files are drawn faded, as MT (默默 a360, 3.1.3) ==="
+adb shell rm -rf /sdcard/om_hide; adb shell mkdir -p /sdcard/om_hide
+adb shell "echo v > /sdcard/om_hide/visible_e2e.txt; echo h > /sdcard/om_hide/.hidden_e2e.txt"
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_hide" >/dev/null; sleep 4
+toggled=""
+if ! find_text ".hidden_e2e.txt" >/dev/null; then
+    demo more_menu; sleep 2
+    if pos=$(find_text "Hidden files and folders" "Archivos y directorios ocultos"); then
+        adb shell input tap $pos; sleep 3; toggled=1
+    fi
+fi
+shot 98_hidden_files_faded
+adb exec-out screencap > "$OUT/hidden.raw" 2>/dev/null
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hidden.xml" 2>/dev/null
+fade=$(python3 - "$OUT/hidden.raw" "$OUT/ui_hidden.xml" <<'PY2'
+import collections, re, struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8]); header = len(raw) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+def ink(name):
+    for n in re.findall(r"<node [^>]*>", xml):
+        if ' text="%s"' % name in n:
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+            px = []
+            for y in range(y1, min(y2, h)):
+                for x in range(x1, min(x2, w)):
+                    o = header + (y * w + x) * 4
+                    px.append(0.299 * raw[o] + 0.587 * raw[o + 1] + 0.114 * raw[o + 2])
+            bg = collections.Counter(int(p) // 8 for p in px).most_common(1)[0][0] * 8 + 4
+            return max(abs(p - bg) for p in px)
+    return None
+v, hdn = ink("visible_e2e.txt"), ink(".hidden_e2e.txt")
+print(int(v) if v is not None else "none", int(hdn) if hdn is not None else "none")
+PY2
+)
+read -r ink_visible ink_hidden <<< "$fade"
+log "      name text contrast: visible_e2e.txt $ink_visible, .hidden_e2e.txt $ink_hidden"
+if [ "$ink_visible" != none ] && [ "$ink_hidden" != none ] && [ "$ink_hidden" -gt 20 ] && [ $((ink_hidden * 100)) -lt $((ink_visible * 75)) ]; then
+    pass "a hidden file's name is drawn faded next to a normal one (see 98)"
+else
+    fail "hidden files are not drawn faded ($ink_visible vs $ink_hidden)"
+fi
+if [ -n "$toggled" ]; then
+    demo more_menu; sleep 2
+    pos=$(find_text "Hidden files and folders" "Archivos y directorios ocultos") && adb shell input tap $pos; sleep 2
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_hide
 
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="
 adb shell mkdir -p /sdcard/om_editor_test
