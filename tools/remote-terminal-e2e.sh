@@ -6749,10 +6749,15 @@ fm_tap() {  # <description>: taps the button, scrolling the bar when it is out o
             xy=$(printf '%s' "$entry" | sed 's/.*@//; s/,[01]$//; s/,/ /')
             adb shell input tap $xy; return 0
         fi
-        # Scroll the bar: drag from its right-most whole button to its left-most one.
+        # Scroll the bar toward the button: drag between its outer whole buttons.
         read -r x1 x2 y <<< "$(fm_line | tr ';' '\n' | awk -F'[@,]' '$4 == 1 {if (min == "" || $2 < min) min = $2; if ($2 > max) max = $2; y = $3} END {print min, max, y}')"
+        tx=$(printf '%s' "$entry" | sed 's/.*@//' | cut -d, -f1)
         before=$(fm_count)
-        adb shell input swipe $x2 $y $x1 $y 300
+        if [ "$tx" -lt "$x1" ]; then
+            adb shell input swipe $x1 $y $x2 $y 300
+        else
+            adb shell input swipe $x2 $y $x1 $y 300
+        fi
         fm_wait $before || sleep 1
     done
     return 1

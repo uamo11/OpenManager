@@ -125,6 +125,8 @@ class OmTextActionWindow(
                 button.visibility = if (visible && (key == CUSTOMIZE || key in enabled)) View.VISIBLE else View.GONE
             }
         }
+        // Each time from the first button (it kept the last scroll position).
+        (buttonRow()?.parent as? HorizontalScrollView)?.scrollTo(0, 0)
         super.displayWindow()
     }
 
