@@ -27,6 +27,7 @@ import me.zhanghai.android.files.provider.archive.archiver.CompressionLevels
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
+import me.zhanghai.android.files.util.hideSoftInput
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.setTextWithSelection
 import me.zhanghai.android.files.util.show
@@ -71,6 +72,11 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         }
         binding.levelEdit.setText(levels[selectedLevel], false)
         binding.levelEdit.setOnItemClickListener { _, _, position, _ -> selectedLevel = position }
+        // The name field's keyboard left the list room for four levels: close it first.
+        binding.levelEdit.setOnTouchListener { view, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) view.hideSoftInput()
+            false
+        }
         binding.typeGroup.setOnCheckedChangeListener { _, _ -> updatePasswordLayoutVisibility() }
         updatePasswordLayoutVisibility()
         return dialog

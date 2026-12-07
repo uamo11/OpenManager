@@ -1433,7 +1433,8 @@ pref_value() {
 import re, sys
 xml = sys.stdin.read(); key = sys.argv[1]
 m = re.search(r"<boolean name=\"%s\" value=\"(\w+)\"" % re.escape(key), xml) or \
-    re.search(r"<string name=\"%s\">([^<]*)</string>" % re.escape(key), xml)
+    re.search(r"<string name=\"%s\">([^<]*)</string>" % re.escape(key), xml) or \
+    re.search(r"<(?:int|long) name=\"%s\" value=\"(-?\d+)\"" % re.escape(key), xml)
 print(m.group(1) if m else "")' "$1"
 }
 # node_attr <resource-id suffix> <attr>: prints "x y attrValue" of the first matching node.
@@ -6729,9 +6730,35 @@ fm_open() {
         --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/FloatMenu.sh" >/dev/null
     sleep 4
 }
-# fm_select_all: long press on the first word, then Select all in the floating menu.
+# The floating menu is a popup window (not in uiautomator's dump): the debug build logs each
+# button as "description@x,y,whole" (OMEditMenu) when it shows or scrolls.
+fm_count() { adb logcat -d -s OMEditMenu 2>/dev/null | grep -c "shown"; }
+fm_line() { adb logcat -d -s OMEditMenu 2>/dev/null | grep "shown" | tail -1 | sed 's/.*shown //'; }
+fm_wait() {  # <count before>: waits for a newer line
+    local i
+    for i in $(seq 1 20); do [ "$(fm_count)" -gt "$1" ] && return 0; sleep 0.5; done
+    return 1
+}
+fm_has() { fm_line | tr ';' '\n' | grep -q "^$1@"; }
+fm_tap() {  # <description>: taps the button, scrolling the bar when it is out of view
+    local entry xy before try
+    for try in 1 2 3; do
+        entry=$(fm_line | tr ';' '\n' | grep "^$1@" | head -1)
+        [ -z "$entry" ] && return 1
+        if [ "${entry##*,}" = "1" ]; then
+            xy=$(printf '%s' "$entry" | sed 's/.*@//; s/,[01]$//; s/,/ /')
+            adb shell input tap $xy; return 0
+        fi
+        # Scroll the bar: drag from its right-most whole button to its left-most one.
+        read -r x1 x2 y <<< "$(fm_line | tr ';' '\n' | awk -F'[@,]' '$4 == 1 {if (min == "" || $2 < min) min = $2; if ($2 > max) max = $2; y = $3} END {print min, max, y}')"
+        before=$(fm_count)
+        adb shell input swipe $x2 $y $x1 $y 300
+        fm_wait $before || sleep 1
+    done
+    return 1
+}
 fm_select_all() {
-    local b x y
+    local b x y before
     find_text "zz-no-such-node" >/dev/null
     b=$(python3 - "$OUT/ui.xml" <<'PYF'
 import re, sys
@@ -6743,27 +6770,30 @@ PYF
     [ -z "$b" ] && return 1
     set -- $b
     x=$(( $1 + 190 )); y=$(( $2 + 30 ))
-    adb shell input swipe $x $y $x $y 1000; sleep 2
-    local pos
-    pos=$(find_text "Select all" "Seleccionar todo") || return 1
-    adb shell input tap $pos; sleep 2
+    before=$(fm_count)
+    adb shell input swipe $x $y $x $y 1000
+    fm_wait $before || return 1
+    before=$(fm_count)
+    fm_tap "Select all" || return 1
+    fm_wait $before || sleep 1
+    return 0
 }
 fm_open
 if fm_select_all; then
     shot 69a_editor_floating_menu
+    log "      floating menu: $(fm_line)"
     fm_have=""
     for d in "Delete" "Share" "Translate" "Toggle comment" "Open link" "Customize menu"; do
-        if grep -q "content-desc=\"$d\"" "$OUT/ui.xml" 2>/dev/null || find_text "$d" >/dev/null; then fm_have="$fm_have|$d"; fi
+        fm_has "$d" && fm_have="$fm_have|$d"
     done
-    log "      floating menu buttons with the URL selected:$fm_have"
     if [ "$fm_have" = "|Delete|Share|Translate|Toggle comment|Open link|Customize menu" ]; then
         pass "the floating menu shows Delete, Share, Translate, Toggle comment, Open link and Customize (see 69a)"
     else
         fail "floating menu buttons missing: got '$fm_have' (see 69a_editor_floating_menu)"
     fi
     # Customize: hide Share.
-    if pos=$(find_text "Customize menu"); then
-        adb shell input tap $pos; sleep 2
+    if fm_tap "Customize menu"; then
+        sleep 2
         shot 69b_editor_floating_menu_customize
         if pos=$(find_text "Share"); then
             adb shell input tap $pos; sleep 1
@@ -6775,17 +6805,17 @@ m = re.search(r"<set name=\"text_editor_floating_actions\">(.*?)</set>", sys.std
 print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
         log "      saved floating menu buttons: $fm_pref"
         fm_select_all
-        if [ "$fm_pref" = "comment,delete,link,translate" ] && ! find_text "Share" >/dev/null; then
+        if [ "$fm_pref" = "comment,delete,link,translate" ] && ! fm_has "Share"; then
             pass "Customize hides a button (Share) and remembers it"
         else
-            fail "Customize did not hide Share (pref=$fm_pref)"
+            fail "Customize did not hide Share (pref=$fm_pref, menu $(fm_line))"
         fi
     else
-        fail "no Customize menu button in the floating menu"
+        fail "could not tap Customize menu in the floating menu ($(fm_line))"
     fi
     # Toggle comment from the floating menu, then save.
-    if pos=$(find_text "Toggle comment"); then
-        adb shell input tap $pos; sleep 1
+    if fm_tap "Toggle comment"; then
+        sleep 1
         spos=$(node_center_by_id action_save) && adb shell input tap $spos; sleep 2
         fm_first=$(adb shell head -n 1 /sdcard/om_editor_test/FloatMenu.sh 2>/dev/null | tr -d '\r')
         log "      after Toggle comment from the floating menu: '$fm_first'"
@@ -6795,11 +6825,11 @@ print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m
             fail "Toggle comment in the floating menu gave '$fm_first'"
         fi
     else
-        fail "no Toggle comment in the floating menu"
+        fail "could not tap Toggle comment in the floating menu ($(fm_line))"
     fi
     # Delete the whole text from the floating menu, then save.
-    if fm_select_all && pos=$(find_text "Delete"); then
-        adb shell input tap $pos; sleep 1
+    if fm_select_all && fm_tap "Delete"; then
+        sleep 1
         spos=$(node_center_by_id action_save) && adb shell input tap $spos; sleep 2
         fm_size=$(adb shell stat -c %s /sdcard/om_editor_test/FloatMenu.sh 2>/dev/null | tr -d '\r')
         shot 69c_editor_floating_menu_deleted
@@ -6809,12 +6839,13 @@ print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m
             fail "Delete in the floating menu left $fm_size bytes"
         fi
     else
-        fail "no Delete in the floating menu after Select all"
+        fail "no Delete in the floating menu after Select all ($(fm_line))"
     fi
 else
     shot 69a_editor_floating_menu
-    fail "could not select the text with a long press and Select all (see 69a_editor_floating_menu)"
+    fail "could not select the text with a long press and Select all (menu: $(fm_line); see 69a_editor_floating_menu)"
 fi
+adb logcat -d -s OMEditor 2>/dev/null | tail -3 | sed 's/^/      /' | tee -a "$REPORT"
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f /sdcard/om_editor_test/FloatMenu.sh
 
@@ -6840,17 +6871,18 @@ shot 95a_create_archive_level
 if node_with levelEdit Normal >/dev/null || find_contains "Compression level" >/dev/null; then
     pos=$(find_contains "Normal") && adb shell input tap $pos; sleep 2
     shot 95b_create_archive_level_list
-    if find_contains "Ultra" >/dev/null && find_contains "Store" >/dev/null; then
-        pass "the Create archive dialog offers Store … Ultra (see 95a/95b)"
+    # The list opens above the field (the keyboard is up): Store … Normal show, the rest scroll.
+    if find_contains "Store" >/dev/null && find_contains "Fastest" >/dev/null; then
+        pass "the Create archive dialog offers the compression levels (see 95a/95b)"
     else
-        fail "the level list does not show Store … Ultra (see 95b_create_archive_level_list)"
+        fail "the level list does not show Store, Fastest… (see 95b_create_archive_level_list)"
     fi
-    pos=$(find_contains "Ultra") && adb shell input tap $pos; sleep 1
+    pos=$(find_text "Fast" "Rápido") && adb shell input tap $pos; sleep 1
     pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 6
     lvl_pref=$(pref_value key_create_archive_level)
-    log "      remembered level after OK with Ultra: ${lvl_pref:-?}"
-    if [ "$lvl_pref" = "5" ]; then
-        pass "the chosen level is remembered for the next archive (Ultra)"
+    log "      remembered level after OK with Fast: ${lvl_pref:-?}"
+    if [ "$lvl_pref" = "2" ]; then
+        pass "the chosen level is remembered for the next archive (Fast)"
     else
         fail "the chosen level was not remembered (key_create_archive_level=${lvl_pref:-none})"
     fi

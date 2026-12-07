@@ -70,6 +70,12 @@ class OmTextActionWindow(
             }
             buttons = made
             tintButtons()
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                (row.parent as? View)?.setOnScrollChangeListener { v, _, _, _, _ ->
+                    v.removeCallbacks(logAfterScroll)
+                    v.postDelayed(logAfterScroll, 300)
+                }
+            }
         }
     }
 
@@ -86,8 +92,11 @@ class OmTextActionWindow(
     }
 
     private fun tintButtons() {
-        val color = codeEditor.colorScheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
-        buttons?.values?.forEach {
+        // Also called from sora's constructor, before this class's fields exist (codeEditor is
+        // still null then): nothing to tint yet.
+        val map = buttons ?: return
+        val color = editor.colorScheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
+        map.values.forEach {
             it.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
         }
     }
@@ -126,6 +135,27 @@ class OmTextActionWindow(
             setSize(minOf(root.measuredWidth, (MAX_WIDTH_DP * codeEditor.dpUnit).toInt()), height)
         }
         super.show()
+        // E2E: a popup window is not in uiautomator's dump, so the test taps where this says.
+        if (me.zhanghai.android.files.BuildConfig.DEBUG && isShowing) {
+            root.post { logButtons() }
+        }
+    }
+
+    private val logAfterScroll = Runnable { logButtons() }
+
+    private fun logButtons() {
+        val row = buttonRow() ?: return
+        val where = IntArray(2)
+        val parts = (0 until row.childCount).map { row.getChildAt(it) }
+            .filter { it.visibility == View.VISIBLE && it.isShown }
+            .map { child ->
+                child.getLocationOnScreen(where)
+                val seen = android.graphics.Rect()
+                val whole = child.getGlobalVisibleRect(seen) && seen.width() == child.width
+                "${child.contentDescription}@${where[0] + child.width / 2},${where[1] + child.height / 2}," +
+                    if (whole) "1" else "0"
+            }
+        android.util.Log.d("OMEditMenu", "shown " + parts.joinToString(";"))
     }
 
     private fun onAction(key: String) {
