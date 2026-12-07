@@ -1,3 +1,23 @@
+# OpenManager v3.1.0: ZIP en paralelo con Rust, búsqueda HEX más rápida y caza de errores
+
+### ⚡ Crear .zip con el motor Rust (om-extract)
+- «Crear archivo» en **.zip sin contraseña** ya no usa libarchive (un solo núcleo): el motor en Rust reparte los archivos entre hasta 4 núcleos, cada uno comprime su parte con zlib-rs, y al final las partes se unen sin volver a descomprimirlas.
+- Respeta el nivel de compresión elegido (Almacenar … Ultra), guarda carpetas vacías, permisos y fechas, y al cancelar no deja archivos a medias.
+- Los .zip con contraseña (AES), .7z y .tar.xz siguen con libarchive. Se puede desactivar con el ajuste «Extracción rápida (nativa)».
+
+### 🔎 Editor HEX
+- «Buscar» y «Buscar todo» usan Boyer–Moore–Horspool: después de un fallo saltan hasta la longitud del patrón en vez de avanzar byte a byte, mucho más rápido en archivos grandes con patrones de varios bytes.
+
+### 🔤 Visor de fuentes
+- Nuevo campo de **texto editable** para ver tu propio texto con la fuente (como en MT y NP), con control de **tamaño** (12–96 sp), y una muestra de chino, japonés, coreano, cirílico, griego y árabe.
+
+### 📋 Lista de archivos
+- El tamaño de los archivos ya no queda pegado al borde derecho del panel.
+
+### 🐞 Pruebas y caza de errores
+- Nueva prueba automática «monkey»: 4000 toques, deslizamientos y teclas al azar dentro de la app en cada build, para encontrar cierres inesperados y bloqueos (ANR).
+- Prueba que compara el .zip de Rust con el de libarchive sobre los mismos archivos (tiempo y contenido).
+
 # OpenManager v3.0.9: Iconos de APK, niveles de compresión y menú flotante del editor
 
 ### 📦 Iconos de los APK
