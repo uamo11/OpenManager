@@ -3879,4 +3879,9 @@
     <string name="settings_native_extract_root_summary">With root, write straight to /data/media and skip Android\'s storage layer (faster with many files). Owner, permissions and SELinux label are restored afterwards.</string>
     <string name="om_extract_unsafe_skipped_format">%1$d unsafe entries were skipped (paths leaving the folder)</string>
     <string name="om_extract_no_space_format">Not enough space: %1$s needed, %2$s free</string>
+    <string name="om_apk_clone_title">Clone APK (install next to the original)</string>
+    <string name="om_apk_strip_debug_title">Remove debug info</string>
+    <string name="om_apk_strip_debug_running">Removing debug info…</string>
+    <string name="om_apk_strip_debug_done_format">Removed %1$d debug entries (line numbers, variable and source names) from %2$d DEX files: %3$s → %4$s.\nSigned copy saved as:\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">Could not remove the debug info: %1$s</string>
 </resources>

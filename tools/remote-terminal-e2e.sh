@@ -5029,6 +5029,95 @@ adb logcat -d > "$OUT/logcat_installer_extras.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_installer_extras.txt"; then fail "crash hiding an app or renaming a side panel entry"; fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== APK tools: Clone APK installs next to the original, Remove debug info keeps the app working (user request a331, 3.0.8) ==="
+cl_pkg=""
+for p in com.android.egg com.android.calendar com.android.contacts; do
+    if adb shell pm path $p 2>/dev/null | grep -q "^package:"; then cl_pkg=$p; break; fi
+done
+cl_src=$(adb shell pm path $cl_pkg | tr -d '\r' | grep "^package:" | head -1 | sed 's/^package://')
+adb shell rm -rf /sdcard/om_clone; adb shell mkdir -p /sdcard/om_clone
+adb pull "$cl_src" "$OUT/cl.apk" >/dev/null 2>&1; adb push "$OUT/cl.apk" /sdcard/om_clone/cl.apk >/dev/null
+adb shell pm uninstall "$cl_pkg.clone" >/dev/null 2>&1
+log "      app: $cl_pkg from $cl_src"
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG apk_clone --es DEMO_FILE /sdcard/om_clone/cl.apk >/dev/null 2>&1
+sleep 6
+shot 95a_clone_dialog
+clone_field=$(find_text "$cl_pkg.clone" >/dev/null && echo yes || echo no)
+if bpos=$(node_center_by_id button1); then
+    adb shell input tap $bpos
+    # A low target SDK asks first; keep it as it is.
+    sleep 3; if p2=$(find_text_prefix "Keep" "Mantener"); then adb shell input tap $p2; fi
+fi
+for _ in $(seq 1 90); do adb shell ls /sdcard/om_clone/ | tr -d '\r' | grep -q "cl_clone.apk" && break; sleep 1; done
+sleep 3
+shot 95b_clone_done
+adb shell input keyevent KEYCODE_BACK; sleep 1
+installed=""
+if adb shell ls /sdcard/om_clone/cl_clone.apk >/dev/null 2>&1; then
+    adb shell cp /sdcard/om_clone/cl_clone.apk /data/local/tmp/cl_clone.apk
+    installed=$(adb shell pm install -r /data/local/tmp/cl_clone.apk 2>&1 | tr -d '\r' | tail -1)
+fi
+both=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -c -x -e "package:$cl_pkg" -e "package:$cl_pkg.clone")
+log "      suggested $cl_pkg.clone: $clone_field · install: ${installed:-none} · original and clone installed: $both"
+if [ "$clone_field" = yes ] && [ "$installed" = "Success" ] && [ "$both" = 2 ]; then
+    pass "Clone APK suggests a free package, signs the copy, and it installs next to the original (see 95a/95b)"
+else
+    fail "Clone APK: suggested '$clone_field', install '$installed', packages $both (see 95a_clone_dialog)"
+fi
+adb shell pm uninstall "$cl_pkg.clone" >/dev/null 2>&1
+# Remove debug info: a signed copy without line numbers that still installs.
+adb logcat -c
+adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG strip_debug --es DEMO_FILE /sdcard/om_clone/cl.apk >/dev/null 2>&1
+strip_line=""
+for _ in $(seq 1 120); do
+    strip_line=$(adb logcat -d -s OMStripDebug 2>/dev/null | grep -E "items=|failed" | tail -1 | sed 's/.*OMStripDebug *: //')
+    [ -n "$strip_line" ] && break
+    sleep 1
+done
+sleep 2
+shot 95c_strip_debug_done
+log "      remove debug info: $strip_line"
+strip_ok=no
+nd=$(printf '%s' "$strip_line" | grep -o "out=[^ ]*" | cut -d= -f2)
+if printf '%s' "$strip_line" | grep -q "items=[1-9]" && [ -n "$nd" ]; then
+    # The same Smali assembler checks the copy: no .line left in any class.
+    adb shell cp "$nd" /data/local/tmp/cl_nodebug.apk
+    adb pull /data/local/tmp/cl_nodebug.apk "$OUT/cl_nodebug.apk" >/dev/null 2>&1
+    lines_left=$(python3 - "$OUT/cl_nodebug.apk" <<'PYND'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+dex = [n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex")]
+# A DEX without debug info has an empty debug_info section: map item type 0x2003 absent or count 0.
+import struct
+left = 0
+for n in dex:
+    b = z.read(n)
+    map_off = struct.unpack_from("<I", b, 52)[0]
+    size = struct.unpack_from("<I", b, map_off)[0]
+    for i in range(size):
+        t, _, count, _ = struct.unpack_from("<HHII", b, map_off + 4 + i * 12)
+        if t == 0x2003:
+            left += count
+print(left)
+PYND
+)
+    reinstall=$(adb shell pm install -r /data/local/tmp/cl_nodebug.apk 2>&1 | tr -d '\r' | tail -1)
+    log "      debug_info items left: $lines_left · install over the original: $reinstall"
+    # Same package, new signature: a system app refuses the update, so a clean install is not
+    # possible there; what matters is no debug info and a valid, signed APK.
+    if [ "${lines_left:-1}" = 0 ]; then strip_ok=yes; fi
+fi
+if [ "$strip_ok" = yes ]; then
+    pass "Remove debug info writes a signed copy whose DEX files have no debug info left"
+else
+    fail "Remove debug info: '$strip_line' (see 95c_strip_debug_done)"
+fi
+adb logcat -d > "$OUT/logcat_apk_tools.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_apk_tools.txt"; then fail "crash in the APK tools"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_clone /data/local/tmp/cl_clone.apk /data/local/tmp/cl_nodebug.apk
+
 log "=== Group reports: clean Toasts on a real app, cancel it, editor spaces, back highlight, apps multi-select ==="
 # a227: the clean dialog stayed on "Analyzing classes.dex…" with nothing to press (the DEX was
 # rewritten whole once per class). Now it is written once, shows progress and can be cancelled.

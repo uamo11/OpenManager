@@ -127,4 +127,13 @@ class ApkQuickEditEngineTest {
             tempDir.delete()
         }
     }
+
+    @Test
+    fun cloneSuggestsAFreePackageAndANumberedLabel() {
+        assertEquals("com.a.b.clone" to "Chat (2)", ApkQuickEditEngine.suggestClone("com.a.b", "Chat") { false })
+        val installed = setOf("com.a.b.clone", "com.a.b.clone2")
+        assertEquals("com.a.b.clone3" to "Chat (4)", ApkQuickEditEngine.suggestClone("com.a.b", "Chat") { it in installed })
+        // Cloning a clone starts from the original name, not com.a.b.clone.clone.
+        assertEquals("com.a.b.clone3" to "Chat (4)", ApkQuickEditEngine.suggestClone("com.a.b.clone2", "Chat (3)") { it in installed })
+    }
 }

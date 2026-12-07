@@ -317,6 +317,7 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
         btnMore.setOnClickListener {
             val optionsList = mutableListOf(
                 ApkFunctionOption(getString(R.string.apk_quick_edit), R.drawable.edit_icon, Color.parseColor("#FF9800")),
+                ApkFunctionOption(getString(R.string.om_apk_clone_title), R.drawable.copy_icon_control_normal_24dp, Color.parseColor("#7E57C2")),
                 ApkFunctionOption(getString(R.string.view), R.drawable.visibility_icon_white_24dp, Color.parseColor("#2196F3"))
             )
             if (isRootAvailable) {
@@ -333,6 +334,7 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                 ApkFunctionOption(getString(R.string.om_apk_decompile_apktool), R.drawable.ic_apktool_decompile, Color.parseColor("#FFA000")),
                 ApkFunctionOption(getString(R.string.toast_dialog_inject_title), R.drawable.ic_toast_inject, Color.parseColor("#FFCA28")),
                 ApkFunctionOption(getString(R.string.toast_dialog_clean_title), R.drawable.ic_toast_clean, Color.parseColor("#EF5350")),
+                ApkFunctionOption(getString(R.string.om_apk_strip_debug_title), R.drawable.ic_apk_optimize, Color.parseColor("#26C6DA")),
                 ApkFunctionOption(getString(R.string.apk_sign), R.drawable.ic_apktool_sign, Color.parseColor("#4CAF50")),
                 ApkFunctionOption(getString(R.string.om_apk_generate_keystore), R.drawable.ic_keystore_key, Color.parseColor("#5C6BC0")),
                 ApkFunctionOption(getString(R.string.om_tool_verify_sig), R.drawable.ic_apktool_verify, Color.parseColor("#AB47BC")),
@@ -379,6 +381,9 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                             if (hostActivity != null) {
                                 installApkWithShizuku(hostActivity, file)
                             }
+                        }
+                        getString(R.string.om_apk_clone_title) -> {
+                            (activity as? FragmentActivity)?.let { ApkQuickEditDialogFragment.showClone(file, it) }
                         }
                         getString(R.string.apk_quick_edit) -> {
                             val hostActivity = requireActivity()
@@ -450,6 +455,11 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                             val hostActivity = requireActivity()
                             dialog.dismissSafely()
                             ToastDialogInjectDialogFragment.show(file, hostActivity)
+                        }
+                        getString(R.string.om_apk_strip_debug_title) -> {
+                            val hostActivity = requireActivity()
+                            dialog.dismissSafely()
+                            stripApkDebugInfo(hostActivity, file)
                         }
                         getString(R.string.toast_dialog_clean_title) -> {
                             val hostActivity = requireActivity()

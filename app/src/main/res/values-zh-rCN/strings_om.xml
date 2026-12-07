@@ -2960,4 +2960,9 @@
     <string name="settings_native_extract_root_summary">有 root 时直接写入 /data/media，跳过 Android 存储层（文件多时更快）。完成后恢复所有者、权限和 SELinux 标签。</string>
     <string name="om_extract_unsafe_skipped_format">已跳过 %1$d 个不安全条目（路径超出文件夹）</string>
     <string name="om_extract_no_space_format">空间不足：需要 %1$s，可用 %2$s</string>
+    <string name="om_apk_clone_title">克隆 APK（与原应用共存安装）</string>
+    <string name="om_apk_strip_debug_title">移除调试信息</string>
+    <string name="om_apk_strip_debug_running">正在移除调试信息…</string>
+    <string name="om_apk_strip_debug_done_format">已从 %2$d 个 DEX 文件中移除 %1$d 条调试信息（行号、变量名和源文件名）：%3$s → %4$s。\n已签名的副本保存在：\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">无法移除调试信息：%1$s</string>
 </resources>

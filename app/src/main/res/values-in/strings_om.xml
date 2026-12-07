@@ -2961,4 +2961,9 @@
     <string name="settings_native_extract_root_summary">Dengan root, tulis langsung ke /data/media dan lewati lapisan penyimpanan Android (lebih cepat untuk banyak file). Pemilik, izin, dan label SELinux dipulihkan setelahnya.</string>
     <string name="om_extract_unsafe_skipped_format">%1$d entri tidak aman dilewati (jalur keluar dari folder)</string>
     <string name="om_extract_no_space_format">Ruang tidak cukup: perlu %1$s, tersedia %2$s</string>
+    <string name="om_apk_clone_title">Klon APK (pasang di samping aslinya)</string>
+    <string name="om_apk_strip_debug_title">Hapus info debug</string>
+    <string name="om_apk_strip_debug_running">Menghapus info debug…</string>
+    <string name="om_apk_strip_debug_done_format">%1$d entri debug (nomor baris, nama variabel dan sumber) dihapus dari %2$d file DEX: %3$s → %4$s.\nSalinan bertanda tangan disimpan di:\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">Tidak dapat menghapus info debug: %1$s</string>
 </resources>

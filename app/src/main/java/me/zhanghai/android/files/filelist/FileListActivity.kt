@@ -986,6 +986,16 @@ class FileListActivity : AppActivity() {
                             path = scriptPath
                         )
                     }
+                    "apk_clone", "strip_debug" -> {
+                        val file = java.io.File(demoFile ?: return@postDelayed)
+                        java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)?.let {
+                            if (action == "apk_clone") {
+                                ApkQuickEditDialogFragment.showClone(it, this)
+                            } else {
+                                stripApkDebugInfo(this, it)
+                            }
+                        }
+                    }
                     "toast_clean" -> {
                         val file = java.io.File(demoFile ?: return@postDelayed)
                         java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)

@@ -59,6 +59,22 @@ object ApkQuickEditEngine {
     )
 
     @Throws(Exception::class)
+    /**
+     * A package and a label for a clone that installs next to the original: `<pkg>.clone`, then
+     * `.clone2`, `.clone3`… while [isTaken] says one is installed; the label gets " (2)", " (3)"…
+     */
+    fun suggestClone(packageName: String, label: String, isTaken: (String) -> Boolean): Pair<String, String> {
+        val base = packageName.trim().ifEmpty { "app" }.replace(Regex("\\.clone[0-9]*$"), "")
+        var n = 1
+        var candidate = "$base.clone"
+        while (isTaken(candidate) && n < 99) {
+            n++
+            candidate = "$base.clone$n"
+        }
+        val cleanLabel = label.trim().replace(Regex(" \\([0-9]+\\)$"), "").ifEmpty { base.substringAfterLast('.') }
+        return candidate to "$cleanLabel (${n + 1})"
+    }
+
     fun loadQuickEditInfo(apkFile: File): QuickEditInfo {
         ApkModule.loadApkFile(apkFile).use { module ->
             val manifest = module.androidManifest

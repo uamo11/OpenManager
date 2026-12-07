@@ -3775,4 +3775,9 @@
     <string name="settings_native_extract_root_summary">Con root, escribe directo en /data/media saltando la capa de almacenamiento de Android (más rápido con muchos archivos). Después restaura propietario, permisos y etiqueta SELinux.</string>
     <string name="om_extract_unsafe_skipped_format">Se omitieron %1$d entradas inseguras (rutas que salían de la carpeta)</string>
     <string name="om_extract_no_space_format">No hay espacio suficiente: se necesitan %1$s, hay %2$s libres</string>
+    <string name="om_apk_clone_title">Clonar APK (instalar junto al original)</string>
+    <string name="om_apk_strip_debug_title">Quitar info de depuración</string>
+    <string name="om_apk_strip_debug_running">Quitando la info de depuración…</string>
+    <string name="om_apk_strip_debug_done_format">Se quitaron %1$d entradas de depuración (números de línea, nombres de variables y de archivo fuente) de %2$d archivos DEX: %3$s → %4$s.\nCopia firmada guardada en:\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">No se pudo quitar la info de depuración: %1$s</string>
 </resources>

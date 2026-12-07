@@ -190,8 +190,19 @@ class ApkQuickEditDialogFragment : AppCompatDialogFragment() {
                     if (!isAdded) return@withContext
                     layoutForm.isVisible = true
 
-                    etAppName.setText(info.appName)
-                    etPackageName.setText(info.packageName)
+                    if (args.clone) {
+                        // Clone: a free package name and a label that tells the copy apart; the
+                        // engine renames providers, permissions and task affinities to match.
+                        val (clonePackage, cloneLabel) = ApkQuickEditEngine.suggestClone(
+                            info.packageName, info.appName
+                        ) { candidate -> isPackageInstalled(context, candidate) }
+                        etAppName.setText(cloneLabel)
+                        etPackageName.setText(clonePackage)
+                        cbAutoSign.isChecked = true
+                    } else {
+                        etAppName.setText(info.appName)
+                        etPackageName.setText(info.packageName)
+                    }
                     etVersionName.setText(info.versionName)
                     etVersionCode.setText(info.versionCode.toString())
                     actvMinSdk.setText(info.minSdkVersion.toString(), false)
@@ -220,6 +231,7 @@ class ApkQuickEditDialogFragment : AppCompatDialogFragment() {
         }
 
         val alertDialog = MaterialAlertDialogBuilder(context)
+            .apply { if (args.clone) setTitle(R.string.om_apk_clone_title) }
             .setView(view)
             .setPositiveButton(android.R.string.ok, null)
             .setNegativeButton(android.R.string.cancel, null)
@@ -278,10 +290,11 @@ class ApkQuickEditDialogFragment : AppCompatDialogFragment() {
                                 hostActivity.cacheDir
                             }
 
-                            var outputApk = File(parentDir, "${baseName}_edited.apk")
+                            val suffix = if (args.clone) "clone" else "edited"
+                            var outputApk = File(parentDir, "${baseName}_$suffix.apk")
                             var counter = 1
                             while (outputApk.exists()) {
-                                outputApk = File(parentDir, "${baseName}_edited_$counter.apk")
+                                outputApk = File(parentDir, "${baseName}_${suffix}_$counter.apk")
                                 counter++
                             }
 
@@ -372,9 +385,23 @@ class ApkQuickEditDialogFragment : AppCompatDialogFragment() {
     }
 
     @Parcelize
-    class Args(val file: FileItem) : ParcelableArgs
+    class Args(val file: FileItem, val clone: Boolean = false) : ParcelableArgs
 
     companion object {
+        private fun isPackageInstalled(context: android.content.Context, packageName: String): Boolean =
+            try {
+                context.packageManager.getPackageInfo(packageName, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+
+        /** Clone APK: the quick edit with a new package and label filled in, signed on save. */
+        fun showClone(file: FileItem, activity: FragmentActivity) {
+            ApkQuickEditDialogFragment().putArgs(Args(file, clone = true))
+                .show(activity.supportFragmentManager, "ApkQuickEditDialogFragment")
+        }
+
         fun show(file: FileItem, fragment: Fragment) {
             val fm = try {
                 fragment.parentFragmentManager

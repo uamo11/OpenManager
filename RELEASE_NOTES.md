@@ -7,6 +7,10 @@
 - Los iconos vienen de un set open-source profesional (Lucide, licencia ISC), no están dibujados a mano. El aviso de licencia está en Acerca de → Licencias.
 - Se eligen en Ajustes → Apariencia, igual que los demás estilos.
 
+### 🧰 Herramientas de APK
+- **Clonar APK (instalar junto al original)**: nueva opción en las funciones del APK. Propone un paquete libre (`paquete.clone`, `.clone2`…) y un nombre con número («App (2)»), renombra providers, permisos propios y taskAffinity para que no choquen, y firma la copia. El clon se instala al lado de la app original.
+- **Quitar info de depuración**: reescribe todos los DEX del APK sin números de línea, nombres de variables y parámetros ni nombres de archivo fuente (como hace R8 en una release). El código no cambia, el APK queda más pequeño y se guarda una copia firmada `*_nodebug.apk`.
+
 # OpenManager v3.0.7: Extractor nativo en Rust y OpenManager en el selector de archivos
 
 ### ⚡ Extracción nativa (om-extract, Rust)

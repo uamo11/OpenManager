@@ -2983,4 +2983,9 @@
     <string name="settings_native_extract_root_summary">С root запись идёт напрямую в /data/media в обход слоя хранилища Android (быстрее при множестве файлов). Затем восстанавливаются владелец, права и метка SELinux.</string>
     <string name="om_extract_unsafe_skipped_format">Пропущено небезопасных записей: %1$d (пути за пределы папки)</string>
     <string name="om_extract_no_space_format">Недостаточно места: нужно %1$s, свободно %2$s</string>
+    <string name="om_apk_clone_title">Клонировать APK (установить рядом с оригиналом)</string>
+    <string name="om_apk_strip_debug_title">Удалить отладочную информацию</string>
+    <string name="om_apk_strip_debug_running">Удаление отладочной информации…</string>
+    <string name="om_apk_strip_debug_done_format">Удалено %1$d отладочных записей (номера строк, имена переменных и исходных файлов) из %2$d DEX-файлов: %3$s → %4$s.\nПодписанная копия сохранена:\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">Не удалось удалить отладочную информацию: %1$s</string>
 </resources>

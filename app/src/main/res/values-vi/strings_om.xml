@@ -3055,4 +3055,9 @@
     <string name="settings_native_extract_root_summary">Với root, ghi thẳng vào /data/media, bỏ qua lớp lưu trữ của Android (nhanh hơn khi có nhiều tệp). Sau đó khôi phục chủ sở hữu, quyền và nhãn SELinux.</string>
     <string name="om_extract_unsafe_skipped_format">Đã bỏ qua %1$d mục không an toàn (đường dẫn ra ngoài thư mục)</string>
     <string name="om_extract_no_space_format">Không đủ dung lượng: cần %1$s, còn trống %2$s</string>
+    <string name="om_apk_clone_title">Nhân bản APK (cài cạnh bản gốc)</string>
+    <string name="om_apk_strip_debug_title">Xóa thông tin gỡ lỗi</string>
+    <string name="om_apk_strip_debug_running">Đang xóa thông tin gỡ lỗi…</string>
+    <string name="om_apk_strip_debug_done_format">Đã xóa %1$d mục gỡ lỗi (số dòng, tên biến và tên tệp nguồn) khỏi %2$d tệp DEX: %3$s → %4$s.\nBản sao đã ký được lưu tại:\n%5$s</string>
+    <string name="om_apk_strip_debug_failed_format">Không thể xóa thông tin gỡ lỗi: %1$s</string>
 </resources>
