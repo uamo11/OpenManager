@@ -44,7 +44,7 @@ object VaultAuth {
     /** UTF-8 bytes of the typed text; the field is cleared. */
     private fun takeSecret(text: Editable?): ByteArray {
         val chars = CharArray(text?.length ?: 0)
-        text?.getChars(0, chars.size, chars, 0)
+        if (text != null) android.text.TextUtils.getChars(text, 0, chars.size, chars, 0)
         text?.clear()
         val buffer: ByteBuffer = Charsets.UTF_8.encode(CharBuffer.wrap(chars))
         val bytes = ByteArray(buffer.remaining())
