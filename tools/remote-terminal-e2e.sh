@@ -6823,6 +6823,8 @@ else
 fi
 # The long-press menu offers Extract on a dictionary, and Create archive offers MDict.
 adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG file_menu --es DEMO_FILE $M/v2.0.mdd >/dev/null 2>&1; sleep 4
+# Extract sits under Tools in the MT-style menu (as for a .zip).
+pos=$(find_text "Tools" "Herramientas") && adb shell input tap $pos; sleep 2
 shot 96a_mdict_file_menu
 md_menu=$(find_text "Extract" "Extraer" >/dev/null && echo yes || echo no)
 adb shell input keyevent KEYCODE_BACK; sleep 1

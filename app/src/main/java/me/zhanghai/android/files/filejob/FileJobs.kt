@@ -191,9 +191,10 @@ private fun FileJob.getTargetFileName(source: Path): Path {
         if (source == archiveRoot) {
             val fileName = archiveFile.fileNameByteString!!.asFileName()
             // dict.mdx and dict.mdd usually sit together: dict_mdx and dict_mdd, not one folder.
-            if (NativeExtractor.isMdictName(fileName.toString())) {
+            val name = archiveFile.fileName.toString()
+            if (NativeExtractor.isMdictName(name)) {
                 return archiveFile.fileSystem.getPath(
-                    "${fileName.baseName}_${fileName.toString().substringAfterLast('.').lowercase()}"
+                    "${fileName.baseName}_${name.substringAfterLast('.').lowercase()}"
                 )
             }
             return archiveFile.fileSystem.getPath(fileName.baseName)
