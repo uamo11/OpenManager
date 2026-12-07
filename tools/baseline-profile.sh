@@ -59,6 +59,8 @@ launch_ms() {
     adb shell input keyevent KEYCODE_WAKEUP
     adb shell wm dismiss-keyguard >/dev/null 2>&1
     adb shell input keyevent KEYCODE_HOME; sleep 1
+    adb shell am force-stop $PKG; sleep 1
+    PID_BEFORE=$(adb shell pidof $PKG | tr -d '\r')
     adb logcat -c
     out=$(adb shell am start -W -S -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $MAIN 2>&1 | tr -d '\r')
     t=$(echo "$out" | awk -F': ' '/TotalTime/{print $2}')
@@ -68,7 +70,11 @@ launch_ms() {
         t=$(adb logcat -d -s ActivityTaskManager 2>/dev/null | tr -d '\r' | grep -m1 "Displayed $PKG" | sed -E 's/.*: \+//; s/ .*//' |
             awk '{ s=0; if (match($0, /[0-9]+s/)) { s=substr($0, RSTART, RLENGTH-1)*1000 } if (match($0, /[0-9]+ms/)) { s+=substr($0, RSTART, RLENGTH-2) } print s }')
     fi
-    [ -f "$OUT/.first" ] || { touch "$OUT/.first"; echo "$out" >> "$OUT/report.txt"; }
+    {
+        echo "--- launch (pid before: ${PID_BEFORE:-none})"
+        echo "$out" | grep -E "LaunchState|TotalTime|Warning|Activity:"
+        adb logcat -d -s ActivityTaskManager 2>/dev/null | tr -d '\r' | grep -E "Displayed|Fully drawn" | head -3
+    } >> "$OUT/launches.txt"
     echo "${t:-0}"
 }
 cold() {
