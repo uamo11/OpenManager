@@ -4183,6 +4183,13 @@ if pos=$(find_text "Search files..." "Buscar archivos..."); then
     else
         fail "the search does not show its number of results"
     fi
+    walk_line=$(adb logcat -d -s OMWalk 2>/dev/null | grep "op=search" | tail -1)
+    log "      ${walk_line:-no OMWalk search line}"
+    if printf '%s' "$walk_line" | grep -q "engine=native op=search code=0 matches=3 "; then
+        pass "the search walked the folders natively (getdents64) and found the 3 names"
+    else
+        fail "the search did not use the native walker ($walk_line)"
+    fi
     if find_text "./sub/" >/dev/null; then
         pass "each search result shows its folder (./sub/), as MT"
     else
@@ -4505,6 +4512,7 @@ adb push "$OUT/asset_icon_dup.bin" /sdcard/om_dup_test/pack_two_resources/drawab
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_dup_test" >/dev/null; sleep 4
+adb logcat -c
 demo duplicate_finder; sleep 2
 if pos=$(node_center_by_id btnStartScan); then
     adb shell input tap $pos; sleep 4
@@ -4530,11 +4538,54 @@ PY2
     else
         fail "Duplicate finder truncated or missed file paths ($dup_paths)"
     fi
+    dup_line=$(adb logcat -d -s OMWalk 2>/dev/null | grep "op=dups" | tail -1)
+    log "      ${dup_line:-no OMWalk dups line}"
+    if printf '%s' "$dup_line" | grep -q "engine=native op=dups scanned=2 groups=1 dups=1 "; then
+        pass "duplicates found by the native engine (XXH3 + BLAKE3): 1 group"
+    else
+        fail "the duplicate finder did not use the native engine ($dup_line)"
+    fi
 else
     fail "Duplicate finder start button not found"
 fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_dup_test
+
+log "=== Native folder walk: Properties counts a folder with getdents64 (a284, 3.1.2) ==="
+rm -rf "$OUT/om_walk"
+read -r w_files w_dirs w_bytes <<< "$(python3 - "$OUT/om_walk" <<'PY2'
+import os, sys
+root = sys.argv[1]; files = dirs = size = 0
+for d in range(15):
+    sub = os.path.join(root, "dir%02d" % d, "inner")
+    os.makedirs(sub); dirs += 2
+    for f in range(40):
+        data = b"w" * (d * 113 + f * 7 + 1)
+        open(os.path.join(sub if f % 2 else os.path.dirname(sub), ".f%d" % f if f % 10 == 0 else "f%d.bin" % f), "wb").write(data)
+        files += 1; size += len(data)
+print(files, dirs, size)
+PY2
+)"
+adb shell rm -rf /sdcard/om_walk
+adb push "$OUT/om_walk" /sdcard/ >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG folder_properties --es DEMO_FILE /storage/emulated/0/om_walk >/dev/null 2>&1; sleep 6
+shot 97_folder_properties_native
+size_line=$(adb logcat -d -s OMWalk 2>/dev/null | grep "op=size" | tail -1)
+log "      expected files=$w_files dirs=$w_dirs bytes=$w_bytes; ${size_line:-no OMWalk size line}"
+if printf '%s' "$size_line" | grep -q "engine=native op=size code=0 files=$w_files dirs=$w_dirs bytes=$w_bytes "; then
+    pass "folder Properties counted $w_files files, $w_dirs folders, $w_bytes bytes natively (hidden files included)"
+else
+    fail "folder Properties did not count natively or got other totals ($size_line)"
+fi
+if find_contains "$w_files" >/dev/null; then
+    pass "the Properties dialog shows the native count"
+else
+    fail "the Properties dialog does not show $w_files files"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_walk
 
 log "=== Transparent PNG: shown over a checkerboard (user request) ==="
 python3 - "$OUT/om_transparent.png" <<'PY2'

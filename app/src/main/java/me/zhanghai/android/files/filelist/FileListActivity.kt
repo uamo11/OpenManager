@@ -1037,6 +1037,11 @@ class FileListActivity : AppActivity() {
                         java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)
                             ?.let { activeFragment.showMtMenu(it) }
                     }
+                    "folder_properties" -> {
+                        val file = java.io.File(demoFile ?: return@postDelayed)
+                        java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)
+                            ?.let { activeFragment.showPropertiesDialog(it) }
+                    }
                     "toast_clean" -> {
                         val file = java.io.File(demoFile ?: return@postDelayed)
                         java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)

@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 190
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.1.1'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 191
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.1.2'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -178,7 +178,7 @@ tasks.register('buildOmSentinel') {
 }
 // om-extract (native/om-extract, Rust): the native extractor. Packaged as lib/<abi>/libomextract.so
 // (JNI, NativeExtractor) and libomextractbin.so, a small launcher of that library that the root
-// shell runs on /data/media (RootExtract). Pure Rust codecs: only the NDK's clang to link.
+// shell runs on /data/media (RootExtract). The NDK's clang links it and builds BLAKE3's C/asm.
 def omExtractOut = layout.buildDirectory.dir('generated/omExtract/jniLibs')
 android.sourceSets.main.jniLibs.srcDirs += omExtractOut
 tasks.register('buildOmExtract') {
@@ -211,6 +211,9 @@ tasks.register('buildOmExtract') {
                 workingDir crateDir
                 environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
                 environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
+                // C parts of crates (BLAKE3's NEON/SSE code) build with the NDK's clang too.
+                environment "CC_${triple.replace('-', '_')}", new File(bin, "${t[1]}${api}-clang").path
+                environment "AR_${triple.replace('-', '_')}", new File(bin, 'llvm-ar').path
                 // 16 KB pages (Android 15+ devices that use them).
                 environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
                 commandLine cargo, 'build', '--release', '--locked', '--target', triple
