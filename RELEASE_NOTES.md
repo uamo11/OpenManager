@@ -13,7 +13,8 @@
 - Mismo resultado que antes: conserva el más antiguo de cada grupo y marca las copias.
 
 ### 🚀 Baseline Profile
-- La app incluye un perfil de arranque (Baseline Profile + `profileinstaller`), para que Android compile por adelantado el código que se usa al abrir la app.
+- La app incluye un perfil de arranque (Baseline Profile + `profileinstaller`), para que Android compile por adelantado el código que se usa al abrir la app y en las primeras pantallas.
+- Medido en el emulador de CI (8 arranques en frío por caso, mediana): **1194 ms → 1061 ms (~11 % menos)** frente a la misma app solo con los perfiles de las librerías. El perfil se graba de nuevo con `tools/baseline-profile.sh` (rama `profile/**`).
 
 ### 🎨 Interfaz
 - La flecha de volver del **editor DEX** y del editor de clases ya se ve con el tema claro / Material 3 (era blanca sobre blanco; reporte de 默默). Lo mismo en los editores ARSC, HEX y el visor DOCX.
