@@ -17,7 +17,7 @@ sleep 3
 adb wait-for-device
 
 APK=$(find apk-to-test -name 'with*.apk' | head -1)
-adb install -r -d -t "$APK" || exit 1
+adb install -r -d -t -g "$APK" || exit 1
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
 adb shell pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
@@ -93,7 +93,7 @@ cold() {
 }
 measure_apk() {
     local apk="$1" name="$2"
-    adb install -r -d -t "$apk" >/dev/null || { log "install failed: $apk"; return; }
+    adb install -r -d -t -g "$apk" >/dev/null || { log "install failed: $apk"; return; }
     adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
     adb shell cmd package compile --reset $PKG >/dev/null 2>&1
     adb shell cmd package compile -f -m verify $PKG >/dev/null 2>&1
