@@ -27,7 +27,7 @@ sevenz-rust2 = "0.27"
 encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
 lzokay-native = { version = "0.2.1", default-features = false, features = ["decompress"] }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
-blake3 = { version = "1", features = ["neon"] }
+blake3 = "1"
 
 [dev-dependencies]
 zip = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2-zlib-rs", "deflate64", "lzma", "xz"] }
@@ -52,3 +52,7 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# BLAKE3's NEON code on 64-bit ARM only: on armv7 it asks for -mfloat-abi=hard (Android is softfp).
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+blake3 = { version = "1", features = ["neon"] }
