@@ -105,12 +105,17 @@ impl Drop for Dir {
     }
 }
 
-fn kind_of_mode(mode: libc::mode_t) -> Kind {
-    match mode & libc::S_IFMT {
-        libc::S_IFREG => Kind::File,
-        libc::S_IFDIR => Kind::Dir,
-        libc::S_IFLNK => Kind::Link,
-        _ => Kind::Other,
+/// `st_mode` is u32 on some targets and `mode_t` u16 on others (32-bit Android): compare as u32.
+fn kind_of_mode(mode: u32) -> Kind {
+    let fmt = mode & libc::S_IFMT as u32;
+    if fmt == libc::S_IFREG as u32 {
+        Kind::File
+    } else if fmt == libc::S_IFDIR as u32 {
+        Kind::Dir
+    } else if fmt == libc::S_IFLNK as u32 {
+        Kind::Link
+    } else {
+        Kind::Other
     }
 }
 
@@ -278,7 +283,7 @@ fn read_one(
         if need_stat {
             match d.stat(name) {
                 Some(st) => {
-                    kind = Some(kind_of_mode(st.st_mode));
+                    kind = Some(kind_of_mode(st.st_mode as u32));
                     size = st.st_size as u64;
                     mtime_ms = st.st_mtime as i64 * 1000 + st.st_mtime_nsec as i64 / 1_000_000;
                 }
