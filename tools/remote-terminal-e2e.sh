@@ -7041,7 +7041,7 @@ log "=== Monkey: 4,000 random taps, swipes and keys inside the app (bug hunt, 3.
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 adb logcat -c
-mk_seed=3101
+mk_seed=${GITHUB_RUN_NUMBER:-3101}
 adb shell monkey -p $PKG -s $mk_seed --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 \
     -v 4000 > "$OUT/monkey.txt" 2>&1
 mk_end=$(grep -E "Monkey finished|// CRASH|// NOT RESPONDING|aborted" "$OUT/monkey.txt" | head -3 | tr '\n' ' ')
