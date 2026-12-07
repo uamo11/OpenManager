@@ -375,6 +375,27 @@
             android:name="me.zhanghai.android.files.terminal.tracer.GuardPrompter$AnswerReceiver"
             android:exported="false" />
 
+        <!-- Vault: FLAG_SECURE screens, reached only through hidden entries. -->
+        <activity
+            android:name="me.zhanghai.android.files.vault.VaultActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.vault.VaultPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="me.zhanghai.android.files.vault.VaultSettingsActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MaterialFiles" />
+
         <activity
             android:name="me.zhanghai.android.files.terminal.remote.ConnectionsActivity"
             android:exported="false"

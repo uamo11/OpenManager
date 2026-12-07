@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Kho bảo mật</string>
+    <string name="om_vault_settings_title">Cài đặt kho bảo mật</string>
+    <string name="om_vault_setup_title">Thiết lập kho bảo mật</string>
+    <string name="om_vault_setup_summary">Video mã hóa ẩn (.om4), chỉ mở bằng thao tác bí mật</string>
+    <string name="om_vault_enabled">Bật kho bảo mật</string>
+    <string name="om_vault_enabled_summary">Khi tắt, thao tác bí mật không có tác dụng (video vẫn được giữ)</string>
+    <string name="om_vault_open">Mở kho bảo mật</string>
+    <string name="om_vault_auth_mode">Mở khóa bằng</string>
+    <string name="om_vault_auth_password">Mật khẩu hoặc PIN</string>
+    <string name="om_vault_auth_biometric">Chỉ vân tay</string>
+    <string name="om_vault_auth_both">Vân tay hoặc mật khẩu dự phòng</string>
+    <string name="om_vault_biometric_only_warning">Chỉ dùng vân tay thì không thể mở kho nếu gỡ khóa màn hình hoặc cài lại ứng dụng. Mật khẩu dự phòng giúp tránh điều đó.</string>
+    <string name="om_vault_change_password">Đổi mật khẩu hoặc PIN</string>
+    <string name="om_vault_password_repeat">Nhập lại</string>
+    <string name="om_vault_password_mismatch">Không khớp</string>
+    <string name="om_vault_password_short">Ít nhất 4 ký tự</string>
+    <string name="om_vault_wrong_password">Sai mật khẩu hoặc PIN</string>
+    <string name="om_vault_unlock">Mở khóa</string>
+    <string name="om_vault_use_password">Dùng mật khẩu</string>
+    <string name="om_vault_biometric_failed">Vân tay không khả dụng: %1$s</string>
+    <string name="om_vault_biometric_lost">Khóa vân tay không còn hợp lệ. Hãy dùng mật khẩu dự phòng.</string>
+    <string name="om_vault_biometric_unavailable">Thiết bị chưa thiết lập vân tay</string>
+    <string name="om_vault_enroll_biometric">Xác nhận vân tay để dùng cho kho bảo mật</string>
+    <string name="om_vault_entries_category">Lối vào bí mật</string>
+    <string name="om_vault_entry_add">Giữ + trong 2,5 giây</string>
+    <string name="om_vault_entry_home">Giữ Trang chủ trong 3 giây</string>
+    <string name="om_vault_entry_title">Giữ “OpenManager” trong menu bên</string>
+    <string name="om_vault_entry_code">Mã bí mật trong tìm kiếm</string>
+    <string name="om_vault_entry_code_summary">Tìm mã sẽ mở kho; mã không bao giờ được lưu vào lịch sử</string>
+    <string name="om_vault_code_set">Mã bí mật</string>
+    <string name="om_vault_code_not_set">Chưa đặt</string>
+    <string name="om_vault_code_is_set">Đã đặt (ẩn)</string>
+    <string name="om_vault_entry_settings_note">Giữ “Thông tin” trong Cài đặt 7 giây luôn mở các cài đặt này.</string>
+    <string name="om_vault_import_category">Nhập</string>
+    <string name="om_vault_compress">Nén sang HEVC khi tiết kiệm dung lượng</string>
+    <string name="om_vault_compress_summary">Video H.264 và video nặng được mã hóa lại bằng bộ mã hóa HEVC phần cứng khi tiết kiệm ít nhất 15%</string>
+    <string name="om_vault_delete_originals">Xóa bản gốc sau khi nhập</string>
+    <string name="om_vault_delete_vault">Xóa kho bảo mật</string>
+    <string name="om_vault_delete_vault_message">Xóa toàn bộ video và khóa. Không thể hoàn tác.</string>
+    <string name="om_vault_empty">Chưa có video. Nhấn + để thêm.</string>
+    <string name="om_vault_import">Thêm video</string>
+    <string name="om_vault_import_count">Số video cần nhập: %1$d</string>
+    <string name="om_vault_importing">Đang nhập %1$d / %2$d</string>
+    <string name="om_vault_compressing">Đang nén sang HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Đang mã hóa… %1$d%%</string>
+    <string name="om_vault_import_done">Đã nhập: %1$d · lỗi: %2$d · HEVC tiết kiệm: %3$s</string>
+    <string name="om_vault_originals_not_deleted">Bản gốc không xóa được: %1$d</string>
+    <string name="om_vault_export">Xuất ra MP4</string>
+    <string name="om_vault_exported">Đã xuất ra %1$s</string>
+    <string name="om_vault_rename">Đổi tên</string>
+    <string name="om_vault_delete">Xóa</string>
+    <string name="om_vault_delete_confirm">Xóa “%1$s” khỏi kho bảo mật?</string>
+    <string name="om_vault_lock">Khóa</string>
+    <string name="om_vault_error">Lỗi kho bảo mật (%1$d)</string>
+    <string name="om_vault_damaged">Tệp bị hỏng hoặc bị sửa đổi</string>
+    <string name="om_vault_unavailable">Công cụ kho bảo mật không khả dụng trên thiết bị này</string>
+    <string name="om_vault_working">Đang xử lý…</string>
+    <string name="om_vault_name_hint">Tên</string>
+</resources>

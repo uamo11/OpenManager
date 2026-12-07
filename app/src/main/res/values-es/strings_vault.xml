@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Bóveda</string>
+    <string name="om_vault_settings_title">Ajustes de la Bóveda</string>
+    <string name="om_vault_setup_title">Configurar la Bóveda</string>
+    <string name="om_vault_setup_summary">Vídeos cifrados ocultos (.om4) que solo se abren con gestos secretos</string>
+    <string name="om_vault_enabled">Bóveda activada</string>
+    <string name="om_vault_enabled_summary">Desactivada, los gestos secretos no hacen nada (los vídeos se conservan)</string>
+    <string name="om_vault_open">Abrir la Bóveda</string>
+    <string name="om_vault_auth_mode">Desbloquear con</string>
+    <string name="om_vault_auth_password">Contraseña o PIN</string>
+    <string name="om_vault_auth_biometric">Solo huella</string>
+    <string name="om_vault_auth_both">Huella o contraseña de respaldo</string>
+    <string name="om_vault_biometric_only_warning">Solo con huella, la Bóveda no se podrá abrir si quitas el bloqueo de pantalla o reinstalas la app. Una contraseña de respaldo lo evita.</string>
+    <string name="om_vault_change_password">Cambiar contraseña o PIN</string>
+    <string name="om_vault_password_repeat">Repítela</string>
+    <string name="om_vault_password_mismatch">No coinciden</string>
+    <string name="om_vault_password_short">Al menos 4 caracteres</string>
+    <string name="om_vault_wrong_password">Contraseña o PIN incorrecto</string>
+    <string name="om_vault_unlock">Desbloquear</string>
+    <string name="om_vault_use_password">Usar contraseña</string>
+    <string name="om_vault_biometric_failed">Huella no disponible: %1$s</string>
+    <string name="om_vault_biometric_lost">La clave de la huella ya no es válida. Usa la contraseña de respaldo.</string>
+    <string name="om_vault_biometric_unavailable">Este dispositivo no tiene huella configurada</string>
+    <string name="om_vault_enroll_biometric">Confirma tu huella para usarla en la Bóveda</string>
+    <string name="om_vault_entries_category">Entradas secretas</string>
+    <string name="om_vault_entry_add">Mantener + 2,5 segundos</string>
+    <string name="om_vault_entry_home">Mantener Inicio 3 segundos</string>
+    <string name="om_vault_entry_title">Mantener «OpenManager» en el menú lateral</string>
+    <string name="om_vault_entry_code">Código secreto en la búsqueda</string>
+    <string name="om_vault_entry_code_summary">Buscar el código abre la Bóveda; nunca se guarda en el historial</string>
+    <string name="om_vault_code_set">Código secreto</string>
+    <string name="om_vault_code_not_set">Sin establecer</string>
+    <string name="om_vault_code_is_set">Establecido (oculto)</string>
+    <string name="om_vault_entry_settings_note">Mantener «Información» en Ajustes 7 segundos siempre abre estos ajustes.</string>
+    <string name="om_vault_import_category">Importar</string>
+    <string name="om_vault_compress">Comprimir a HEVC si ahorra espacio</string>
+    <string name="om_vault_compress_summary">Los H.264 y vídeos pesados se recodifican con el codificador HEVC por hardware si ahorra al menos un 15 %</string>
+    <string name="om_vault_delete_originals">Borrar los originales tras importar</string>
+    <string name="om_vault_delete_vault">Eliminar la Bóveda</string>
+    <string name="om_vault_delete_vault_message">Borra todos sus vídeos y sus claves. No se puede deshacer.</string>
+    <string name="om_vault_empty">Sin vídeos. Pulsa + para añadir.</string>
+    <string name="om_vault_import">Añadir vídeos</string>
+    <string name="om_vault_import_count">Vídeos a importar: %1$d</string>
+    <string name="om_vault_importing">Importando %1$d de %2$d</string>
+    <string name="om_vault_compressing">Comprimiendo a HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Cifrando… %1$d%%</string>
+    <string name="om_vault_import_done">Importados: %1$d · fallidos: %2$d · ahorrado con HEVC: %3$s</string>
+    <string name="om_vault_originals_not_deleted">Originales que no se pudieron borrar: %1$d</string>
+    <string name="om_vault_export">Exportar a MP4</string>
+    <string name="om_vault_exported">Exportado a %1$s</string>
+    <string name="om_vault_rename">Renombrar</string>
+    <string name="om_vault_delete">Eliminar</string>
+    <string name="om_vault_delete_confirm">¿Eliminar «%1$s» de la Bóveda?</string>
+    <string name="om_vault_lock">Bloquear</string>
+    <string name="om_vault_error">Error de la Bóveda (%1$d)</string>
+    <string name="om_vault_damaged">Archivo dañado o alterado</string>
+    <string name="om_vault_unavailable">El motor de la Bóveda no está disponible en este dispositivo</string>
+    <string name="om_vault_working">Procesando…</string>
+    <string name="om_vault_name_hint">Nombre</string>
+</resources>

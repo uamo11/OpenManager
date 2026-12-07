@@ -970,6 +970,14 @@ class FileListActivity : AppActivity() {
                             activeFragment.showKeystoreGeneratorDialog()
                         }
                     }
+                    "search_prompt" -> showFileNameSearchPrompt()
+                    "vault_setup" -> me.zhanghai.android.files.vault.VaultDemo.setup(
+                        this, intent.getStringExtra("VAULT_PASSWORD").orEmpty(), intent.getStringExtra("VAULT_CODE")
+                    )
+                    "vault_import" -> me.zhanghai.android.files.vault.VaultDemo.importFile(
+                        this, intent.getStringExtra("VAULT_PASSWORD").orEmpty(), demoFile.orEmpty(),
+                        intent.getBooleanExtra("VAULT_FORCE_HEVC", false)
+                    )
                     "apktool_roundtrip" -> {
                         // E2E: decompile DEMO_FILE, add a res/raw XML with tools:keep (Vitali's
                         // build failed on firebase_common_keep.xml), recompile and sign next to it.
@@ -2195,22 +2203,27 @@ class FileListActivity : AppActivity() {
         )) {
             view.setOnLongClickListener {
                 me.zhanghai.android.files.util.Haptics.longPress(it)
-                val action = BottomBarLongPress.actionFor(this, button)
-                if (action == BottomBarLongPress.Action.NONE) {
-                    BottomBarLongPress.choose(this, button) { chosen ->
-                        if (chosen != BottomBarLongPress.Action.NONE) {
-                            Toast.makeText(
-                                this,
-                                getString(R.string.om_long_press_set_format, getString(button.labelRes), getString(chosen.labelRes)),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                } else {
-                    runBottomBarAction(action)
+                // A longer hold may still come (a hidden entry): the action waits for the finger.
+                if (me.zhanghai.android.files.vault.SecretHold.deferLongPress(it) { runBottomBarLongPress(button) }) {
+                    return@setOnLongClickListener true
                 }
+                runBottomBarLongPress(button)
                 true
             }
+        }
+        me.zhanghai.android.files.vault.VaultEntry.attachHold(
+            btnBottomAdd, me.zhanghai.android.files.vault.VaultConfig.Entry.HOLD_ADD,
+            me.zhanghai.android.files.vault.VaultConfig.HOLD_ADD_MS
+        )
+        me.zhanghai.android.files.vault.VaultEntry.attachHold(
+            btnBottomHome, me.zhanghai.android.files.vault.VaultConfig.Entry.HOLD_HOME,
+            me.zhanghai.android.files.vault.VaultConfig.HOLD_HOME_MS
+        )
+        findViewById<View>(R.id.drawerHeaderTitle)?.let {
+            me.zhanghai.android.files.vault.VaultEntry.attachHold(
+                it, me.zhanghai.android.files.vault.VaultConfig.Entry.HOLD_TITLE,
+                me.zhanghai.android.files.vault.VaultConfig.HOLD_TITLE_MS, consume = true
+            )
         }
 
         // Selection Mode: 5 Icon Buttons (MT Manager Style matching bottomBarNormal)
@@ -3494,6 +3507,24 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    /** A bottom-bar button's long press: its chosen action, or the question of which one. */
+    private fun runBottomBarLongPress(button: BottomBarLongPress.Button) {
+        val action = BottomBarLongPress.actionFor(this, button)
+        if (action == BottomBarLongPress.Action.NONE) {
+            BottomBarLongPress.choose(this, button) { chosen ->
+                if (chosen != BottomBarLongPress.Action.NONE) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.om_long_press_set_format, getString(button.labelRes), getString(chosen.labelRes)),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        } else {
+            runBottomBarAction(action)
+        }
+    }
+
     private fun runBottomBarAction(action: BottomBarLongPress.Action) {
         if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.d("OMBottomBar", "Long press action ${action.id}")
         when (action) {
@@ -3776,6 +3807,12 @@ class FileListActivity : AppActivity() {
                     maxSize = maxBytes,
                     content = if (useAdvanced) contentInput.text.toString().takeIf { it.isNotEmpty() } else null
                 )
+                // The vault's secret code: opens it, searches nothing, saves no history.
+                if (me.zhanghai.android.files.vault.VaultEntry.interceptSearch(this, nameInput.text.toString())) {
+                    nameInput.text?.clear()
+                    dialog.dismiss()
+                    return@setOnClickListener
+                }
                 if (query.isInvalid) {
                     showToast(R.string.om_search_invalid_regex)
                     return@setOnClickListener

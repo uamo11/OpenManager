@@ -29,7 +29,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: Run Unit Tests
       run: |
@@ -64,7 +65,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
 
     - name: Build Debug APK

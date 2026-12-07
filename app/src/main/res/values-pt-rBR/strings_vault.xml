@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Cofre</string>
+    <string name="om_vault_settings_title">Configurações do cofre</string>
+    <string name="om_vault_setup_title">Configurar o cofre</string>
+    <string name="om_vault_setup_summary">Vídeos criptografados ocultos (.om4), abertos apenas por gestos secretos</string>
+    <string name="om_vault_enabled">Cofre ativado</string>
+    <string name="om_vault_enabled_summary">Desativado, os gestos secretos não fazem nada (os vídeos são mantidos)</string>
+    <string name="om_vault_open">Abrir o cofre</string>
+    <string name="om_vault_auth_mode">Desbloquear com</string>
+    <string name="om_vault_auth_password">Senha ou PIN</string>
+    <string name="om_vault_auth_biometric">Somente digital</string>
+    <string name="om_vault_auth_both">Digital ou senha reserva</string>
+    <string name="om_vault_biometric_only_warning">Somente com a digital, o cofre não poderá ser aberto se o bloqueio de tela for removido ou o app reinstalado. Uma senha reserva evita isso.</string>
+    <string name="om_vault_change_password">Alterar senha ou PIN</string>
+    <string name="om_vault_password_repeat">Repita</string>
+    <string name="om_vault_password_mismatch">Não coincidem</string>
+    <string name="om_vault_password_short">Pelo menos 4 caracteres</string>
+    <string name="om_vault_wrong_password">Senha ou PIN incorreto</string>
+    <string name="om_vault_unlock">Desbloquear</string>
+    <string name="om_vault_use_password">Usar senha</string>
+    <string name="om_vault_biometric_failed">Digital indisponível: %1$s</string>
+    <string name="om_vault_biometric_lost">A chave da digital não é mais válida. Use a senha reserva.</string>
+    <string name="om_vault_biometric_unavailable">Este aparelho não tem digital configurada</string>
+    <string name="om_vault_enroll_biometric">Confirme a digital para usá-la no cofre</string>
+    <string name="om_vault_entries_category">Entradas secretas</string>
+    <string name="om_vault_entry_add">Segurar + por 2,5 segundos</string>
+    <string name="om_vault_entry_home">Segurar Início por 3 segundos</string>
+    <string name="om_vault_entry_title">Segurar “OpenManager” no menu lateral</string>
+    <string name="om_vault_entry_code">Código secreto na busca</string>
+    <string name="om_vault_entry_code_summary">Buscar o código abre o cofre; ele nunca é salvo no histórico</string>
+    <string name="om_vault_code_set">Código secreto</string>
+    <string name="om_vault_code_not_set">Não definido</string>
+    <string name="om_vault_code_is_set">Definido (oculto)</string>
+    <string name="om_vault_entry_settings_note">Segurar “Informações” nas Configurações por 7 segundos sempre abre estas configurações.</string>
+    <string name="om_vault_import_category">Importar</string>
+    <string name="om_vault_compress">Comprimir para HEVC quando economizar espaço</string>
+    <string name="om_vault_compress_summary">Vídeos H.264 e pesados são recodificados com o codificador HEVC de hardware quando economiza ao menos 15%</string>
+    <string name="om_vault_delete_originals">Excluir originais após importar</string>
+    <string name="om_vault_delete_vault">Excluir o cofre</string>
+    <string name="om_vault_delete_vault_message">Exclui todos os vídeos e as chaves. Não pode ser desfeito.</string>
+    <string name="om_vault_empty">Sem vídeos. Toque em + para adicionar.</string>
+    <string name="om_vault_import">Adicionar vídeos</string>
+    <string name="om_vault_import_count">Vídeos a importar: %1$d</string>
+    <string name="om_vault_importing">Importando %1$d de %2$d</string>
+    <string name="om_vault_compressing">Comprimindo para HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Criptografando… %1$d%%</string>
+    <string name="om_vault_import_done">Importados: %1$d · falhas: %2$d · economia com HEVC: %3$s</string>
+    <string name="om_vault_originals_not_deleted">Originais que não puderam ser excluídos: %1$d</string>
+    <string name="om_vault_export">Exportar para MP4</string>
+    <string name="om_vault_exported">Exportado para %1$s</string>
+    <string name="om_vault_rename">Renomear</string>
+    <string name="om_vault_delete">Excluir</string>
+    <string name="om_vault_delete_confirm">Excluir “%1$s” do cofre?</string>
+    <string name="om_vault_lock">Bloquear</string>
+    <string name="om_vault_error">Erro do cofre (%1$d)</string>
+    <string name="om_vault_damaged">Arquivo danificado ou alterado</string>
+    <string name="om_vault_unavailable">O mecanismo do cofre não está disponível neste aparelho</string>
+    <string name="om_vault_working">Processando…</string>
+    <string name="om_vault_name_hint">Nome</string>
+</resources>

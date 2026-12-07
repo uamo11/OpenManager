@@ -1,0 +1,179 @@
+/*
+ * Copyright (c) 2026 OpenManager
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.vault
+
+import android.Manifest
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.util.Base64
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+/**
+ * The Vault's settings, kept apart from the app's (`om_vault` preferences): nothing about it shows
+ * in the normal Settings. No password is stored anywhere: only the Argon2id-sealed `vault.cfg`
+ * next to the videos, the fingerprint-wrapped master key, and a salted hash of the search code.
+ */
+object VaultConfig {
+    const val PREFS = "om_vault"
+
+    const val KEY_ENABLED = "enabled"
+    const val KEY_AUTH = "auth"
+    const val KEY_DIR = "dir"
+    const val KEY_COMPRESS = "compress_hevc"
+    const val KEY_DELETE_ORIGINALS = "delete_originals"
+    const val KEY_CODE_HASH = "code_hash"
+    const val KEY_CODE_SALT = "code_salt"
+    const val KEY_BIO_IV = "bio_iv"
+    const val KEY_BIO_KEY = "bio_key"
+
+    enum class AuthMode { PASSWORD, BIOMETRIC, BOTH }
+
+    /** The hidden ways in, each one can be turned off. */
+    enum class Entry(val key: String, val default: Boolean) {
+        HOLD_ADD("entry_hold_add", true),
+        SEARCH_CODE("entry_search_code", true),
+        HOLD_HOME("entry_hold_home", false),
+        HOLD_TITLE("entry_hold_title", false)
+    }
+
+    const val HOLD_ADD_MS = 2_500L
+    const val HOLD_HOME_MS = 3_000L
+    const val HOLD_TITLE_MS = 1_500L
+    const val HOLD_SETTINGS_MS = 7_000L
+
+    fun prefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Shared storage when the app may write there (the videos then survive a reinstall). */
+    private fun defaultDir(context: Context): File {
+        val canShared = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        if (canShared) {
+            @Suppress("DEPRECATION")
+            val shared = File(Environment.getExternalStorageDirectory(), ".omdata")
+            if (shared.isDirectory || shared.mkdirs()) return shared
+        }
+        return File(context.filesDir, "vault")
+    }
+
+    fun dir(context: Context): File {
+        val saved = prefs(context).getString(KEY_DIR, null)
+        val dir = if (saved != null) File(saved) else defaultDir(context)
+        if (!dir.isDirectory) dir.mkdirs()
+        // Galleries skip the folder.
+        val noMedia = File(dir, ".nomedia")
+        if (!noMedia.exists()) runCatching { noMedia.createNewFile() }
+        return dir
+    }
+
+    fun cfgFile(context: Context): File = File(dir(context), ".omk")
+
+    val isEngineAvailable: Boolean
+        get() = OmVaultNative.isAvailable
+
+    fun isSetUp(context: Context): Boolean {
+        val dir = prefs(context).getString(KEY_DIR, null) ?: return false
+        return File(dir, ".omk").isFile
+    }
+
+    /**
+     * Set up and switched on: only then do the secret entries do anything. Preferences only (it
+     * runs on every touch of the bottom bar); the vault screen checks the files.
+     */
+    fun isActive(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, false) && prefs(context).getString(KEY_DIR, null) != null &&
+            isEngineAvailable
+
+    fun rememberDir(context: Context, dir: File) {
+        prefs(context).edit().putString(KEY_DIR, dir.absolutePath).apply()
+    }
+
+    fun newDir(context: Context): File = defaultDir(context).also { it.mkdirs() }
+
+    fun authMode(context: Context): AuthMode =
+        runCatching { AuthMode.valueOf(prefs(context).getString(KEY_AUTH, null)!!) }
+            .getOrDefault(AuthMode.PASSWORD)
+
+    fun setAuthMode(context: Context, mode: AuthMode) {
+        prefs(context).edit().putString(KEY_AUTH, mode.name).apply()
+    }
+
+    fun isEntryEnabled(context: Context, entry: Entry): Boolean =
+        prefs(context).getBoolean(entry.key, entry.default)
+
+    fun compressHevc(context: Context): Boolean = prefs(context).getBoolean(KEY_COMPRESS, true)
+
+    fun deleteOriginals(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DELETE_ORIGINALS, false)
+
+    fun hasCode(context: Context): Boolean = prefs(context).getString(KEY_CODE_HASH, null) != null
+
+    fun setCode(context: Context, code: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        prefs(context).edit()
+            .putString(KEY_CODE_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString(KEY_CODE_HASH, hashCode(salt, code))
+            .apply()
+    }
+
+    fun matchesCode(context: Context, text: String): Boolean {
+        val p = prefs(context)
+        val hash = p.getString(KEY_CODE_HASH, null) ?: return false
+        val salt = p.getString(KEY_CODE_SALT, null)?.let { Base64.decode(it, Base64.NO_WRAP) }
+            ?: return false
+        return MessageDigest.isEqual(hash.toByteArray(), hashCode(salt, text).toByteArray())
+    }
+
+    private fun hashCode(salt: ByteArray, code: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        md.update(salt)
+        md.update(code.trim().toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(md.digest(), Base64.NO_WRAP)
+    }
+
+    /** Fingerprint-wrapped master key (AES-GCM, Android Keystore). */
+    fun biometricBlob(context: Context): Pair<ByteArray, ByteArray>? {
+        val p = prefs(context)
+        val iv = p.getString(KEY_BIO_IV, null) ?: return null
+        val key = p.getString(KEY_BIO_KEY, null) ?: return null
+        return Base64.decode(iv, Base64.NO_WRAP) to Base64.decode(key, Base64.NO_WRAP)
+    }
+
+    fun setBiometricBlob(context: Context, iv: ByteArray?, wrapped: ByteArray?) {
+        val e = prefs(context).edit()
+        if (iv == null || wrapped == null) {
+            e.remove(KEY_BIO_IV).remove(KEY_BIO_KEY)
+        } else {
+            e.putString(KEY_BIO_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+                .putString(KEY_BIO_KEY, Base64.encodeToString(wrapped, Base64.NO_WRAP))
+        }
+        e.apply()
+    }
+
+    /** Deletes the videos, the config and every key: the vault is gone. */
+    fun deleteVault(context: Context) {
+        val dir = dir(context)
+        dir.listFiles()?.forEach { f ->
+            if (f.name.endsWith(".om4") || f.name.endsWith(".om4.part") || f.name == ".omk" || f.name == ".omk.tmp") {
+                f.delete()
+            }
+        }
+        File(dir, ".nomedia").delete()
+        dir.delete()
+        VaultBiometric.deleteKey()
+        prefs(context).edit().clear().apply()
+    }
+}

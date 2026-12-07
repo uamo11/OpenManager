@@ -1066,6 +1066,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 debouncedSearchRunnable.cancel()
+                if (me.zhanghai.android.files.vault.VaultEntry.interceptSearch(requireContext(), query)) {
+                    searchView.setQuery("", false)
+                    menuBinding.searchItem.collapseActionView()
+                    return true
+                }
                 viewModel.search(query)
                 return true
             }
@@ -1073,6 +1078,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             override fun onQueryTextChange(query: String): Boolean {
                 if (searchView.shouldIgnoreQueryChange) {
                     return false
+                }
+                if (me.zhanghai.android.files.vault.VaultEntry.interceptSearch(requireContext(), query)) {
+                    debouncedSearchRunnable.cancel()
+                    viewModel.searchViewQuery = ""
+                    searchView.setQuery("", false)
+                    menuBinding.searchItem.collapseActionView()
+                    return true
                 }
                 viewModel.searchViewQuery = query
                 debouncedSearchRunnable()

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">保险库</string>
+    <string name="om_vault_settings_title">保险库设置</string>
+    <string name="om_vault_setup_title">设置保险库</string>
+    <string name="om_vault_setup_summary">隐藏的加密视频（.om4），只能通过秘密手势打开</string>
+    <string name="om_vault_enabled">启用保险库</string>
+    <string name="om_vault_enabled_summary">关闭后秘密手势无效（视频仍保留）</string>
+    <string name="om_vault_open">打开保险库</string>
+    <string name="om_vault_auth_mode">解锁方式</string>
+    <string name="om_vault_auth_password">密码或 PIN</string>
+    <string name="om_vault_auth_biometric">仅指纹</string>
+    <string name="om_vault_auth_both">指纹，或备用密码</string>
+    <string name="om_vault_biometric_only_warning">仅使用指纹时，如果移除屏幕锁或重装应用，将无法打开保险库。设置备用密码可避免这种情况。</string>
+    <string name="om_vault_change_password">更改密码或 PIN</string>
+    <string name="om_vault_password_repeat">再次输入</string>
+    <string name="om_vault_password_mismatch">两次输入不一致</string>
+    <string name="om_vault_password_short">至少 4 个字符</string>
+    <string name="om_vault_wrong_password">密码或 PIN 错误</string>
+    <string name="om_vault_unlock">解锁</string>
+    <string name="om_vault_use_password">使用密码</string>
+    <string name="om_vault_biometric_failed">指纹不可用：%1$s</string>
+    <string name="om_vault_biometric_lost">指纹密钥已失效，请使用备用密码。</string>
+    <string name="om_vault_biometric_unavailable">此设备未设置指纹</string>
+    <string name="om_vault_enroll_biometric">确认指纹以用于保险库</string>
+    <string name="om_vault_entries_category">秘密入口</string>
+    <string name="om_vault_entry_add">长按 + 2.5 秒</string>
+    <string name="om_vault_entry_home">长按主页 3 秒</string>
+    <string name="om_vault_entry_title">长按侧边菜单中的“OpenManager”</string>
+    <string name="om_vault_entry_code">在搜索中输入秘密代码</string>
+    <string name="om_vault_entry_code_summary">搜索该代码即可打开保险库，且不会保存到历史记录</string>
+    <string name="om_vault_code_set">秘密代码</string>
+    <string name="om_vault_code_not_set">未设置</string>
+    <string name="om_vault_code_is_set">已设置（隐藏）</string>
+    <string name="om_vault_entry_settings_note">在设置中长按“信息”7 秒始终会打开这些设置。</string>
+    <string name="om_vault_import_category">导入</string>
+    <string name="om_vault_compress">节省空间时压缩为 HEVC</string>
+    <string name="om_vault_compress_summary">H.264 和大体积视频在可节省至少 15% 时使用硬件 HEVC 编码器重新编码</string>
+    <string name="om_vault_delete_originals">导入后删除原文件</string>
+    <string name="om_vault_delete_vault">删除保险库</string>
+    <string name="om_vault_delete_vault_message">将删除其中所有视频及密钥，且无法撤销。</string>
+    <string name="om_vault_empty">没有视频。点击 + 添加。</string>
+    <string name="om_vault_import">添加视频</string>
+    <string name="om_vault_import_count">要导入的视频：%1$d</string>
+    <string name="om_vault_importing">正在导入 %1$d / %2$d</string>
+    <string name="om_vault_compressing">正在压缩为 HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">正在加密… %1$d%%</string>
+    <string name="om_vault_import_done">已导入：%1$d · 失败：%2$d · HEVC 节省：%3$s</string>
+    <string name="om_vault_originals_not_deleted">无法删除的原文件：%1$d</string>
+    <string name="om_vault_export">导出为 MP4</string>
+    <string name="om_vault_exported">已导出到 %1$s</string>
+    <string name="om_vault_rename">重命名</string>
+    <string name="om_vault_delete">删除</string>
+    <string name="om_vault_delete_confirm">要从保险库删除“%1$s”吗？</string>
+    <string name="om_vault_lock">锁定</string>
+    <string name="om_vault_error">保险库错误（%1$d）</string>
+    <string name="om_vault_damaged">文件已损坏或被篡改</string>
+    <string name="om_vault_unavailable">此设备上无法使用保险库引擎</string>
+    <string name="om_vault_working">处理中…</string>
+    <string name="om_vault_name_hint">名称</string>
+</resources>

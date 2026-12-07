@@ -35,6 +35,8 @@ MOVED = {
     '=== Native folder walk': 2,
     '=== Apktool: decompile': 2,
     '=== Hidden files are drawn faded': 2,
+    # Needs the test clips (made only on part 1).
+    '=== Vault: hidden entries': 1,
     '=== Text editor: floating menu': 2,
     '=== Monkey: 4,000 random taps': 3,
 }

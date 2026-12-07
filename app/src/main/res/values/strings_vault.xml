@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Vault</string>
+    <string name="om_vault_settings_title">Vault settings</string>
+    <string name="om_vault_setup_title">Set up the vault</string>
+    <string name="om_vault_setup_summary">Hidden encrypted videos (.om4), opened only by secret gestures</string>
+    <string name="om_vault_enabled">Vault enabled</string>
+    <string name="om_vault_enabled_summary">When off, the secret gestures do nothing (the videos are kept)</string>
+    <string name="om_vault_open">Open the vault</string>
+    <string name="om_vault_auth_mode">Unlock with</string>
+    <string name="om_vault_auth_password">Password or PIN</string>
+    <string name="om_vault_auth_biometric">Fingerprint only</string>
+    <string name="om_vault_auth_both">Fingerprint, or a backup password</string>
+    <string name="om_vault_biometric_only_warning">With the fingerprint only, the vault cannot be opened if the screen lock is removed or the app is reinstalled. A backup password avoids that.</string>
+    <string name="om_vault_change_password">Change password or PIN</string>
+    <string name="om_vault_password_repeat">Repeat it</string>
+    <string name="om_vault_password_mismatch">They do not match</string>
+    <string name="om_vault_password_short">At least 4 characters</string>
+    <string name="om_vault_wrong_password">Wrong password or PIN</string>
+    <string name="om_vault_unlock">Unlock</string>
+    <string name="om_vault_use_password">Use password</string>
+    <string name="om_vault_biometric_failed">Fingerprint not available: %1$s</string>
+    <string name="om_vault_biometric_lost">The fingerprint key is no longer valid. Use the backup password.</string>
+    <string name="om_vault_biometric_unavailable">This device has no fingerprint set up</string>
+    <string name="om_vault_enroll_biometric">Confirm your fingerprint to use it for the vault</string>
+    <string name="om_vault_entries_category">Secret entries</string>
+    <string name="om_vault_entry_add">Hold + for 2.5 seconds</string>
+    <string name="om_vault_entry_home">Hold Home for 3 seconds</string>
+    <string name="om_vault_entry_title">Hold “OpenManager” in the side menu</string>
+    <string name="om_vault_entry_code">Secret code in the search</string>
+    <string name="om_vault_entry_code_summary">Searching for the code opens the vault; it is never saved in the history</string>
+    <string name="om_vault_code_set">Secret code</string>
+    <string name="om_vault_code_not_set">Not set</string>
+    <string name="om_vault_code_is_set">Set (hidden)</string>
+    <string name="om_vault_entry_settings_note">Holding “Information” in Settings for 7 seconds always opens these settings.</string>
+    <string name="om_vault_import_category">Import</string>
+    <string name="om_vault_compress">Compress to HEVC when it saves space</string>
+    <string name="om_vault_compress_summary">H.264 and heavy videos are re-encoded with the hardware HEVC encoder when that saves at least 15%</string>
+    <string name="om_vault_delete_originals">Delete originals after importing</string>
+    <string name="om_vault_delete_vault">Delete the vault</string>
+    <string name="om_vault_delete_vault_message">Deletes every video in it and its keys. This cannot be undone.</string>
+    <string name="om_vault_empty">No videos. Tap + to add some.</string>
+    <string name="om_vault_import">Add videos</string>
+    <string name="om_vault_import_count">Videos to import: %1$d</string>
+    <string name="om_vault_importing">Importing %1$d of %2$d</string>
+    <string name="om_vault_compressing">Compressing to HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Encrypting… %1$d%%</string>
+    <string name="om_vault_import_done">Imported: %1$d · failed: %2$d · saved by HEVC: %3$s</string>
+    <string name="om_vault_originals_not_deleted">Originals that could not be deleted: %1$d</string>
+    <string name="om_vault_export">Export to MP4</string>
+    <string name="om_vault_exported">Exported to %1$s</string>
+    <string name="om_vault_rename">Rename</string>
+    <string name="om_vault_delete">Delete</string>
+    <string name="om_vault_delete_confirm">Delete “%1$s” from the vault?</string>
+    <string name="om_vault_lock">Lock</string>
+    <string name="om_vault_error">Vault error (%1$d)</string>
+    <string name="om_vault_damaged">Damaged or altered file</string>
+    <string name="om_vault_unavailable">The vault engine is not available on this device</string>
+    <string name="om_vault_working">Working…</string>
+    <string name="om_vault_name_hint">Name</string>
+</resources>

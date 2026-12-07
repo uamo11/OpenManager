@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Сейф</string>
+    <string name="om_vault_settings_title">Настройки сейфа</string>
+    <string name="om_vault_setup_title">Настроить сейф</string>
+    <string name="om_vault_setup_summary">Скрытые зашифрованные видео (.om4), открываются только секретными жестами</string>
+    <string name="om_vault_enabled">Сейф включён</string>
+    <string name="om_vault_enabled_summary">Если выключено, секретные жесты не работают (видео сохраняются)</string>
+    <string name="om_vault_open">Открыть сейф</string>
+    <string name="om_vault_auth_mode">Способ разблокировки</string>
+    <string name="om_vault_auth_password">Пароль или PIN</string>
+    <string name="om_vault_auth_biometric">Только отпечаток</string>
+    <string name="om_vault_auth_both">Отпечаток или резервный пароль</string>
+    <string name="om_vault_biometric_only_warning">Только с отпечатком сейф нельзя будет открыть, если снять блокировку экрана или переустановить приложение. Резервный пароль это предотвращает.</string>
+    <string name="om_vault_change_password">Изменить пароль или PIN</string>
+    <string name="om_vault_password_repeat">Повторите</string>
+    <string name="om_vault_password_mismatch">Не совпадают</string>
+    <string name="om_vault_password_short">Не менее 4 символов</string>
+    <string name="om_vault_wrong_password">Неверный пароль или PIN</string>
+    <string name="om_vault_unlock">Разблокировать</string>
+    <string name="om_vault_use_password">Ввести пароль</string>
+    <string name="om_vault_biometric_failed">Отпечаток недоступен: %1$s</string>
+    <string name="om_vault_biometric_lost">Ключ отпечатка больше недействителен. Используйте резервный пароль.</string>
+    <string name="om_vault_biometric_unavailable">На устройстве не настроен отпечаток</string>
+    <string name="om_vault_enroll_biometric">Подтвердите отпечаток для сейфа</string>
+    <string name="om_vault_entries_category">Секретные входы</string>
+    <string name="om_vault_entry_add">Удерживать + 2,5 секунды</string>
+    <string name="om_vault_entry_home">Удерживать «Домой» 3 секунды</string>
+    <string name="om_vault_entry_title">Удерживать «OpenManager» в боковом меню</string>
+    <string name="om_vault_entry_code">Секретный код в поиске</string>
+    <string name="om_vault_entry_code_summary">Поиск кода открывает сейф; он не сохраняется в истории</string>
+    <string name="om_vault_code_set">Секретный код</string>
+    <string name="om_vault_code_not_set">Не задан</string>
+    <string name="om_vault_code_is_set">Задан (скрыт)</string>
+    <string name="om_vault_entry_settings_note">Удержание «Информация» в настройках 7 секунд всегда открывает эти настройки.</string>
+    <string name="om_vault_import_category">Импорт</string>
+    <string name="om_vault_compress">Сжимать в HEVC, если это экономит место</string>
+    <string name="om_vault_compress_summary">H.264 и тяжёлые видео перекодируются аппаратным HEVC, если экономия не менее 15 %</string>
+    <string name="om_vault_delete_originals">Удалять оригиналы после импорта</string>
+    <string name="om_vault_delete_vault">Удалить сейф</string>
+    <string name="om_vault_delete_vault_message">Будут удалены все видео и ключи. Это нельзя отменить.</string>
+    <string name="om_vault_empty">Нет видео. Нажмите +, чтобы добавить.</string>
+    <string name="om_vault_import">Добавить видео</string>
+    <string name="om_vault_import_count">Видео для импорта: %1$d</string>
+    <string name="om_vault_importing">Импорт %1$d из %2$d</string>
+    <string name="om_vault_compressing">Сжатие в HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Шифрование… %1$d%%</string>
+    <string name="om_vault_import_done">Импортировано: %1$d · ошибок: %2$d · сэкономлено HEVC: %3$s</string>
+    <string name="om_vault_originals_not_deleted">Не удалось удалить оригиналов: %1$d</string>
+    <string name="om_vault_export">Экспорт в MP4</string>
+    <string name="om_vault_exported">Экспортировано в %1$s</string>
+    <string name="om_vault_rename">Переименовать</string>
+    <string name="om_vault_delete">Удалить</string>
+    <string name="om_vault_delete_confirm">Удалить «%1$s» из сейфа?</string>
+    <string name="om_vault_lock">Заблокировать</string>
+    <string name="om_vault_error">Ошибка сейфа (%1$d)</string>
+    <string name="om_vault_damaged">Файл повреждён или изменён</string>
+    <string name="om_vault_unavailable">Движок сейфа недоступен на этом устройстве</string>
+    <string name="om_vault_working">Обработка…</string>
+    <string name="om_vault_name_hint">Имя</string>
+</resources>

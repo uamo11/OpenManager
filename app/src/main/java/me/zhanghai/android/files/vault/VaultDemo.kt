@@ -1,0 +1,73 @@
+/*
+ * Copyright (c) 2026 OpenManager
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.vault
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import me.zhanghai.android.files.BuildConfig
+import java.io.File
+
+/**
+ * Debug builds only (E2E): sets a vault up and imports a file without the system picker, which
+ * the emulator test cannot drive. Logs `OMVaultE2E`.
+ */
+object VaultDemo {
+    private const val TAG = "OMVaultE2E"
+
+    fun setup(context: Context, password: String, code: String?) {
+        if (!BuildConfig.DEBUG) return
+        val app = context.applicationContext
+        Thread {
+            try {
+                VaultSession.lock()
+                if (VaultConfig.isSetUp(app)) VaultConfig.deleteVault(app)
+                val result = VaultSession.create(app, VaultConfig.newDir(app), password.toByteArray())
+                if (result == OmVaultNative.Code.OK) {
+                    VaultConfig.setAuthMode(app, VaultConfig.AuthMode.PASSWORD)
+                    val edit = VaultConfig.prefs(app).edit().putBoolean(VaultConfig.KEY_ENABLED, true)
+                    VaultConfig.Entry.entries.forEach { edit.putBoolean(it.key, true) }
+                    edit.commit()
+                    if (!code.isNullOrEmpty()) VaultConfig.setCode(app, code)
+                }
+                VaultSession.lock()
+                Log.i(TAG, "setup code=$result dir=${VaultConfig.dir(app)}")
+            } catch (t: Throwable) {
+                Log.e(TAG, "setup failed", t)
+            }
+        }.start()
+    }
+
+    fun importFile(context: Context, password: String, path: String, forceHevc: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        val app = context.applicationContext
+        Thread {
+            try {
+                val unlocked = VaultSession.unlock(app, password.toByteArray())
+                if (unlocked != OmVaultNative.Code.OK) {
+                    Log.i(TAG, "import unlock=$unlocked")
+                    return@Thread
+                }
+                VaultImporter.forceSoftwareHevc = forceHevc
+                VaultSession.jobStarted()
+                val result = try {
+                    VaultImporter(app).importAll(listOf(Uri.fromFile(File(path))), true) { _, _ -> }
+                } finally {
+                    VaultImporter.forceSoftwareHevc = false
+                    VaultSession.jobEnded()
+                }
+                VaultSession.lock()
+                Log.i(
+                    TAG,
+                    "import imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
+                        "notDeleted=${result.originalsNotDeleted} hwHevc=${VaultImporter.hasHardwareHevcEncoder}"
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "import failed", t)
+            }
+        }.start()
+    }
+}

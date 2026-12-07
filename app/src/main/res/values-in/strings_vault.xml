@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+
+<resources>
+    <string name="om_vault_title">Brankas</string>
+    <string name="om_vault_settings_title">Pengaturan brankas</string>
+    <string name="om_vault_setup_title">Siapkan brankas</string>
+    <string name="om_vault_setup_summary">Video terenkripsi tersembunyi (.om4), hanya dibuka dengan gerakan rahasia</string>
+    <string name="om_vault_enabled">Brankas aktif</string>
+    <string name="om_vault_enabled_summary">Jika mati, gerakan rahasia tidak berfungsi (video tetap disimpan)</string>
+    <string name="om_vault_open">Buka brankas</string>
+    <string name="om_vault_auth_mode">Buka dengan</string>
+    <string name="om_vault_auth_password">Kata sandi atau PIN</string>
+    <string name="om_vault_auth_biometric">Hanya sidik jari</string>
+    <string name="om_vault_auth_both">Sidik jari, atau kata sandi cadangan</string>
+    <string name="om_vault_biometric_only_warning">Hanya dengan sidik jari, brankas tidak bisa dibuka jika kunci layar dihapus atau aplikasi dipasang ulang. Kata sandi cadangan mencegahnya.</string>
+    <string name="om_vault_change_password">Ubah kata sandi atau PIN</string>
+    <string name="om_vault_password_repeat">Ulangi</string>
+    <string name="om_vault_password_mismatch">Tidak cocok</string>
+    <string name="om_vault_password_short">Minimal 4 karakter</string>
+    <string name="om_vault_wrong_password">Kata sandi atau PIN salah</string>
+    <string name="om_vault_unlock">Buka kunci</string>
+    <string name="om_vault_use_password">Pakai kata sandi</string>
+    <string name="om_vault_biometric_failed">Sidik jari tidak tersedia: %1$s</string>
+    <string name="om_vault_biometric_lost">Kunci sidik jari tidak lagi valid. Gunakan kata sandi cadangan.</string>
+    <string name="om_vault_biometric_unavailable">Perangkat ini belum mengatur sidik jari</string>
+    <string name="om_vault_enroll_biometric">Konfirmasi sidik jari untuk brankas</string>
+    <string name="om_vault_entries_category">Pintu masuk rahasia</string>
+    <string name="om_vault_entry_add">Tahan + selama 2,5 detik</string>
+    <string name="om_vault_entry_home">Tahan Beranda selama 3 detik</string>
+    <string name="om_vault_entry_title">Tahan “OpenManager” di menu samping</string>
+    <string name="om_vault_entry_code">Kode rahasia di pencarian</string>
+    <string name="om_vault_entry_code_summary">Mencari kode membuka brankas; tidak pernah disimpan di riwayat</string>
+    <string name="om_vault_code_set">Kode rahasia</string>
+    <string name="om_vault_code_not_set">Belum diatur</string>
+    <string name="om_vault_code_is_set">Sudah diatur (tersembunyi)</string>
+    <string name="om_vault_entry_settings_note">Menahan “Informasi” di Pengaturan selama 7 detik selalu membuka pengaturan ini.</string>
+    <string name="om_vault_import_category">Impor</string>
+    <string name="om_vault_compress">Kompres ke HEVC jika menghemat ruang</string>
+    <string name="om_vault_compress_summary">Video H.264 dan berukuran besar dikodekan ulang dengan encoder HEVC perangkat keras jika hemat minimal 15%</string>
+    <string name="om_vault_delete_originals">Hapus file asli setelah impor</string>
+    <string name="om_vault_delete_vault">Hapus brankas</string>
+    <string name="om_vault_delete_vault_message">Menghapus semua video dan kuncinya. Tidak dapat dibatalkan.</string>
+    <string name="om_vault_empty">Tidak ada video. Ketuk + untuk menambah.</string>
+    <string name="om_vault_import">Tambah video</string>
+    <string name="om_vault_import_count">Video yang diimpor: %1$d</string>
+    <string name="om_vault_importing">Mengimpor %1$d dari %2$d</string>
+    <string name="om_vault_compressing">Mengompres ke HEVC… %1$d%%</string>
+    <string name="om_vault_encrypting">Mengenkripsi… %1$d%%</string>
+    <string name="om_vault_import_done">Diimpor: %1$d · gagal: %2$d · dihemat HEVC: %3$s</string>
+    <string name="om_vault_originals_not_deleted">File asli yang gagal dihapus: %1$d</string>
+    <string name="om_vault_export">Ekspor ke MP4</string>
+    <string name="om_vault_exported">Diekspor ke %1$s</string>
+    <string name="om_vault_rename">Ganti nama</string>
+    <string name="om_vault_delete">Hapus</string>
+    <string name="om_vault_delete_confirm">Hapus “%1$s” dari brankas?</string>
+    <string name="om_vault_lock">Kunci</string>
+    <string name="om_vault_error">Kesalahan brankas (%1$d)</string>
+    <string name="om_vault_damaged">File rusak atau diubah</string>
+    <string name="om_vault_unavailable">Mesin brankas tidak tersedia di perangkat ini</string>
+    <string name="om_vault_working">Memproses…</string>
+    <string name="om_vault_name_hint">Nama</string>
+</resources>

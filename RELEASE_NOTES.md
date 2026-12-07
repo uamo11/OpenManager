@@ -1,3 +1,19 @@
+# OpenManager v3.2.0: Bóveda oculta para vídeos cifrados (.om4)
+
+### 🔐 Bóveda
+- Nueva **Bóveda oculta** para vídeos: no aparece en ningún menú. Sus ajustes se abren **manteniendo pulsado «Información» en Ajustes durante 7 segundos** (vibra al abrirse). Ahí se configura, se elige cómo desbloquearla y qué entradas secretas usar para abrirla después.
+- Desbloqueo con **contraseña/PIN**, **solo huella** o **huella con contraseña de respaldo**. No se guarda ninguna contraseña: la clave maestra se deriva con **Argon2id** (64 MiB) en Rust y, para la huella, se envuelve con una clave de Android Keystore que solo funciona tras autenticarse.
+- **Formato .om4** (motor nuevo `om-vault` en Rust): cifrado **XChaCha20-Poly1305 en bloques de 64 KB**, con nonce por bloque y cabecera autenticada (tamaño, nombre y miniatura cifrados). Los archivos tienen nombres aleatorios y la carpeta lleva `.nomedia`.
+- **Reproducción sin descifrar a disco**: el reproductor lee el vídeo por rangos desde los bloques cifrados, así que saltar a cualquier punto es instantáneo y nunca queda un `.mp4` descifrado.
+- **Compresión inteligente al importar**: los vídeos H.264 (u otros códecs antiguos) pesados se recodifican a **HEVC con el codificador por hardware** si el móvil lo tiene, y solo se conserva si ahorra al menos un 15 %. Los HEVC/AV1 se cifran tal cual. La copia temporal se borra al terminar.
+- Dentro: **+** para importar uno o varios vídeos (opción de borrar los originales), lista con nombres y miniaturas descifrados solo en memoria, tocar para reproducir y pulsación larga para **Exportar a MP4 / Renombrar / Eliminar**.
+- Se **bloquea sola** al salir (las claves se borran de la memoria) y todas sus pantallas usan **FLAG_SECURE** (sin capturas ni vista previa en recientes).
+- En Archivos normal nada cambia: tocar un vídeo solo lo reproduce.
+
+### 🧪 Pruebas
+- 3 pruebas del motor en Rust (ida y vuelta, lecturas aleatorias, manipulación, truncado, claves equivocadas, otra bóveda, renombrar, cambio de contraseña).
+- Nueva prueba E2E de la Bóveda: importación con recodificación a HEVC, archivo .om4 sin restos legibles, entradas secretas, contraseña incorrecta rechazada, reproducción y salto dentro del vídeo cifrado, bloqueo al salir y FLAG_SECURE.
+
 # OpenManager v3.1.3: vídeos reconocibles y más pruebas de Apktool
 
 ### 🎬 Vídeos con miniatura

@@ -725,7 +725,7 @@
             android:summary="@string/settings_acknowledgement_summary"
             app:iconSpaceReserved="true" />
 
-        <Preference
+        <me.zhanghai.android.files.vault.HoldPreference
             android:key="@string/pref_key_about_settings"
             android:title="@string/about_title"
             android:summary="OpenManager v1.0.0"

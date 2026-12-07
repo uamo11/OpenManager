@@ -29,7 +29,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: The E2E parts hold every section once
       run: python3 tools/e2e-shard.py tools/remote-terminal-e2e.sh --check
@@ -73,7 +74,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
 
     - name: Build Debug APK
@@ -167,6 +169,9 @@ jobs:
         # Two minutes, for the seek / brightness / volume / hold gestures.
         ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
           -t 120 -c:v libx264 -preset ultrafast -g 30 -pix_fmt yuv420p -c:a aac -shortest /tmp/om_gestures_720p.mp4
+        # Vault import: 8 s of 720p H.264 at 8 Mbit/s (re-encoded to HEVC on import).
+        ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
+          -t 8 -c:v libx264 -preset veryfast -b:v 8M -maxrate 8M -bufsize 16M -pix_fmt yuv420p -c:a aac -shortest /tmp/om_vault_h264.mp4
         ls -la /tmp/om_*.mp4
 
     - name: Generate test photos (12 MP with EXIF rotation, 720p)
@@ -246,7 +251,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: Build Debug APK
       run: |
@@ -303,7 +309,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: Build Debug APK
       run: |
@@ -353,7 +360,8 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**') }}
+          native/om-vault/target
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: Build this branch as an older version
       run: |
