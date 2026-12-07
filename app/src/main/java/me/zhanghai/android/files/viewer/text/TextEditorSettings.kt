@@ -182,4 +182,17 @@ object TextEditorSettings {
             putBoolean(PREF_CONFIRM_ON_EXIT, confirm)
         }
     }
+
+    private const val PREF_FLOATING_ACTIONS = "text_editor_floating_actions"
+
+    /** Extra buttons of the floating selection menu (see [OmTextActionWindow]); all by default. */
+    fun getFloatingActions(context: Context): Set<String> =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getStringSet(PREF_FLOATING_ACTIONS, null)?.toSet() ?: OmTextActionWindow.DEFAULT_ENABLED
+
+    fun setFloatingActions(context: Context, actions: Set<String>) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putStringSet(PREF_FLOATING_ACTIONS, actions.toSet())
+        }
+    }
 }

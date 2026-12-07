@@ -2966,4 +2966,12 @@
     <string name="om_apk_strip_debug_running">Menghapus info debug…</string>
     <string name="om_apk_strip_debug_done_format">%1$d entri debug (nomor baris, nama variabel dan sumber) dihapus dari %2$d file DEX: %3$s → %4$s.\nSalinan bertanda tangan disimpan di:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">Tidak dapat menghapus info debug: %1$s</string>
+    <string name="om_editor_action_delete">Hapus</string>
+    <string name="om_editor_action_share">Bagikan</string>
+    <string name="om_editor_action_translate">Terjemahkan</string>
+    <string name="om_editor_action_comment">Alihkan komentar</string>
+    <string name="om_editor_action_open_link">Buka tautan</string>
+    <string name="om_editor_action_customize">Sesuaikan menu</string>
+    <string name="om_editor_action_customize_title">Tombol menu mengambang</string>
+    <string name="om_editor_action_no_app">Tidak ada aplikasi yang bisa membuka ini</string>
 </resources>

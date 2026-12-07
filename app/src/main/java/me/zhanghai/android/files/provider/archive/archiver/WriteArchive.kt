@@ -25,7 +25,8 @@ class WriteArchive @Throws(ArchiveException::class) constructor(
     channel: SeekableByteChannel,
     format: Int,
     filter: Int,
-    password: String?
+    password: String?,
+    level: Int = CompressionLevels.LIBARCHIVE_DEFAULT
 ) : Closeable {
     private val archive = Archive.writeNew()
 
@@ -36,6 +37,19 @@ class WriteArchive @Throws(ArchiveException::class) constructor(
             Archive.writeSetBytesInLastBlock(archive, 1)
             Archive.writeSetFormat(archive, format)
             Archive.writeAddFilter(archive, filter)
+            for (option in CompressionLevels.options(format, filter, level)) {
+                if (option.filter) {
+                    Archive.writeSetFilterOption(
+                        archive, option.module.toByteArray(), option.key.toByteArray(),
+                        option.value.toByteArray()
+                    )
+                } else {
+                    Archive.writeSetFormatOption(
+                        archive, option.module.toByteArray(), option.key.toByteArray(),
+                        option.value.toByteArray()
+                    )
+                }
+            }
             if (password != null) {
                 require(format == Archive.FORMAT_ZIP)
                 Archive.writeSetPassphrase(archive, password.toByteArray())

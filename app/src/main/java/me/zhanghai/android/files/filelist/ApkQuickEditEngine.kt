@@ -140,6 +140,8 @@ object ApkQuickEditEngine {
             ApkModule.loadApkFile(inputApk).use { module ->
                 val manifest = module.androidManifest
                     ?: throw IllegalStateException("AndroidManifest.xml no encontrado en el APK")
+                // Before any edit: new attributes get their ids after a clean map (a347).
+                AxmlIdMapRepair.repairQuietly(manifest)
 
                 onProgress?.invoke(localizedText(R.string.om_prog_updating_manifest, "Updating manifest attributes…"))
                 val oldPackage = try { manifest.packageName?.trim().orEmpty() } catch (_: Exception) { "" }

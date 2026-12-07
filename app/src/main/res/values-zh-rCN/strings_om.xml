@@ -2965,4 +2965,12 @@
     <string name="om_apk_strip_debug_running">正在移除调试信息…</string>
     <string name="om_apk_strip_debug_done_format">已从 %2$d 个 DEX 文件中移除 %1$d 条调试信息（行号、变量名和源文件名）：%3$s → %4$s。\n已签名的副本保存在：\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">无法移除调试信息：%1$s</string>
+    <string name="om_editor_action_delete">删除</string>
+    <string name="om_editor_action_share">分享</string>
+    <string name="om_editor_action_translate">翻译</string>
+    <string name="om_editor_action_comment">切换注释</string>
+    <string name="om_editor_action_open_link">打开链接</string>
+    <string name="om_editor_action_customize">自定义菜单</string>
+    <string name="om_editor_action_customize_title">浮动菜单按钮</string>
+    <string name="om_editor_action_no_app">没有应用可以打开此内容</string>
 </resources>

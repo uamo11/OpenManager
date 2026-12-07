@@ -66,7 +66,17 @@ object ArchiveWriteBack {
                 val oldBytes = old.openStream().use { it.readBytes() }
                 if (AxmlDecoder.isAxml(oldBytes)) {
                     val arsc = map.getInputSource("resources.arsc")?.openStream()?.use { it.readBytes() }
-                    data = XmlCompiler.compile(String(bytes, Charsets.UTF_8), XmlCompiler.loadTable(arsc))
+                    // A protected APK's resources.arsc may not parse ("Offset … is out of
+                    // range", a350) while Android still reads it: the XML is then compiled with
+                    // the framework only (android:… attributes and @android: references), and
+                    // resources.arsc stays as it is.
+                    val table = try {
+                        XmlCompiler.loadTable(arsc)
+                    } catch (e: Exception) {
+                        android.util.Log.w("OMWriteBack", "resources.arsc unreadable, framework only", e)
+                        XmlCompiler.loadTable(null as ByteArray?)
+                    }
+                    data = XmlCompiler.compile(String(bytes, Charsets.UTF_8), table)
                     compiled = true
                 }
             }

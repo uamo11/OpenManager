@@ -860,7 +860,13 @@ class FileListAdapter(
         )
         // Ultra RAM: 16-bit thumbnails when there is no transparency (half the memory).
         val lightBitmaps = visualPerformanceMode
-        val supportsThumbnail = file.supportsThumbnail && canDecodeBitmaps
+        // An APK's app icon is what tells one APK from another (MT and MP always show it): it is
+        // drawn even in "vector icons only" (Ultra RAM), just not while flinging. Photos, videos
+        // and PDFs keep following the mode (a Valknut_77 report: every APK looked the same).
+        val canDecodeApkIcon = canDecodeBitmaps ||
+            FileListEngine.canDecodeApkIcons(thumbnailLoadMode, isFlinging)
+        val supportsThumbnail = file.supportsThumbnail &&
+            (canDecodeBitmaps || (file.mimeType.isApk && canDecodeApkIcon))
         if (me.zhanghai.android.files.BuildConfig.DEBUG && (file.mimeType.isImage || file.mimeType.isVideo)) {
             android.util.Log.d(
                 "OMThumb", "bind ${file.name} mode=$thumbnailLoadMode ultra=$visualPerformanceMode " +

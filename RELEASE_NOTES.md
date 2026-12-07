@@ -1,3 +1,21 @@
+# OpenManager v3.0.9: Iconos de APK, niveles de compresión y menú flotante del editor
+
+### 📦 Iconos de los APK
+- Cada APK de la lista muestra el **icono de su app** también en el modo «Solo iconos vectoriales» (el de Ultra RAM). Antes todos los APK se veían con el mismo icono genérico y no se distinguían en Descargas. Las fotos, vídeos y PDF siguen sin miniatura en ese modo.
+
+### 🗜️ Niveles de compresión
+- El diálogo «Crear archivo» tiene un nuevo desplegable **Nivel de compresión**: Almacenar (sin comprimir), Más rápido, Rápido, Normal, Máximo y Ultra, como en MT/MP Manager. Funciona con .zip, .tar.xz y .7z y recuerda el último nivel elegido.
+- «Normal» es el nivel de siempre, así que los archivos salen igual que antes si no lo cambias. En .tar.xz y .7z, «Ultra» usa el nivel 9 solo si el teléfono tiene 6 GB de RAM o más (necesita unos 670 MB); si no, usa el 7.
+
+### ✏️ Menú flotante del editor
+- Al seleccionar texto, el menú flotante del editor tiene, además de Seleccionar todo, Copiar, Pegar y Cortar: **Eliminar, Compartir, Traducir, Comentar/descomentar, Abrir enlace** (solo si lo seleccionado es una URL) y **Personalizar menú**, como en MT Manager.
+- «Personalizar menú» deja elegir qué botones se muestran; la elección se recuerda.
+- «Traducir» envía el texto a tu app de traducción (Google Translate, DeepL…) igual que el menú de selección de Android.
+
+### 🛡️ APK protegidos
+- **Edición rápida** ya no falla con «Resource id string item is already linked» en APK con el manifiesto protegido (mapa de IDs de recurso más largo que sus cadenas): el mapa se reconstruye antes de editar y de escribir.
+- **Guardar un XML editado dentro de un APK** ya no falla con «Offset … is out of range» cuando su `resources.arsc` está protegido: el XML se compila con los recursos del sistema (atributos `android:` y referencias `@android:`) y `resources.arsc` se deja como está.
+
 # OpenManager v3.0.8: Iconos Material, Material You y Lineal (Lucide)
 
 ### 🎨 Nuevos estilos de iconos

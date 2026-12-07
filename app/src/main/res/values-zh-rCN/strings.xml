@@ -232,6 +232,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">密码（可选）</string>
+    <string name="file_create_archive_level">压缩级别</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>仅存储（不压缩）</item>
+        <item>最快</item>
+        <item>快速</item>
+        <item>标准</item>
+        <item>最大</item>
+        <item>极限</item>
+    </string-array>
     <string name="file_add_bookmark_success">已添加书签</string>
     <string name="file_create_file_title">新建文件</string>
     <string name="file_create_directory_title">新建文件夹</string>

@@ -544,4 +544,13 @@
     <string name="about_author_title">Tác giả</string>
     <string name="about_author_name_title" translatable="false">Uamo11</string>
     <string name="about_author_github_title">Theo dõi trên GitHub</string>
+    <string name="file_create_archive_level">Mức nén</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Chỉ lưu (không nén)</item>
+        <item>Nhanh nhất</item>
+        <item>Nhanh</item>
+        <item>Bình thường</item>
+        <item>Tối đa</item>
+        <item>Siêu cao</item>
+    </string-array>
 </resources>

@@ -2972,4 +2972,12 @@
     <string name="om_apk_strip_debug_running">Removendo a info de depuração…</string>
     <string name="om_apk_strip_debug_done_format">%1$d entradas de depuração (números de linha, nomes de variáveis e de arquivo fonte) removidas de %2$d arquivos DEX: %3$s → %4$s.\nCópia assinada salva em:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">Não foi possível remover a info de depuração: %1$s</string>
+    <string name="om_editor_action_delete">Excluir</string>
+    <string name="om_editor_action_share">Compartilhar</string>
+    <string name="om_editor_action_translate">Traduzir</string>
+    <string name="om_editor_action_comment">Alternar comentário</string>
+    <string name="om_editor_action_open_link">Abrir link</string>
+    <string name="om_editor_action_customize">Personalizar menu</string>
+    <string name="om_editor_action_customize_title">Botões do menu flutuante</string>
+    <string name="om_editor_action_no_app">Nenhum app pode abrir isto</string>
 </resources>

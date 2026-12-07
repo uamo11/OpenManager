@@ -29,6 +29,8 @@ MOVED = {
     # Part 3 ran past its 45 minutes with them (the classic extractor's 5,000-file runs).
     '=== System file picker: tapping OpenManager': 1,
     '=== Native extractor': 2,
+    '=== Create archive: compression levels': 1,
+    '=== Text editor: floating menu': 2,
 }
 
 HEADER = re.compile(r'^log "=== ')

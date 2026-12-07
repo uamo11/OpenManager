@@ -308,6 +308,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">Пароль (необязательно)</string>
+    <string name="file_create_archive_level">Уровень сжатия</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Без сжатия</item>
+        <item>Скоростной</item>
+        <item>Быстрый</item>
+        <item>Нормальный</item>
+        <item>Максимальный</item>
+        <item>Ультра</item>
+    </string-array>
     <string name="file_add_bookmark_success">Закладка добавлена</string>
     <string name="file_create_file_title">Новый файл</string>
     <string name="file_create_directory_title">Новая папка</string>

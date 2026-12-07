@@ -284,6 +284,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">Senha (opcional)</string>
+    <string name="file_create_archive_level">Nível de compressão</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Armazenar (sem compressão)</item>
+        <item>Mais rápido</item>
+        <item>Rápido</item>
+        <item>Normal</item>
+        <item>Máximo</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="file_add_bookmark_success">Favorito adicionado</string>
     <string name="file_create_file_title">Novo arquivo</string>
     <string name="file_create_directory_title">Nova pasta</string>

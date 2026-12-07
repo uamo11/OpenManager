@@ -2572,7 +2572,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         name: String,
         format: Int,
         filter: Int,
-        password: String?
+        password: String?,
+        level: Int
     ) {
         val destinationDir: Path = if (viewModel.currentPath.toString().startsWith("/dev/block") || viewModel.currentPath.toString().startsWith("/dev/")) {
             val otherPath = (activity as? FileListActivity)?.getOppositeFragment(this)?.currentPath
@@ -2586,7 +2587,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         val archiveFile = destinationDir.resolve(name)
         FileJobService.archive(
-            makePathListForJob(files), archiveFile, format, filter, password, requireContext()
+            makePathListForJob(files), archiveFile, format, filter, password, requireContext(), level
         )
         viewModel.selectFiles(files, false)
     }

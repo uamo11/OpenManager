@@ -890,6 +890,30 @@ class FileListActivity : AppActivity() {
             val root = java8.nio.file.Paths.get(archive).createArchiveRootPath()
             me.zhanghai.android.files.filejob.FileJobService.copy(listOf(root), java8.nio.file.Paths.get(to), this)
         }
+        // E2E: create an archive of one folder at a level of the dialog (DEMO_ARCHIVE_LEVEL, 0–5).
+        intent?.getStringExtra("DEMO_ARCHIVE")?.let { source ->
+            val to = intent.getStringExtra("DEMO_ARCHIVE_TO") ?: return@let
+            intent.removeExtra("DEMO_ARCHIVE")
+            val (format, filter) = when {
+                to.endsWith(".7z") -> me.zhanghai.android.libarchive.Archive.FORMAT_7ZIP to
+                    me.zhanghai.android.libarchive.Archive.FILTER_NONE
+                to.endsWith(".tar.xz") -> me.zhanghai.android.libarchive.Archive.FORMAT_TAR to
+                    me.zhanghai.android.libarchive.Archive.FILTER_XZ
+                else -> me.zhanghai.android.libarchive.Archive.FORMAT_ZIP to
+                    me.zhanghai.android.libarchive.Archive.FILTER_NONE
+            }
+            val choice = intent.getIntExtra("DEMO_ARCHIVE_LEVEL", 3)
+            val totalRam = android.app.ActivityManager.MemoryInfo().also {
+                getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
+            }.totalMem
+            val level = me.zhanghai.android.files.provider.archive.archiver.CompressionLevels
+                .libarchiveLevel(choice, format, filter, totalRam)
+            android.util.Log.d("OMArchive", "level choice=$choice libarchive=$level -> $to")
+            me.zhanghai.android.files.filejob.FileJobService.archive(
+                listOf(java8.nio.file.Paths.get(source)), java8.nio.file.Paths.get(to), format, filter,
+                null, this, level
+            )
+        }
         val action = intent?.getStringExtra("SHOW_DEMO_DIALOG") ?: return
         intent.removeExtra("SHOW_DEMO_DIALOG")
         demoFile = intent.getStringExtra("DEMO_FILE")
@@ -985,6 +1009,12 @@ class FileListActivity : AppActivity() {
                             context = this,
                             path = scriptPath
                         )
+                    }
+                    "create_archive" -> {
+                        val file = java.io.File(demoFile ?: return@postDelayed)
+                        java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)?.let {
+                            activeFragment.showCreateArchiveDialog(fileItemSetOf(it))
+                        }
                     }
                     "apk_clone", "strip_debug" -> {
                         val file = java.io.File(demoFile ?: return@postDelayed)

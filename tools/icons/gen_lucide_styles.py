@@ -70,6 +70,12 @@ TYPES = {
 }
 FOLDER_GLYPH = ["arrow-up"]
 
+# Extra buttons of the text editor's floating menu (a Valknut_77 request, like MT Manager).
+EDITOR = {
+    "delete": ["trash-2", "trash"], "share": ["share-2"], "translate": ["languages"],
+    "comment": ["hash"], "link": ["link"], "customize": ["settings-2", "sliders-horizontal"],
+}
+
 # Letters the label font lacks.
 g.FONT.setdefault("I", [[(2, 0), (2, 6)], [(0.9, 0), (3.1, 0)], [(0.9, 6), (3.1, 6)]])
 
@@ -85,6 +91,8 @@ SHEET_EDGE = "@color/om_icon_m3_edge"
 
 def needed_names():
     names = set(FOLDER_GLYPH)
+    for cands in EDITOR.values():
+        names.update(cands)
     for cands in UI.values():
         names.update(cands)
     for _, cands, _ in TYPES.values():
@@ -181,6 +189,7 @@ def m3_folder(icons, back, front, glyph_color, arrow=False):
 def build():
     icons = load()
     ui = {"uilucide_" + key: lucide(icons, pick(icons, cands), "#FFFFFFFF") for key, cands in UI.items()}
+    ui.update({"omedit_" + key: lucide(icons, pick(icons, cands), "#FFFFFFFF") for key, cands in EDITOR.items()})
     files = {}
     for prefix, (back, front, glyph_color) in FOLDERS.items():
         for name, (color, cands, badge) in TYPES.items():

@@ -174,6 +174,10 @@ object FileListEngine {
      * them off whatever was chosen; now they follow the choice there too, in a light way: never
      * while the list flings, at icon size and 16-bit, with a small disk cache.
      */
+    /** APK app icons: always, except while flinging (they are small and cached). */
+    fun canDecodeApkIcons(thumbnailLoadMode: Int, flinging: Boolean): Boolean =
+        !(flinging && thumbnailLoadMode == 2)
+
     fun canDecodeThumbnails(
         thumbnailLoadMode: Int,
         ultraRam: Boolean,

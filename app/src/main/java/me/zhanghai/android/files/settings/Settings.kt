@@ -74,6 +74,11 @@ object Settings {
     val CREATE_ARCHIVE_TYPE: SettingLiveData<Int> =
         ResourceIdSettingLiveData(R.string.pref_key_create_archive_type, R.id.zipRadio)
 
+    val CREATE_ARCHIVE_LEVEL: SettingLiveData<Int> =
+        IntegerSettingLiveData(
+            R.string.pref_key_create_archive_level, R.integer.pref_default_value_create_archive_level
+        )
+
     val FTP_SERVER_ANONYMOUS_LOGIN: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_ftp_server_anonymous_login,

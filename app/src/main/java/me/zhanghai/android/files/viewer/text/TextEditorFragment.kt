@@ -310,6 +310,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.isScalable = TextEditorSettings.isPinchToZoom(ctx)
         // Android decides about the on-screen keyboard (some phones wrongly report a hardware one).
         editor.setDisableSoftKbdIfHardKbdAvailable(false)
+        // MT Manager's floating menu: Delete, Share, Translate, Comment, Open link, Customize.
+        runCatching {
+            editor.replaceComponent(
+                io.github.rosemoe.sora.widget.component.EditorTextActionWindow::class.java,
+                OmTextActionWindow(editor, floatingMenuHost)
+            )
+        }.onFailure { android.util.Log.w("OMEditor", "floating menu not replaced", it) }
         // A jump made while a long text was still being laid out lands in the right place.
         editor.onLayoutReady = {
             if (this::binding.isInitialized && revealWhenLaidOut) {
@@ -2137,6 +2144,67 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         } else {
             me.zhanghai.android.files.viewer.html.HtmlViewerActivity.start(ctx, argsFile)
         }
+    }
+
+    private val floatingMenuHost = object : OmTextActionWindow.Host {
+        override fun enabledActions(): Set<String> =
+            TextEditorSettings.getFloatingActions(requireContext())
+
+        override fun canToggleComment(): Boolean =
+            !isReadOnly && CodeFormatter.toggleComment(listOf("x"), currentLanguage) != null
+
+        override fun toggleComment() = toggleCommentSelection()
+
+        override fun share(text: String) {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text)
+            startTextIntent(Intent.createChooser(send, getString(R.string.om_editor_action_share)))
+        }
+
+        override fun translate(text: String) {
+            // Translators (Google Translate, DeepL…) take selected text the way Android's own
+            // selection menu passes it.
+            val process = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            startTextIntent(
+                Intent.createChooser(process, getString(R.string.om_editor_action_translate))
+            )
+        }
+
+        override fun openLink(url: String) {
+            startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }
+
+        override fun customize() = showFloatingMenuCustomizeDialog()
+    }
+
+    private fun startTextIntent(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: android.content.ActivityNotFoundException) {
+            showToast(R.string.om_editor_action_no_app)
+        }
+    }
+
+    /** Which extra buttons the floating menu shows, like MT's "Edit floating menu". */
+    private fun showFloatingMenuCustomizeDialog() {
+        val ctx = requireContext()
+        val actions = OmTextActionWindow.CUSTOMIZABLE
+        val enabled = TextEditorSettings.getFloatingActions(ctx)
+        val checked = BooleanArray(actions.size) { actions[it].key in enabled }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.om_editor_action_customize_title)
+            .setMultiChoiceItems(
+                actions.map { getString(it.label) }.toTypedArray(), checked
+            ) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                TextEditorSettings.setFloatingActions(
+                    ctx, actions.filterIndexed { i, _ -> checked[i] }.mapTo(LinkedHashSet()) { it.key }
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun toggleCommentSelection() {

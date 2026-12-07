@@ -264,6 +264,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">Password (optional)</string>
+    <string name="file_create_archive_level">Compression level</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Store (no compression)</item>
+        <item>Fastest</item>
+        <item>Fast</item>
+        <item>Normal</item>
+        <item>Maximum</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="file_add_bookmark_success">Bookmark added</string>
     <string name="file_create_file_title">New file</string>
     <string name="file_create_directory_title">New folder</string>
@@ -3884,4 +3893,12 @@
     <string name="om_apk_strip_debug_running">Removing debug info…</string>
     <string name="om_apk_strip_debug_done_format">Removed %1$d debug entries (line numbers, variable and source names) from %2$d DEX files: %3$s → %4$s.\nSigned copy saved as:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">Could not remove the debug info: %1$s</string>
+    <string name="om_editor_action_delete">Delete</string>
+    <string name="om_editor_action_share">Share</string>
+    <string name="om_editor_action_translate">Translate</string>
+    <string name="om_editor_action_comment">Toggle comment</string>
+    <string name="om_editor_action_open_link">Open link</string>
+    <string name="om_editor_action_customize">Customize menu</string>
+    <string name="om_editor_action_customize_title">Floating menu buttons</string>
+    <string name="om_editor_action_no_app">No app can open this</string>
 </resources>

@@ -3060,4 +3060,12 @@
     <string name="om_apk_strip_debug_running">Đang xóa thông tin gỡ lỗi…</string>
     <string name="om_apk_strip_debug_done_format">Đã xóa %1$d mục gỡ lỗi (số dòng, tên biến và tên tệp nguồn) khỏi %2$d tệp DEX: %3$s → %4$s.\nBản sao đã ký được lưu tại:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">Không thể xóa thông tin gỡ lỗi: %1$s</string>
+    <string name="om_editor_action_delete">Xóa</string>
+    <string name="om_editor_action_share">Chia sẻ</string>
+    <string name="om_editor_action_translate">Dịch</string>
+    <string name="om_editor_action_comment">Bật/tắt chú thích</string>
+    <string name="om_editor_action_open_link">Mở liên kết</string>
+    <string name="om_editor_action_customize">Tùy chỉnh menu</string>
+    <string name="om_editor_action_customize_title">Các nút của menu nổi</string>
+    <string name="om_editor_action_no_app">Không có ứng dụng nào mở được</string>
 </resources>

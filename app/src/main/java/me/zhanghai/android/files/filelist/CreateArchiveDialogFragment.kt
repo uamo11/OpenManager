@@ -5,21 +5,26 @@
 
 package me.zhanghai.android.files.filelist
 
+import android.app.ActivityManager
 import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.RadioGroup
 import androidx.annotation.StringRes
 import androidx.core.view.isGone
 import androidx.fragment.app.Fragment
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.CreateArchiveDialogBinding
 import me.zhanghai.android.files.databinding.NameDialogNameIncludeBinding
+import me.zhanghai.android.files.provider.archive.archiver.CompressionLevels
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.putArgs
@@ -53,9 +58,28 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
             }
             name?.let { binding.nameEdit.setTextWithSelection(it) }
         }
+        val levels = resources.getStringArray(R.array.file_create_archive_level_entries)
+        binding.levelEdit.setAdapter(
+            ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, levels)
+        )
+        if (savedInstanceState == null) {
+            selectedLevel = Settings.CREATE_ARCHIVE_LEVEL.valueCompat
+                .coerceIn(0, CompressionLevels.COUNT - 1)
+        } else {
+            selectedLevel = savedInstanceState.getInt(STATE_LEVEL, CompressionLevels.NORMAL)
+        }
+        binding.levelEdit.setText(levels[selectedLevel], false)
+        binding.levelEdit.setOnItemClickListener { _, _, position, _ -> selectedLevel = position }
         binding.typeGroup.setOnCheckedChangeListener { _, _ -> updatePasswordLayoutVisibility() }
         updatePasswordLayoutVisibility()
         return dialog
+    }
+
+    private var selectedLevel = CompressionLevels.NORMAL
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_LEVEL, selectedLevel)
     }
 
     @StringRes
@@ -98,10 +122,17 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         } else {
             null
         }
-        listener.archive(args.files, name, format, filter, password)
+        Settings.CREATE_ARCHIVE_LEVEL.putValue(selectedLevel)
+        val totalRam = ActivityManager.MemoryInfo().also {
+            requireContext().getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
+        }.totalMem
+        val level = CompressionLevels.libarchiveLevel(selectedLevel, format, filter, totalRam)
+        listener.archive(args.files, name, format, filter, password, level)
     }
 
     companion object {
+        private const val STATE_LEVEL = "om_create_archive_level"
+
         fun show(files: FileItemSet, fragment: Fragment) {
             CreateArchiveDialogFragment().putArgs(Args(files)).show(fragment)
         }
@@ -116,7 +147,8 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         nameEdit: EditText,
         val typeGroup: RadioGroup,
         val passwordLayout: TextInputLayout,
-        val passwordEdit: TextInputEditText
+        val passwordEdit: TextInputEditText,
+        val levelEdit: MaterialAutoCompleteTextView
     ) : NameDialogFragment.Binding(root, nameLayout, nameEdit) {
         companion object {
             fun inflate(inflater: LayoutInflater): Binding {
@@ -125,13 +157,15 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
                 val nameBinding = NameDialogNameIncludeBinding.bind(bindingRoot)
                 return Binding(
                     bindingRoot, nameBinding.nameLayout, nameBinding.nameEdit, binding.typeGroup,
-                    binding.passwordLayout, binding.passwordEdit
+                    binding.passwordLayout, binding.passwordEdit, binding.levelEdit
                 )
             }
         }
     }
 
     interface Listener : FileNameDialogFragment.Listener {
-        fun archive(files: FileItemSet, name: String, format: Int, filter: Int, password: String?)
+        fun archive(
+            files: FileItemSet, name: String, format: Int, filter: Int, password: String?, level: Int
+        )
     }
 }

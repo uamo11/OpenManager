@@ -297,6 +297,8 @@ object AntiSplitEngine {
             try { module.refreshTable() } catch (_: Exception) {}
         }
         if (module.hasAndroidManifest()) {
+            // Protected manifests (a347): an id map out of step with the strings stops the write.
+            try { AxmlIdMapRepair.repairQuietly(module.androidManifest) } catch (_: Exception) {}
             try { module.refreshManifest() } catch (_: Exception) {}
         }
 

@@ -2988,4 +2988,12 @@
     <string name="om_apk_strip_debug_running">Удаление отладочной информации…</string>
     <string name="om_apk_strip_debug_done_format">Удалено %1$d отладочных записей (номера строк, имена переменных и исходных файлов) из %2$d DEX-файлов: %3$s → %4$s.\nПодписанная копия сохранена:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">Не удалось удалить отладочную информацию: %1$s</string>
+    <string name="om_editor_action_delete">Удалить</string>
+    <string name="om_editor_action_share">Поделиться</string>
+    <string name="om_editor_action_translate">Перевести</string>
+    <string name="om_editor_action_comment">Закомментировать</string>
+    <string name="om_editor_action_open_link">Открыть ссылку</string>
+    <string name="om_editor_action_customize">Настроить меню</string>
+    <string name="om_editor_action_customize_title">Кнопки плавающего меню</string>
+    <string name="om_editor_action_no_app">Нет приложения, чтобы открыть это</string>
 </resources>

@@ -2530,6 +2530,59 @@ if [ "$thumb_on" = "2" ]; then
 else
     fail "Ultra RAM did not start with icons only (thumbnail mode=$thumb_on)"
 fi
+# Valknut_77: in "vector icons only" every APK had the same generic icon. Each APK now shows its
+# own app icon (two different apps must look different in the list).
+adb shell rm -rf /sdcard/om_apkicons; adb shell mkdir -p /sdcard/om_apkicons
+ai_n=0
+for p in com.android.documentsui com.android.settings com.android.contacts com.android.calendar com.android.egg; do
+    src=$(adb shell pm path $p 2>/dev/null | tr -d '\r' | grep "^package:" | head -1 | sed 's/^package://')
+    [ -z "$src" ] && continue
+    ai_n=$((ai_n + 1))
+    adb shell cp "$src" "/sdcard/om_apkicons/app$ai_n.apk"
+    [ "$ai_n" -ge 2 ] && break
+done
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_apkicons" >/dev/null; sleep 6
+shot 46a_apk_icons_vector_mode
+adb exec-out screencap > "$OUT/apk_icons.raw" 2>/dev/null
+adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/ui.xml > "$OUT/apk_icons.xml" 2>/dev/null
+apk_icon_diff=$(python3 - "$OUT/apk_icons.raw" "$OUT/apk_icons.xml" <<'PYAI'
+import re, struct, sys
+data = open(sys.argv[1], "rb").read()
+w, h, fmt = struct.unpack_from("<III", data, 0)
+off = len(data) - w * h * 4
+xml = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+rows = []
+for name in ("app1.apk", "app2.apk"):
+    m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]' % re.escape(name), xml)
+    if not m:
+        print("missing"); sys.exit()
+    x1, y1, x2, y2 = map(int, m.groups())
+    rows.append((x1, y1, y2))
+def crop(x_end, y1, y2):
+    # The icon sits left of the name, vertically centered on the row.
+    cy = (y1 + y2) // 2
+    out = []
+    for y in range(cy - 30, cy + 30, 2):
+        for x in range(max(0, x_end - 110), x_end - 20, 2):
+            i = off + (y * w + x) * 4
+            out.append(data[i:i + 3])
+    return out
+a, b = crop(*rows[0]), crop(*rows[1])
+d = sum(abs(p - q) for u, v in zip(a, b) for p, q in zip(u, v)) / max(1, len(a))
+print("%.0f" % d)
+PYAI
+)
+log "      two different APKs in vector-icons mode, icon pixel difference: ${apk_icon_diff:-?} (copied $ai_n)"
+if [ "$ai_n" -ge 2 ] && python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) >= 20 else 1)" "${apk_icon_diff:-0}" 2>/dev/null; then
+    pass "in vector-icons mode (Ultra RAM) each APK shows its own app icon (see 46a)"
+else
+    fail "APK icons in vector-icons mode look the same: diff '${apk_icon_diff:-?}' (see 46a_apk_icons_vector_mode)"
+fi
+adb shell rm -rf /sdcard/om_apkicons
+adb shell am start -W -n $SETTINGS >/dev/null 2>&1; sleep 4
 # Material 3 cannot be switched on while Ultra RAM is on.
 md3_state=""
 for _ in $(seq 1 25); do
@@ -6665,6 +6718,212 @@ else
     fail "root mode: '$root_r' owner $owner_file/$owner_dir label $label_file/$label_dir seen $seen reads '$app_reads'"
 fi
 adb shell "su 0 rm -rf /data/media/0/om_x"; adb shell rm -rf $X
+
+log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="
+adb shell mkdir -p /sdcard/om_editor_test
+printf 'https://example.org/docs\n' > "$OUT/FloatMenu.sh"
+adb push "$OUT/FloatMenu.sh" /sdcard/om_editor_test/FloatMenu.sh >/dev/null
+fm_open() {
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/FloatMenu.sh" >/dev/null
+    sleep 4
+}
+# fm_select_all: long press on the first word, then Select all in the floating menu.
+fm_select_all() {
+    local b x y
+    find_text "zz-no-such-node" >/dev/null
+    b=$(python3 - "$OUT/ui.xml" <<'PYF'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+m = re.search(r'resource-id="[^"]*codeEditor"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+print(*m.groups() if m else [])
+PYF
+)
+    [ -z "$b" ] && return 1
+    set -- $b
+    x=$(( $1 + 190 )); y=$(( $2 + 30 ))
+    adb shell input swipe $x $y $x $y 1000; sleep 2
+    local pos
+    pos=$(find_text "Select all" "Seleccionar todo") || return 1
+    adb shell input tap $pos; sleep 2
+}
+fm_open
+if fm_select_all; then
+    shot 69a_editor_floating_menu
+    fm_have=""
+    for d in "Delete" "Share" "Translate" "Toggle comment" "Open link" "Customize menu"; do
+        if grep -q "content-desc=\"$d\"" "$OUT/ui.xml" 2>/dev/null || find_text "$d" >/dev/null; then fm_have="$fm_have|$d"; fi
+    done
+    log "      floating menu buttons with the URL selected:$fm_have"
+    if [ "$fm_have" = "|Delete|Share|Translate|Toggle comment|Open link|Customize menu" ]; then
+        pass "the floating menu shows Delete, Share, Translate, Toggle comment, Open link and Customize (see 69a)"
+    else
+        fail "floating menu buttons missing: got '$fm_have' (see 69a_editor_floating_menu)"
+    fi
+    # Customize: hide Share.
+    if pos=$(find_text "Customize menu"); then
+        adb shell input tap $pos; sleep 2
+        shot 69b_editor_floating_menu_customize
+        if pos=$(find_text "Share"); then
+            adb shell input tap $pos; sleep 1
+            pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 1
+        fi
+        fm_pref=$(prefs_xml | tr -d '\r' | python3 -c '
+import re, sys
+m = re.search(r"<set name=\"text_editor_floating_actions\">(.*?)</set>", sys.stdin.read(), re.S)
+print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
+        log "      saved floating menu buttons: $fm_pref"
+        fm_select_all
+        if [ "$fm_pref" = "comment,delete,link,translate" ] && ! find_text "Share" >/dev/null; then
+            pass "Customize hides a button (Share) and remembers it"
+        else
+            fail "Customize did not hide Share (pref=$fm_pref)"
+        fi
+    else
+        fail "no Customize menu button in the floating menu"
+    fi
+    # Toggle comment from the floating menu, then save.
+    if pos=$(find_text "Toggle comment"); then
+        adb shell input tap $pos; sleep 1
+        spos=$(node_center_by_id action_save) && adb shell input tap $spos; sleep 2
+        fm_first=$(adb shell head -n 1 /sdcard/om_editor_test/FloatMenu.sh 2>/dev/null | tr -d '\r')
+        log "      after Toggle comment from the floating menu: '$fm_first'"
+        if [ "$fm_first" = "# https://example.org/docs" ]; then
+            pass "Toggle comment in the floating menu comments the line (#, shell)"
+        else
+            fail "Toggle comment in the floating menu gave '$fm_first'"
+        fi
+    else
+        fail "no Toggle comment in the floating menu"
+    fi
+    # Delete the whole text from the floating menu, then save.
+    if fm_select_all && pos=$(find_text "Delete"); then
+        adb shell input tap $pos; sleep 1
+        spos=$(node_center_by_id action_save) && adb shell input tap $spos; sleep 2
+        fm_size=$(adb shell stat -c %s /sdcard/om_editor_test/FloatMenu.sh 2>/dev/null | tr -d '\r')
+        shot 69c_editor_floating_menu_deleted
+        if [ "${fm_size:-1}" -le 1 ]; then
+            pass "Delete in the floating menu removes the selected text"
+        else
+            fail "Delete in the floating menu left $fm_size bytes"
+        fi
+    else
+        fail "no Delete in the floating menu after Select all"
+    fi
+else
+    shot 69a_editor_floating_menu
+    fail "could not select the text with a long press and Select all (see 69a_editor_floating_menu)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f /sdcard/om_editor_test/FloatMenu.sh
+
+log "=== Create archive: compression levels Store, Fastest, Fast, Normal, Maximum, Ultra (Valknut_77, 3.0.9) ==="
+L=/sdcard/om_lvl
+adb shell "rm -rf $L; mkdir -p $L/src"
+# Compressible text (a few MB) plus an incompressible block, so every level gives a different size.
+python3 -c "
+import random
+random.seed(7)
+words = ['open', 'manager', 'archive', 'level', 'store', 'ultra', 'fast', 'normal', 'deflate', 'xz']
+with open('$OUT/lvl_text.txt', 'w') as f:
+    for i in range(120000):
+        f.write(' '.join(random.choice(words) for _ in range(8)) + ' %d\n' % (i * 7919 % 100003))
+open('$OUT/lvl_rand.bin', 'wb').write(random.randbytes(512 * 1024))
+"
+adb push "$OUT/lvl_text.txt" $L/src/text.txt >/dev/null
+adb push "$OUT/lvl_rand.bin" $L/src/rand.bin >/dev/null
+# The dialog: the level drop-down under the type, Normal by default.
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG create_archive --es DEMO_FILE $L/src >/dev/null 2>&1; sleep 6
+shot 95a_create_archive_level
+if node_with levelEdit Normal >/dev/null || find_contains "Compression level" >/dev/null; then
+    pos=$(find_contains "Normal") && adb shell input tap $pos; sleep 2
+    shot 95b_create_archive_level_list
+    if find_contains "Ultra" >/dev/null && find_contains "Store" >/dev/null; then
+        pass "the Create archive dialog offers Store … Ultra (see 95a/95b)"
+    else
+        fail "the level list does not show Store … Ultra (see 95b_create_archive_level_list)"
+    fi
+    pos=$(find_contains "Ultra") && adb shell input tap $pos; sleep 1
+    pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 6
+    lvl_pref=$(pref_value key_create_archive_level)
+    log "      remembered level after OK with Ultra: ${lvl_pref:-?}"
+    if [ "$lvl_pref" = "5" ]; then
+        pass "the chosen level is remembered for the next archive (Ultra)"
+    else
+        fail "the chosen level was not remembered (key_create_archive_level=${lvl_pref:-none})"
+    fi
+else
+    fail "no Compression level drop-down in the Create archive dialog (see 95a_create_archive_level)"
+fi
+# lvl_make <choice 0-5> <name>: the archive job at that level; waits for a stable size.
+lvl_make() {
+    adb shell rm -f "$L/$2"
+    adb shell am start -n "$MAIN" --es DEMO_ARCHIVE $L/src --es DEMO_ARCHIVE_TO "$L/$2" --ei DEMO_ARCHIVE_LEVEL $1 >/dev/null 2>&1
+    local last=-1 same=0 size t0=$(date +%s)
+    while [ $(( $(date +%s) - t0 )) -lt 180 ]; do
+        sleep 1
+        size=$(adb shell stat -c %s "$L/$2" 2>/dev/null | tr -d '\r')
+        if [ -n "$size" ] && [ "$size" -gt 0 ] && [ "$size" = "$last" ]; then
+            same=$((same + 1)); [ $same -ge 3 ] && break
+        else
+            same=0
+        fi
+        last=${size:-0}
+    done
+    echo "${size:-0} $(( $(date +%s) - t0 ))"
+}
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+lvl_line=""
+for c in 0 1 2 3 4 5; do
+    r=$(lvl_make $c "l$c.zip")
+    eval "lvl_$c=${r%% *}"
+    lvl_line="$lvl_line $c=${r%% *}B/${r##* }s"
+done
+r=$(lvl_make 0 "l0.7z"); lvl_7z0=${r%% *}
+r=$(lvl_make 5 "l5.7z"); lvl_7z5=${r%% *}
+r=$(lvl_make 1 "l1.tar.xz"); lvl_xz1=${r%% *}
+r=$(lvl_make 5 "l5.tar.xz"); lvl_xz5=${r%% *}
+log "      zip sizes per level (choice=bytes/time):$lvl_line"
+log "      7z store=$lvl_7z0 ultra=$lvl_7z5 · tar.xz fastest=$lvl_xz1 ultra=$lvl_xz5"
+adb logcat -d -s OMArchive 2>/dev/null | tail -4 | sed 's/^/      /' >> "$REPORT"
+for f in l0.zip l5.zip l0.7z l5.7z l5.tar.xz; do adb pull "$L/$f" "$OUT/$f" >/dev/null 2>&1; done
+lvl_check=$(python3 - "$OUT" <<'PYL'
+import lzma, os, sys, tarfile, zipfile
+out = sys.argv[1]
+text = open(os.path.join(out, "lvl_text.txt"), "rb").read()
+res = []
+for name, stored in (("l0.zip", True), ("l5.zip", False)):
+    z = zipfile.ZipFile(os.path.join(out, name))
+    info = next(i for i in z.infolist() if i.filename.endswith("text.txt"))
+    ok = z.read(info) == text and (info.compress_type == zipfile.ZIP_STORED) == stored
+    res.append("%s:%s" % (name, "ok" if ok else "bad(type=%d)" % info.compress_type))
+with tarfile.open(os.path.join(out, "l5.tar.xz")) as t:
+    m = next(m for m in t.getmembers() if m.name.endswith("text.txt"))
+    res.append("l5.tar.xz:" + ("ok" if t.extractfile(m).read() == text else "bad"))
+print(" ".join(res))
+PYL
+)
+log "      archives read back on the host: ${lvl_check:-?}"
+if [ "${lvl_0:-0}" -gt "${lvl_1:-0}" ] && [ "${lvl_1:-0}" -ge "${lvl_3:-0}" ] && [ "${lvl_3:-0}" -ge "${lvl_5:-0}" ] \
+    && [ "${lvl_5:-0}" -gt 0 ] && [ "${lvl_0:-0}" -ge 3000000 ]; then
+    pass "zip levels give smaller archives as the level goes up (store ${lvl_0} → ultra ${lvl_5} bytes)"
+else
+    fail "zip level sizes are not in order:$lvl_line"
+fi
+if [ "${lvl_7z0:-0}" -gt "${lvl_7z5:-0}" ] && [ "${lvl_7z5:-0}" -gt 0 ] && [ "${lvl_xz1:-0}" -ge "${lvl_xz5:-0}" ] && [ "${lvl_xz5:-0}" -gt 0 ]; then
+    pass "7z and tar.xz follow the level too (7z $lvl_7z0 → $lvl_7z5, xz $lvl_xz1 → $lvl_xz5)"
+else
+    fail "7z/tar.xz sizes do not follow the level (7z $lvl_7z0/$lvl_7z5 xz $lvl_xz1/$lvl_xz5)"
+fi
+if [ "$lvl_check" = "l0.zip:ok l5.zip:ok l5.tar.xz:ok" ]; then
+    pass "Store writes stored entries, Ultra deflates, and the archives open with the same content"
+else
+    fail "the archives made at a level do not read back correctly: ${lvl_check:-?}"
+fi
+adb shell "rm -rf $L"
 
 log "=== Crash audit ==="
 adb logcat -d > "$OUT/logcat_end.txt" 2>/dev/null || true

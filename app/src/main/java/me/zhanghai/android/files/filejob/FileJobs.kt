@@ -659,7 +659,8 @@ class ArchiveFileJob(
     private val archiveFile: Path,
     private val format: Int,
     private val filter: Int,
-    private val password: String?
+    private val password: String?,
+    private val level: Int = me.zhanghai.android.files.provider.archive.archiver.CompressionLevels.LIBARCHIVE_DEFAULT
 ) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
@@ -670,7 +671,7 @@ class ArchiveFileJob(
         var successful = false
         try {
             channel.use {
-                ArchiveWriter(channel, format, filter, password).use { writer ->
+                ArchiveWriter(channel, format, filter, password, level).use { writer ->
                     val transferInfo = TransferInfo(scanInfo, archiveFile)
                     for (source in sources) {
                         val target = getTargetFileName(source)

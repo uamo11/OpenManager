@@ -286,6 +286,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">Contraseña (opcional)</string>
+    <string name="file_create_archive_level">Nivel de compresión</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Almacenar (sin comprimir)</item>
+        <item>Más rápido</item>
+        <item>Rápido</item>
+        <item>Normal</item>
+        <item>Máximo</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="file_add_bookmark_success">Marcador añadido</string>
     <string name="file_create_file_title">Nuevo archivo</string>
     <string name="file_create_directory_title">Nueva carpeta</string>
@@ -3780,4 +3789,12 @@
     <string name="om_apk_strip_debug_running">Quitando la info de depuración…</string>
     <string name="om_apk_strip_debug_done_format">Se quitaron %1$d entradas de depuración (números de línea, nombres de variables y de archivo fuente) de %2$d archivos DEX: %3$s → %4$s.\nCopia firmada guardada en:\n%5$s</string>
     <string name="om_apk_strip_debug_failed_format">No se pudo quitar la info de depuración: %1$s</string>
+    <string name="om_editor_action_delete">Eliminar</string>
+    <string name="om_editor_action_share">Compartir</string>
+    <string name="om_editor_action_translate">Traducir</string>
+    <string name="om_editor_action_comment">Comentar/descomentar</string>
+    <string name="om_editor_action_open_link">Abrir enlace</string>
+    <string name="om_editor_action_customize">Personalizar menú</string>
+    <string name="om_editor_action_customize_title">Botones del menú flotante</string>
+    <string name="om_editor_action_no_app">Ninguna app puede abrir esto</string>
 </resources>

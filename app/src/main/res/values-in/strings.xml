@@ -234,6 +234,15 @@
     <string name="file_create_archive_type_tar_xz">.tar.xz</string>
     <string name="file_create_archive_type_7z">.7z</string>
     <string name="file_create_archive_password">Sandi (opsional)</string>
+    <string name="file_create_archive_level">Tingkat kompresi</string>
+    <string-array name="file_create_archive_level_entries">
+        <item>Simpan (tanpa kompresi)</item>
+        <item>Tercepat</item>
+        <item>Cepat</item>
+        <item>Normal</item>
+        <item>Maksimum</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="file_add_bookmark_success">Bookmark ditambahkan</string>
     <string name="file_create_file_title">Berkas baru</string>
     <string name="file_create_directory_title">Folder baru</string>
