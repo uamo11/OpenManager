@@ -3072,4 +3072,9 @@
     <string name="om_font_preview_default">Tiếng Việt có dấu: ăâđêôơư 0123456789 中文</string>
     <string name="om_font_preview_size">Văn bản của bạn · %1$d sp</string>
     <string name="om_font_sample_scripts">Hệ chữ khác</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">Từ điển MDict: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">Tệp .mdx này không phải từ điển MDict</string>
+    <string name="om_mdict_pack_failed_format">Không thể tạo từ điển MDict: %1$s</string>
+    <string name="om_mdict_pack_hint">Tệp .txt MdxBuilder (dòng từ, HTML, dòng &lt;/&gt;) tạo .mdx; tệp và thư mục tạo .mdd</string>
 </resources>

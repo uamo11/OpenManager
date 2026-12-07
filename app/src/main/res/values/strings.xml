@@ -3905,4 +3905,9 @@
     <string name="om_font_preview_default">The quick brown fox jumps over the lazy dog 0123456789 中文字体预览</string>
     <string name="om_font_preview_size">Your text · %1$d sp</string>
     <string name="om_font_sample_scripts">Other scripts</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">MDict dictionary: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">This .mdx file is not an MDict dictionary</string>
+    <string name="om_mdict_pack_failed_format">Could not create the MDict dictionary: %1$s</string>
+    <string name="om_mdict_pack_hint">An MdxBuilder .txt (keyword line, HTML, &lt;/&gt; line) makes a .mdx; files and folders make a .mdd</string>
 </resources>

@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.RadioGroup
+import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.isGone
 import androidx.fragment.app.Fragment
@@ -21,6 +22,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.filejob.NativeExtractor
 import me.zhanghai.android.files.databinding.CreateArchiveDialogBinding
 import me.zhanghai.android.files.databinding.NameDialogNameIncludeBinding
 import me.zhanghai.android.files.provider.archive.archiver.CompressionLevels
@@ -111,23 +113,46 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
                 R.id.zipRadio -> "zip"
                 R.id.tarXzRadio -> "tar.xz"
                 R.id.sevenZRadio -> "7z"
+                // MdxBuilder text (dict.txt) -> dict.mdx; files and folders -> .mdd.
+                R.id.mdictRadio -> return if (isMdxSource) {
+                    "${super.name.removeSuffix(".txt").removeSuffix(".TXT")}.mdx"
+                } else {
+                    "${super.name}.mdd"
+                }
                 else -> throw AssertionError(checkedId)
             }
             return "${super.name}.$extension"
         }
 
+    private val isMdxSource: Boolean
+        get() = args.files.singleOrNull()?.let {
+            !it.attributes.isDirectory && it.path.fileName.toString().endsWith(".txt", ignoreCase = true)
+        } == true
+
+    private val isMdict: Boolean
+        get() = binding.typeGroup.checkedRadioButtonId == R.id.mdictRadio
+
     private val isPasswordSupported: Boolean
         get() = when (val checkedId = binding.typeGroup.checkedRadioButtonId) {
             R.id.zipRadio -> true
-            R.id.tarXzRadio, R.id.sevenZRadio -> false
+            R.id.tarXzRadio, R.id.sevenZRadio, R.id.mdictRadio -> false
             else -> throw AssertionError(checkedId)
         }
 
     private fun updatePasswordLayoutVisibility() {
         binding.passwordLayout.isGone = !isPasswordSupported
+        binding.levelLayout.isGone = isMdict
+        binding.mdictHint.isGone = !isMdict
     }
 
     override fun onOk(name: String) {
+        if (isMdict) {
+            listener.archive(
+                args.files, name, NativeExtractor.FORMAT_MDICT, Archive.FILTER_NONE, null,
+                CompressionLevels.LIBARCHIVE_DEFAULT
+            )
+            return
+        }
         val (format, filter) = when (val checkedId = binding.typeGroup.checkedRadioButtonId) {
             R.id.zipRadio -> Archive.FORMAT_ZIP to Archive.FILTER_NONE
             R.id.tarXzRadio -> Archive.FORMAT_TAR to Archive.FILTER_XZ
@@ -165,7 +190,9 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         val typeGroup: RadioGroup,
         val passwordLayout: TextInputLayout,
         val passwordEdit: TextInputEditText,
-        val levelEdit: MaterialAutoCompleteTextView
+        val levelEdit: MaterialAutoCompleteTextView,
+        val levelLayout: TextInputLayout,
+        val mdictHint: TextView
     ) : NameDialogFragment.Binding(root, nameLayout, nameEdit) {
         companion object {
             fun inflate(inflater: LayoutInflater): Binding {
@@ -174,7 +201,8 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
                 val nameBinding = NameDialogNameIncludeBinding.bind(bindingRoot)
                 return Binding(
                     bindingRoot, nameBinding.nameLayout, nameBinding.nameEdit, binding.typeGroup,
-                    binding.passwordLayout, binding.passwordEdit, binding.levelEdit
+                    binding.passwordLayout, binding.passwordEdit, binding.levelEdit,
+                    binding.levelLayout, binding.mdictHint
                 )
             }
         }

@@ -36,7 +36,7 @@ pub fn decoder<'a>(format: Format, inner: Box<dyn Read + Send + 'a>) -> io::Resu
             ruzstd::decoding::StreamingDecoder::new(inner)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?,
         ),
-        Format::Zip | Format::SevenZ => {
+        Format::Zip | Format::SevenZ | Format::Mdx | Format::Mdd => {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a stream format"))
         }
     })

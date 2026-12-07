@@ -2984,4 +2984,9 @@
     <string name="om_font_preview_default">Um pequeno jabuti xereta viu dez cegonhas felizes 0123456789 中文</string>
     <string name="om_font_preview_size">Seu texto · %1$d sp</string>
     <string name="om_font_sample_scripts">Outros alfabetos</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">Dicionário MDict: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">Este arquivo .mdx não é um dicionário MDict</string>
+    <string name="om_mdict_pack_failed_format">Não foi possível criar o dicionário MDict: %1$s</string>
+    <string name="om_mdict_pack_hint">Um .txt do MdxBuilder (linha da palavra, HTML, linha &lt;/&gt;) cria um .mdx; arquivos e pastas criam um .mdd</string>
 </resources>

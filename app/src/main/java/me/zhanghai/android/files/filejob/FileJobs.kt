@@ -189,9 +189,14 @@ private fun FileJob.getTargetFileName(source: Path): Path {
         val archiveFile = source.archiveFile.asByteStringListPath()
         val archiveRoot = archiveFile.createArchiveRootPath()
         if (source == archiveRoot) {
-            return archiveFile.fileSystem.getPath(
-                archiveFile.fileNameByteString!!.asFileName().baseName
-            )
+            val fileName = archiveFile.fileNameByteString!!.asFileName()
+            // dict.mdx and dict.mdd usually sit together: dict_mdx and dict_mdd, not one folder.
+            if (NativeExtractor.isMdictName(fileName.toString())) {
+                return archiveFile.fileSystem.getPath(
+                    "${fileName.baseName}_${fileName.toString().substringAfterLast('.').lowercase()}"
+                )
+            }
+            return archiveFile.fileSystem.getPath(fileName.baseName)
         }
     }
     val fileName = source.fileName
@@ -666,6 +671,10 @@ class ArchiveFileJob(
     @Throws(IOException::class)
     override fun run() {
         val startedMs = SystemClock.elapsedRealtime()
+        if (format == NativeExtractor.FORMAT_MDICT) {
+            packMdict(startedMs)
+            return
+        }
         if (archiveNatively(startedMs)) return
         val scanInfo = scan(sources, R.plurals.file_job_archive_scan_notification_title_format)
         val channel = archiveFile.newByteChannel(
@@ -745,6 +754,46 @@ class ArchiveFileJob(
             NativeExtractor.CODE_CANCELLED -> throw InterruptedIOException()
             NativeExtractor.CODE_UNSUPPORTED, NativeExtractor.CODE_INTERNAL -> skip("the engine declined: $lastError")
             else -> throw IOException(lastError ?: "zip failed (${result.code})")
+        }
+    }
+
+    /** An MDict dictionary (.mdx from one text file, .mdd from files and folders), by om-extract. */
+    @Throws(IOException::class)
+    private fun packMdict(startedMs: Long) {
+        if (!NativeExtractor.isAvailable) {
+            throw IOException(getString(R.string.om_mdict_pack_failed_format, "the om-extract library is missing"))
+        }
+        if (!archiveFile.isLinuxPath || sources.any { !it.isLinuxPath }) {
+            throw IOException(getString(R.string.om_mdict_pack_failed_format, "local files only"))
+        }
+        val transferInfo = TransferInfo(ScanInfo(), archiveFile)
+        var lastError: String? = null
+        val result = NativeExtractor.packMdict(
+            sources.map { it.toString() }, archiveFile.toString(),
+            object : NativeExtractor.Listener {
+                override fun onProgress(files: Long, totalFiles: Long, bytes: Long, totalBytes: Long): Boolean {
+                    transferInfo.setNativeProgress(0, 1, bytes, totalBytes)
+                    postArchiveNotification(transferInfo, archiveFile)
+                    return !Thread.currentThread().isInterrupted
+                }
+
+                override fun onError(message: String) {
+                    lastError = message
+                }
+            }
+        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                "OMArchive", "engine=mdict code=${result.code} entries=${result.entries} in=${result.bytesIn} " +
+                    "out=${result.bytesOut} ms=${SystemClock.elapsedRealtime() - startedMs} -> $archiveFile"
+            )
+        }
+        when (result.code) {
+            NativeExtractor.CODE_OK -> Unit
+            NativeExtractor.CODE_CANCELLED -> throw InterruptedIOException()
+            else -> throw IOException(
+                getString(R.string.om_mdict_pack_failed_format, lastError ?: "code ${result.code}")
+            )
         }
     }
 
@@ -840,24 +889,36 @@ private fun FileJob.postArchiveNotification(transferInfo: TransferInfo, currentF
  */
 @Throws(IOException::class)
 private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolean {
-    fun skip(reason: String): Boolean {
-        if (BuildConfig.DEBUG) Log.d("OMExtract", "classic because $reason: $source")
-        return false
-    }
-    if (!Settings.NATIVE_EXTRACT.valueCompat) return skip("the setting is off")
-    if (!NativeExtractor.isAvailable) return skip("the library is missing")
     val archiveFile = try {
         source.archiveFile.asByteStringListPath()
     } catch (e: Exception) {
-        return skip("no archive file ($e)")
+        if (BuildConfig.DEBUG) Log.d("OMExtract", "classic because no archive file ($e): $source")
+        return false
     }
+    // MDict dictionaries: libarchive cannot read them, so there is nothing to fall back to.
+    val mdict = archiveFile.fileName?.toString()?.let { NativeExtractor.isMdictName(it) } == true
+    fun skip(reason: String): Boolean {
+        if (BuildConfig.DEBUG) Log.d("OMExtract", "classic because $reason: $source")
+        if (mdict) throw IOException(service.getString(R.string.om_mdict_extract_failed_format, reason))
+        return false
+    }
+    if (!mdict && !Settings.NATIVE_EXTRACT.valueCompat) return skip("the setting is off")
+    if (!NativeExtractor.isAvailable) return skip("the library is missing")
     if (source != archiveFile.createArchiveRootPath()) return skip("a folder inside the archive")
     if (!archiveFile.isLinuxPath || !targetDirectory.isLinuxPath) return skip("not a local path")
-    val target = targetDirectory.resolveForeign(getTargetFileName(source))
-    if (target.exists(LinkOption.NOFOLLOW_LINKS)) return skip("$target exists")
+    var target = targetDirectory.resolveForeign(getTargetFileName(source))
+    if (target.exists(LinkOption.NOFOLLOW_LINKS)) {
+        if (!mdict) return skip("$target exists")
+        val base = target.fileName.toString()
+        target = (2..999).asSequence().map { targetDirectory.resolve("$base ($it)") }
+            .firstOrNull { !it.exists(LinkOption.NOFOLLOW_LINKS) } ?: return skip("$target exists")
+    }
     val src = archiveFile.toString()
     val dest = target.toString()
-    if (NativeExtractor.detect(src) == 0) return skip("format not handled natively")
+    if (NativeExtractor.detect(src) == 0) {
+        if (mdict) throw IOException(service.getString(R.string.om_mdict_not_a_dictionary))
+        return skip("format not handled natively")
+    }
     val password = try {
         source.archivePasswords.lastOrNull()
     } catch (e: Exception) {
@@ -934,13 +995,16 @@ private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolea
             true
         }
         result.code == NativeExtractor.CODE_CANCELLED -> throw InterruptedIOException()
-        result.shouldFallBack -> false
+        result.shouldFallBack && !mdict -> false
         result.code == NativeExtractor.CODE_NO_SPACE -> throw IOException(
             service.getString(
                 R.string.om_extract_no_space_format,
                 result.need.asFileSize().formatHumanReadable(service),
                 result.free.asFileSize().formatHumanReadable(service)
             )
+        )
+        mdict -> throw IOException(
+            service.getString(R.string.om_mdict_extract_failed_format, lastError ?: "code ${result.code}")
         )
         else -> throw IOException(lastError ?: "extract failed (${result.code})")
     }

@@ -3801,4 +3801,9 @@
     <string name="om_font_preview_default">El veloz murciélago hindú comía feliz cardillo y kiwi 0123456789 中文字体预览</string>
     <string name="om_font_preview_size">Tu texto · %1$d sp</string>
     <string name="om_font_sample_scripts">Otros alfabetos</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">Diccionario MDict: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">Este archivo .mdx no es un diccionario MDict</string>
+    <string name="om_mdict_pack_failed_format">No se pudo crear el diccionario MDict: %1$s</string>
+    <string name="om_mdict_pack_hint">Un .txt de MdxBuilder (línea de palabra, HTML, línea &lt;/&gt;) crea un .mdx; archivos y carpetas crean un .mdd</string>
 </resources>

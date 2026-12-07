@@ -64,7 +64,28 @@
                     android:textAlignment="viewStart"
                     android:textAppearance="?textAppearanceListItem"
                     android:visibility="@integer/create_archive_type_seven_z_visibility" />
+
+                <RadioButton
+                    android:id="@+id/mdictRadio"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/dense_single_line_list_item_height"
+                    android:layout_weight="1"
+                    android:text="@string/file_create_archive_type_mdict"
+                    android:textAlignment="viewStart"
+                    android:textAppearance="?textAppearanceListItem" />
             </me.zhanghai.android.files.filelist.CreateArchiveTypeRadioGroup>
+
+            <TextView
+                android:id="@+id/mdictHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="?dialogPreferredPadding"
+                android:layout_marginEnd="?dialogPreferredPadding"
+                android:layout_marginTop="4dp"
+                android:text="@string/om_mdict_pack_hint"
+                android:textAppearance="?textAppearanceBody2"
+                android:visibility="gone" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/levelLayout"

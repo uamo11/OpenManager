@@ -2977,4 +2977,9 @@
     <string name="om_font_preview_default">永和九年，岁在癸丑，暮春之初 The quick brown fox 0123456789</string>
     <string name="om_font_preview_size">自定义文字 · %1$d sp</string>
     <string name="om_font_sample_scripts">其他文字</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">MDict 词典：%1$s</string>
+    <string name="om_mdict_not_a_dictionary">此 .mdx 文件不是 MDict 词典</string>
+    <string name="om_mdict_pack_failed_format">无法创建 MDict 词典：%1$s</string>
+    <string name="om_mdict_pack_hint">MdxBuilder 源文本 .txt（词条行、HTML、&lt;/&gt; 行）打包为 .mdx；文件和文件夹打包为 .mdd</string>
 </resources>

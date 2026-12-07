@@ -24,6 +24,8 @@ bzip2 = "0.6"
 lzma-rust2 = "0.26"
 ruzstd = "0.9"
 sevenz-rust2 = "0.27"
+encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
+lzokay-native = { version = "0.2.1", default-features = false, features = ["decompress"] }
 
 [dev-dependencies]
 zip = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate-flate2-zlib-rs", "deflate64", "lzma", "xz"] }
@@ -33,6 +35,7 @@ bzip2 = "0.6"
 lzma-rust2 = "0.26"
 ruzstd = "0.9"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+lzokay-native = "0.2.1"
 
 [profile.release]
 opt-level = 3

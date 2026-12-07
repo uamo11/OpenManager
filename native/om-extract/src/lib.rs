@@ -12,6 +12,7 @@
 
 pub mod cli;
 pub mod compress;
+pub mod mdict;
 pub mod safe;
 mod sevenz;
 mod streams;
@@ -42,6 +43,8 @@ pub enum Format {
     TarXz,
     TarZst,
     SevenZ,
+    Mdx,
+    Mdd,
 }
 
 impl Format {
@@ -54,6 +57,8 @@ impl Format {
             Format::TarXz => 5,
             Format::TarZst => 6,
             Format::SevenZ => 7,
+            Format::Mdx => 8,
+            Format::Mdd => 9,
         }
     }
 
@@ -66,6 +71,8 @@ impl Format {
             Format::TarXz => "tar.xz",
             Format::TarZst => "tar.zst",
             Format::SevenZ => "7z",
+            Format::Mdx => "mdx",
+            Format::Mdd => "mdd",
         }
     }
 }
@@ -481,6 +488,11 @@ pub fn detect(path: &Path) -> io::Result<Option<Format>> {
     if h.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
         return Ok(Some(Format::SevenZ));
     }
+    match mdict::detect_kind(h) {
+        Some(mdict::Kind::Mdx) => return Ok(Some(Format::Mdx)),
+        Some(mdict::Kind::Mdd) => return Ok(Some(Format::Mdd)),
+        None => {}
+    }
     let candidate = if h.starts_with(&[0x1f, 0x8b]) {
         Format::TarGz
     } else if h.starts_with(b"BZh") {
@@ -561,6 +573,7 @@ pub fn extract(
     let result = match format {
         Format::Zip => zipx::extract(src, &ctx, on_tick),
         Format::SevenZ => sevenz::extract(src, &ctx, on_tick),
+        Format::Mdx | Format::Mdd => mdict::extract(src, &ctx, on_tick),
         _ => streams::extract_tar(format, src, &ctx, on_tick),
     };
     let result = result.and_then(|()| match ctx.take_error() {

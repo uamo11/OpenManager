@@ -21,7 +21,10 @@ class CreateArchiveTypeRadioGroup : RadioGroup {
     init {
         check(Settings.CREATE_ARCHIVE_TYPE.valueCompat)
         super.setOnCheckedChangeListener { group, checkedId ->
-            Settings.CREATE_ARCHIVE_TYPE.putValue(checkedId)
+            // MDict is chosen for a dictionary at a time: the next archive is a normal one again.
+            if (checkedId != me.zhanghai.android.files.R.id.mdictRadio) {
+                Settings.CREATE_ARCHIVE_TYPE.putValue(checkedId)
+            }
             onCheckedChangeListener?.onCheckedChanged(group, checkedId)
         }
     }

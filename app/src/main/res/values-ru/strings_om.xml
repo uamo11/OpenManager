@@ -3000,4 +3000,9 @@
     <string name="om_font_preview_default">Съешь же ещё этих мягких французских булок 0123456789 中文</string>
     <string name="om_font_preview_size">Ваш текст · %1$d sp</string>
     <string name="om_font_sample_scripts">Другие письменности</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">Словарь MDict: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">Этот файл .mdx не является словарём MDict</string>
+    <string name="om_mdict_pack_failed_format">Не удалось создать словарь MDict: %1$s</string>
+    <string name="om_mdict_pack_hint">Файл .txt MdxBuilder (строка слова, HTML, строка &lt;/&gt;) создаёт .mdx; файлы и папки создают .mdd</string>
 </resources>

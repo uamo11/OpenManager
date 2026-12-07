@@ -121,6 +121,36 @@ object NativeExtractor {
         val parts: Long = row.getOrElse(6) { 0 }
     }
 
+    /** MDict dictionaries (.mdx text, .mdd resources): only om-extract unpacks and packs them. */
+    fun isMdictName(name: String): Boolean =
+        name.endsWith(".mdx", ignoreCase = true) || name.endsWith(".mdd", ignoreCase = true)
+
+    /** "Create archive" format of an MDict dictionary (not a libarchive format). */
+    const val FORMAT_MDICT = -0x4D44
+
+    /** [code, entries, bytesIn, bytesOut] of [packMdict]. */
+    class MdictResult(row: LongArray) {
+        val code: Int = row.getOrElse(0) { CODE_INTERNAL.toLong() }.toInt()
+        val entries: Long = row.getOrElse(1) { 0 }
+        val bytesIn: Long = row.getOrElse(2) { 0 }
+        val bytesOut: Long = row.getOrElse(3) { 0 }
+    }
+
+    /**
+     * Blocking: an MDict dictionary at [dest] (must not exist): .mdx from one MdxBuilder text
+     * file (keyword line, HTML, "</>" line), .mdd from files and folders (keys "\folder\file").
+     * Progress comes as onProgress(0, 0, bytesDone, bytesTotal).
+     */
+    fun packMdict(sources: List<String>, dest: String, listener: Listener): MdictResult =
+        if (!loaded) {
+            MdictResult(longArrayOf(CODE_UNSUPPORTED.toLong()))
+        } else {
+            MdictResult(nativeMdictPack(sources.toTypedArray(), dest, listener) ?: longArrayOf(CODE_INTERNAL.toLong()))
+        }
+
+    @JvmStatic
+    private external fun nativeMdictPack(sources: Array<String>, dest: String, listener: Listener): LongArray?
+
     /** E2E only (debug builds): "Create archive" uses libarchive, to compare both. */
     @Volatile
     var debugForceClassicArchive: Boolean = false

@@ -2978,4 +2978,9 @@
     <string name="om_font_preview_default">Muharjo seorang xenofobia universal yang takut pada warga jazirah 0123456789 中文</string>
     <string name="om_font_preview_size">Teks Anda · %1$d sp</string>
     <string name="om_font_sample_scripts">Aksara lain</string>
+    <string name="file_create_archive_type_mdict">MDict</string>
+    <string name="om_mdict_extract_failed_format">Kamus MDict: %1$s</string>
+    <string name="om_mdict_not_a_dictionary">File .mdx ini bukan kamus MDict</string>
+    <string name="om_mdict_pack_failed_format">Tidak dapat membuat kamus MDict: %1$s</string>
+    <string name="om_mdict_pack_hint">.txt MdxBuilder (baris kata, HTML, baris &lt;/&gt;) menjadi .mdx; file dan folder menjadi .mdd</string>
 </resources>

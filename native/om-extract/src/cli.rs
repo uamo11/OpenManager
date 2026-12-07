@@ -28,7 +28,7 @@ extern "C" fn on_signal(_: libc::c_int) {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: om-extract detect SRC | om-extract extract SRC DEST [--threads N] [--keep-perms] [--no-times] [--no-space-check] [--owner-like DIR]");
+    eprintln!("usage: om-extract detect SRC | om-extract pack-mdict DEST.mdx|DEST.mdd SRC... | om-extract extract SRC DEST [--threads N] [--keep-perms] [--no-times] [--no-space-check] [--owner-like DIR]");
     std::process::exit(2);
 }
 
@@ -154,6 +154,25 @@ pub fn run(args: Vec<String>) -> i32 {
             let row = result_row(&result, format);
             line(&format!("R {}", row.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" ")));
             if result.is_ok() { 0 } else { 1 }
+        }
+        Some("pack-mdict") if args.len() >= 3 => {
+            let dest = PathBuf::from(&args[1]);
+            let sources: Vec<PathBuf> = args[2..].iter().map(PathBuf::from).collect();
+            let mut on_tick = |done: u64, total: u64| {
+                line(&format!("P {done} {total}"));
+                !CANCEL.load(Ordering::SeqCst)
+            };
+            match crate::mdict::pack(&sources, &dest, &CANCEL, &mut on_tick) {
+                Ok(r) => {
+                    line(&format!("R 0 {} {} {}", r.entries, r.bytes_in, r.bytes_out));
+                    0
+                }
+                Err(e) => {
+                    line(&format!("E {}", e.message()));
+                    line(&format!("R {}", e.code()));
+                    1
+                }
+            }
         }
         _ => usage(),
     }

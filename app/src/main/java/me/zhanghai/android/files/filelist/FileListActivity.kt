@@ -895,6 +895,9 @@ class FileListActivity : AppActivity() {
             val to = intent.getStringExtra("DEMO_ARCHIVE_TO") ?: return@let
             intent.removeExtra("DEMO_ARCHIVE")
             val (format, filter) = when {
+                me.zhanghai.android.files.filejob.NativeExtractor.isMdictName(to) ->
+                    me.zhanghai.android.files.filejob.NativeExtractor.FORMAT_MDICT to
+                        me.zhanghai.android.libarchive.Archive.FILTER_NONE
                 to.endsWith(".7z") -> me.zhanghai.android.libarchive.Archive.FORMAT_7ZIP to
                     me.zhanghai.android.libarchive.Archive.FILTER_NONE
                 to.endsWith(".tar.xz") -> me.zhanghai.android.libarchive.Archive.FORMAT_TAR to
@@ -1027,6 +1030,12 @@ class FileListActivity : AppActivity() {
                                 stripApkDebugInfo(this, it)
                             }
                         }
+                    }
+                    // E2E: the long-press file menu (MT style) of DEMO_FILE.
+                    "file_menu" -> {
+                        val file = java.io.File(demoFile ?: return@postDelayed)
+                        java8.nio.file.Paths.get(file.absolutePath).createFallbackFileItem(file)
+                            ?.let { activeFragment.showMtMenu(it) }
                     }
                     "toast_clean" -> {
                         val file = java.io.File(demoFile ?: return@postDelayed)

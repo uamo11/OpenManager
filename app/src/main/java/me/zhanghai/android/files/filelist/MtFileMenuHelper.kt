@@ -464,7 +464,7 @@ object MtFileMenuHelper {
 
         // Extraer archivo
         val toolExtract = view.findViewById<LinearLayout>(R.id.toolExtract)
-        if (file.isArchiveFile && isSingleFile) {
+        if (file.isExtractable && isSingleFile) {
             toolExtract.isVisible = true
             toolExtract.setOnClickListener {
                 dialog.dismissSafely()

@@ -54,6 +54,15 @@ fun FileItem.getMimeTypeName(context: Context): String {
 val FileItem.isArchiveFile: Boolean
     get() = path.isArchiveFile(mimeType)
 
+/** An MDict dictionary (.mdx/.mdd): not browsable, but "Extract" unpacks it (om-extract). */
+val FileItem.isMdictFile: Boolean
+    get() = !attributes.isDirectory && !path.isArchivePath &&
+        me.zhanghai.android.files.filejob.NativeExtractor.isMdictName(name)
+
+/** Files the Extract action handles: archives and MDict dictionaries. */
+val FileItem.isExtractable: Boolean
+    get() = isArchiveFile || isMdictFile
+
 val FileItem.isInsideRecycleBin: Boolean
     get() = path.isInsideRecycleBin
 

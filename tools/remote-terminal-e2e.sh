@@ -6720,6 +6720,129 @@ else
 fi
 adb shell "su 0 rm -rf /data/media/0/om_x"; adb shell rm -rf $X
 
+log "=== MDict dictionaries: .mdx/.mdd unpacked and packed by om-extract (song shougen, 3.1.1) ==="
+# Fixtures made by the reference writemdict.py: UTF-16 with an encrypted keyword index, GBK 1.2,
+# and an .mdd whose keys include "\..\..\evil.txt".
+M=/sdcard/om_md
+adb shell "rm -rf $M; mkdir -p $M/out"
+for f in v2.0-utf16-enc.mdx v1.2-gbk.mdx v2.0.mdd; do adb push native/om-extract/tests/data/mdict/$f $M/ >/dev/null; done
+# md_wait <tag> <count before>: the newest line of that log tag once a new one appears.
+md_count() { adb logcat -d -s "$1" 2>/dev/null | grep -c "engine="; }
+md_wait() {
+    local i
+    for i in $(seq 1 120); do
+        if [ "$(md_count $1)" -gt "$2" ]; then
+            adb logcat -d -s "$1" 2>/dev/null | grep "engine=" | tail -1 | sed "s/.*$1 *: //"
+            return 0
+        fi
+        sleep 0.5
+    done
+    echo timeout
+}
+md_extract() {
+    local before
+    before=$(md_count OMExtract)
+    adb shell am start -n "$MAIN" --es DEMO_EXTRACT "$M/$1" --es DEMO_EXTRACT_TO "$M/out" >/dev/null 2>&1
+    md_wait OMExtract $before
+}
+md_pack() {
+    local before
+    before=$(md_count OMArchive)
+    adb shell am start -n "$MAIN" --es DEMO_ARCHIVE "$1" --es DEMO_ARCHIVE_TO "$2" >/dev/null 2>&1
+    md_wait OMArchive $before
+}
+# The "Fast extraction (native)" setting off: dictionaries still go to om-extract (nothing else reads them).
+PREFS=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i 's#<boolean name=\"key_native_extract\"[^>]*/>##; s#</map>#<boolean name=\"key_native_extract\" value=\"false\" /></map>#' $PREFS"
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+md1=$(md_extract v2.0-utf16-enc.mdx)
+md2=$(md_extract v1.2-gbk.mdx)
+md3=$(md_extract v2.0.mdd)
+log "      .mdx UTF-16, encrypted index: $md1"
+log "      .mdx GBK, version 1.2: $md2"
+log "      .mdd: $md3"
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i 's#<boolean name=\"key_native_extract\"[^>]*/>##' $PREFS"
+rm -rf "$OUT/md"; mkdir -p "$OUT/md"
+adb pull $M/out "$OUT/md/" >/dev/null 2>&1
+md_check=$(python3 - "$OUT/md/out" <<'PYM'
+import os, sys
+root = sys.argv[1]
+def entries(p):
+    t = open(p, encoding="utf-8", newline="").read()
+    return dict(c.split("\r\n", 1) for c in t.split("\r\n</>\r\n") if c)
+want = {"apple": "<b>apple</b> 中文", "中文": "漢字 释义", "@link": "@@@LINK=apple"}
+for i in range(300):
+    want["word%03d" % i] = ("definition %d " % i) * 5 + "词"
+out = []
+for d, stem in (("v2.0-utf16-enc_mdx", "v2.0-utf16-enc"), ("v1.2-gbk_mdx", "v1.2-gbk")):
+    p = os.path.join(root, d, stem + ".txt")
+    out.append("%s:%s" % (stem, "ok" if os.path.exists(p) and entries(p) == want else "bad"))
+png = os.path.join(root, "v2.0_mdd", "img", "a.png")
+ok = os.path.exists(png) and open(png, "rb").read() == bytes(range(256)) * 20 \
+    and not os.path.exists(os.path.join(root, "evil.txt")) and not os.path.exists(os.path.join(os.path.dirname(root), "evil.txt"))
+out.append("mdd:%s" % ("ok" if ok else "bad"))
+print(" ".join(out))
+PYM
+)
+log "      unpacked content: $md_check"
+if printf '%s' "$md1$md2" | grep -q "code=0 format=8.*code=0 format=8" && printf '%s' "$md3" | grep -q "code=0 format=9" \
+    && [ "$md_check" = "v2.0-utf16-enc:ok v1.2-gbk:ok mdd:ok" ]; then
+    pass "Extract unpacks .mdx (UTF-16 with encrypted index, GBK 1.2) and .mdd with om-extract, even with the native setting off; \..\ keys are not written"
+else
+    fail "MDict extraction: $md1 / $md2 / $md3 / $md_check"
+fi
+# Pack them back: the text to .mdx, the resource folder to .mdd, then unpack those again.
+p1=$(md_pack "$M/out/v2.0-utf16-enc_mdx/v2.0-utf16-enc.txt" "$M/re.mdx")
+p2=$(md_pack "$M/out/v2.0_mdd/img" "$M/re.mdd")
+log "      packed .mdx: $p1"
+log "      packed .mdd: $p2"
+r1=$(md_extract re.mdx); r2=$(md_extract re.mdd)
+rm -rf "$OUT/md2"; mkdir -p "$OUT/md2"
+adb pull $M/out/re_mdx "$OUT/md2/" >/dev/null 2>&1; adb pull $M/out/re_mdd "$OUT/md2/" >/dev/null 2>&1
+md_round=$(python3 - "$OUT/md" "$OUT/md2" <<'PYR'
+import os, sys
+a, b = sys.argv[1:3]
+def entries(p):
+    t = open(p, encoding="utf-8", newline="").read()
+    return dict(c.split("\r\n", 1) for c in t.split("\r\n</>\r\n") if c)
+x = entries(os.path.join(a, "out", "v2.0-utf16-enc_mdx", "v2.0-utf16-enc.txt"))
+y = entries(os.path.join(b, "re_mdx", "re.txt"))
+title = open(os.path.join(b, "re_mdx", "re.title.html"), encoding="utf-8").read()
+png = open(os.path.join(b, "re_mdd", "img", "a.png"), "rb").read() == bytes(range(256)) * 20
+print("entries=%d same=%s title=%s png=%s" % (len(y), x == y, title == "Fixture <utf16>", png))
+PYR
+)
+log "      packed and unpacked again: $md_round"
+if printf '%s' "$p1" | grep -q "engine=mdict code=0 entries=303" && printf '%s' "$p2" | grep -q "engine=mdict code=0 entries=1" \
+    && [ "$md_round" = "entries=303 same=True title=True png=True" ]; then
+    pass "Create archive packs a dictionary text into .mdx and a folder into .mdd; both unpack to the same content"
+else
+    fail "MDict packing: $p1 / $p2 / $r1 / $r2 / $md_round"
+fi
+# The long-press menu offers Extract on a dictionary, and Create archive offers MDict.
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG file_menu --es DEMO_FILE $M/v2.0.mdd >/dev/null 2>&1; sleep 4
+shot 96a_mdict_file_menu
+md_menu=$(find_text "Extract" "Extraer" >/dev/null && echo yes || echo no)
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG create_archive --es DEMO_FILE "$M/out/v2.0-utf16-enc_mdx/v2.0-utf16-enc.txt" >/dev/null 2>&1; sleep 4
+md_radio=no; md_name=""
+if pos=$(find_text "MDict"); then
+    md_radio=yes
+    adb shell input tap $pos; sleep 1
+    shot 96b_create_archive_mdict
+    find_contains "makes a .mdx" >/dev/null && md_radio=hint
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
+log "      file menu has Extract: $md_menu · Create archive MDict option: $md_radio"
+if [ "$md_menu" = yes ] && [ "$md_radio" = hint ]; then
+    pass "a .mdd shows Extract in its menu, and Create archive offers MDict with its hint (see 96a/96b)"
+else
+    fail "MDict UI: Extract in menu=$md_menu, MDict option=$md_radio (see 96a/96b)"
+fi
+adb shell "rm -rf $M"
+
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="
 adb shell mkdir -p /sdcard/om_editor_test
 printf 'https://example.org/docs\n' > "$OUT/FloatMenu.sh"

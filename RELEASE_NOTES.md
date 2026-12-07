@@ -1,3 +1,14 @@
+# OpenManager v3.1.1: diccionarios MDict (.mdx / .mdd)
+
+### 📚 Extraer y crear diccionarios MDict (petición de song shougen)
+- **Extraer** ya aparece en los archivos **.mdx** y **.mdd**, y lo hace el motor en Rust (om-extract):
+  - un .mdx se convierte en `nombre.txt` con el formato de MdxBuilder (línea de palabra, HTML, línea `</>`), más `nombre.title.html` y `nombre.description.html`;
+  - un .mdd se convierte en sus archivos (imágenes, sonidos, CSS…) con sus carpetas.
+  - Admite las versiones 1.2 y 2.0, UTF-8, UTF-16, GBK/GB18030 y Big5, bloques zlib, LZO y sin comprimir, y el índice «cifrado» (`Encrypted="2"`). Los diccionarios protegidos con código de registro y el formato 3.0 muestran un aviso.
+  - Se extraen en `nombre_mdx` / `nombre_mdd` (un diccionario suele traer los dos), y las rutas peligrosas (`\..\..\`) nunca se escriben.
+- **Crear archivo → MDict** hace el camino inverso: un `.txt` de MdxBuilder crea un **.mdx** (usa `nombre.title.html` / `nombre.description.html` si están al lado) y los archivos y carpetas seleccionados crean un **.mdd**.
+- Probado contra las herramientas de referencia (readmdict / writemdict) y con un diccionario real (Oxford Dictionary of English).
+
 # OpenManager v3.1.0: ZIP en paralelo con Rust, búsqueda HEX más rápida y caza de errores
 
 ### ⚡ Crear .zip con el motor Rust (om-extract)
