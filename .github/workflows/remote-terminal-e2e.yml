@@ -50,7 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     # The whole suite took ~45 min on one emulator; tools/e2e-shard.py splits it into three runs
     # of consecutive sections (~15 min each) on three emulators at once, with the same checks.
-    timeout-minutes: 45
+    # 55: room for a slow emulator boot (part 3 hit 45 in the monkey, 3.1.2).
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
