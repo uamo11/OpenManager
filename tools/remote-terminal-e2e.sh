@@ -6826,7 +6826,7 @@ adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG file_menu --es DEMO_FILE 
 # Extract sits under Tools in the MT-style menu (as for a .zip).
 pos=$(find_text "Tools" "Herramientas") && adb shell input tap $pos; sleep 2
 shot 96a_mdict_file_menu
-md_menu=$(find_text "Extract" "Extraer" >/dev/null && echo yes || echo no)
+md_menu=$(find_contains "Extract archive" >/dev/null && echo yes || echo no)
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG create_archive --es DEMO_FILE "$M/out/v2.0-utf16-enc_mdx/v2.0-utf16-enc.txt" >/dev/null 2>&1; sleep 4
 md_radio=no; md_name=""
