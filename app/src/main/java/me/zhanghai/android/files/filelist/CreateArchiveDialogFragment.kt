@@ -72,10 +72,20 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
         }
         binding.levelEdit.setText(levels[selectedLevel], false)
         binding.levelEdit.setOnItemClickListener { _, _, position, _ -> selectedLevel = position }
-        // The name field's keyboard left the list room for four levels: close it first.
+        // The name field's keyboard left the list room for four levels: a tap closes it and
+        // opens the list once the dialog has moved (opened at once, the list was dismissed by
+        // the move and the first tap seemed to do nothing).
         binding.levelEdit.setOnTouchListener { view, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) view.hideSoftInput()
-            false
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                val edit = view as MaterialAutoCompleteTextView
+                if (edit.isPopupShowing) {
+                    edit.dismissDropDown()
+                } else {
+                    view.hideSoftInput()
+                    view.postDelayed({ if (isAdded && !edit.isPopupShowing) edit.showDropDown() }, 300)
+                }
+            }
+            true
         }
         binding.typeGroup.setOnCheckedChangeListener { _, _ -> updatePasswordLayoutVisibility() }
         updatePasswordLayoutVisibility()
