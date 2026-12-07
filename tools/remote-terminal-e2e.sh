@@ -6280,6 +6280,82 @@ else
 fi
 demo ui_style_0; sleep 1; demo close_drawer
 
+log "=== Icon styles from Lucide: Material and Material You folders and files, Linear app icons (user request, 3.0.8) ==="
+adb shell "rm -rf /sdcard/om_icons; mkdir -p /sdcard/om_icons/sub /sdcard/om_icons/big; cd /sdcard/om_icons; for e in apk zip arsc mp3 ics pem kt vcf dex epub eml ttf bin png pdf odp sh so ods txt mp4 docx xlsx pptx xml elf; do echo x > sample.\$e; done; cd big; i=0; while [ \$i -lt 300 ]; do for e in apk zip mp3 png pdf txt xml so; do echo > f\$i.\$e; done; i=\$((i+1)); done"
+sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+adb logcat -c
+icon_shot 0; icon_shot 3; icon_shot 4; icon_shot 5
+lucide_differ=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_3.raw" "$OUT/icons_4.raw")
+you_vs_m3=$(python3 tools/icon-column.py "$OUT/icons_4.raw" "$OUT/icons_5.raw" | awk '{print $2}')
+log "      icon column classic / desktop / material: $lucide_differ · material vs material you: ${you_vs_m3:-?} (API $sdk: Monet from 31, amber before)"
+lt0=$(best "$(scroll_timing 0)" "$(scroll_timing 0)")
+lt4=$(best "$(scroll_timing 4)" "$(scroll_timing 4)")
+lt5=$(best "$(scroll_timing 5)" "$(scroll_timing 5)")
+log "      scrolling 2400 files, p90 ms / janky % / frames: classic $lt0 · material $lt4 · material you $lt5"
+# Material You is Material in amber below Android 12: the same pixels there, its own colors from 31.
+you_ok=yes
+if [ "${sdk:-0}" -ge 31 ]; then
+    you_ok=$(python3 -c "import sys; print('yes' if float(sys.argv[1] or 0) >= 12 else 'no')" "${you_vs_m3:-0}")
+fi
+scroll_ok=$(python3 -c "
+import sys
+c,*rest=[list(map(float,x.split())) for x in sys.argv[1:4]]
+print('yes' if all(s[2]>=30 and s[0]<=c[0]+8 and s[1]<=c[1]+15 for s in rest) else 'no')" "$lt0" "$lt4" "$lt5")
+if printf '%s' "$lucide_differ" | grep -q "^yes" && [ "$you_ok" = yes ] && [ "$scroll_ok" = yes ]; then
+    pass "Material and Material You draw their own flat folders and badged sheets, and scroll as smoothly as Classic (see 90_icons_style_4/5)"
+else
+    fail "Material styles: column '$lucide_differ', you vs material '$you_vs_m3' (API $sdk), scroll classic $lt0 · material $lt4 · you $lt5"
+fi
+adb logcat -c
+jump_to /sdcard/om_icons/big/
+for i in $(seq 1 30); do
+    demo "icon_style_$((i % 6))"
+    adb shell input swipe 270 1700 270 900 80
+done
+sleep 3
+adb logcat -d > "$OUT/logcat_icon_styles6.txt" 2>/dev/null
+alive=$(adb shell pidof $PKG | tr -d '\r')
+log "      30 switches through the six file icon styles while scrolling: app pid ${alive:-none}"
+if [ -n "$alive" ] && ! app_crashed "$OUT/logcat_icon_styles6.txt"; then
+    pass "switching through all six file icon styles while scrolling keeps the app running"
+else
+    fail "switching the six file icon styles: pid '${alive:-none}' (see logcat_icon_styles6.txt)"
+fi
+demo icon_style_0; sleep 1
+adb shell rm -rf /sdcard/om_icons
+jump_to /sdcard/
+adb logcat -c
+ui_shot 0; ui_shot 4
+lin_drawer=$(python3 tools/region-diff.py 0.02 0.14 0.2 0.8 "$OUT/ui_drawer_0.raw" "$OUT/ui_drawer_4.raw")
+lin_bar=$(python3 tools/region-diff.py 0 1 0.885 0.935 "$OUT/ui_bar_0.raw" "$OUT/ui_bar_4.raw")
+lin_applied=$(adb logcat -d -s OMUiIconStyle 2>/dev/null | grep -c "style=4 drawer icons=12 bar buttons=5")
+lu0=$(best "$(drawer_timing 0)" "$(drawer_timing 0)")
+lu4=$(best "$(drawer_timing 4)" "$(drawer_timing 4)")
+log "      Linear vs Classic: side bar $lin_drawer · bottom bar $lin_bar · applied $lin_applied · side bar p90/janky/frames classic $lu0 · linear $lu4"
+lin_smooth=$(python3 -c "
+import sys
+c,s=[list(map(float,x.split())) for x in sys.argv[1:3]]
+print('yes' if s[2]>=20 and s[0]<=c[0]*1.25+8 and s[1]<=c[1]+15 else 'no')" "$lu0" "$lu4")
+if printf '%s' "$lin_drawer" | grep -q "^yes" && printf '%s' "$lin_bar" | grep -q "^yes" && [ "$lin_applied" -ge 1 ] && [ "$lin_smooth" = yes ]; then
+    pass "Linear draws Lucide line icons in the side bar and the bottom bar, as smoothly as Classic (see 91_ui_style_4*)"
+else
+    fail "Linear app icons: side bar '$lin_drawer', bottom bar '$lin_bar', applied $lin_applied, timing classic $lu0 · linear $lu4"
+fi
+adb logcat -c
+for i in $(seq 1 25); do
+    demo "ui_style_$((i % 5))"
+    if [ $((i % 2)) = 0 ]; then demo drawer; else demo close_drawer; fi
+done
+sleep 3
+adb logcat -d > "$OUT/logcat_ui_styles5.txt" 2>/dev/null
+alive=$(adb shell pidof $PKG | tr -d '\r')
+if [ -n "$alive" ] && ! app_crashed "$OUT/logcat_ui_styles5.txt"; then
+    pass "switching through the five app icon styles 25 times keeps the app running"
+else
+    fail "switching the five app icon styles: pid '${alive:-none}'"
+fi
+demo ui_style_0; sleep 1; demo close_drawer
+
 log "=== Selection: Select same type adds the files with a selected extension (user request a330, 3.0.5) ==="
 adb shell "rm -rf /sdcard/om_same; mkdir -p /sdcard/om_same/sub; cd /sdcard/om_same; for f in a.png b.png c.PNG d.txt e.jpg; do echo x > \$f; done"
 adb shell am force-stop $PKG; sleep 1

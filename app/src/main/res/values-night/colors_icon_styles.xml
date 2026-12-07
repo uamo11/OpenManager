@@ -4,4 +4,7 @@
     <color name="om_icon_paper_sheet">#E6EBF1</color>
     <color name="om_icon_paper_edge">#00000000</color>
     <color name="om_icon_paper_lines">#B4BECB</color>
+    <!-- Material and Material You styles (tools/icons/gen_lucide_styles.py). -->
+    <color name="om_icon_m3_sheet">#DCE3EC</color>
+    <color name="om_icon_m3_edge">#00000000</color>
 </resources>

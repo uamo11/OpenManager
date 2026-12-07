@@ -4,4 +4,11 @@
     <color name="om_icon_paper_sheet">#FFFFFF</color>
     <color name="om_icon_paper_edge">#C3CCD8</color>
     <color name="om_icon_paper_lines">#C9D1DC</color>
+    <!-- Material and Material You styles (tools/icons/gen_lucide_styles.py). -->
+    <color name="om_icon_m3_sheet">#F4F6FA</color>
+    <color name="om_icon_m3_edge">#C3CCD8</color>
+    <!-- Material You folders: amber before Android 12, the Monet accent after (values-v31). -->
+    <color name="om_icon_you_folder">#F2B33D</color>
+    <color name="om_icon_you_folder_back">#D39218</color>
+    <color name="om_icon_you_folder_glyph">#7A4E00</color>
 </resources>

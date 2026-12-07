@@ -908,9 +908,9 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
-                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3" ->
+                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
-                    "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3" ->
+                    "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))
                     "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot" ->
                         handleToolsDemo(action)
@@ -2720,6 +2720,15 @@ class FileListActivity : AppActivity() {
                     height = width
                 }
                 ImageViewCompat.setImageTintList(icon, null)
+                if (UiIconStyles.isTintedLineStyle(style)) {
+                    // Linear: Lucide strokes in the accent color, a little smaller than the
+                    // full-color styles so the 2 dp line keeps its weight.
+                    icon.layoutParams = icon.layoutParams.apply {
+                        width = (26 * density).toInt()
+                        height = width
+                    }
+                    ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(palette.accentColor))
+                }
                 drawn++
             }
         }
@@ -2728,7 +2737,12 @@ class FileListActivity : AppActivity() {
             val res = UiIconStyles.barIcon(button.id, style) ?: continue
             button.setImageResource(res)
             ImageViewCompat.setImageTintList(
-                button, if (UiIconStyles.usesClassicGlyphs(style)) ColorStateList.valueOf(palette.iconTint) else null
+                button,
+                if (UiIconStyles.usesClassicGlyphs(style) || UiIconStyles.isTintedLineStyle(style)) {
+                    ColorStateList.valueOf(palette.iconTint)
+                } else {
+                    null
+                }
             )
         }
         if (BuildConfig.DEBUG) {

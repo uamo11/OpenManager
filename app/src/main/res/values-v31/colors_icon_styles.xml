@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material You folder icons follow the wallpaper colors (Monet) on Android 12 and newer. -->
+<resources>
+    <color name="om_icon_you_folder">@android:color/system_accent1_200</color>
+    <color name="om_icon_you_folder_back">@android:color/system_accent1_400</color>
+    <color name="om_icon_you_folder_glyph">@android:color/system_accent1_800</color>
+</resources>

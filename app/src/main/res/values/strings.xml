@@ -1050,22 +1050,28 @@
     <string name="settings_file_icon_style_opt_1_desc">Glossy tiles and 3D folders</string>
     <string name="settings_file_icon_style_opt_2_desc">Paper sheets with a colored label</string>
     <string name="settings_file_icon_style_opt_3_desc">Manila folders and white sheets, Windows 11 style</string>
+    <string name="settings_file_icon_style_opt_4_desc">Flat matte amber folders, files on one sheet with a small badge</string>
+    <string name="settings_file_icon_style_opt_5_desc">Flat folders in your wallpaper colors (Android 12+), files on one sheet</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
         <item>Paper</item>
         <item>Desktop</item>
+        <item>Material</item>
+        <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">App icons (side bar and buttons)</string>
     <string name="settings_ui_icon_style_opt_0_desc">Round badges, as always</string>
     <string name="settings_ui_icon_style_opt_1_desc">Full-color 3D icons with depth and shine</string>
     <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
     <string name="settings_ui_icon_style_opt_3_desc">The usual badges with slightly rounded corners and a soft gradient</string>
+    <string name="settings_ui_icon_style_opt_4_desc">Clean line icons in the accent color (Lucide, 2 dp strokes)</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
         <item>Modern</item>
         <item>Simple</item>
+        <item>Linear</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Light background (adaptive)</item>

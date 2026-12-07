@@ -23,6 +23,7 @@ class UiIconStylesTest {
         assertEquals(UiIconStyles.THREE_D, UiIconStyles.parse("1"))
         assertEquals(UiIconStyles.MODERN, UiIconStyles.parse(" 2 "))
         assertEquals(UiIconStyles.SIMPLE, UiIconStyles.parse("3"))
+        assertEquals(UiIconStyles.LINEAR, UiIconStyles.parse("4"))
     }
 
     @Test
@@ -33,7 +34,7 @@ class UiIconStylesTest {
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
             R.id.drawerItemConnections, R.id.drawerItemRecycleBin
         )
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.LINEAR)) {
             val icons = rows.map { UiIconStyles.drawerIcon(it, style) }
             assertTrue("a row has no icon in style $style", icons.all { it != null })
             assertEquals("two rows share an icon in style $style", icons.size, icons.toSet().size)
@@ -43,7 +44,7 @@ class UiIconStylesTest {
             assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.THREE_D), UiIconStyles.drawerIcon(row, UiIconStyles.MODERN))
         }
         val buttons = intArrayOf(R.id.btnBottomBack, R.id.btnBottomForward, R.id.btnBottomAdd, R.id.btnBottomSwap, R.id.btnBottomHome)
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.LINEAR)) {
             val icons = buttons.map { UiIconStyles.barIcon(it, style) }
             assertTrue(icons.all { it != null })
             assertEquals(icons.size, icons.toSet().size)
@@ -71,5 +72,22 @@ class UiIconStylesTest {
             assertTrue("${file.name} has no drawable-v24 version", File(res, "drawable-v24/${file.name}").isFile)
         }
         assertTrue(File(res, "drawable-v24/ui3d_terminal.xml").readText().contains("<gradient"))
+    }
+
+    @Test
+    fun linearUsesLucideStrokesTintedByTheApp() {
+        assertTrue(UiIconStyles.isTintedLineStyle(UiIconStyles.LINEAR))
+        assertFalse(UiIconStyles.usesClassicGlyphs(UiIconStyles.LINEAR))
+        val res = File("src/main/res").takeIf { it.isDirectory } ?: File("app/src/main/res")
+        val drawn = File(res, "drawable").listFiles { f -> f.name.startsWith("uilucide_") }!!
+        assertEquals(17, drawn.size)
+        for (file in drawn) {
+            val text = file.readText()
+            // One stroke width everywhere, white (the app tints it), never a fill.
+            assertTrue(file.name, text.contains("android:strokeWidth=\"2\""))
+            assertFalse(file.name, Regex("strokeWidth=\"(?!2\")").containsMatchIn(text))
+            assertFalse(file.name, text.contains("fillColor"))
+            assertTrue(file.name, text.contains("#FFFFFFFF"))
+        }
     }
 }

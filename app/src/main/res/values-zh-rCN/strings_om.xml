@@ -236,22 +236,28 @@
     <string name="settings_file_icon_style_opt_1_desc">带光泽的图块和 3D 文件夹</string>
     <string name="settings_file_icon_style_opt_2_desc">带彩色标签的纸张</string>
     <string name="settings_file_icon_style_opt_3_desc">黄色文件夹和白色文档，Windows 11 风格</string>
+    <string name="settings_file_icon_style_opt_4_desc">扁平哑光琥珀色文件夹，文件使用统一底板并带小标记</string>
+    <string name="settings_file_icon_style_opt_5_desc">扁平文件夹跟随壁纸颜色（Android 12+），文件使用统一底板</string>
     <string-array name="settings_file_icon_style_entries">
         <item>经典（默认）</item>
         <item>3D</item>
         <item>纸张</item>
         <item>桌面</item>
+        <item>Material</item>
+        <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">应用图标（侧边栏和按钮）</string>
     <string name="settings_ui_icon_style_opt_0_desc">圆形徽章，与以往相同</string>
     <string name="settings_ui_icon_style_opt_1_desc">全彩立体 3D 图标，带光泽</string>
     <string name="settings_ui_icon_style_opt_2_desc">圆润线条图标，柔和填充</string>
     <string name="settings_ui_icon_style_opt_3_desc">常规徽章，略带圆角和柔和渐变</string>
+    <string name="settings_ui_icon_style_opt_4_desc">强调色的简洁线条图标（Lucide，2 dp 线宽）</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>经典（默认）</item>
         <item>3D</item>
         <item>现代</item>
         <item>简约</item>
+        <item>线条</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>浅色背景（自适应）</item>

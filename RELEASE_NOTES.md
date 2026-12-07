@@ -1,3 +1,12 @@
+# OpenManager v3.0.8: Iconos Material, Material You y Lineal (Lucide)
+
+### 🎨 Nuevos estilos de iconos
+- **Carpetas y archivos → «Material»**: carpetas planas en ámbar mate, sin brillos 3D, y todos los archivos sobre la misma hoja con el pictograma de su tipo y un badge discreto con la extensión (APK, ZIP, SH, SO, DEX, XML…).
+- **Carpetas y archivos → «Material You»**: igual, pero las carpetas toman el color de tu fondo de pantalla (Monet, Android 12 o superior). En versiones anteriores se ven en ámbar.
+- **Iconos de la app → «Lineal»**: la barra lateral y la barra inferior con iconos de línea limpios de [Lucide](https://lucide.dev), todos con el mismo trazo de 2 dp, en el color de acento del tema.
+- Los iconos vienen de un set open-source profesional (Lucide, licencia ISC), no están dibujados a mano. El aviso de licencia está en Acerca de → Licencias.
+- Se eligen en Ajustes → Apariencia, igual que los demás estilos.
+
 # OpenManager v3.0.7: Extractor nativo en Rust y OpenManager en el selector de archivos
 
 ### ⚡ Extracción nativa (om-extract, Rust)

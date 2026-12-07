@@ -235,22 +235,28 @@
     <string name="settings_file_icon_style_opt_1_desc">Blocos com brilho e pastas em 3D</string>
     <string name="settings_file_icon_style_opt_2_desc">Folhas de papel com etiqueta colorida</string>
     <string name="settings_file_icon_style_opt_3_desc">Pastas amarelas e folhas brancas, no estilo do Windows 11</string>
+    <string name="settings_file_icon_style_opt_4_desc">Pastas planas em âmbar fosco e arquivos na mesma folha com um selo discreto</string>
+    <string name="settings_file_icon_style_opt_5_desc">Pastas planas com as cores do seu papel de parede (Android 12+) e arquivos na mesma folha</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
         <item>Papel</item>
         <item>Área de trabalho</item>
+        <item>Material</item>
+        <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Ícones do app (barra lateral e botões)</string>
     <string name="settings_ui_icon_style_opt_0_desc">Emblemas redondos, como sempre</string>
     <string name="settings_ui_icon_style_opt_1_desc">Ícones 3D coloridos, com volume e brilho</string>
     <string name="settings_ui_icon_style_opt_2_desc">Ícones de contorno arredondado com preenchimento suave</string>
     <string name="settings_ui_icon_style_opt_3_desc">Os emblemas de sempre com cantos levemente arredondados e degradê suave</string>
+    <string name="settings_ui_icon_style_opt_4_desc">Ícones de linha limpos na cor de destaque (Lucide, traço de 2 dp)</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
         <item>Moderno</item>
         <item>Simples</item>
+        <item>Linear</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Fundo claro (adaptável)</item>

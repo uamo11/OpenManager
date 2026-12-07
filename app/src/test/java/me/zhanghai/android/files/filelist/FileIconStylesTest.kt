@@ -37,6 +37,12 @@ class FileIconStylesTest {
             assertNotEquals(icon, desktop)
             assertNotEquals(three, desktop)
             assertNotEquals(paper, desktop)
+            // 3.0.8: Material (amber) and Material You (Monet) have their own drawables.
+            val material = FileIconStyles.styled(icon, FileIconStyles.MATERIAL)
+            val you = FileIconStyles.styled(icon, FileIconStyles.MATERIAL_YOU)
+            assertNotEquals(icon, material)
+            assertNotEquals(material, you)
+            assertNotEquals(desktop, material)
             assertEquals(icon, FileIconStyles.styled(icon, FileIconStyles.CLASSIC))
             // A styled icon maps to itself (MimeType.iconRes is styled, the list styles it again).
             assertEquals(three, FileIconStyles.styled(three, FileIconStyles.THREE_D))
@@ -53,6 +59,8 @@ class FileIconStylesTest {
         assertEquals(FileIconStyles.THREE_D, FileIconStyles.parse("1"))
         assertEquals(FileIconStyles.PAPER, FileIconStyles.parse("2"))
         assertEquals(FileIconStyles.DESKTOP, FileIconStyles.parse("3"))
+        assertEquals(FileIconStyles.MATERIAL, FileIconStyles.parse("4"))
+        assertEquals(FileIconStyles.MATERIAL_YOU, FileIconStyles.parse("5"))
     }
 
     @Test
@@ -60,8 +68,9 @@ class FileIconStylesTest {
         val res = res()
         val drawable = File(res, "drawable")
         val v24 = File(res, "drawable-v24")
-        val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") || f.name.startsWith("filedesk_") }!!
-        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87)
+        val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") || f.name.startsWith("filedesk_") ||
+            f.name.startsWith("filem3_") || f.name.startsWith("fileyou_") }!!
+        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87 + 58)
         for (file in styled) {
             val text = file.readText()
             // minSdk 23: no gradients (aapt:attr) in drawable/, they need API 24.
@@ -77,5 +86,18 @@ class FileIconStylesTest {
                 assertTrue("${file.name}: drawable-v24 has no gradient", withGradients.readText().contains("<gradient"))
             }
         }
+    }
+
+    @Test
+    fun materialYouFoldersFollowMonetOnAndroid12AndAmberBefore() {
+        val res = res()
+        val folder = File(res, "drawable/fileyou_directory_icon.xml").readText()
+        assertTrue(folder.contains("@color/om_icon_you_folder"))
+        val v31 = File(res, "values-v31/colors_icon_styles.xml").readText()
+        assertTrue(v31.contains("@android:color/system_accent1_200"))
+        val base = File(res, "values/colors_icon_styles.xml").readText()
+        assertTrue(Regex("name=\"om_icon_you_folder\">#").containsMatchIn(base))
+        // Material (amber) never depends on the wallpaper.
+        assertFalse(File(res, "drawable/filem3_directory_icon.xml").readText().contains("om_icon_you_"))
     }
 }

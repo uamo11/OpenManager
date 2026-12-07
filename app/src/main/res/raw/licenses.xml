@@ -22,6 +22,13 @@
     </notice>
 
     <notice>
+        <name>Lucide (icons of the Linear, Material and Material You styles)</name>
+        <url>https://lucide.dev</url>
+        <copyright>Copyright (c) 2026 Lucide Icons and Contributors</copyright>
+        <license>ISC License</license>
+    </notice>
+
+    <notice>
         <name>AndroidSVG</name>
         <url>https://github.com/BigBadaboom/androidsvg</url>
         <copyright>Copyright 2013 Paul LeBeau, Cave Rock Software Ltd.</copyright>
