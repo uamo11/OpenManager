@@ -35,8 +35,16 @@ jobs:
       run: |
         chmod +x gradlew
         ./gradlew assembleRelease -PomAllAbis --stacktrace
-        mkdir -p apk-to-test && cp app/build/outputs/apk/release/*.apk apk-to-test/
-        unzip -l apk-to-test/*.apk | grep -i "dexopt\|baseline" || echo "no baseline profile packed"
+        mkdir -p apk-to-test && cp app/build/outputs/apk/release/app-release.apk apk-to-test/with.apk
+        unzip -l apk-to-test/with.apk | grep -i "dexopt" || echo "no baseline profile packed"
+        # The same build without OpenManager's own rules, to compare.
+        if [ -f app/src/main/baseline-prof.txt ]; then
+          mv app/src/main/baseline-prof.txt "$RUNNER_TEMP/"
+          ./gradlew assembleRelease -PomAllAbis
+          cp app/build/outputs/apk/release/app-release.apk apk-to-test/without.apk
+          mv "$RUNNER_TEMP/baseline-prof.txt" app/src/main/
+          unzip -l apk-to-test/without.apk | grep -i "dexopt" || true
+        fi
     - name: Enable KVM
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -2,8 +2,8 @@
 """Turns ART's dumped profile (classes and methods the app ran) into baseline-prof.txt rules.
 
 Usage: baseline-profile-filter.py <dump.prof.txt>... > app/src/main/baseline-prof.txt
-Keeps the app, AndroidX, Material, Kotlin and coroutines; every method marked HSP (hot, startup,
-post-startup), since a cold start is what the profile is for.
+Keeps the app, AndroidX, Material, Kotlin, coroutines and the libraries the first screens use, with
+ART's own flags (H hot, S run at start-up, P run after it).
 """
 import re
 import sys
@@ -23,7 +23,8 @@ for path in sys.argv[1:]:
         if not cls.startswith(KEEP):
             continue
         if m.group(3):
-            out.add("HSP" + cls + m.group(3))
+            if m.group(1):
+                out.add(m.group(1) + cls + m.group(3))
         else:
             out.add(cls)
 for l in sorted(out):

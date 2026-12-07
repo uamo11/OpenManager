@@ -16,7 +16,7 @@ adb root >/dev/null 2>&1 || true
 sleep 3
 adb wait-for-device
 
-APK=$(find apk-to-test -name '*.apk' | head -1)
+APK=$(find apk-to-test -name 'with*.apk' | head -1)
 adb install -r -d -t "$APK" || exit 1
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
@@ -48,27 +48,51 @@ for f in $(adb shell ls /data/misc/profman/ | tr -d '\r' | grep "^$PKG"); do
 done
 ls -la "$OUT"
 
-# 2. Cold start: no AOT (verify) against the APK's own baseline profile compiled.
-cold() {
-    local label="$1" total=0 n=0 t
-    for i in 1 2 3 4 5 6 7 8; do
-        adb shell am force-stop $PKG; sleep 2
-        t=$(adb shell am start -W -S -n $MAIN 2>/dev/null | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')
-        [ -z "$t" ] && continue
-        [ "$i" -le 2 ] && continue   # warm the page cache first
-        echo "$label run $i: $t ms" >> "$OUT/report.txt"
-        total=$((total + t)); n=$((n + 1))
-    done
-    [ "$n" -gt 0 ] && log "COLD $label avg=$((total / n)) ms over $n runs"
+# 2. Cold start of the APK without our profile (only the libraries' own) and with it, both compiled
+#    as a phone does after profileinstaller ran (speed-profile), and both interpreted (verify).
+launch_ms() {
+    local out t
+    adb logcat -c
+    out=$(adb shell am start -W -S -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $MAIN 2>&1 | tr -d '\r')
+    t=$(echo "$out" | awk -F': ' '/TotalTime/{print $2}')
+    if [ -z "$t" ] || [ "$t" = 0 ]; then
+        sleep 2
+        # "Displayed com.y.om/...: +1s234ms"
+        t=$(adb logcat -d -s ActivityTaskManager 2>/dev/null | tr -d '\r' | grep -m1 "Displayed $PKG" | sed -E 's/.*: \+//; s/ .*//' |
+            awk '{ s=0; if (match($0, /[0-9]+s/)) { s=substr($0, RSTART, RLENGTH-1)*1000 } if (match($0, /[0-9]+ms/)) { s+=substr($0, RSTART, RLENGTH-2) } print s }')
+    fi
+    [ -z "${FIRST_OUT:-}" ] && { FIRST_OUT=1; echo "$out" >> "$OUT/report.txt"; }
+    echo "${t:-0}"
 }
-adb shell cmd package compile --reset $PKG >/dev/null 2>&1
-adb shell cmd package compile -f -m verify $PKG >/dev/null 2>&1
-cold "no-profile(verify)"
-# The baseline profile shipped in the APK (assets/dexopt), installed as profileinstaller does.
-adb shell cmd package compile --reset $PKG >/dev/null 2>&1
-adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n $PKG/androidx.profileinstaller.ProfileInstallReceiver 2>&1 | tail -1 | tee -a "$OUT/report.txt"
-sleep 3
-adb shell cmd package compile -f -m speed-profile $PKG 2>&1 | tail -1 | tee -a "$OUT/report.txt"
-adb shell dumpsys package dexopt 2>/dev/null | grep -A3 "\[$PKG\]" | tee -a "$OUT/report.txt"
-cold "baseline-profile(speed-profile)"
+cold() {
+    local label="$1" total=0 n=0 t list=""
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        adb shell am force-stop $PKG; sleep 2
+        t=$(launch_ms)
+        sleep 3
+        [ "$i" -le 2 ] && continue   # warm the page cache first
+        [ "${t:-0}" -gt 0 ] || continue
+        list="$list $t"; total=$((total + t)); n=$((n + 1))
+    done
+    local median
+    median=$(echo $list | tr ' ' '\n' | sort -n | awk '{a[NR]=$1} END {if (NR) print a[int((NR+1)/2)]; else print 0}')
+    log "COLD $label median=${median} ms avg=$([ $n -gt 0 ] && echo $((total / n)) || echo 0) ms runs:$list"
+}
+measure_apk() {
+    local apk="$1" name="$2"
+    adb install -r -d -t "$apk" >/dev/null || { log "install failed: $apk"; return; }
+    adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
+    adb shell cmd package compile --reset $PKG >/dev/null 2>&1
+    adb shell cmd package compile -f -m verify $PKG >/dev/null 2>&1
+    cold "$name verify (no AOT)"
+    adb shell cmd package compile --reset $PKG >/dev/null 2>&1
+    adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n $PKG/androidx.profileinstaller.ProfileInstallReceiver 2>&1 | tail -1 >> "$OUT/report.txt"
+    sleep 3
+    adb shell cmd package compile -f -m speed-profile $PKG 2>&1 | tail -1 >> "$OUT/report.txt"
+    adb shell dumpsys package dexopt 2>/dev/null | grep -A3 "\[$PKG\]" | grep status >> "$OUT/report.txt"
+    cold "$name speed-profile"
+}
+WITHOUT=$(find apk-to-test -name 'without*.apk' | head -1)
+[ -n "$WITHOUT" ] && measure_apk "$WITHOUT" "libraries' profile only:"
+measure_apk "$APK" "with OpenManager's profile:"
 adb shell am force-stop $PKG
