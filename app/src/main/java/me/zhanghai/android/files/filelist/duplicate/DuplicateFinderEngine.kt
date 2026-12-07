@@ -6,6 +6,11 @@
 package me.zhanghai.android.files.filelist.duplicate
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.isActive
+import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.filejob.NativeExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -67,6 +72,11 @@ object DuplicateFinderEngine {
         onProgress: ((scanned: Int, duplicatesFound: Int) -> Unit)? = null
     ): DuplicateScanResult = withContext(Dispatchers.IO) {
         if (!rootDir.exists() || !rootDir.isDirectory) {
+            return@withContext DuplicateScanResult(rootDir.absolutePath, emptyList(), 0, 0, 0L)
+        }
+
+        nativeScan(rootDir, recursive, minSizeBytes, extensionFilter, onProgress)?.let { return@withContext it }
+        if (!isActive) {
             return@withContext DuplicateScanResult(rootDir.absolutePath, emptyList(), 0, 0, 0L)
         }
 
@@ -186,6 +196,74 @@ object DuplicateFinderEngine {
             totalDuplicateFilesCount = duplicatesCount,
             totalWastedBytes = totalWastedBytes
         )
+    }
+
+    /**
+     * om-extract (Rust): native folder walk, XXH3 of the first and last 16 KB, BLAKE3 of the whole
+     * file, hashing on several cores. Null: the Kotlin passes below (library missing, root not
+     * readable natively, or cancelled).
+     */
+    private suspend fun nativeScan(
+        rootDir: File,
+        recursive: Boolean,
+        minSizeBytes: Long,
+        extensionFilter: String?,
+        onProgress: ((scanned: Int, duplicatesFound: Int) -> Unit)?
+    ): DuplicateScanResult? {
+        if (!NativeExtractor.isAvailable) return null
+        val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+        val started = SystemClock.elapsedRealtime()
+        val lines = NativeExtractor.duplicates(
+            rootDir.absolutePath, recursive, minSizeBytes, extensionFilter ?: "",
+            object : NativeExtractor.Listener {
+                override fun onProgress(files: Long, totalFiles: Long, bytes: Long, totalBytes: Long): Boolean {
+                    onProgress?.invoke(totalFiles.toInt(), 0)
+                    return job?.isActive != false
+                }
+
+                override fun onError(message: String) {}
+            }
+        ) ?: return null
+        var scanned = 0
+        val groups = mutableListOf<DuplicateGroup>()
+        var current: DuplicateGroup? = null
+        for (line in lines) {
+            val tab = line.indexOf('\t')
+            if (tab < 0) continue
+            val head = line.substring(0, tab)
+            val rest = line.substring(tab + 1)
+            when (head) {
+                "S" -> scanned = rest.toIntOrNull() ?: 0
+                "G" -> {
+                    val size = rest.toLongOrNull() ?: continue
+                    current = DuplicateGroup("native_${size}_${groups.size}", size, mutableListOf())
+                    groups += current
+                }
+                else -> {
+                    val group = current ?: continue
+                    val file = File(rest)
+                    group.files += DuplicateFileItem(
+                        file = file,
+                        size = group.sizePerFile,
+                        lastModified = head.toLongOrNull() ?: 0L,
+                        path = rest,
+                        // Keep the oldest (first), mark the others, as the Kotlin pass does.
+                        isMarkedForDeletion = group.files.isNotEmpty()
+                    )
+                }
+            }
+        }
+        groups.removeAll { it.files.size < 2 }
+        val duplicates = groups.sumOf { it.files.size - 1 }
+        val wasted = groups.sumOf { it.wastedBytes }
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                "OMWalk", "engine=native op=dups scanned=$scanned groups=${groups.size} dups=$duplicates " +
+                    "ms=${SystemClock.elapsedRealtime() - started} root=$rootDir"
+            )
+        }
+        onProgress?.invoke(scanned, duplicates)
+        return DuplicateScanResult(rootDir.absolutePath, groups, scanned, duplicates, wasted)
     }
 
     private fun computePartialHash(file: File): String? {

@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.docx
 
+import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -95,6 +96,7 @@ class DocxViewerActivity : AppActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { leaveToIncomingFile() }
 

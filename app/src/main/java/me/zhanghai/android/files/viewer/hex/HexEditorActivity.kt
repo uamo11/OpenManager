@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.hex
 
+import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -135,6 +136,7 @@ class HexEditorActivity : AppActivity() {
         binding.toolbar.title = path.fileName.toString()
         binding.toolbar.subtitle = getString(R.string.hex_editor_bytes_count, 0)
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.tintNavigationIconLikeActions()
         binding.toolbar.setNavigationOnClickListener {
             onBackPressedDispatcher.onBackPressed()
         }

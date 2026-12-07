@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.dex
 
+import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -97,6 +98,7 @@ class DexEditorActivity : AppActivity() {
         }
 
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = path.fileName.toString()

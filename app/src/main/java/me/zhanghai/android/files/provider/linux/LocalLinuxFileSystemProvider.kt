@@ -390,6 +390,10 @@ class LocalLinuxFileSystemProvider(provider: LinuxFileSystemProvider) : FileSyst
         listener: (List<Path>) -> Unit
     ) {
         directory as? LinuxPath ?: throw ProviderMismatchException(directory.toString())
+        // Names only: the native walker needs no stat per entry (old walk below as fallback).
+        if (me.zhanghai.android.files.filejob.NativeWalk.search(directory, query, intervalMillis, listener)) {
+            return
+        }
         WalkFileTreeSearchable.search(directory, query, intervalMillis, listener)
     }
 

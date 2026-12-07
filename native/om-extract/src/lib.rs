@@ -12,6 +12,8 @@
 
 pub mod cli;
 pub mod compress;
+pub mod dups;
+pub mod walk;
 pub mod mdict;
 pub mod safe;
 mod sevenz;

@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.dex
 
+import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -84,6 +85,7 @@ class DexClassEditorActivity : AppActivity() {
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: ""
 
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = className

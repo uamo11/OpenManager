@@ -276,3 +276,164 @@ pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_na
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+fn jstring_to_path(env: &mut JNIEnv, s: &JString) -> PathBuf {
+    let v: String = env.get_string(s).map(Into::into).unwrap_or_default();
+    PathBuf::from(v)
+}
+
+fn long_row(env: &mut JNIEnv, row: &[i64]) -> jlongArray {
+    match env.new_long_array(row.len() as i32) {
+        Ok(arr) => {
+            let _ = env.set_long_array_region(&arr, 0, row);
+            arr.into_raw()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+fn progress_call(env: &mut JNIEnv, listener: &JObject, a: u64, b: u64, c: u64, d: u64) -> bool {
+    let r = env.call_method(
+        listener,
+        "onProgress",
+        "(JJJJ)Z",
+        &[JValue::Long(a as jlong), JValue::Long(b as jlong), JValue::Long(c as jlong), JValue::Long(d as jlong)],
+    );
+    match r.and_then(|v| v.z()) {
+        Ok(k) => k,
+        Err(_) => {
+            let _ = env.exception_clear();
+            false
+        }
+    }
+}
+
+/// Name search under `root` (case-insensitive, symlinks not followed): batches of absolute
+/// paths go to listener.onBatch(String[]): Boolean every `interval_ms`. [code, matches]; code 7
+/// when the root cannot be read (the caller then walks it the old way).
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeSearch(
+    mut env: JNIEnv,
+    _class: JClass,
+    root: JString,
+    query: JString,
+    interval_ms: jlong,
+    listener: JObject,
+) -> jlongArray {
+    let root = jstring_to_path(&mut env, &root);
+    let query: String = env.get_string(&query).map(Into::into).unwrap_or_default();
+    let cancel = AtomicBool::new(false);
+    let result = {
+        let env_ref = &mut env;
+        let listener_ref = &listener;
+        let mut on_batch = |batch: Vec<PathBuf>| -> bool {
+            let Ok(arr) = env_ref.new_object_array(batch.len() as i32, "java/lang/String", JObject::null()) else {
+                return false;
+            };
+            for (i, p) in batch.iter().enumerate() {
+                if let Ok(s) = env_ref.new_string(p.to_string_lossy()) {
+                    let _ = env_ref.set_object_array_element(&arr, i as i32, &s);
+                    let _ = env_ref.delete_local_ref(s);
+                }
+            }
+            let r = env_ref.call_method(listener_ref, "onBatch", "([Ljava/lang/String;)Z", &[JValue::Object(&arr)]);
+            let _ = env_ref.delete_local_ref(arr);
+            match r.and_then(|v| v.z()) {
+                Ok(k) => k,
+                Err(_) => {
+                    let _ = env_ref.exception_clear();
+                    false
+                }
+            }
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::walk::search(&root, &query, &cancel, std::time::Duration::from_millis(interval_ms.max(20) as u64), &mut on_batch)
+        }))
+    };
+    let row = match result {
+        Ok(Ok(n)) if !cancel.load(std::sync::atomic::Ordering::Relaxed) => [0, n as i64],
+        Ok(Ok(_)) => [2, 0],
+        Ok(Err(_)) => [7, 0],
+        Err(_) => [9, 0],
+    };
+    long_row(&mut env, &row)
+}
+
+/// [code, files, dirs, bytes, unreadable] under `root`; progress as onProgress(files, dirs,
+/// bytes, 0).
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeDirSize(
+    mut env: JNIEnv,
+    _class: JClass,
+    root: JString,
+    listener: JObject,
+) -> jlongArray {
+    let root = jstring_to_path(&mut env, &root);
+    let cancel = AtomicBool::new(false);
+    let result = {
+        let env_ref = &mut env;
+        let listener_ref = &listener;
+        let mut on_tick = |s: &crate::walk::DirSize| progress_call(env_ref, listener_ref, s.files, s.dirs, s.bytes, 0);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::walk::dir_size(&root, &cancel, std::time::Duration::from_millis(crate::TICK_MS * 2), &mut on_tick)
+        }))
+    };
+    let row = match result {
+        Ok(Ok(s)) => [0, s.files as i64, s.dirs as i64, s.bytes as i64, s.unreadable as i64],
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::Interrupted => [2, 0, 0, 0, 0],
+        Ok(Err(_)) => [7, 0, 0, 0, 0],
+        Err(_) => [9, 0, 0, 0, 0],
+    };
+    long_row(&mut env, &row)
+}
+
+/// Duplicate groups under `root`, as lines: "G\t<size>" starts a group, "<mtimeMs>\t<path>" is
+/// one of its files. Null when the root cannot be read or on cancel. Progress:
+/// onProgress(phase, scanned, done, total).
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_filejob_NativeExtractor_nativeDuplicates(
+    mut env: JNIEnv,
+    _class: JClass,
+    root: JString,
+    recursive: jni::sys::jboolean,
+    min_size: jlong,
+    extensions: JString,
+    listener: JObject,
+) -> jni::sys::jobjectArray {
+    let root = jstring_to_path(&mut env, &root);
+    let exts: String = env.get_string(&extensions).map(Into::into).unwrap_or_default();
+    let extensions: Vec<String> = exts
+        .split([',', ';', ' '])
+        .map(|e| e.trim().trim_start_matches('.').to_lowercase())
+        .filter(|e| !e.is_empty() && e != "*")
+        .collect();
+    let opts = crate::dups::DupOptions { recursive: recursive != 0, min_size: min_size.max(0) as u64, extensions, threads: 0 };
+    let cancel = AtomicBool::new(false);
+    let result = {
+        let env_ref = &mut env;
+        let listener_ref = &listener;
+        let mut on_tick = |p: crate::dups::DupProgress| progress_call(env_ref, listener_ref, p[0], p[1], p[2], p[3]);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::dups::find(&root, &opts, &cancel, &mut on_tick)))
+    };
+    let report = match result {
+        Ok(Ok(r)) => r,
+        _ => return std::ptr::null_mut(),
+    };
+    let mut lines = vec![format!("S\t{}", report.scanned)];
+    for g in &report.groups {
+        lines.push(format!("G\t{}", g.size));
+        for f in &g.files {
+            lines.push(format!("{}\t{}", f.mtime_ms, f.path.to_string_lossy()));
+        }
+    }
+    let Ok(arr) = env.new_object_array(lines.len() as i32, "java/lang/String", JObject::null()) else {
+        return std::ptr::null_mut();
+    };
+    for (i, l) in lines.iter().enumerate() {
+        if let Ok(s) = env.new_string(l) {
+            let _ = env.set_object_array_element(&arr, i as i32, &s);
+            let _ = env.delete_local_ref(s);
+        }
+    }
+    arr.into_raw()
+}

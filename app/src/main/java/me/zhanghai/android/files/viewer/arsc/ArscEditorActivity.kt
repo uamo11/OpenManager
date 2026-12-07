@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.arsc
 
+import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -78,6 +79,7 @@ class ArscEditorActivity : AppActivity() {
         }
 
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { handleBack() }
         binding.toolbar.title = path.fileName.toString()

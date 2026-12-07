@@ -113,6 +113,21 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
         withContext(Dispatchers.IO) {
             var count = 0
             var size = 0L
+            // Native walk first (FUSE storage); the old walk when it cannot.
+            val native = me.zhanghai.android.files.filejob.NativeWalk.dirSize(directory) { files, dirs, bytes ->
+                if (isActive) {
+                    runBlocking(Dispatchers.Main.immediate) {
+                        if (this@withContext.isActive) listener((files + dirs).toInt() to bytes)
+                    }
+                }
+                isActive
+            }
+            if (native != null) {
+                runBlocking(Dispatchers.Main.immediate) {
+                    if (this@withContext.isActive) listener((native[0] + native[1]).toInt() to native[2])
+                }
+                return@withContext
+            }
             fun notifyListener() {
                 // kotlinc: Suspension functions can be called only within coroutine body
                 //withContext(Dispatchers.Main.immediate) {

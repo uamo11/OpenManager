@@ -249,7 +249,12 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                 var folderCount = 0
                 var fileCount = 0
                 var totalBytes = 0L
-                try {
+                val native = me.zhanghai.android.files.filejob.NativeWalk.dirSize(path) { _, _, _ -> isActive }
+                if (native != null) {
+                    fileCount = native[0].toInt()
+                    folderCount = native[1].toInt()
+                    totalBytes = native[2]
+                } else try {
                     Files.walkFileTree(path, object : FileVisitor<Path> {
                         override fun preVisitDirectory(
                             dir: Path,

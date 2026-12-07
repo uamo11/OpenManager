@@ -650,6 +650,17 @@ class FileListAdapter(
         throw UnsupportedOperationException()
     }
 
+    /** Hidden files and folders (".name") are drawn faded, as MT Manager does (默默's request). */
+    private fun applyHiddenLook(holder: ViewHolder, hidden: Boolean) {
+        val alpha = if (hidden) HIDDEN_ALPHA else 1f
+        if (holder.nameText.alpha != alpha) {
+            holder.nameText.alpha = alpha
+            holder.iconLayout.alpha = alpha
+            holder.descriptionText?.alpha = alpha
+            holder.sizeText?.alpha = alpha
+        }
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: List<Any>) {
         val file = getItem(position)
         val isParent = file.isParentDirectoryItem
@@ -683,6 +694,7 @@ class FileListAdapter(
                 holder.itemLayout.isChecked = false
             }
             holder.nameText.text = ".."
+            applyHiddenLook(holder, false)
             holder.descriptionText?.isVisible = false
             holder.sizeText?.isVisible = false
             holder.iconImage.apply {
@@ -749,6 +761,7 @@ class FileListAdapter(
         } else {
             holder.nameText.text = file.name
         }
+        applyHiddenLook(holder, file.isHidden)
 
         val appDirectoryPackageName = file.appDirectoryPackageName
         val appLabel = if (isDirectory && appDirectoryPackageName != null && !visualPerformanceMode) {
@@ -1277,6 +1290,7 @@ class FileListAdapter(
         get() = Settings.FILE_LIST_ANIMATION.valueCompat && !visualPerformanceMode && itemCount <= 150
 
     companion object {
+        private const val HIDDEN_ALPHA = 0.5f
         /** The type [selectSameType] compares: "/" for folders, else the lower-case extension. */
         fun sameTypeKey(name: String, isDirectory: Boolean): String {
             if (isDirectory) return "/"

@@ -151,6 +151,42 @@ object NativeExtractor {
     @JvmStatic
     private external fun nativeMdictPack(sources: Array<String>, dest: String, listener: Listener): LongArray?
 
+    /** Receives search results in batches; false stops the search. */
+    interface BatchListener {
+        fun onBatch(paths: Array<String>): Boolean
+    }
+
+    /** [code, matches] of a name search; null when the library is missing. */
+    fun search(root: String, query: String, intervalMillis: Long, listener: BatchListener): LongArray? =
+        if (!loaded) null else nativeSearch(root, query, intervalMillis, listener)
+
+    /** [code, files, dirs, bytes, unreadable]; progress as onProgress(files, dirs, bytes, 0). */
+    fun dirSize(root: String, listener: Listener): LongArray? =
+        if (!loaded) null else nativeDirSize(root, listener)
+
+    /**
+     * Duplicate groups as lines ("S\t<scanned>", then "G\t<size>" and "<mtimeMs>\t<path>" per
+     * file); null when the root cannot be walked or on cancel. Progress: onProgress(phase,
+     * scanned, done, total).
+     */
+    fun duplicates(root: String, recursive: Boolean, minSize: Long, extensions: String, listener: Listener): Array<String>? =
+        if (!loaded) null else nativeDuplicates(root, recursive, minSize, extensions, listener)
+
+    @JvmStatic
+    private external fun nativeSearch(root: String, query: String, intervalMillis: Long, listener: BatchListener): LongArray?
+
+    @JvmStatic
+    private external fun nativeDirSize(root: String, listener: Listener): LongArray?
+
+    @JvmStatic
+    private external fun nativeDuplicates(
+        root: String,
+        recursive: Boolean,
+        minSize: Long,
+        extensions: String,
+        listener: Listener
+    ): Array<String>?
+
     /** E2E only (debug builds): "Create archive" uses libarchive, to compare both. */
     @Volatile
     var debugForceClassicArchive: Boolean = false
