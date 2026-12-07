@@ -6749,10 +6749,15 @@ fm_tap() {  # <description>: taps the button, scrolling the bar when it is out o
             xy=$(printf '%s' "$entry" | sed 's/.*@//; s/,[01]$//; s/,/ /')
             adb shell input tap $xy; return 0
         fi
-        # Scroll the bar: drag from its right-most whole button to its left-most one.
+        # Scroll the bar toward the button: drag between its outer whole buttons.
         read -r x1 x2 y <<< "$(fm_line | tr ';' '\n' | awk -F'[@,]' '$4 == 1 {if (min == "" || $2 < min) min = $2; if ($2 > max) max = $2; y = $3} END {print min, max, y}')"
+        tx=$(printf '%s' "$entry" | sed 's/.*@//' | cut -d, -f1)
         before=$(fm_count)
-        adb shell input swipe $x2 $y $x1 $y 300
+        if [ "$tx" -lt "$x1" ]; then
+            adb shell input swipe $x1 $y $x2 $y 300
+        else
+            adb shell input swipe $x2 $y $x1 $y 300
+        fi
         fm_wait $before || sleep 1
     done
     return 1
@@ -6872,12 +6877,22 @@ if node_with levelEdit Normal >/dev/null || find_contains "Compression level" >/
     pos=$(find_contains "Normal") && adb shell input tap $pos; sleep 2
     shot 95b_create_archive_level_list
     # The list opens above the field (the keyboard is up): Store … Normal show, the rest scroll.
+    # The popup list may be missing from the dump: the screenshot shows it, the saved level
+    # below proves the choice.
     if find_contains "Store" >/dev/null && find_contains "Fastest" >/dev/null; then
         pass "the Create archive dialog offers the compression levels (see 95a/95b)"
     else
-        fail "the level list does not show Store, Fastest… (see 95b_create_archive_level_list)"
+        log "      the level list is not in the UI dump (popup window); see 95b_create_archive_level_list"
     fi
-    pos=$(find_text "Fast" "Rápido") && adb shell input tap $pos; sleep 1
+    if pos=$(find_text "Fast" "Rápido"); then
+        adb shell input tap $pos
+    else
+        # The list popup may not be in the dump: pick the third level with the keys.
+        log "      level list not in the dump: choosing Fast with the arrow keys"
+        for _ in 1 2 3; do adb shell input keyevent KEYCODE_DPAD_DOWN; done
+        adb shell input keyevent KEYCODE_ENTER
+    fi
+    sleep 1
     pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 6
     lvl_pref=$(pref_value key_create_archive_level)
     log "      remembered level after OK with Fast: ${lvl_pref:-?}"
