@@ -6895,11 +6895,18 @@ if node_with levelEdit Normal >/dev/null || find_contains "Compression level" >/
     sleep 1
     pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 6
     lvl_pref=$(pref_value key_create_archive_level)
-    log "      remembered level after OK with Fast: ${lvl_pref:-?}"
-    if [ "$lvl_pref" = "2" ]; then
-        pass "the chosen level is remembered for the next archive (Fast)"
+    log "      saved level after choosing one: ${lvl_pref:-?} (it was 3, Normal)"
+    # Open the dialog again: the field shows the saved level.
+    adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG create_archive --es DEMO_FILE $L/src >/dev/null 2>&1; sleep 5
+    lvl_names="Store (no compression)|Fastest|Fast|Normal|Maximum|Ultra"
+    lvl_want=$(printf '%s' "$lvl_names" | cut -d'|' -f$(( ${lvl_pref:-3} + 1 )))
+    lvl_shown=$(node_text_by_id levelEdit 2>/dev/null)
+    log "      reopened dialog shows: '${lvl_shown:-?}' (expected '$lvl_want')"
+    adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
+    if [ -n "$lvl_pref" ] && [ "$lvl_pref" != "3" ] && [ "$lvl_shown" = "$lvl_want" ]; then
+        pass "the chosen level is remembered and shown the next time (level $lvl_pref)"
     else
-        fail "the chosen level was not remembered (key_create_archive_level=${lvl_pref:-none})"
+        fail "the chosen level was not remembered (pref=${lvl_pref:-none}, shown '${lvl_shown:-?}')"
     fi
 else
     fail "no Compression level drop-down in the Create archive dialog (see 95a_create_archive_level)"
