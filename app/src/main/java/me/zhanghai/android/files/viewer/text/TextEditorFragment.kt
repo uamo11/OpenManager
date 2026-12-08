@@ -329,6 +329,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             if (isSettingText || event.action == ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                 return@subscribeAlways
             }
+            viewModel.textGeneration++
             if (viewModel.textState.value !is DataState.Success) return@subscribeAlways
             if (!viewModel.isTextChanged.value) viewModel.isTextChanged.value = true
             updateUndoRedoMenuItems()
@@ -2067,7 +2068,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 }
                 showToast(R.string.text_editor_save_success)
                 viewModel.finishWritingFile()
-                viewModel.isTextChanged.value = false
+                // Typed while it was being written: those edits are not in the file yet.
+                if (viewModel.isSavedTextCurrent) viewModel.isTextChanged.value = false
                 updateSubtitle()
                 val written = viewModel.lastArchiveWrite.value
                 if (written != null && written.isApk) {

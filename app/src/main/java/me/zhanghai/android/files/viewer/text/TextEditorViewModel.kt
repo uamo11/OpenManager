@@ -259,11 +259,27 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         }
     }
 
+    /** Bumped by every edit in the editor. */
+    var textGeneration = 0L
+
+    /** [textGeneration] when the running save took its text. */
+    var savingGeneration = -1L
+        private set
+
+    /** Saved, and nothing typed since the save took the text. */
+    val isSavedTextCurrent: Boolean
+        get() = savingGeneration == textGeneration
+
+    private fun releaseSavedBytes() {
+        (_bytesState.value as? DataState.Success)?.data?.bytes = null
+    }
+
     fun writeFile(path: Path, text: String, context: Context) {
         // Only part of the file is loaded: writing it would cut the file.
         if (isPartial.value && path == _file.value) return
         // A second tap on Save while the first save runs used to fail check() and close the app.
         if (!_writeFileState.value.isReady) return
+        savingGeneration = textGeneration
         viewModelScope.launch {
             val argument = path to text
             _writeFileState.value = ActionState.Running(argument)
@@ -294,7 +310,11 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                     }
                     lastLoadedFileSize = bytes.size.toLong()
                     fileSize.value = bytes.size.toLong()
-                    _bytesState.value = DataState.Success(LoadedBytes(bytes))
+                    // The editor already shows what was written: publishing the bytes again made
+                    // it decode and color the whole file again and replace the text while the user
+                    // went on typing (lost edits, cursor and undo; crashes when editing fast,
+                    // Valknut_077). Only the kept bytes go, so an encoding change reads the file.
+                    releaseSavedBytes()
                     lastArchiveWrite.value = it
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.d(
@@ -328,7 +348,11 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                     lastLoadedModifiedTime = newModTime
                     lastLoadedFileSize = bytes.size.toLong()
                     fileSize.value = bytes.size.toLong()
-                    _bytesState.value = DataState.Success(LoadedBytes(bytes))
+                    // The editor already shows what was written: publishing the bytes again made
+                    // it decode and color the whole file again and replace the text while the user
+                    // went on typing (lost edits, cursor and undo; crashes when editing fast,
+                    // Valknut_077). Only the kept bytes go, so an encoding change reads the file.
+                    releaseSavedBytes()
                 }
                 isSelfSaving = false
                 _writeFileState.value = if (successful) {

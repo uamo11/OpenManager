@@ -1,4 +1,4 @@
-# OpenManager v3.2.0: Bóveda oculta para vídeos cifrados (.om4)
+# OpenManager v3.2.0: Bóveda oculta para vídeos cifrados (.om4), menos CPU y editor más estable
 
 ### 🔐 Bóveda
 - Nueva **Bóveda oculta** para vídeos: no aparece en ningún menú. Sus ajustes se abren **manteniendo pulsado «Información» en Ajustes durante 7 segundos** (vibra al abrirse). Ahí se configura, se elige cómo desbloquearla y qué entradas secretas usar para abrirla después.
@@ -10,7 +10,18 @@
 - Se **bloquea sola** al salir (las claves se borran de la memoria) y todas sus pantallas usan **FLAG_SECURE** (sin capturas ni vista previa en recientes).
 - En Archivos normal nada cambia: tocar un vídeo solo lo reproduce.
 
+### 🌡️ Menos CPU (el móvil se calentaba)
+- Medido en el emulador con una sonda nueva que mide la CPU de cada hilo de OpenManager en cada pantalla, en reposo, al desplazar y en segundo plano. En reposo el explorador, los ajustes, el editor y el reproductor en pausa ya estaban prácticamente a 0 %. Los consumos estaban en dos sitios:
+  - **Miniaturas**: al abrir una carpeta con muchos vídeos se extraían decenas de fotogramas a la vez (hasta 64 hilos, un decodificador cada uno). Ahora se cargan 4 a la vez y se decodifican de 2 a 4 según los núcleos. Las de las filas que ya pasaron se cancelan mientras esperan. Pico de hilos: 66 → 37.
+  - **Procesos en ejecución**: con root o Shizuku cada lectura lanza `dumpsys`, `ps` y lee `/proc` de todos los procesos. Sigue refrescando cada 2,5 s mientras la usas, pero si la dejas quieta pasa a 5 s y luego a 10 s, y vuelve a 2,5 s en cuanto la tocas. La memoria de todos los procesos (lo más pesado) se lee cada 20 s en vez de cada 10 s. En reposo: 9,5 % → 5,6 % de CPU.
+
+### ✍️ Editor de texto: guardar mientras escribes
+- Cada vez que se guardaba, el editor volvía a decodificar y colorear **el archivo entero**, se ocultaba un momento y **reemplazaba el texto**: lo escrito mientras se guardaba se perdía, el cursor y el deshacer se reiniciaban y editar rápido podía cerrar la app (reportes de Valknut). Ahora el texto del editor se queda como está y no se vuelve a procesar nada.
+- Si escribes mientras se guarda, el archivo sigue marcado como modificado (antes se marcaba como guardado aunque esos cambios no estuvieran en el archivo).
+
 ### 🧪 Pruebas
+- Nueva sonda de CPU por pantalla y por hilo (`tools/cpu-probe.sh`).
+- Nueva prueba E2E: escribir mientras se guarda un archivo de 4 MB, 6 veces seguidas, sin perder ninguna edición y sin cierres.
 - 3 pruebas del motor en Rust (ida y vuelta, lecturas aleatorias, manipulación, truncado, claves equivocadas, otra bóveda, renombrar, cambio de contraseña).
 - Nueva prueba E2E de la Bóveda: importación con recodificación a HEVC, archivo .om4 sin restos legibles, entradas secretas, contraseña incorrecta rechazada, reproducción y salto dentro del vídeo cifrado, bloqueo al salir y FLAG_SECURE.
 

@@ -153,6 +153,12 @@ class VaultImporter(private val context: Context) {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             ok.set(exportResult.videoMimeType == null ||
                                 exportResult.videoMimeType == MimeTypes.VIDEO_H265)
+                            if (BuildConfig.DEBUG) {
+                                Log.i(
+                                    TAG, "HEVC re-encode done mime=${exportResult.videoMimeType} " +
+                                        "encoder=${exportResult.videoEncoderName} bytes=${out.length()} target=$bitrate"
+                                )
+                            }
                             done.countDown()
                         }
 

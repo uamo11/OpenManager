@@ -4026,6 +4026,68 @@ else
 fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Text editor: typing fast while saving keeps every edit, no crash (Valknut_077, 3.2.0) ==="
+# A save used to hand the written bytes back to the editor: it decoded and colored the whole file
+# again, faded out and replaced the text, so what was typed meanwhile was lost (and fast editing
+# crashed). 4 MB, so each save and that re-decoding take long enough to type into.
+python3 - "$OUT/om_fast_edit.txt" <<'PY'
+import sys
+with open(sys.argv[1], "w") as f:
+    for i in range(1, 60001):
+        f.write("row %05d: fast typing while the file is being written {}\n" % i)
+PY
+adb shell mkdir -p /sdcard/om_editor_test
+adb push "$OUT/om_fast_edit.txt" /sdcard/om_editor_test/om_fast_edit.txt >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_fast_edit.txt" >/dev/null
+for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "layout lines=" && break; sleep 0.5; done
+fe_box=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
+    | grep 'resource-id="[^"]*:id/codeEditor"' | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+spos=$(node_center_by_id action_save || true)
+if [ -n "$fe_box" ] && [ -n "$spos" ]; then
+    set -- $fe_box
+    # The end of the first row: the markers go there, one after another.
+    adb shell input tap $(( $3 - 40 )) $(( $2 + 30 )); sleep 1
+    adb shell input keyevent KEYCODE_MOVE_END
+    for i in 1 2 3 4 5 6; do
+        adb shell input text "m${i}q"
+        adb shell input tap $spos
+        adb shell input text "n${i}q"
+        sleep 0.7
+    done
+    sleep 5
+    adb shell input tap $spos; sleep 5
+    shot 62b_editor_fast_typing_saved
+    fe_first=$(adb shell head -n 1 /sdcard/om_editor_test/om_fast_edit.txt 2>/dev/null | tr -d '\r')
+    fe_lines=$(adb shell wc -l /sdcard/om_editor_test/om_fast_edit.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
+    fe_title=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
+        | grep -o 'text="[*]*om_fast_edit.txt"' | head -1)
+    log "      first row after 6 save-while-typing rounds: '$fe_first' · rows: $fe_lines · title: $fe_title"
+    fe_missing=""
+    for i in 1 2 3 4 5 6; do
+        printf '%s' "$fe_first" | grep -q "m${i}q" || fe_missing="$fe_missing m${i}q"
+        printf '%s' "$fe_first" | grep -q "n${i}q" || fe_missing="$fe_missing n${i}q"
+    done
+    if [ -z "$fe_missing" ] && [ "$fe_lines" = 60000 ]; then
+        pass "typing while the file is being saved keeps every edit (12 of 12 in the file)"
+    else
+        fail "edits typed while saving were lost:${fe_missing:- none} (rows $fe_lines)"
+    fi
+    case "$fe_title" in
+        *'"*om_fast_edit'*) fail "after the last save the editor still marks the file as changed" ;;
+        '') log "      (title not found in the dump)" ;;
+        *) pass "after the last save the file is not marked as changed" ;;
+    esac
+else
+    fail "fast-typing test: editor or Save button not found"
+fi
+adb logcat -d > "$OUT/logcat_fast_edit.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_fast_edit.txt"; then fail "crash while typing fast and saving"; else pass "no crash while typing fast and saving"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f /sdcard/om_editor_test/om_fast_edit.txt
+
 log "=== File names: 2 lines by default, size never cut, marquee on 1 line (user report) ==="
 long_name="youmo-0.6.3-voice-assistant-release-build-arm64-v8a-signed-final.apk"
 adb shell rm -rf /sdcard/om_names; adb shell mkdir -p /sdcard/om_names
@@ -7092,6 +7154,8 @@ if [ -f /tmp/om_vault_h264.mp4 ] && [ -n "$VDIR" ]; then
         vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import " | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
     done
     vcodec=$(adb logcat -d -s OMVault | grep -m1 "imported codec=" | tr -d '\r')
+    adb logcat -d -s OMVault | grep -E "HEVC|import failed" | sed 's/^.*OMVault *: /      /' | tee -a "$REPORT"
+    adb logcat -d | grep -E "Transformer|ExportException|c2.android.hevc|OMX.google.h265" | tail -15 > "$OUT/vault_transformer.log" 2>/dev/null || true
     log "      ${vimp#*: }"
     log "      ${vcodec#*: }"
     if printf '%s' "$vimp" | grep -q "imported=1 failed=0 .*notDeleted=0"; then

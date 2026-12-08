@@ -195,7 +195,7 @@ if adb shell ls /sdcard/OM_Cpu/media/clip_1.mp4 >/dev/null 2>&1; then
     adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
         -a android.intent.action.VIEW -d "file:///sdcard/OM_Cpu/media/clip_1.mp4" -t video/mp4 >/dev/null 2>&1
     sleep 3
-    sample "Video: playing (4 s clip, loop?)" 15
+    sample "Video: playing (4 s clip)" 15
     adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 2
     sample "Video: paused" 20
     to_background; sleep 6
@@ -204,7 +204,7 @@ fi
 
 # Long background: anything periodic shows up here.
 sleep 30
-sample "Background, 1 minute later" 60
+sample "Background 1 minute later" 60
 adb shell dumpsys cpuinfo | head -40 > "$OUT/cpuinfo.txt"
 adb logcat -d > "$OUT/logcat.txt"
 if grep -q "FATAL EXCEPTION.*\|Process: $PKG" "$OUT/logcat.txt" && grep -q "AndroidRuntime.*$PKG" "$OUT/logcat.txt"; then
