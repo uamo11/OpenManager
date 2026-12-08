@@ -35,8 +35,12 @@ if command -v ffmpeg >/dev/null; then
         ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=640x360:rate=25:duration=4" -c:v libx264 -pix_fmt yuv420p "/tmp/omcpu/clip_$i.mp4" || true
         ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=1200x900" -frames:v 1 "/tmp/omcpu/pic_$i.jpg" || true
     done
-    adb shell mkdir -p /sdcard/OM_Cpu/media
+    adb shell mkdir -p /sdcard/OM_Cpu/media /sdcard/OM_Cpu/videos
     adb push /tmp/omcpu/. /sdcard/OM_Cpu/media/ >/dev/null 2>&1 || true
+    # 60 distinct videos (thumbnails are keyed by path): the burst when the folder opens.
+    ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=6" -c:v libx264 -pix_fmt yuv420p /tmp/omcpu_v.mp4 || true
+    adb push /tmp/omcpu_v.mp4 /sdcard/OM_Cpu/videos/v_00.mp4 >/dev/null 2>&1 || true
+    adb shell "cd /sdcard/OM_Cpu/videos && i=1; while [ \$i -lt 60 ]; do cp v_00.mp4 v_\$(printf %02d \$i).mp4; i=\$((i+1)); done"
 fi
 adb shell "cp /data/app/*/com.y.om*/base.apk /sdcard/OM_Cpu/media/om.apk 2>/dev/null; cp /system/app/*/*.apk /sdcard/OM_Cpu/media/ 2>/dev/null" || true
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/OM_Cpu/media >/dev/null 2>&1 || true
@@ -148,6 +152,16 @@ sample "Files: idle after scrolling" "$IDLE_SECONDS"
 open_path /sdcard/OM_Cpu/media/clip_1.mp4; sleep 8
 sample "Files: media thumbnails idle" "$IDLE_SECONDS"
 adb shell screencap -p /data/local/tmp/cpu_media.png; adb pull /data/local/tmp/cpu_media.png "$OUT/media.png" >/dev/null 2>&1
+# Thumbnail burst: open a folder of 60 videos and measure the first 15 s (parallel decoders).
+if adb shell ls /sdcard/OM_Cpu/videos/v_30.mp4 >/dev/null 2>&1; then
+    open_path_go() { open_path /sdcard/OM_Cpu/videos/v_30.mp4; }
+    sample "Files: 60 videos opening (thumbnail burst)" 15 open_path_go
+    sample "Files: 60 videos scrolling" 15 scroll_burst
+    sleep 5
+    sample "Files: 60 videos idle" 20
+    adb shell screencap -p /data/local/tmp/cpu_videos.png; adb pull /data/local/tmp/cpu_videos.png "$OUT/videos.png" >/dev/null 2>&1
+    adb shell "ps -T -p \$(pidof $PKG) | wc -l" > "$OUT/threads_after_videos.txt" 2>/dev/null
+fi
 to_background; sleep 8
 sample "Background after Files" "$IDLE_SECONDS"
 adb shell dumpsys alarm | grep -A3 "$PKG" > "$OUT/alarms.txt" 2>/dev/null
