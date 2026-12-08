@@ -63,7 +63,8 @@ object VaultDemo {
                 Log.i(
                     TAG,
                     "import imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
-                        "notDeleted=${result.originalsNotDeleted} hwHevc=${VaultImporter.hasHardwareHevcEncoder}"
+                        "notDeleted=${result.originalsNotDeleted} hwHevc=${VaultImporter.hasHardwareHevcEncoder} " +
+                        "anyHevc=${VaultImporter.hasAnyHevcEncoder}"
                 )
             } catch (t: Throwable) {
                 Log.e(TAG, "import failed", t)

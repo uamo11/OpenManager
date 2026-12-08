@@ -103,7 +103,8 @@ class VaultImporter(private val context: Context) {
         if (!VaultConfig.compressHevc(context)) return false
         if (p.mime !in REENCODE_FROM) return false
         if (p.bitrate < MIN_BITRATE && size < MIN_SIZE) return false
-        return forceSoftwareHevc || hasHardwareHevcEncoder
+        // Without any HEVC encoder Transformer falls back to H.264: time and battery for nothing.
+        return (forceSoftwareHevc && hasAnyHevcEncoder) || hasHardwareHevcEncoder
     }
 
     private fun thumbnail(uri: Uri, durationMs: Long): ByteArray? {
@@ -347,6 +348,14 @@ class VaultImporter(private val context: Context) {
                     info.isEncoder &&
                         info.supportedTypes.any { it.equals(MimeTypes.VIDEO_H265, ignoreCase = true) } &&
                         isHardware(info)
+                }
+            }.getOrDefault(false)
+        }
+
+        val hasAnyHevcEncoder: Boolean by lazy {
+            runCatching {
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                    info.isEncoder && info.supportedTypes.any { it.equals(MimeTypes.VIDEO_H265, ignoreCase = true) }
                 }
             }.getOrDefault(false)
         }

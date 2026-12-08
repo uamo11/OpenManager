@@ -23,7 +23,7 @@
 - Nueva sonda de CPU por pantalla y por hilo (`tools/cpu-probe.sh`).
 - Nueva prueba E2E: escribir mientras se guarda un archivo de 4 MB, 6 veces seguidas, sin perder ninguna edición y sin cierres.
 - 3 pruebas del motor en Rust (ida y vuelta, lecturas aleatorias, manipulación, truncado, claves equivocadas, otra bóveda, renombrar, cambio de contraseña).
-- Nueva prueba E2E de la Bóveda: importación con recodificación a HEVC, archivo .om4 sin restos legibles, entradas secretas, contraseña incorrecta rechazada, reproducción y salto dentro del vídeo cifrado, bloqueo al salir y FLAG_SECURE.
+- Nueva prueba E2E de la Bóveda: importación (recodifica a HEVC si hay codificador; si no, cifra el vídeo tal cual sin gastar tiempo en otro códec), archivo .om4 sin restos legibles, entradas secretas, contraseña incorrecta rechazada, reproducción y salto dentro del vídeo cifrado, bloqueo al salir y FLAG_SECURE.
 
 # OpenManager v3.1.3: vídeos reconocibles y más pruebas de Apktool
 

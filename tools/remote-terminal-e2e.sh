@@ -3257,9 +3257,10 @@ fi
 # dark frame behind photo thumbnails showing through the icon's transparent edges.
 system_night no || true
 timeout 10 adb shell input keyevent KEYCODE_WAKEUP; timeout 10 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb shell rm -rf /sdcard/om_icons; adb shell mkdir -p /sdcard/om_icons
-adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1
-adb shell am force-stop $PKG; sleep 1
+# Bounded: once a stuck adb here ran the part into its time limit (3.2.0 run, 40 minutes).
+timeout 20 adb shell rm -rf /sdcard/om_icons; timeout 20 adb shell mkdir -p /sdcard/om_icons
+timeout 120 adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1 || log "      (pushing the APK timed out)"
+timeout 20 adb shell am force-stop $PKG; sleep 1
 timeout 30 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
 adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
 shot 41e_apk_icon_light
@@ -7165,7 +7166,15 @@ if [ -f /tmp/om_vault_h264.mp4 ] && [ -n "$VDIR" ]; then
     fi
     vin=$(printf '%s' "$vcodec" | sed -n 's/.* in=\([0-9]*\).*/\1/p')
     vstored=$(printf '%s' "$vcodec" | sed -n 's/.* stored=\([0-9]*\).*/\1/p')
-    if printf '%s' "$vcodec" | grep -q "codec=hevc reencoded=true" && [ -n "$vin" ] && [ "$vstored" -le $((vin * 85 / 100)) ]; then
+    if printf '%s' "$vimp" | grep -q "anyHevc=false"; then
+        # The API 29 emulator has no HEVC encoder at all (Transformer would fall back to H.264).
+        if printf '%s' "$vcodec" | grep -q "codec=h264 reencoded=false" && [ -n "$vin" ] && [ "$vin" = "$vstored" ] \
+            && ! adb logcat -d -s OMVault | grep -q "HEVC re-encode done"; then
+            pass "no HEVC encoder on this device: the H.264 video is encrypted as it is, without a wasted re-encode"
+        else
+            fail "without an HEVC encoder the video was still re-encoded: '${vcodec#*: }'"
+        fi
+    elif printf '%s' "$vcodec" | grep -q "codec=hevc reencoded=true" && [ -n "$vin" ] && [ "$vstored" -le $((vin * 85 / 100)) ]; then
         pass "H.264 re-encoded to HEVC before encrypting: $vin -> $vstored bytes ($(( 100 - vstored * 100 / vin )) % smaller)"
     else
         fail "no HEVC re-encode: '${vcodec#*: }'"
