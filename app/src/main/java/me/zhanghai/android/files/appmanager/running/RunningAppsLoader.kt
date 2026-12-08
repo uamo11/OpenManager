@@ -869,9 +869,12 @@ object RunningAppsLoader {
     internal const val ROLLUP_PSS_COMMAND = "grep -H '^Pss:' /proc/[0-9]*/smaps_rollup 2>/dev/null"
     /** The shell user (Shizuku) can't open other apps' smaps; system_server measures them for dumpsys. */
     internal const val MEMINFO_COMMAND = "dumpsys meminfo"
-    private const val ROLLUP_TTL_MS = 10_000L
+    // Reading every process's PSS makes the kernel walk all their page tables (root) or
+    // system_server measure each one (dumpsys): the heaviest part of this screen, so it is kept
+    // longer than the 2.5 s CPU readings.
+    private const val ROLLUP_TTL_MS = 20_000L
     private const val ROOT_READ_TIMEOUT_MS = 8_000L
-    private const val MEMINFO_TTL_MS = 30_000L
+    private const val MEMINFO_TTL_MS = 60_000L
     private const val FIRST_PSS_WAIT_MS = 2_500L
 
     private val ROLLUP_PSS_LINE = Regex("""^/proc/(\d+)/smaps_rollup:Pss:\s+(\d+)""")

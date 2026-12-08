@@ -14,10 +14,19 @@ import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
+import kotlinx.coroutines.Dispatchers
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.settings.PerformanceModeManager
 
 private val coilLock = Any()
+
+// Coil runs every fetch and decode on Dispatchers.IO (up to 64 threads): a folder of videos
+// started dozens of frame extractions (MediaMetadataRetriever, a decoder each) at once, a CPU
+// burst that warmed the phone. Requests for rows scrolled away are cancelled while they wait.
+private val thumbnailFetchDispatcher = Dispatchers.IO.limitedParallelism(4)
+private val thumbnailDecodeDispatcher = Dispatchers.IO.limitedParallelism(
+    (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+)
 
 @Volatile
 private var activeImageLoader: ImageLoader? = null
@@ -73,6 +82,8 @@ private fun buildImageLoader(ultraLowRam: Boolean): ImageLoader =
                 }
             }
             .allowRgb565(true)
+            .fetcherDispatcher(thumbnailFetchDispatcher)
+            .decoderDispatcher(thumbnailDecodeDispatcher)
             .components {
                 add(AppIconApplicationInfoKeyer())
                 add(AppIconApplicationInfoFetcherFactory(application))

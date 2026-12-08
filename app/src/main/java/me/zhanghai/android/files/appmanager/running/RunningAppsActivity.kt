@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.Formatter
 import android.view.Menu
@@ -79,6 +80,7 @@ class RunningAppsActivity : AppActivity() {
     private val isLoading = AtomicBoolean(false)
     private val refreshGeneration = AtomicInteger(0)
     private var isUserScrolling = false
+    private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var hasPendingUiUpdate = false
     private var activeDetailsPid: Int = -1
     private var activeDetailsBinding: DialogProcessDetailsBinding? = null
@@ -250,11 +252,23 @@ class RunningAppsActivity : AppActivity() {
         super.onDestroy()
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        val wasSlowed = autoRefreshSlowdown(SystemClock.elapsedRealtime() - lastInteractionMs) > 1
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        // Back from the slow pace: the next reading comes at the normal interval, not up to 10 s later.
+        if (wasSlowed && autoRefreshJob != null) startAutoRefresh()
+    }
+
     private fun startAutoRefresh() {
         autoRefreshJob?.cancel()
         autoRefreshJob = lifecycleScope.launch {
             while (isActive) {
-                delay(PerformanceModeManager.currentBudget.runningAppsRefreshIntervalMs)
+                // Each reading runs dumpsys/ps and reads every process's /proc with root or
+                // Shizuku: left alone, the screen slows down (2.5 s -> 5 s -> 10 s) instead of
+                // keeping the phone busy (owner report: CPU sometimes high, the phone warms up).
+                val idleMs = SystemClock.elapsedRealtime() - lastInteractionMs
+                delay(PerformanceModeManager.currentBudget.runningAppsRefreshIntervalMs * autoRefreshSlowdown(idleMs))
                 if (!isUiAlive) break
                 if (!isUserScrolling && !adapter.isPopupMenuOpen) {
                     loadProcesses(isAutoRefresh = true)
@@ -1383,6 +1397,13 @@ class RunningAppsActivity : AppActivity() {
             "B|3686|4095", "G|64"
         )
         private const val AUTO_REFRESH_INTERVAL_MS = 2500L
+
+        /** Multiplier of the refresh interval after [idleMs] without a touch. */
+        internal fun autoRefreshSlowdown(idleMs: Long): Long = when {
+            idleMs < 20_000L -> 1L
+            idleMs < 120_000L -> 2L
+            else -> 4L
+        }
         private const val MENU_GROUP_BY_APP = 0x6701
         private const val PREFS = "running_apps_prefs"
         private const val KEY_GROUP_BY_APP = "group_by_app"
