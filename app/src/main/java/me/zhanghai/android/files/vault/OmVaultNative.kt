@@ -11,13 +11,13 @@ package me.zhanghai.android.files.vault
  * Arrays holding a password, PIN or key are wiped by the native side once copied.
  */
 object OmVaultNative {
-    val isAvailable: Boolean by lazy {
-        try {
-            System.loadLibrary("omvault")
-            true
-        } catch (t: Throwable) {
-            false
-        }
+    /** Loaded with the class: the first call of any function below loads it (static init). */
+    val isAvailable: Boolean = try {
+        System.loadLibrary("omvault")
+        true
+    } catch (t: Throwable) {
+        android.util.Log.e("OMVault", "libomvault not loaded", t)
+        false
     }
 
     object Code {

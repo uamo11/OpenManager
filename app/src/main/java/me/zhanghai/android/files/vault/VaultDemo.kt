@@ -36,7 +36,7 @@ object VaultDemo {
                 VaultSession.lock()
                 Log.i(TAG, "setup code=$result dir=${VaultConfig.dir(app)}")
             } catch (t: Throwable) {
-                Log.e(TAG, "setup failed", t)
+                Log.e(TAG, "setup code=-1 failed ${t.javaClass.simpleName}: ${t.message}", t)
             }
         }.start()
     }
