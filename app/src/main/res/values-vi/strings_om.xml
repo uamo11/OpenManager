@@ -2686,6 +2686,14 @@
     <string name="om_video_fit">Vừa màn hình</string>
     <string name="om_video_fill">Lấp đầy màn hình</string>
     <string name="om_video_seek_mark">Quay lại vị trí trước</string>
+    <string name="om_video_pip">Hình trong hình</string>
+    <string name="om_video_pip_auto_on">Hình trong hình khi rời đi: bật</string>
+    <string name="om_video_pip_auto_off">Hình trong hình khi rời đi: tắt</string>
+    <string name="om_video_pip_disabled">Hình trong hình đã bị tắt cho OpenManager trong cài đặt hệ thống</string>
+    <string name="om_video_pip_rewind">Lùi 10 giây</string>
+    <string name="om_video_pip_play">Phát</string>
+    <string name="om_video_pip_pause">Tạm dừng</string>
+    <string name="om_video_pip_forward">Tiến 10 giây</string>
     <string name="om_hex_searching">Đang tìm…</string>
     <string name="om_text_editor_open_hex">Mở bằng trình sửa HEX</string>
     <string name="om_text_editor_open_partial">Xem %1$s đầu tiên (chỉ đọc)</string>

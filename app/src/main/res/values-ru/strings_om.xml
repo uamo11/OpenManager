@@ -2614,6 +2614,14 @@
     <string name="om_video_fit">Вписать в экран</string>
     <string name="om_video_fill">Заполнить экран</string>
     <string name="om_video_seek_mark">Вернуться туда, где были</string>
+    <string name="om_video_pip">Картинка в картинке</string>
+    <string name="om_video_pip_auto_on">Картинка в картинке при выходе: вкл.</string>
+    <string name="om_video_pip_auto_off">Картинка в картинке при выходе: выкл.</string>
+    <string name="om_video_pip_disabled">Режим «картинка в картинке» отключён для OpenManager в настройках системы</string>
+    <string name="om_video_pip_rewind">Назад на 10 с</string>
+    <string name="om_video_pip_play">Воспроизвести</string>
+    <string name="om_video_pip_pause">Пауза</string>
+    <string name="om_video_pip_forward">Вперёд на 10 с</string>
     <string name="om_hex_searching">Поиск…</string>
     <string name="om_text_editor_open_hex">Открыть в HEX-редакторе</string>
     <string name="om_text_editor_open_partial">Показать первые %1$s (только чтение)</string>

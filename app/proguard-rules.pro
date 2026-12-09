@@ -72,3 +72,44 @@
     *** getAttributeStart();
     *** getAttributeUnitSize();
 }
+
+# --- OpenManager: R8 shrinks the libraries only ---
+# OpenManager's own code is kept whole: Rust and C call it back by name (extractor, walker, vault,
+# dav1d), and it uses reflection on itself and on the framework. Names stay as they are (crash logs
+# from users stay readable) and nothing is optimized: only unused library code goes.
+-dontobfuscate
+-dontoptimize
+-ignorewarnings
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+-keep class me.zhanghai.android.files.** { *; }
+-keep interface me.zhanghai.android.files.** { *; }
+-keep class com.termux.** { *; }
+# Patched library classes compiled from this app's sources.
+-keep class androidx.media3.decoder.av1.** { *; }
+-keep class androidx.appcompat.app.AppCompatDelegateCompat { *; }
+-keep class androidx.appcompat.widget.FixPaddingListPopupWindow { *; }
+-keep class androidx.swiperefreshlayout.widget.ThemedSwipeRefreshLayout { *; }
+-keep class com.google.android.material.appbar.OnWindowInsetChangedAppBarLayout { *; }
+-keep class at.bitfire.dav4jvm.DavResourceAccessor { *; }
+-keep class com.hierynomus.smbj.share.FileAccessor { *; }
+-keep class com.hierynomus.smbj.share.ShareAccessor { *; }
+-keep class net.schmizz.sshj.sftp.RemoteFileAccessor { *; }
+-keep class rikka.shizuku.ShizukuProcessFactory { *; }
+# Reverse-engineering libraries: reflection, templates and classes named in strings.
+-keep class com.reandroid.** { *; }
+-keep class jadx.** { *; }
+-keep interface jadx.** { *; }
+-keep class com.android.tools.smali.** { *; }
+-keep class org.antlr.** { *; }
+-keep class org.stringtemplate.** { *; }
+-keep class com.android.apksig.** { *; }
+# Editor, SMB1 and smbj's event bus (handlers are found by their annotation).
+-keep class io.github.rosemoe.** { *; }
+-keep class jcifs.** { *; }
+-keep class net.engio.** { *; }
+-keepclassmembers class * {
+    @net.engio.mbassy.listener.Handler *;
+}
+# SSH: algorithms are created from factories that name them.
+-keep class net.schmizz.** { *; }
+-keep class com.hierynomus.sshj.** { *; }

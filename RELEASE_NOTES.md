@@ -1,3 +1,18 @@
+# OpenManager v3.3.2: imagen en imagen y un APK más ligero
+
+### 🎬 Reproductor de vídeo
+- **Imagen en imagen (PiP)**: con el vídeo reproduciéndose, pulsa Inicio o cambia de app y el vídeo sigue en una ventana pequeña encima de todo. La ventana tiene Retroceder 10 s, Reproducir/Pausar y Avanzar 10 s. También hay un botón en la barra superior para entrar a mano. Una pulsación larga en ese botón activa o desactiva la entrada automática al salir. Al cerrar la ventana, el reproductor termina. En Android 12 o superior la transición es fluida. Los vídeos de la Bóveda nunca salen en una ventana.
+
+### 📦 Tamaño
+- **R8 reduce las librerías**: el código que la app nunca usa de las librerías (Guava, Media3, Material, Kotlin, AndroidX…) ya no se incluye. El código propio de OpenManager y las librerías de ingeniería inversa (APKEditor, JADX, smali, apksig) se mantienen completos, y los nombres no se ofuscan: los registros de error de los usuarios siguen siendo legibles.
+- APKEditor incluía el framework de Android de cada versión, de la 6 a la 16 (2,2 MB). Ahora solo va el más reciente: los ID de los recursos del framework son públicos y no cambian, así que sirve para todas las versiones.
+
+### 🧪 Pruebas
+- E2E nuevos: Inicio durante la reproducción deja el vídeo en una ventana PiP que sigue reproduciéndose; al cerrarla, el reproductor termina.
+- El emulador del E2E tiene un disco de 12 GB: la parte 2 llenaba los 6 GB por defecto y adb se colgaba hasta agotar el tiempo. Todas las capturas tienen límite de tiempo.
+- La comprobación de la barra lateral reintenta abrirla tras un arranque en frío.
+- El E2E prueba el APK reducido con R8, el mismo código que se publica.
+
 # OpenManager v3.3.1: la Bóveda funciona en móviles ARM con Android 11+
 
 ### 🔐 Bóveda

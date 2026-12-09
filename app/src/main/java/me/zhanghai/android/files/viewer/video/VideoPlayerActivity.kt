@@ -6,6 +6,17 @@
 package me.zhanghai.android.files.viewer.video
 
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.graphics.drawable.Icon
+import android.util.Rational
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -111,6 +122,26 @@ open class VideoPlayerActivity : AppActivity() {
     private var tempFile: File? = null
     private var isUserTracking = false
     private var isControlsVisible = true
+    /** Leaving for another screen of the app (back to the list, locate): not a picture-in-picture. */
+    private var leavingInApp = false
+    private var pipReceiverRegistered = false
+    private val pipActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val p = player ?: return
+            when (intent.getIntExtra(EXTRA_PIP_ACTION, 0)) {
+                PIP_REWIND -> p.seekTo((p.currentPosition - SEEK_STEP_MS).coerceAtLeast(0L))
+                PIP_PLAY_PAUSE -> togglePlayPause()
+                PIP_FORWARD -> {
+                    val duration = p.duration
+                    val target = p.currentPosition + SEEK_STEP_MS
+                    p.seekTo(if (duration != C.TIME_UNSET) minOf(target, duration) else target)
+                }
+            }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                Log.i(TAG, "PiP action ${intent.getIntExtra(EXTRA_PIP_ACTION, 0)} playing=${p.playWhenReady}")
+            }
+        }
+    }
     private var isZoomed = false
     private var isLocating = false
     private var orientationChosen = false
@@ -171,6 +202,10 @@ open class VideoPlayerActivity : AppActivity() {
 
     /** Called with each new player, e.g. to add a listener of its own. */
     protected open fun onPlayerCreated(player: ExoPlayer) {}
+
+    /** Picture-in-picture (off in the vault: its videos never leave the vault's own screens). */
+    protected open val allowsPictureInPicture: Boolean
+        get() = true
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -255,7 +290,12 @@ open class VideoPlayerActivity : AppActivity() {
             ?: getString(R.string.om_video_title)
         tvVideoTitle.isSelected = true
 
-        findViewById<ImageButton>(R.id.btnVideoBack).setOnClickListener { leaveToIncomingFile() }
+        findViewById<ImageButton>(R.id.btnVideoBack).setOnClickListener {
+            leavingInApp = true
+            updatePipParams()
+            leaveToIncomingFile()
+        }
+        setupPip()
         findViewById<ImageButton>(R.id.btnVideoLocate).apply {
             if (hasCustomSource) visibility = View.GONE else setOnClickListener { locateVideoInExplorer() }
         }
@@ -407,7 +447,12 @@ open class VideoPlayerActivity : AppActivity() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             ivVideoPlayPause.setImageResource(if (isPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp)
+            if (isInPip()) {
+                updatePipParams()
+                return
+            }
             if (isPlaying) scheduleControlsAutoHide() else showControls()
+            updatePipParams()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -434,6 +479,7 @@ open class VideoPlayerActivity : AppActivity() {
                 }
             }
             layoutSurface()
+            updatePipParams()
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -1041,6 +1087,8 @@ open class VideoPlayerActivity : AppActivity() {
     private fun showPauseBlur() {
         val p = player ?: return
         if (pauseBlurShown || p.playWhenReady || isUserTracking || drag == VideoDrag.SEEK) return
+        // A small window on top of other apps: the paused frame stays as it is.
+        if (isInPip()) return
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
         pauseBlurShown = true
         val width = surfaceView.width
@@ -1140,6 +1188,7 @@ open class VideoPlayerActivity : AppActivity() {
     }
 
     private fun showControls() {
+        if (isInPip()) return
         isControlsVisible = true
         overlayControls.visibility = View.VISIBLE
         overlayControls.animate().alpha(1.0f).setDuration(200).start()
@@ -1203,6 +1252,8 @@ open class VideoPlayerActivity : AppActivity() {
 
     override fun onStop() {
         super.onStop()
+        // The picture-in-picture window was closed: playback ends there, like any player.
+        val closedFromPip = isInPip()
         player?.let { p ->
             val counters = p.videoDecoderCounters
             Log.i(
@@ -1235,10 +1286,152 @@ open class VideoPlayerActivity : AppActivity() {
             }
             player = null
         }
+        if (closedFromPip && !isFinishing) {
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "PiP closed")
+            finish()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        leavingInApp = false
+        updatePipParams()
+    }
+
+    private fun isInPip(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+
+    private fun pipSupported(): Boolean =
+        allowsPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun autoPip(): Boolean =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_PIP, true)
+
+    private fun setupPip() {
+        val button = findViewById<ImageButton>(R.id.btnVideoPip)
+        if (!pipSupported()) return
+        button.visibility = View.VISIBLE
+        button.setOnClickListener { enterPip() }
+        button.setOnLongClickListener {
+            val auto = !autoPip()
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_AUTO_PIP, auto).apply()
+            Toast.makeText(
+                this, if (auto) R.string.om_video_pip_auto_on else R.string.om_video_pip_auto_off,
+                Toast.LENGTH_SHORT
+            ).show()
+            updatePipParams()
+            scheduleControlsAutoHide()
+            true
+        }
+        ContextCompat.registerReceiver(
+            this, pipActionReceiver, android.content.IntentFilter(ACTION_PIP),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        pipReceiverRegistered = true
+    }
+
+    private fun enterPip(): Boolean {
+        if (!pipSupported() || isInPip()) return false
+        val entered = try {
+            enterPictureInPictureMode(buildPipParams())
+        } catch (e: IllegalStateException) {
+            false
+        }
+        // Turned off for the app in the system settings: say so instead of doing nothing.
+        if (!entered) Toast.makeText(this, R.string.om_video_pip_disabled, Toast.LENGTH_SHORT).show()
+        return entered
+    }
+
+    private fun updatePipParams() {
+        if (!pipSupported()) return
+        runCatching { setPictureInPictureParams(buildPipParams()) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun buildPipParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+        if (videoAspect > 0f) {
+            // The system takes 1:2.39 to 2.39:1; a wider or taller video is cropped to it.
+            builder.setAspectRatio(Rational((videoAspect * 1000).toInt().coerceIn(419, 2390), 1000))
+        }
+        val rect = Rect()
+        if (::surfaceView.isInitialized && surfaceView.getGlobalVisibleRect(rect)) builder.setSourceRectHint(rect)
+        val playing = player?.playWhenReady == true
+        builder.setActions(
+            listOf(
+                pipAction(PIP_REWIND, R.drawable.ic_replay_10_24dp, R.string.om_video_pip_rewind),
+                if (playing) {
+                    pipAction(PIP_PLAY_PAUSE, R.drawable.ic_pause_24dp, R.string.om_video_pip_pause)
+                } else {
+                    pipAction(PIP_PLAY_PAUSE, R.drawable.ic_play_arrow_24dp, R.string.om_video_pip_play)
+                },
+                pipAction(PIP_FORWARD, R.drawable.ic_forward_10_24dp, R.string.om_video_pip_forward)
+            )
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android 12+: Home while playing slides the video into the small window.
+            builder.setAutoEnterEnabled(playing && autoPip() && !leavingInApp)
+            builder.setSeamlessResizeEnabled(true)
+        }
+        return builder.build()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun pipAction(action: Int, icon: Int, title: Int): RemoteAction {
+        val intent = Intent(ACTION_PIP).setPackage(packageName).putExtra(EXTRA_PIP_ACTION, action)
+        val pending = PendingIntent.getBroadcast(
+            this, action, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val text = getString(title)
+        return RemoteAction(Icon.createWithResource(this, icon), text, text, pending)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 8-11 (12+ enters by itself, see buildPipParams): Home or Recents while playing.
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.S &&
+            !leavingInApp && !isLocating && !isFinishing && player?.isPlaying == true && autoPip()
+        ) {
+            enterPip()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) {
+            // Only the picture: no controls, feedback, stats or blur in the small window.
+            handler.removeCallbacks(hideControlsRunnable)
+            handler.removeCallbacks(showPauseBlurRunnable)
+            endDrag(commit = false)
+            stopSpeedHold()
+            overlayControls.animate().cancel()
+            overlayControls.alpha = 0f
+            overlayControls.visibility = View.GONE
+            isControlsVisible = false
+            tvSeekFeedback.visibility = View.GONE
+            hidePauseBlur()
+        } else if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            // Back to full screen.
+            hideSystemUI()
+            showControls()
+            scheduleControlsAutoHide()
+            if (player?.playWhenReady == false) schedulePauseBlurIfPaused()
+        } else if (!isFinishing) {
+            // The small window was closed (and the activity already stopped).
+            finish()
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            Log.i(TAG, "PiP mode=$isInPictureInPictureMode positionMs=${player?.currentPosition} playing=${player?.playWhenReady}")
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (pipReceiverRegistered) {
+            runCatching { unregisterReceiver(pipActionReceiver) }
+            pipReceiverRegistered = false
+        }
         handler.removeCallbacksAndMessages(null)
         player?.run {
             removeListener(playerListener)
@@ -1253,6 +1446,8 @@ open class VideoPlayerActivity : AppActivity() {
     private fun locateVideoInExplorer() {
         if (isLocating) return
         isLocating = true
+        leavingInApp = true
+        updatePipParams()
         lifecycleScope.launch {
             try {
                 val ok = SmartUriPathResolver.locateCurrentOrIncomingInExplorer(
@@ -1272,6 +1467,10 @@ open class VideoPlayerActivity : AppActivity() {
                 }
             } finally {
                 isLocating = false
+                if (!isFinishing) {
+                    leavingInApp = false
+                    updatePipParams()
+                }
             }
         }
     }
@@ -1279,6 +1478,12 @@ open class VideoPlayerActivity : AppActivity() {
     companion object {
         private const val PREFS = "om_video_player"
         private const val KEY_ROTATION = "rotation_mode"
+        private const val KEY_AUTO_PIP = "auto_pip"
+        private const val ACTION_PIP = "me.zhanghai.android.files.viewer.video.action.PIP"
+        private const val EXTRA_PIP_ACTION = "pip_action"
+        private const val PIP_REWIND = 1
+        private const val PIP_PLAY_PAUSE = 2
+        private const val PIP_FORWARD = 3
         const val EXTRA_DISPLAY_NAME = "me.zhanghai.android.files.viewer.video.extra.DISPLAY_NAME"
         private const val TAG = "OMVideoPlayer"
         private const val SEEK_STEP_MS = 10_000L

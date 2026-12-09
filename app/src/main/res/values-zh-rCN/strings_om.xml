@@ -2591,6 +2591,14 @@
     <string name="om_video_fit">适应屏幕</string>
     <string name="om_video_fill">填满屏幕</string>
     <string name="om_video_seek_mark">回到之前的位置</string>
+    <string name="om_video_pip">画中画</string>
+    <string name="om_video_pip_auto_on">离开时进入画中画：开</string>
+    <string name="om_video_pip_auto_off">离开时进入画中画：关</string>
+    <string name="om_video_pip_disabled">系统设置中已关闭 OpenManager 的画中画</string>
+    <string name="om_video_pip_rewind">后退 10 秒</string>
+    <string name="om_video_pip_play">播放</string>
+    <string name="om_video_pip_pause">暂停</string>
+    <string name="om_video_pip_forward">前进 10 秒</string>
     <string name="om_hex_searching">正在搜索…</string>
     <string name="om_text_editor_open_hex">在 HEX 编辑器中打开</string>
     <string name="om_text_editor_open_partial">查看前 %1$s（只读）</string>

@@ -68,6 +68,10 @@ class VaultPlayerActivity : VideoPlayerActivity() {
     override val remembersPosition: Boolean
         get() = false
 
+    // A vault video never plays in a window on top of other apps.
+    override val allowsPictureInPicture: Boolean
+        get() = false
+
     override fun onPlayerCreated(player: ExoPlayer) {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {

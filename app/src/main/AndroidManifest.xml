@@ -548,7 +548,9 @@
             android:name="me.zhanghai.android.files.viewer.video.VideoPlayerActivity"
             android:exported="true"
             android:label="Reproductor de video"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.MaterialFiles.Immersive" />
 
         <!-- Keeps the app's own update download alive when the app is minimized. -->

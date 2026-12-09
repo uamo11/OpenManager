@@ -2598,6 +2598,14 @@
     <string name="om_video_fit">Ajustar à tela</string>
     <string name="om_video_fill">Preencher a tela</string>
     <string name="om_video_seek_mark">Voltar para onde estava</string>
+    <string name="om_video_pip">Picture-in-picture</string>
+    <string name="om_video_pip_auto_on">Picture-in-picture ao sair: ativado</string>
+    <string name="om_video_pip_auto_off">Picture-in-picture ao sair: desativado</string>
+    <string name="om_video_pip_disabled">O picture-in-picture está desativado para o OpenManager nas configurações do sistema</string>
+    <string name="om_video_pip_rewind">Voltar 10 s</string>
+    <string name="om_video_pip_play">Reproduzir</string>
+    <string name="om_video_pip_pause">Pausar</string>
+    <string name="om_video_pip_forward">Avançar 10 s</string>
     <string name="om_hex_searching">Pesquisando…</string>
     <string name="om_text_editor_open_hex">Abrir no editor HEX</string>
     <string name="om_text_editor_open_partial">Ver os primeiros %1$s (somente leitura)</string>

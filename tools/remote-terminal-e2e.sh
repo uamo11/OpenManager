@@ -1287,6 +1287,42 @@ PY2
             cp "$OUT/ui.xml" "$OUT/ui_video_controls.xml" 2>/dev/null || true
             fail "no rotation button in the player"
         fi
+        # Picture-in-picture (3.3.2): Home while the video plays leaves it playing in a small
+        # window on top of the launcher; closing that window ends the player.
+        adb shell am force-stop $PKG; sleep 1
+        adb logcat -c
+        timeout 30 adb shell am start -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
+            -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_gestures_720p.mp4" -t video/mp4 >/dev/null 2>&1; sleep 6
+        timeout 10 adb shell input keyevent KEYCODE_HOME; sleep 4
+        shot 12l_video_pip
+        timeout 20 adb shell dumpsys activity activities > "$OUT/pip_activities.txt" 2>/dev/null || true
+        pinned=$(grep -ciE "mode=pinned|windowingMode=pinned|WINDOWING_MODE_PINNED" "$OUT/pip_activities.txt")
+        sleep 3
+        timeout 20 adb shell am stack list > "$OUT/pip_stacks.txt" 2>/dev/null || true
+        pip_stack=$(grep -iE "pinned" "$OUT/pip_stacks.txt" | grep -o "id=[0-9]*" | head -1 | cut -d= -f2)
+        [ -n "$pip_stack" ] && { timeout 20 adb shell am stack remove "$pip_stack" >/dev/null 2>&1; sleep 3; }
+        timeout 20 adb logcat -d -s OMVideoPlayer > "$OUT/video_pip.log" 2>/dev/null || true
+        grep -E "PiP|Summary" "$OUT/video_pip.log" | sed 's/^.*OMVideoPlayer *: /      /' | tee -a "$REPORT" >/dev/null
+        log "      pinned windows: $pinned, PiP stack: ${pip_stack:-none}"
+        if grep -q "PiP mode=true .*playing=true" "$OUT/video_pip.log" && [ "$pinned" -gt 0 ]; then
+            pass "Home while playing moves the video to a picture-in-picture window, still playing (see 12l)"
+        else
+            fail "Home while playing did not enter picture-in-picture (pinned=$pinned; see 12l)"
+        fi
+        # Still playing in the small window: the position when the window closed is past the one
+        # it had when it opened (7 s later).
+        pos_in=$(grep -m1 -o "PiP mode=true positionMs=[0-9]*" "$OUT/video_pip.log" | grep -o "[0-9]*$")
+        pos_out=$(grep "Summary" "$OUT/video_pip.log" | tail -1 | grep -o "positionMs=[0-9]*" | grep -o "[0-9]*$")
+        if [ -n "$pip_stack" ]; then
+            if [ -n "$pos_in" ] && [ -n "$pos_out" ] && [ "$pos_out" -gt $((pos_in + 3000)) ] && grep -q "PiP closed" "$OUT/video_pip.log"; then
+                pass "the video kept playing in the window ($pos_in -> $pos_out ms) and closing it ends the player"
+            else
+                fail "picture-in-picture: position ${pos_in:-?} -> ${pos_out:-?} ms, closed: $(grep -c 'PiP closed' "$OUT/video_pip.log")"
+            fi
+        else
+            log "      (no pinned stack id from 'am stack list': closing the window is not checked)"
+        fi
+        adb shell am force-stop $PKG; sleep 1
         if grep -q "Gesture speed hold 2.0" "$OUT/video_gestures.log" && grep -q "Gesture speed back 1.0" "$OUT/video_gestures.log"; then
             pass "holding the finger plays at 2x and lifting it goes back to 1x"
         else
@@ -3479,7 +3515,13 @@ adb shell am force-stop $PKG; sleep 1
 # Back to the theme the rest of the run had before.
 adb shell "run-as $PKG cp $PREFS.e2e $PREFS" 2>/dev/null || true
 adb shell "run-as $PKG rm -f $PREFS.e2e" 2>/dev/null || true
-demo drawer; sleep 2
+# The app was just force-stopped: a cold start can swallow the first "open the drawer" (3.3.2 run:
+# screenshot with the drawer closed). Retry until it is open (any drawer row on screen).
+for try in 1 2 3; do
+    demo drawer; sleep 3
+    find_text "About" "Acerca de" >/dev/null && break
+    log "      (side bar not open yet, try $try)"
+done
 # User request: Exit and About pinned at the bottom, on screen without scrolling.
 if find_text "Exit" "Salir" >/dev/null && find_text "About" "Acerca de" >/dev/null; then
     pass "the side bar shows About and Exit without scrolling"
