@@ -2872,6 +2872,66 @@ adb shell rm -rf /sdcard/om_bigapk
 adb logcat -d > "$OUT/logcat_ultra_gallery.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_ultra_gallery.txt"; then fail "crash in Ultra RAM thumbnails, gallery, icon or big APK checks"; fi
 
+log "=== APK dialog: signature schemes and packer read from the file (a417, a419, 3.2.1) ==="
+python3 - "$APK" "$OUT/om_pairip.apk" <<'PY'
+import shutil, sys, zipfile
+shutil.copy(sys.argv[1], sys.argv[2])
+with zipfile.ZipFile(sys.argv[2], "a") as z:
+    z.writestr("lib/arm64-v8a/libpairipcore.so", b"\x7fELF")
+PY
+adb shell mkdir -p /sdcard/om_sigapk
+adb push "$APK" /sdcard/om_sigapk/om_signed.apk >/dev/null
+adb push "$OUT/om_pairip.apk" /sdcard/om_sigapk/om_pairip.apk >/dev/null
+rm -f "$OUT/om_pairip.apk"
+adb logcat -c
+check_apk_dialog() { # file, screenshot
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_sigapk" >/dev/null; sleep 5
+    pos=$(node_in_half left "$1") || return 1
+    adb shell input tap $pos
+    wait_contains 20 "Checking…" "Comprobando…" "V1" "V2" >/dev/null || return 1
+    for _ in $(seq 1 40); do
+        find_contains "Checking…" "Comprobando…" >/dev/null || break
+        sleep 1
+    done
+    shot "$2"
+    return 0
+}
+if check_apk_dialog om_signed.apk 50b_apk_signed_dialog; then
+    if find_contains "V2" >/dev/null && ! find_contains "Unsigned" "Sin firmar" >/dev/null; then
+        pass "a signed APK shows its schemes (V1 + V2 ...), not Unsigned"
+    else
+        fail "a signed APK is not shown with its signature schemes"
+    fi
+    if find_contains "Different signature" "Otra firma" >/dev/null; then
+        fail "the installed copy (same key) is reported as differently signed"
+    else
+        pass "same key as the installed copy: no different-signature warning"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "the dialog of the signed APK did not appear"
+fi
+if check_apk_dialog om_pairip.apk 50c_apk_pairip_dialog; then
+    if find_contains "PairIP" >/dev/null; then
+        pass "an APK with libpairipcore.so shows the PairIP protection"
+    else
+        fail "PairIP not shown in the Protection row"
+    fi
+    if find_contains "verification failed" "verificación fallida" >/dev/null; then
+        pass "an APK changed after signing shows its schemes as failing verification"
+    else
+        fail "an APK changed after signing is not marked as failing verification"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "the dialog of the PairIP APK did not appear"
+fi
+adb shell rm -rf /sdcard/om_sigapk
+adb logcat -d > "$OUT/logcat_apk_signature.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_apk_signature.txt"; then fail "crash in the APK signature dialog"; fi
+
 log "=== Running apps without root: real RAM of OpenManager and its scripts ==="
 open_running_apps() {
     adb shell am force-stop $PKG; sleep 1

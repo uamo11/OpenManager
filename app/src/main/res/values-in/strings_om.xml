@@ -2410,6 +2410,7 @@
     <string name="om_mt_action_move">Pindahkan</string>
     <string name="om_same_source_target">Sumber dan tujuan adalah folder yang sama</string>
     <string name="om_apk_protection_none">Tidak terdeteksi</string>
+    <string name="om_apk_sig_unverified">%1$s (verifikasi gagal)</string>
     <string name="om_apk_other_signature">⚠️ Tanda tangan berbeda</string>
     <string name="om_apk_not_installed">Tidak terpasang</string>
     <string name="om_apk_sig_mismatch_title">⚠️ Tanda tangan berbeda terdeteksi</string>

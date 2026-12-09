@@ -65,3 +65,10 @@
 # om-vault JNI: native methods and the progress callback called by name from Rust.
 -keep class me.zhanghai.android.files.vault.OmVaultNative { *; }
 -keep interface me.zhanghai.android.files.vault.OmVaultNative$ProgressListener { *; }
+
+# AxmlIdMapRepair.normalizeAttributeLayout reaches these package-private ARSCLib members by reflection.
+-keepclassmembers class com.reandroid.arsc.chunk.xml.ResXmlElement { *** getStartElement(); }
+-keepclassmembers class com.reandroid.arsc.chunk.xml.ResXmlStartElement {
+    *** getAttributeStart();
+    *** getAttributeUnitSize();
+}

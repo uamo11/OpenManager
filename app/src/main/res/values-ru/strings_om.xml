@@ -2432,6 +2432,7 @@
     <string name="om_mt_action_move">Переместить</string>
     <string name="om_same_source_target">Источник и назначение — одна и та же папка</string>
     <string name="om_apk_protection_none">Не обнаружена</string>
+    <string name="om_apk_sig_unverified">%1$s (проверка не пройдена)</string>
     <string name="om_apk_other_signature">⚠️ Другая подпись</string>
     <string name="om_apk_not_installed">Не установлено</string>
     <string name="om_apk_sig_mismatch_title">⚠️ Обнаружена другая подпись</string>

@@ -2409,6 +2409,7 @@
     <string name="om_mt_action_move">移动</string>
     <string name="om_same_source_target">源和目标是同一个文件夹</string>
     <string name="om_apk_protection_none">未检测到</string>
+    <string name="om_apk_sig_unverified">%1$s（校验失败）</string>
     <string name="om_apk_other_signature">⚠️ 签名不同</string>
     <string name="om_apk_not_installed">未安装</string>
     <string name="om_apk_sig_mismatch_title">⚠️ 检测到不同的签名</string>

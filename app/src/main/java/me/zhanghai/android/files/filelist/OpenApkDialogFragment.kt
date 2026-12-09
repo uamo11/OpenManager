@@ -42,6 +42,9 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.packageManager
 import me.zhanghai.android.files.compat.longVersionCodeCompat
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.provider.document.isDocumentPath
+import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
@@ -55,6 +58,8 @@ import me.zhanghai.android.files.util.getPackageArchiveInfoCompat
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.show
 import me.zhanghai.android.files.util.valueCompat
+import com.android.apksig.ApkVerifier
+import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -236,11 +241,25 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                 showNotInstalled()
             }
 
-            val signature = withContext(Dispatchers.IO) { readSignatureInfo(file, packageInfo.packageName) }
+            val signature = withContext(Dispatchers.IO) {
+                readSignatureInfo(file, packageInfo.packageName, installedInfo)
+            }
             if (!isAdded) return@launch
-            tvSignature.text = getString(
-                if (signature.signerCount > 0) R.string.om_apk_sig_valid else R.string.om_apk_sig_unsigned
-            )
+            // Like MT Manager: the schemes found in the file ("V1 + V2 + V3"), whether or not the
+            // framework could verify it (a417, a419: it said "Unsigned" for signed APKs).
+            val schemes = signature.schemes.joinToString(" + ")
+            tvSignature.text = when {
+                signature.schemes.isEmpty() -> getString(R.string.om_apk_sig_unsigned)
+                signature.verified == false -> getString(R.string.om_apk_sig_unverified, schemes)
+                else -> schemes
+            }
+            if (signature.schemes.isNotEmpty() && signature.verified == false) {
+                tvSignature.setTextColor(Color.parseColor("#FFB74D"))
+            }
+            if (signature.protections.isNotEmpty()) {
+                tvProtection.text = "⚠️ " + signature.protections.joinToString(", ")
+                tvProtection.setTextColor(Color.parseColor("#FFB74D"))
+            }
             hasSignatureMismatch = signature.apkSha256 != null && signature.installedSha256 != null &&
                 signature.apkSha256 != signature.installedSha256
             if (hasSignatureMismatch && installedInfo != null) {
@@ -592,9 +611,12 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
     )
 
     private class SignatureInfo(
-        val signerCount: Int,
+        val schemes: List<String>,
+        /** Whether apksig verifies it as this device would; null when it could not tell. */
+        val verified: Boolean?,
         val apkSha256: String?,
-        val installedSha256: String?
+        val installedSha256: String?,
+        val protections: List<String>
     )
 
     /** Manifest, label and icon only (fast: no signature check), plus the installed version. */
@@ -626,33 +648,69 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
         null
     }
 
-    /** The slow part: reads and verifies the whole APK to get its signer. */
-    private fun readSignatureInfo(file: FileItem, packageName: String?): SignatureInfo {
-        val packageManager = context?.packageManager ?: return SignatureInfo(0, null, null)
+    /**
+     * The slow part: the schemes, signer and packer read from the APK itself, then a full apksig
+     * verification. Not getPackageArchiveInfo(GET_SIGNING_CERTIFICATES): it gives no signer at all
+     * for APKs it will not verify, which showed signed ones as unsigned (a417, a419).
+     */
+    private fun readSignatureInfo(file: FileItem, packageName: String?, installed: PackageInfo?): SignatureInfo {
+        val path = file.path
+        var closeable: Closeable? = null
+        try {
+            val apk = when {
+                path.isLinuxPath -> path.toFile()
+                path.isDocumentPath -> {
+                    val pfd = DocumentResolver.openParcelFileDescriptor(path as DocumentResolver.Path, "r")
+                    closeable = pfd
+                    File("/proc/self/fd/${pfd.fd}")
+                }
+                else -> return SignatureInfo(emptyList(), null, null, null, emptyList())
+            }
+            val info = ApkSignatureInspector.inspect(apk)
+            val verified = if (info.schemes.isEmpty()) {
+                null
+            } else {
+                try {
+                    // As this device checks it; an explicit version also keeps apksig away from
+                    // the manifest, which protected APKs make unreadable to it.
+                    ApkVerifier.Builder(apk)
+                        .setMinCheckedPlatformVersion(Build.VERSION.SDK_INT)
+                        .build()
+                        .verify()
+                        .isVerified
+                } catch (e: Exception) {
+                    android.util.Log.w("OpenApk", "apksig could not check ${file.name}", e)
+                    null
+                }
+            }
+            return SignatureInfo(
+                info.schemes, verified, info.certificateSha256, readInstalledSha256(packageName, installed),
+                info.protections
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return SignatureInfo(emptyList(), null, null, readInstalledSha256(packageName, installed), emptyList())
+        } finally {
+            try {
+                closeable?.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun readInstalledSha256(packageName: String?, installed: PackageInfo?): String? {
+        if (packageName == null || installed == null) return null
+        val packageManager = context?.packageManager ?: return null
         @Suppress("DEPRECATION")
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
             PackageManager.GET_SIGNATURES
         }
-        return try {
-            val (packageInfo, closeable) = packageManager.getPackageArchiveInfoCompat(file.path, flags)
-            closeable.use {
-                val signerCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    packageInfo?.signingInfo?.apkContentsSigners?.size ?: 0
-                } else {
-                    @Suppress("DEPRECATION")
-                    packageInfo?.signatures?.size ?: 0
-                }
-                val installedSha = packageName?.let {
-                    runCatching { getSigningCertSha256(packageManager.getPackageInfo(it, flags)) }.getOrNull()
-                }
-                SignatureInfo(signerCount, getSigningCertSha256(packageInfo), installedSha)
+        return runCatching { getSigningCertSha256(packageManager.getPackageInfo(packageName, flags)) }.getOrNull()
+            ?: installed.applicationInfo?.sourceDir?.let { dir ->
+                runCatching { ApkSignatureInspector.inspect(File(dir)).certificateSha256 }.getOrNull()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            SignatureInfo(0, null, null)
-        }
     }
 
     private fun getSigningCertSha256(info: PackageInfo?): String? {

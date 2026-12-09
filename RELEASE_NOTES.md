@@ -1,3 +1,18 @@
+# OpenManager v3.2.1: manifiestos protegidos y firma/protección del APK como en MT
+
+### 🛡️ Manifiestos protegidos (reportes de Valknut)
+- Algunos protectores dejan el `AndroidManifest.xml` con trucos que Android acepta: nombres de atributos borrados o cambiados en la tabla de cadenas, relleno antes de los atributos, registros de atributo más largos y cabeceras de etiqueta ampliadas. El visor/editor del manifiesto mostraba nombres basura (`android:???="…"`, `attr4=""`) y al guardar salía «name expected». Ahora el decodificador lee las etiquetas como lo hace Android (tamaño de cabecera, inicio y tamaño de los atributos) y nombra cada atributo del sistema por su **ID de recurso**, así que el manifiesto se ve igual que el original y se puede volver a compilar.
+- **Edición rápida / AntiSplit** sobre esos APK: al reescribir el manifiesto quedaban atributos fuera de su etiqueta y Android rechazaba el APK. Ahora se normaliza el formato de los atributos antes de escribir.
+
+### ✍️ Firma y protección en el diálogo del APK (reportes de 默默 y Valknut)
+- La fila **Firma** decía «Sin firmar» en APKs firmados (cuando Android no podía verificarlos devolvía 0 firmantes). Ahora, como MT Manager, muestra los esquemas que trae el archivo (**V1 + V2 + V3 / V3.1**) y, si la firma no es válida en este móvil, lo indica con «(verificación fallida)».
+- Al comparar con la app instalada se usa el certificado leído del propio APK, así que vuelve a avisar de **«Otra firma»** y a ofrecer desinstalar/clonar al instalar un APK firmado con otra clave.
+- La fila **Protección** ya no dice siempre «No detectada»: reconoce **PairIP (Google)**, 360 Jiagu, Tencent Legu, Bangcle, SecNeo, Ijiami, Baidu, Alibaba, NetEase Yidun, DexProtector, AppSealing, Kiwisec, Virbox, Promon y Appdome por sus bibliotecas y archivos.
+
+### 🧪 Pruebas
+- Nuevas pruebas unitarias con manifiestos protegidos (nombres borrados, relleno, atributos de 24 bytes, cabecera ampliada): se decodifican igual que el original, se vuelven a compilar y la edición rápida escribe atributos válidos.
+- Nuevas pruebas del inspector de firmas (esquemas, certificado igual al de apksig, PairIP) y nueva prueba E2E del diálogo del APK (esquemas en vez de «Sin firmar», sin aviso falso de otra firma, PairIP y verificación fallida en un APK modificado).
+
 # OpenManager v3.2.0: Bóveda oculta para vídeos cifrados (.om4), menos CPU y editor más estable
 
 ### 🔐 Bóveda

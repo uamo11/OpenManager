@@ -2504,6 +2504,7 @@
     <string name="om_mt_action_move">Di chuyển</string>
     <string name="om_same_source_target">Nguồn và đích là cùng một thư mục</string>
     <string name="om_apk_protection_none">Không phát hiện</string>
+    <string name="om_apk_sig_unverified">%1$s (xác minh thất bại)</string>
     <string name="om_apk_other_signature">⚠️ Chữ ký khác</string>
     <string name="om_apk_not_installed">Chưa cài đặt</string>
     <string name="om_apk_sig_mismatch_title">⚠️ Phát hiện chữ ký khác</string>

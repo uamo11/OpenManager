@@ -3336,6 +3336,7 @@
     <string name="om_mt_action_move">Move</string>
     <string name="om_same_source_target">The source and the destination are the same folder</string>
     <string name="om_apk_protection_none">None detected</string>
+    <string name="om_apk_sig_unverified">%1$s (verification failed)</string>
     <string name="om_apk_other_signature">⚠️ Different signature</string>
     <string name="om_apk_not_installed">Not installed</string>
     <string name="om_apk_sig_mismatch_title">⚠️ Different signature detected</string>

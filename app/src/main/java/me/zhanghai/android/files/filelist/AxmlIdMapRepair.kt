@@ -6,6 +6,9 @@
 package me.zhanghai.android.files.filelist
 
 import com.reandroid.arsc.chunk.xml.ResXmlDocument
+import com.reandroid.arsc.chunk.xml.ResXmlElement
+import com.reandroid.arsc.chunk.xml.ResXmlStartElement
+import com.reandroid.arsc.item.IntegerReference
 import com.reandroid.arsc.item.ResXmlID
 import com.reandroid.arsc.item.ResXmlString
 
@@ -53,10 +56,58 @@ object AxmlIdMapRepair {
     }
 
     /** [repair] that never throws: a document it cannot fix is written as before. */
-    fun repairQuietly(doc: ResXmlDocument?): Int = try {
-        if (doc == null) -1 else repair(doc)
-    } catch (e: Exception) {
-        android.util.Log.w("OMAxml", "id map repair failed", e)
+    fun repairQuietly(doc: ResXmlDocument?): Int {
+        if (doc == null) return -1
+        normalizeAttributeLayoutQuietly(doc)
+        return try {
+            repair(doc)
+        } catch (e: Exception) {
+            android.util.Log.w("OMAxml", "id map repair failed", e)
+            -1
+        }
+    }
+
+    /**
+     * Protected manifests (a370, Valknut_077) give some tags a nonstandard attribute layout that
+     * Android accepts: padding before the attributes (attributeStart > 20) or longer attribute
+     * records (attributeSize > 20). ARSCLib kept those header values but wrote plain 20-byte
+     * attributes without the padding, so the saved manifest claimed more bytes than it had:
+     * apksig stopped with "Attributes end offset out of bounds: 66, max: 64" and Android would
+     * not have installed it. Every tag is set to the standard layout before writing. The fields
+     * are package-private in ARSCLib, hence reflection; returns how many tags were changed.
+     */
+    fun normalizeAttributeLayout(doc: ResXmlDocument): Int {
+        val getStart = ResXmlElement::class.java.getDeclaredMethod("getStartElement").apply { isAccessible = true }
+        val startField = ResXmlStartElement::class.java.getDeclaredMethod("getAttributeStart").apply { isAccessible = true }
+        val unitField = ResXmlStartElement::class.java.getDeclaredMethod("getAttributeUnitSize").apply { isAccessible = true }
+        var changed = 0
+        val elements = doc.recursiveElements()
+        while (elements.hasNext()) {
+            val start = getStart.invoke(elements.next()) as? ResXmlStartElement ?: continue
+            val attributeStart = startField.invoke(start) as IntegerReference
+            val unitSize = unitField.invoke(start) as IntegerReference
+            if (attributeStart.get() == STANDARD_ATTRIBUTE_LAYOUT && unitSize.get() == STANDARD_ATTRIBUTE_LAYOUT &&
+                start.unknownBytes.isEmpty
+            ) {
+                continue
+            }
+            start.unknownBytes.clear()
+            attributeStart.set(STANDARD_ATTRIBUTE_LAYOUT)
+            unitSize.set(STANDARD_ATTRIBUTE_LAYOUT)
+            changed++
+        }
+        return changed
+    }
+
+    fun normalizeAttributeLayoutQuietly(doc: ResXmlDocument): Int = try {
+        normalizeAttributeLayout(doc).also {
+            if (it > 0) android.util.Log.i("OMAxml", "attribute layout normalized in $it tags")
+        }
+    } catch (e: Throwable) {
+        android.util.Log.w("OMAxml", "attribute layout normalize failed", e)
         -1
     }
+
+    /** attributeStart and attributeSize of a plain binary XML tag. */
+    private const val STANDARD_ATTRIBUTE_LAYOUT = 20
 }

@@ -62,6 +62,7 @@ object AxmlDecoder {
         val fileSize = buffer.int
 
         var stringPool: List<String> = emptyList()
+        var resourceIds = IntArray(0)
         val namespaces = mutableMapOf<String, String>() // uri -> prefix
         val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
         var indent = 0
@@ -83,7 +84,9 @@ object AxmlDecoder {
                     buffer.position(chunkPos + chunkSize)
                 }
                 CHUNK_RESOURCE_MAP -> {
-                    // Skip resource IDs
+                    // Attribute i's resource id is ids[name index]: what Android goes by.
+                    val count = ((chunkSize - headerSize) / 4).coerceAtLeast(0)
+                    resourceIds = IntArray(count) { buffer.getInt(chunkPos + headerSize + it * 4) }
                     buffer.position(chunkPos + chunkSize)
                 }
                 CHUNK_START_NAMESPACE -> {
@@ -101,45 +104,65 @@ object AxmlDecoder {
                     buffer.position(chunkPos + chunkSize)
                 }
                 CHUNK_START_ELEMENT -> {
-                    buffer.position(chunkPos + 16)
-                    val nsIdx = buffer.int
-                    val nameIdx = buffer.int
-                    val attrStart = buffer.short.toInt() and 0xFFFF
-                    val attrSize = buffer.short.toInt() and 0xFFFF
-                    val attrCount = buffer.short.toInt() and 0xFFFF
-                    val idIndex = buffer.short.toInt() and 0xFFFF
-                    val classIndex = buffer.short.toInt() and 0xFFFF
-                    val styleIndex = buffer.short.toInt() and 0xFFFF
+                    // As Android reads it (ResXMLParser): the element data starts after the
+                    // chunk's own header size, and attributes sit at attributeStart from there,
+                    // attributeSize bytes apart. Protected manifests change all three (a385).
+                    val ext = chunkPos + headerSize.coerceAtLeast(16)
+                    if (ext + 20 > chunkPos + chunkSize) {
+                        buffer.position(chunkPos + chunkSize)
+                        continue
+                    }
+                    val nameIdx = buffer.getInt(ext + 4)
+                    val attrStart = buffer.getShort(ext + 8).toInt() and 0xFFFF
+                    val attrSize = buffer.getShort(ext + 10).toInt() and 0xFFFF
+                    val attrCount = buffer.getShort(ext + 12).toInt() and 0xFFFF
 
-                    val tagName = stringPool.getOrNull(nameIdx) ?: "unknown"
+                    val tagName = xmlName(stringPool.getOrNull(nameIdx)) ?: "unknown"
 
                     appendIndent(sb, indent)
                     sb.append("<").append(tagName)
 
                     if (indent == 0) {
                         for ((uri, prefix) in namespaces) {
+                            if (prefix.isNotEmpty() && xmlName(prefix) == null) continue
                             sb.append("\n    xmlns")
                             if (prefix.isNotEmpty()) {
                                 sb.append(":").append(prefix)
                             }
                             sb.append("=\"").append(escapeXml(uri)).append("\"")
                         }
+                        if (namespaces[ANDROID_NS] != "android") {
+                            // Its namespace chunk may be missing or renamed: android: attributes
+                            // below are named by their resource id and need it declared.
+                            sb.append("\n    xmlns:android=\"").append(ANDROID_NS).append("\"")
+                        }
                     }
 
-                    // Attributes
-                    var attrOffset = chunkPos + 16 + 20 // after header fields
+                    val seen = HashSet<String>()
                     for (i in 0 until attrCount) {
-                        if (attrOffset + 20 > chunkPos + chunkSize) break
-                        buffer.position(attrOffset)
-                        val aNsIdx = buffer.int
-                        val aNameIdx = buffer.int
-                        val aValStringIdx = buffer.int
-                        val aTypeAndFlags = buffer.int
-                        val aData = buffer.int
+                        val attrOffset = ext + attrStart + i * attrSize
+                        if (attrSize < 20 || attrOffset + 20 > chunkPos + chunkSize) break
+                        val aNsIdx = buffer.getInt(attrOffset)
+                        val aNameIdx = buffer.getInt(attrOffset + 4)
+                        val aValStringIdx = buffer.getInt(attrOffset + 8)
+                        val aTypeAndFlags = buffer.getInt(attrOffset + 12)
+                        val aData = buffer.getInt(attrOffset + 16)
 
-                        val aNs = stringPool.getOrNull(aNsIdx)
-                        val aName = stringPool.getOrNull(aNameIdx) ?: "attr$i"
-                        val prefix = if (!aNs.isNullOrEmpty()) namespaces[aNs]?.let { "$it:" } ?: "" else ""
+                        val resId = if (aNameIdx in resourceIds.indices) resourceIds[aNameIdx] else 0
+                        // A framework attribute is the one its resource id names, whatever its
+                        // name string says (protectors swap or blank those strings).
+                        val frameworkName = if (resId ushr 24 == 0x01) FrameworkAttributes.name(resId) else null
+                        val qualified = if (frameworkName != null) {
+                            "android:$frameworkName"
+                        } else {
+                            val aNs = stringPool.getOrNull(aNsIdx)
+                            val name = xmlName(stringPool.getOrNull(aNameIdx))
+                                ?: if (resId != 0) "attr_0x%08x".format(resId) else "attr$i"
+                            val prefix = if (!aNs.isNullOrEmpty()) namespaces[aNs]?.let { "$it:" } ?: "" else ""
+                            prefix + name
+                        }
+                        // A repeated attribute would make the XML unreadable (and unsavable).
+                        if (!seen.add(qualified)) continue
 
                         val aVal = formatAttributeValue(
                             aTypeAndFlags ushr 24,
@@ -150,9 +173,7 @@ object AxmlDecoder {
 
                         sb.append("\n")
                         appendIndent(sb, indent + 1)
-                        sb.append(prefix).append(aName).append("=\"").append(escapeXml(aVal)).append("\"")
-
-                        attrOffset += 20
+                        sb.append(qualified).append("=\"").append(escapeXml(aVal)).append("\"")
                     }
 
                     sb.append(">\n")
@@ -161,10 +182,8 @@ object AxmlDecoder {
                 }
                 CHUNK_END_ELEMENT -> {
                     indent = maxOf(0, indent - 1)
-                    buffer.position(chunkPos + 16)
-                    val nsIdx = buffer.int
-                    val nameIdx = buffer.int
-                    val tagName = stringPool.getOrNull(nameIdx) ?: "unknown"
+                    val nameIdx = buffer.getInt(chunkPos + headerSize.coerceAtLeast(16) + 4)
+                    val tagName = xmlName(stringPool.getOrNull(nameIdx)) ?: "unknown"
                     appendIndent(sb, indent)
                     sb.append("</").append(tagName).append(">\n")
                     buffer.position(chunkPos + chunkSize)
@@ -185,6 +204,13 @@ object AxmlDecoder {
 
         return sb.toString()
     }
+
+    private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
+
+    private val XML_NAME = Regex("[A-Za-z_][A-Za-z0-9._\\-]*(:[A-Za-z_][A-Za-z0-9._\\-]*)?")
+
+    /** [name] if it can stand as an XML name (protected files put anything there), else null. */
+    private fun xmlName(name: String?): String? = name?.takeIf { XML_NAME.matches(it) }
 
     private fun parseStringPool(buffer: ByteBuffer, chunkPos: Int, chunkSize: Int): List<String> {
         val bytes = buffer.array()
