@@ -47,6 +47,9 @@ class VaultPlayerActivity : VideoPlayerActivity() {
         // The player lets go of the file first (super), then the vault may lock.
         super.onStop()
         VaultSession.screenStopped(isChangingConfigurations)
+        // Locked now (nothing else of the vault on screen): closed already in the background, so
+        // coming back shows the vault asking for the password, not a player being torn down.
+        if (!isChangingConfigurations && !VaultSession.isUnlocked) finish()
     }
 
     override fun canOpen(): Boolean = VaultSession.isUnlocked

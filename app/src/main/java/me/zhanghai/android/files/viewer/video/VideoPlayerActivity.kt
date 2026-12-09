@@ -20,6 +20,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.GestureDetector
+import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.ScaleGestureDetector
 import android.view.ViewConfiguration
@@ -1097,6 +1098,26 @@ open class VideoPlayerActivity : AppActivity() {
             }
         }.start()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Pause blur hidden")
+    }
+
+    /**
+     * Play/pause from a keyboard, a TV remote or a headset button (and the space bar), like any
+     * player: the activity has no media session, so these keys come to the window.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val p = player ?: return super.onKeyDown(keyCode, event)
+        when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_SPACE -> {
+                if (event.repeatCount == 0) togglePlayPause()
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!p.isPlaying) togglePlayPause()
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> p.pause()
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> p.seekForward()
+            KeyEvent.KEYCODE_MEDIA_REWIND -> p.seekBack()
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Media key $keyCode playing=${p.playWhenReady}")
+        return true
     }
 
     private fun togglePlayPause() {

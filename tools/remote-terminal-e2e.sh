@@ -20,8 +20,8 @@ pass() { log "PASS  $*"; }
 fail() { log "FAIL  $*"; FAILED=1; }
 
 shot() {
-    adb shell screencap -p "/data/local/tmp/$1.png" >/dev/null 2>&1
-    adb pull "/data/local/tmp/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true
+    timeout 30 adb shell screencap -p "/data/local/tmp/$1.png" >/dev/null 2>&1
+    timeout 30 adb pull "/data/local/tmp/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true
 }
 
 # True if one of the logs has a crash of the app itself (uiautomator sometimes dies while dumping).
@@ -30,7 +30,7 @@ app_crashed() {
 }
 
 demo() {
-    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG "$1" >/dev/null 2>&1
+    timeout 30 adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG "$1" >/dev/null 2>&1
 }
 
 # Prints "x y" of the first node whose text matches one of the given labels.
@@ -53,8 +53,8 @@ cpu_pct() {
 }
 
 find_text() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$@" <<'EOF'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -74,8 +74,8 @@ EOF
 
 # find_text_prefix <prefix>: center of the first node whose text starts with it (tabs with counts).
 find_text_prefix() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -93,8 +93,8 @@ PY
 node_center_by_id() {
     # A failed dump (no idle screen) must not leave the previous one to be read.
     adb shell rm -f /data/local/tmp/ui.xml
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -238,8 +238,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 
 # dominant_color <raw> <id>: most common color inside the view with that id (last dump).
 dominant_color() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$1" "$OUT/ui.xml" "$2" <<'PY2'
 import re, struct, sys, collections
 raw = open(sys.argv[1], "rb").read()
@@ -369,8 +369,8 @@ adb shell input keyevent KEYCODE_HOME; sleep 1
 # exactly like the notification does.
 demo remote_ssh; sleep 4
 shot 07c_ssh_reopened
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_reopened.xml"
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_reopened.xml"
 chip=$(python3 - "$OUT/ui_reopened.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -591,8 +591,8 @@ fi
 log "=== VPS as root: keyboard-interactive only, hidden-only home, create files, big folder ==="
 # find_contains <label>...: center of the first node whose text contains a label (case-insensitive).
 find_contains() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$@" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -608,8 +608,8 @@ PY
 }
 # node_text_by_id <id>: text of the first node with that resource id.
 node_text_by_id() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1131,8 +1131,8 @@ if [ -f /tmp/om_gestures_720p.mp4 ]; then
     adb shell am start -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
         -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_gestures_720p.mp4" -t video/mp4 >/dev/null
     sleep 8
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     root=$(python3 - "$OUT/ui.xml" <<'PY2'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1417,8 +1417,8 @@ log "=== Translations: settings and drawer in zh-CN, ru, pt-BR, id, vi ==="
 # Share of visible texts written in the expected script/language, and the texts that are not.
 # $1 = tag, $2 = regex of characters only that language uses (or "" to compare with English).
 lang_report() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_$1.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_$1.xml" 2>/dev/null
     python3 - "$OUT/ui_$1.xml" "$1" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1497,8 +1497,8 @@ print(m.group(1) if m else "")' "$1"
 }
 # node_attr <resource-id suffix> <attr>: prints "x y attrValue" of the first matching node.
 node_attr() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_appearance.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_appearance.xml" 2>/dev/null
     python3 - "$OUT/ui_appearance.xml" "$1" "$2" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1578,8 +1578,8 @@ adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
 demo more_menu; sleep 2
 shot 44_light_menu_icons
 adb exec-out screencap > "$OUT/light_menu.raw" 2>/dev/null
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 icons=$(python3 - "$OUT/light_menu.raw" "$OUT/ui.xml" "Select all" "Bookmarks" <<'PY'
 import re, struct, sys, html
 raw = open(sys.argv[1], "rb").read()
@@ -1630,8 +1630,8 @@ sleep 8
 shot 45_light_arsc_toolbar
 adb exec-out screencap > "$OUT/light_arsc.raw" 2>/dev/null
 adb shell rm -f /data/local/tmp/ui.xml
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_arsc.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_arsc.xml" 2>/dev/null
 arsc_icons=$(python3 - "$OUT/light_arsc.raw" "$OUT/ui_arsc.xml" action_search action_save <<'PY'
 import re, struct, sys
 raw = open(sys.argv[1], "rb").read()
@@ -1785,8 +1785,8 @@ if [ -n "$frame" ] && [ -n "$drawn" ] && [ "$frame" -gt 0 ] && [ $((drawn - fram
 else
     fail "PDF: the page is not drawn across its frame (drawn=$drawn frame=$frame)"
 fi
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_pdf.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_pdf.xml" 2>/dev/null
 sub_ok=$(python3 - "$OUT/ui_pdf.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -1844,8 +1844,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 adb shell am force-stop $PKG; sleep 1
 open_pages_pdf; sleep 6
 shot 18d_pdf_resumed
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-pdf_sub=$(adb shell cat /data/local/tmp/ui.xml 2>/dev/null | tr -d '\r' | grep -oE '(Page|Página) [0-9]+ (of|de) 6' | head -1)
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+pdf_sub=$(timeout 30 adb shell cat /data/local/tmp/ui.xml 2>/dev/null | tr -d '\r' | grep -oE '(Page|Página) [0-9]+ (of|de) 6' | head -1)
 log "      reopened at: ${pdf_sub:-?}"
 if echo "$pdf_sub" | grep -qE ' [2-6] (of|de) 6'; then
     pass "PDF: reopening continues at the last page read ($pdf_sub)"
@@ -1861,8 +1861,8 @@ fi
 if [ -n "$copy_pos" ]; then
     adb shell input tap $copy_pos; sleep 2
     adb shell rm -f /data/local/tmp/ui.xml
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_pdf_copy.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_pdf_copy.xml" 2>/dev/null
     if grep -q "the quick brown fox jumps" "$OUT/ui_pdf_copy.xml"; then
         shot 18e_pdf_copy_text
         pass "PDF: Copy text extracts and shows selectable page text"
@@ -1947,7 +1947,7 @@ if pos=$(wait_text 25 "{name}"); then
     adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK
     sleep 1
     shot 31_batch_rename_preview
-    if find_text "IMG_001.jpg  →  Viaje 01.jpg" >/dev/null || adb shell cat /data/local/tmp/ui.xml | grep -q "Viaje 01.jpg"; then
+    if find_text "IMG_001.jpg  →  Viaje 01.jpg" >/dev/null || timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q "Viaje 01.jpg"; then
         pass "the preview shows old → new names before renaming"
     else
         fail "the preview does not show the new names"
@@ -1974,7 +1974,7 @@ adb logcat -c
 demo compare_files
 if wait_text 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas · +2 líneas añadidas" >/dev/null; then
     shot 33_compare
-    if adb shell cat /data/local/tmp/ui.xml | grep -q "line twenty-five"; then
+    if timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q "line twenty-five"; then
         pass "compare shows the changed and added lines (−1 +2)"
     else
         fail "compare summary is right but the changed line is not shown"
@@ -1988,8 +1988,8 @@ if wait_text 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas ·
             pass "the whole file is shown and the map marks line 25 as changed and 'extra' as added" ;;
         *) fail "compare map not as expected: '${map:-nothing logged}'" ;;
     esac
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_compare.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_compare.xml" 2>/dev/null
     strip=$(python3 - "$OUT/ui_compare.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -2004,8 +2004,8 @@ PY
         set -- $strip
         adb shell input swipe $1 $2 $1 $3 600; sleep 2
         shot 33_compare_dragged_to_end
-        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-        if adb shell cat /data/local/tmp/ui.xml | grep -q "line 299\|extra"; then
+        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        if timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q "line 299\|extra"; then
             pass "dragging the change map takes the 300-line file to its end at once"
         else
             fail "dragging the change map did not reach the end (see 33_compare_dragged_to_end)"
@@ -2016,8 +2016,8 @@ PY
         adb shell input swipe $1 $3 $1 $2 600; sleep 2
         shot 33_compare_dragged_to_top
         up=$(adb logcat -d -s OMCompare 2>/dev/null | grep "thumb first=" | tail -1 | sed 's/.*thumb first=\([0-9]*\).*/\1/')
-        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-        top=$(adb shell cat /data/local/tmp/ui.xml | grep -q 'line 2"' && echo yes || echo no)
+        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        top=$(timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q 'line 2"' && echo yes || echo no)
         log "      thumb after dragging down: first=${down:-?} · after dragging up: first=${up:-?} · line 2 on screen: $top"
         if [ "${down:-0}" -ge 200 ] && [ "$up" = 0 ] && [ "$top" = yes ]; then
             pass "the map's thumb follows the finger down to the end and back up to the top"
@@ -2218,16 +2218,16 @@ fi
 if pos=$(node_center_by_id btnScriptAudit); then
     adb shell input tap $pos; sleep 2
     shot 33h2_block_evasion_activity
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_activity.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_activity.xml" 2>/dev/null
     ev_rows=$(grep -o "This script is set to block deletions\|Este script tiene los borrados bloqueados" "$OUT/ui_evasion_activity.xml" | wc -l)
     ev_stats=$(adb shell run-as $PKG cat files/om_sentinel_stats.json 2>/dev/null | tr -d '\r')
     log "      om-sentinel counts: ${ev_stats:-none}"
     # The system-call section is below the activity list.
     for _ in 1 2 3 4; do adb shell input swipe 540 1900 540 500 300; sleep 1; done
     shot 33h3_block_evasion_syscalls
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_syscalls.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_evasion_syscalls.xml" 2>/dev/null
     if [ "$ev_rows" -ge 2 ] && grep -q "intercepted, exact\|interceptadas, exactas" "$OUT/ui_evasion_syscalls.xml"; then
         pass "Activity shows the refusals ($ev_rows rows on screen) and the exact om-sentinel syscall counts (see 33h2, 33h3)"
     else
@@ -2342,8 +2342,8 @@ log "=== Browser access: a PC manages the phone files with the code ==="
 demo web_access
 web_ok=0
 for _ in $(seq 1 15); do
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_web.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_web.xml" 2>/dev/null
     read -r WEB_URL WEB_CODE < <(python3 - "$OUT/ui_web.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -2401,8 +2401,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 log "=== Bookmarks: add one, swipe up on the bottom bar, open it, see it in the drawer ==="
 # node_with <id suffix> <text>: center of the node with that id and exactly that text.
 node_with() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" "$2" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -2508,8 +2508,8 @@ if app_crashed "$OUT/logcat_bookmarks.txt"; then fail "crash while using bookmar
 log "=== Back acts only on the active panel ==="
 # node_in_half <left|right> <exact text>: center of that text in the left or right panel.
 node_in_half() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" "$2" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -2527,8 +2527,8 @@ sys.exit(1)
 PY
 }
 path_title() {
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -2605,8 +2605,8 @@ adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_apkicons" >/dev/null; sleep 6
 shot 46a_apk_icons_vector_mode
 adb exec-out screencap > "$OUT/apk_icons.raw" 2>/dev/null
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/apk_icons.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/apk_icons.xml" 2>/dev/null
 apk_icon_diff=$(python3 - "$OUT/apk_icons.raw" "$OUT/apk_icons.xml" <<'PYAI'
 import re, struct, sys
 data = open(sys.argv[1], "rb").read()
@@ -2645,8 +2645,8 @@ adb shell am start -W -n $SETTINGS >/dev/null 2>&1; sleep 4
 # Material 3 cannot be switched on while Ultra RAM is on.
 md3_state=""
 for _ in $(seq 1 25); do
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    md3_state=$(adb shell cat /data/local/tmp/ui.xml | tr -d '\r' | python3 -c '
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    md3_state=$(timeout 30 adb shell cat /data/local/tmp/ui.xml | tr -d '\r' | python3 -c '
 import re, sys, html
 xml = sys.stdin.read()
 nodes = re.findall(r"<node [^>]*>", xml)
@@ -2688,8 +2688,8 @@ else
     fail "Ultra RAM still shows no thumbnails after turning them on"
 fi
 # A video's thumbnail carries a play mark, so it does not look like a photo (Valknut, 3.1.3).
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_video_badge.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_video_badge.xml" 2>/dev/null
 video_rows=$(grep -o 'text="[^"]*\.mp4"' "$OUT/ui_video_badge.xml" | wc -l | tr -d ' ')
 video_badges=$(grep -o 'resource-id="[^"]*:id/badgeImage"' "$OUT/ui_video_badge.xml" | wc -l | tr -d ' ')
 log "      Movies: $video_rows video rows, $video_badges play marks (see 47)"
@@ -3217,8 +3217,8 @@ log "=== Sort and view: one MT-style dialog, applied with OK (user request) ==="
 demo more_menu; sleep 2
 pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
 shot 65_sort_dialog
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 state=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3242,8 +3242,8 @@ pos=$(find_contains "Reverse order" "Invertir orden") && adb shell input tap $po
 pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
 demo more_menu; sleep 2
 pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 after=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3268,8 +3268,8 @@ adb shell 'mkdir -p /sdcard/om_scroll_test && cd /sdcard/om_scroll_test && i=0; 
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_scroll_test" >/dev/null; sleep 5
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 # The list that shows f_000.txt: its right edge is where the scroller's strip lies.
 strip=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys, html
@@ -3329,10 +3329,10 @@ fi
 
 log "=== The ⋮ menu is compact (owner request) ==="
 demo more_menu; sleep 2
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 shot 72_compact_menu
-density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
 pitch=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3355,9 +3355,9 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 log "=== Side bar: Exit closes OpenManager (user request) ==="
 demo drawer; sleep 2
 # The logo sits on the icon column instead of the screen edge, and the entry reads "About".
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_drawer.xml" 2>/dev/null
-density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_drawer.xml" 2>/dev/null
+density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
 header=$(python3 - "$OUT/ui_drawer.xml" "${density:-420}" <<'PY2'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3448,8 +3448,8 @@ timeout 20 adb shell am force-stop $PKG; sleep 1
 timeout 30 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
 adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
 shot 41e_apk_icon_light
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
 edge=$(python3 - "$OUT/apk_icon_light.raw" "$OUT/ui_apk_icon.xml" <<'PY'
 import re, struct, sys
 raw = open(sys.argv[1], "rb").read()
@@ -3686,8 +3686,8 @@ if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
     adb shell input keyevent KEYCODE_BACK; sleep 1
 fi
 shot 69_jump_to_path_tiles
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_jump_to_path.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_jump_to_path.xml" 2>/dev/null
 tiles=$(python3 - "$OUT/ui_jump_to_path.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3934,8 +3934,8 @@ for apptheme in dark light; do
     sleep 4
     shot 67_editor_symbols_app_$apptheme
     adb exec-out screencap > "$OUT/symbols_$apptheme.raw" 2>/dev/null
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     key=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -3994,8 +3994,8 @@ sleep 4
 if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 2
     shot 68_editor_menu_icons
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     icons=$(grep -o 'resource-id="[^"]*:id/icon"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/ui.xml" | grep -vc 'bounds="\[0,0\]\[0,0\]"' || true)
     rows=$(grep -o 'resource-id="[^"]*:id/title"' "$OUT/ui.xml" | wc -l | tr -d ' ')
     log "      editor ⋮ menu: $icons icons for $rows entries"
@@ -4010,9 +4010,9 @@ else
 fi
 # No empty bands: the toolbar starts right under the status bar and the symbol keys sit right on
 # the navigation bar (both insets used to be added twice; user report).
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_editor_insets.xml" 2>/dev/null
-density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_editor_insets.xml" 2>/dev/null
+density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
 gaps=$(python3 - "$OUT/ui_editor_insets.xml" "${density:-420}" <<'PY2'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -4228,7 +4228,7 @@ adb logcat -c
 adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_fast_edit.txt" >/dev/null
 for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "layout lines=" && break; sleep 0.5; done
-fe_box=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
+fe_box=$(timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
     | grep 'resource-id="[^"]*:id/codeEditor"' | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
 spos=$(node_center_by_id action_save || true)
 if [ -n "$fe_box" ] && [ -n "$spos" ]; then
@@ -4247,7 +4247,7 @@ if [ -n "$fe_box" ] && [ -n "$spos" ]; then
     shot 62b_editor_fast_typing_saved
     fe_first=$(adb shell head -n 1 /sdcard/om_editor_test/om_fast_edit.txt 2>/dev/null | tr -d '\r')
     fe_lines=$(adb shell wc -l /sdcard/om_editor_test/om_fast_edit.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
-    fe_title=$(adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
+    fe_title=$(timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
         | grep -o 'text="[*]*om_fast_edit.txt"' | head -1)
     log "      first row after 6 save-while-typing rounds: '$fe_first' · rows: $fe_lines · title: $fe_title"
     fe_missing=""
@@ -4324,13 +4324,13 @@ open_names() {
 set_name_prefs 2 2
 open_names
 shot 74_names_two_lines
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_names2.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_names2.xml" 2>/dev/null
 two=$(name_box "$OUT/ui_names2.xml")
 set_name_prefs 1 2
 open_names
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_names1.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_names1.xml" 2>/dev/null
 one=$(name_box "$OUT/ui_names1.xml")
 log "      long name, 2 lines: height/left/right/size/size right = $two; 1 line: $one"
 h2=$(echo "$two" | cut -d' ' -f1); h1=$(echo "$one" | cut -d' ' -f1)
@@ -4396,8 +4396,8 @@ if pos=$(find_text "Filter" "Filtro"); then
     if node_center_by_id etQuickFilter >/dev/null; then
         adb shell input text alp; sleep 2
         shot 75_quick_filter
-        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-        adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_qf.xml" 2>/dev/null
+        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_qf.xml" 2>/dev/null
         shown=$(grep -o 'text="[^"]*"' "$OUT/ui_qf.xml" | sed 's/text="//; s/"$//' | grep -E "^(alpha\.txt|beta\.txt|alphabet\.log|gamma\.txt)$" | sort | tr '\n' ' ')
         dialog=$(grep -c 'resource-id="android:id/button1"' "$OUT/ui_qf.xml" || true)
         log "      typed 'alp' in the toolbar: listed = $shown(dialogs: $dialog)"
@@ -4594,9 +4594,9 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.docx.DocxViewerAc
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_html/notes.docx" >/dev/null 2>&1
 sleep 6
 shot 78_docx_subtitle
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_docx.xml" 2>/dev/null
-density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_docx.xml" 2>/dev/null
+density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
 sub=$(python3 - "$OUT/ui_docx.xml" "${density:-420}" <<'PY2'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -4775,8 +4775,8 @@ demo duplicate_finder; sleep 2
 if pos=$(node_center_by_id btnStartScan); then
     adb shell input tap $pos; sleep 4
     shot 79d_duplicate_full_path
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dup.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dup.xml" 2>/dev/null
     dup_paths=$(python3 - "$OUT/ui_dup.xml" <<'PY2'
 import html, re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -5095,8 +5095,8 @@ icons_disk=$(icon_avg disk)
 adb shell input keyevent KEYCODE_BACK; sleep 1
 memory=$(apps_open)
 # Details of the first app in the list.
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apps.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apps.xml" 2>/dev/null
 first=$(python3 - "$OUT/ui_apps.xml" <<'PY2'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -5613,8 +5613,8 @@ adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledA
 for _ in $(seq 1 30); do adb logcat -d -s OMApps 2>/dev/null | grep -q "List shown" && break; sleep 1; done
 sleep 2
 if spos=$(find_text_prefix "SYSTEM"); then adb shell input tap $spos; sleep 2; fi
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-rows=$(adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'resource-id="[^"]*:id/appName"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -2 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+rows=$(timeout 30 adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' | grep 'resource-id="[^"]*:id/appName"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -2 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 first=$(printf '%s\n' "$rows" | sed -n 1p); second=$(printf '%s\n' "$rows" | sed -n 2p)
 if [ -n "$first" ] && [ -n "$second" ]; then
     adb shell input swipe $first $first 900; sleep 1
@@ -5669,10 +5669,10 @@ if mpos=$(find_text "More options"); then
         adb shell input tap $opos; sleep 2
         shot 88o_apps_only_disabled
         od=$(adb logcat -d -s OMApps 2>/dev/null | grep "Only disabled" | tail -1 | sed 's/.*OMApps: //')
-        adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
         log "      $od"
         shown=$(printf '%s' "$od" | grep -o 'shown=[0-9]*' | cut -d= -f2)
-        if adb shell cat /data/local/tmp/ui.xml | grep -q "com.android.egg" && [ "${shown:-0}" -ge 1 ] && [ "${shown:-0}" -lt 40 ]; then
+        if timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q "com.android.egg" && [ "${shown:-0}" -ge 1 ] && [ "${shown:-0}" -lt 40 ]; then
             pass "Only disabled apps lists the disabled app ($od)"
         else
             fail "Only disabled apps did not filter (${od:-nothing})"
@@ -5975,8 +5975,8 @@ if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 2
     shot 21c_image_viewer_menu_light
     adb exec-out screencap > "$OUT/viewer_menu.raw" 2>/dev/null
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_viewer_menu.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_viewer_menu.xml" 2>/dev/null
     row=$(python3 - "$OUT/ui_viewer_menu.xml" <<'PY2'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -6080,9 +6080,9 @@ if pos=$(node_center_by_id errorOpenHexButton); then
     fi
     # Layout: the subtitle is not cut by the toolbar, no EDIT/HEX/TXT buttons at the bottom, and
     # the ASCII column fits the screen.
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hex.xml" 2>/dev/null
-    density=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hex.xml" 2>/dev/null
+    density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
     hexui=$(python3 - "$OUT/ui_hex.xml" "${density:-420}" <<'PY2'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -6216,8 +6216,8 @@ adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
 shot 92_single_panel
 panel_width() {
     adb shell rm -f /data/local/tmp/ui.xml
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     python3 - "$OUT/ui.xml" "$1" <<'PY2'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -6378,8 +6378,8 @@ log "      ${loaded:-the DEX did not load in 60 s}"
 shot 94_dex_packages
 dex_rows() {
     adb shell rm -f /data/local/tmp/ui.xml
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex.xml" 2>/dev/null
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex.xml" 2>/dev/null
     python3 - "$OUT/ui_dex.xml" <<'PY2'
 import re, sys, html
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -6449,8 +6449,8 @@ adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.dex.DexEditorA
 sleep 8
 shot 94e_dex_light_back_arrow
 adb exec-out screencap > "$OUT/dex_light.raw" 2>/dev/null
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex_light.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex_light.xml" 2>/dev/null
 arrow=$(python3 - "$OUT/dex_light.raw" "$OUT/ui_dex_light.xml" <<'PY2'
 import collections, re, struct, sys
 raw = open(sys.argv[1], "rb").read()
@@ -7254,8 +7254,8 @@ if ! find_text ".hidden_e2e.txt" >/dev/null; then
 fi
 shot 98_hidden_files_faded
 adb exec-out screencap > "$OUT/hidden.raw" 2>/dev/null
-adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hidden.xml" 2>/dev/null
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hidden.xml" 2>/dev/null
 fade=$(python3 - "$OUT/hidden.raw" "$OUT/ui_hidden.xml" <<'PY2'
 import collections, re, struct, sys
 raw = open(sys.argv[1], "rb").read()
@@ -7466,16 +7466,10 @@ if [ -n "$npos" ]; then
     else
         fail "vault player: '$vready'"
     fi
-    # The full player now (gestures, seek dot, blur). The clip lasts 8 s: paused at once with a
-    # tap on the centre play/pause (the controls show while it starts; a second tap if the first
-    # only brought them back), so the time bar stays for the dump.
-    read -r sw sh <<< "$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
-    vrot=$(adb shell dumpsys input 2>/dev/null | grep -m1 -o 'SurfaceOrientation: [0-9]' | grep -o '[0-9]$')
-    if [ "$vrot" = 1 ] || [ "$vrot" = 3 ]; then vroot="$((sh / 2)) $((sw / 2))"; else vroot="$((sw / 2)) $((sh / 2))"; fi
-    for _ in 1 2; do
-        adb shell input tap $vroot; sleep 1.5
-        adb logcat -d -s OMVideoPlayer | grep -q "Pause blur shown" && break
-    done
+    # The full player now (gestures, seek dot, blur). The clip lasts 8 s: paused at once with the
+    # media pause key (keyboards, headsets), which also shows the time bar for the dump.
+    adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 1.5
+    adb logcat -d -s OMVideoPlayer | grep -E "Media key|Pause blur" | sed 's/^.*OMVideoPlayer *: /      /' | tee -a "$REPORT" >/dev/null
     vault_secure VaultPlayerActivity && pass "the player is FLAG_SECURE" || fail "the player is not FLAG_SECURE"
     if node_center_by_id seekBarVideo >/dev/null; then
         bar=$(python3 - "$OUT/ui.xml" <<'PY'
@@ -7505,7 +7499,7 @@ PY
     # Leaving the app while it plays and coming back: the player let go of the file before the
     # vault locked; back, it is closed with the vault (locked: the password is asked, or the vault
     # is gone with it), with no error.
-    adb shell input tap $vroot; sleep 1
+    adb shell input keyevent KEYCODE_MEDIA_PLAY; sleep 1
     adb logcat -c
     adb shell input keyevent HOME; sleep 3
     adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3
@@ -7597,6 +7591,8 @@ if vault_unlock_wait 15; then
     fi
     vault_secure VaultSettingsActivity && pass "vault settings are FLAG_SECURE" || fail "vault settings are not FLAG_SECURE"
 else
+    shot 99_vault_about_missing
+    cp "$OUT/ui.xml" "$OUT/ui_vault_about.xml" 2>/dev/null || true
     fail "holding About for 7 s did not open the vault settings ('$apos')"
 fi
 
