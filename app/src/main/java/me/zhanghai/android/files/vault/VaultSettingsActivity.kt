@@ -173,7 +173,7 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
 
     private fun pickMode(title: Int, onPicked: (VaultConfig.AuthMode) -> Unit) {
         val modes = mutableListOf(VaultConfig.AuthMode.PASSWORD)
-        if (VaultBiometric.isAvailable(hostActivity)) {
+        if (VaultBiometric.hasHardware(hostActivity)) {
             modes += VaultConfig.AuthMode.BOTH
             modes += VaultConfig.AuthMode.BIOMETRIC
         }
@@ -181,7 +181,20 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
             .setTitle(title)
             .setItems(modes.map { getString(modeTitle(it)) }.toTypedArray()) { _, which ->
                 val mode = modes[which]
-                if (mode == VaultConfig.AuthMode.BIOMETRIC) {
+                val reason = if (mode != VaultConfig.AuthMode.PASSWORD) {
+                    VaultBiometric.unavailableReason(hostActivity)
+                } else {
+                    null
+                }
+                if (reason != null) {
+                    MaterialAlertDialogBuilder(hostActivity)
+                        .setTitle(modeTitle(mode))
+                        .setMessage(reason)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .create()
+                        .secure()
+                        .show()
+                } else if (mode == VaultConfig.AuthMode.BIOMETRIC) {
                     MaterialAlertDialogBuilder(hostActivity)
                         .setMessage(R.string.om_vault_biometric_only_warning)
                         .setPositiveButton(android.R.string.ok) { _, _ -> onPicked(mode) }

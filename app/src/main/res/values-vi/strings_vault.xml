@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">Đã có một kho trong %1$s (từ lần cài trước hoặc sau khi xóa dữ liệu ứng dụng). Mở bằng mật khẩu của nó, hoặc xóa nó cùng các video và tạo kho mới.</string>
     <string name="om_vault_found_open">Mở</string>
     <string name="om_vault_found_replace">Xóa và tạo mới</string>
+    <string name="om_vault_biometric_weak">Android không xếp vân tay hoặc mở khóa bằng khuôn mặt của điện thoại này là mạnh (Lớp 3), nên không thể bảo vệ khóa của kho. Hãy dùng mật khẩu.</string>
 </resources>

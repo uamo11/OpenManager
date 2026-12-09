@@ -10,6 +10,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricManager
+import me.zhanghai.android.files.R
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -28,6 +29,30 @@ object VaultBiometric {
     fun isAvailable(context: Context): Boolean =
         BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
+
+    /**
+     * Why the fingerprint cannot be used, or null when it can. The options stay listed with a
+     * reason instead of vanishing (owner report: the fingerprint choice failed without saying why).
+     */
+    fun unavailableReason(context: Context): String? {
+        val manager = BiometricManager.from(context)
+        val status = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        return when {
+            status == BiometricManager.BIOMETRIC_SUCCESS -> null
+            status == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
+                context.getString(R.string.om_vault_biometric_unavailable)
+            manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                BiometricManager.BIOMETRIC_SUCCESS -> context.getString(R.string.om_vault_biometric_weak)
+            else -> context.getString(R.string.om_vault_biometric_failed, "status $status")
+        }.also { android.util.Log.i("OMVault", "biometric strong=$status reason=$it") }
+    }
+
+    /** No fingerprint hardware at all: the options are not offered. */
+    fun hasHardware(context: Context): Boolean =
+        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) !=
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ||
+            BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) !=
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
 
     private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 

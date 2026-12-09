@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">Sudah ada brankas di %1$s (dari instalasi sebelumnya atau setelah data aplikasi dihapus). Buka dengan kata sandinya, atau hapus beserta videonya dan buat yang baru.</string>
     <string name="om_vault_found_open">Buka</string>
     <string name="om_vault_found_replace">Hapus dan buat baru</string>
+    <string name="om_vault_biometric_weak">Android tidak menilai sidik jari atau buka wajah ponsel ini sebagai kuat (Kelas 3), jadi tidak bisa melindungi kunci brankas. Gunakan kata sandi.</string>
 </resources>

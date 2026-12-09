@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">There is already a vault in %1$s (left by an earlier install or by clearing the app\'s data). Open it with its password, or delete it and its videos and create a new one.</string>
     <string name="om_vault_found_open">Open it</string>
     <string name="om_vault_found_replace">Delete and create new</string>
+    <string name="om_vault_biometric_weak">Android does not rate this phone\'s fingerprint or face unlock as strong (Class 3), so it cannot protect the vault\'s key. Use a password.</string>
 </resources>

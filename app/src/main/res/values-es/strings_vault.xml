@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">Ya hay una bóveda en %1$s (de una instalación anterior o de borrar los datos de la app). Ábrela con su contraseña, o bórrala junto con sus vídeos y crea una nueva.</string>
     <string name="om_vault_found_open">Abrirla</string>
     <string name="om_vault_found_replace">Borrar y crear nueva</string>
+    <string name="om_vault_biometric_weak">Android no considera fuerte (Clase 3) la huella o el desbloqueo facial de este móvil, así que no puede proteger la clave de la Bóveda. Usa una contraseña.</string>
 </resources>

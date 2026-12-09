@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">%1$s 中已有一个保险库（来自之前的安装或清除了应用数据）。可以用它的密码打开，或删除它及其中的视频并新建一个。</string>
     <string name="om_vault_found_open">打开它</string>
     <string name="om_vault_found_replace">删除并新建</string>
+    <string name="om_vault_biometric_weak">Android 未将此手机的指纹或人脸解锁评为强（3 级），无法保护保险库的密钥。请使用密码。</string>
 </resources>

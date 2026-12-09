@@ -67,4 +67,5 @@
     <string name="om_vault_found_message">В %1$s уже есть хранилище (от прежней установки или после очистки данных приложения). Откройте его паролем или удалите вместе с видео и создайте новое.</string>
     <string name="om_vault_found_open">Открыть</string>
     <string name="om_vault_found_replace">Удалить и создать новое</string>
+    <string name="om_vault_biometric_weak">Android не считает отпечаток или разблокировку по лицу на этом телефоне надёжными (класс 3), поэтому они не могут защитить ключ хранилища. Используйте пароль.</string>
 </resources>
