@@ -63,4 +63,8 @@
     <string name="om_vault_unavailable">The vault engine is not available on this device</string>
     <string name="om_vault_working">Working…</string>
     <string name="om_vault_name_hint">Name</string>
+    <string name="om_vault_found_title">Previous vault found</string>
+    <string name="om_vault_found_message">There is already a vault in %1$s (left by an earlier install or by clearing the app\'s data). Open it with its password, or delete it and its videos and create a new one.</string>
+    <string name="om_vault_found_open">Open it</string>
+    <string name="om_vault_found_replace">Delete and create new</string>
 </resources>

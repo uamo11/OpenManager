@@ -19,6 +19,7 @@ import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.vault.VaultAuth.secure
+import java.io.File
 import java.security.SecureRandom
 
 /**
@@ -199,6 +200,13 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
 
     /** A new vault: how it unlocks, then its password (or only the fingerprint). */
     private fun setUp() {
+        // The vault's files live in shared storage and outlive the app's data (reinstall, "Clear
+        // data"): creating over them failed with "Vault error (4)" (already exists).
+        val dir = VaultConfig.newDir(hostActivity)
+        if (File(dir, ".omk").isFile) {
+            foundPrevious(dir)
+            return
+        }
         pickMode(R.string.om_vault_auth_mode) { mode ->
             if (mode == VaultConfig.AuthMode.BIOMETRIC) {
                 // No password at all: the config is sealed by a random one nobody keeps.
@@ -209,6 +217,44 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
                 }
             }
         }
+    }
+
+    private fun foundPrevious(dir: File) {
+        val activity = hostActivity
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.om_vault_found_title)
+            .setMessage(getString(R.string.om_vault_found_message, dir.path))
+            .setPositiveButton(R.string.om_vault_found_open) { _, _ ->
+                VaultConfig.rememberDir(activity, dir)
+                VaultAuth.unlockWithPassword(activity) { ok ->
+                    if (ok) {
+                        VaultConfig.setAuthMode(activity, VaultConfig.AuthMode.PASSWORD)
+                        VaultConfig.prefs(activity).edit().putBoolean(VaultConfig.KEY_ENABLED, true).apply()
+                    } else {
+                        VaultConfig.prefs(activity).edit().remove(VaultConfig.KEY_DIR).apply()
+                    }
+                    rebuild()
+                }
+            }
+            .setNeutralButton(R.string.om_vault_found_replace) { _, _ ->
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.om_vault_delete_vault)
+                    .setMessage(R.string.om_vault_delete_vault_message)
+                    .setPositiveButton(R.string.om_vault_delete) { _, _ ->
+                        VaultSession.lock()
+                        VaultConfig.rememberDir(activity, dir)
+                        VaultConfig.deleteVault(activity)
+                        setUp()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .create()
+                    .secure()
+                    .show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .secure()
+            .show()
     }
 
     private fun create(secret: ByteArray, mode: VaultConfig.AuthMode) {

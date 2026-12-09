@@ -240,7 +240,17 @@ object VaultAuth {
             return
         }
         val cipher = runCatching { VaultBiometric.encryptCipher() }.getOrElse {
+            android.util.Log.w("OMVault", "fingerprint key not created", it)
             Toast.makeText(activity, activity.getString(R.string.om_vault_biometric_failed, it.toString()), Toast.LENGTH_LONG).show()
+            onDone(false)
+            return
+        }
+        // Taken now: if the system's fingerprint screen stops this one, the vault locks meanwhile
+        // and the key would be gone by the time the finger is read. Wiped whatever the outcome.
+        val key = VaultSession.masterKey()
+        if (key == null) {
+            android.util.Log.w("OMVault", "fingerprint enroll: vault locked")
+            Toast.makeText(activity, activity.getString(R.string.om_vault_biometric_failed, "vault locked"), Toast.LENGTH_LONG).show()
             onDone(false)
             return
         }
@@ -248,10 +258,17 @@ object VaultAuth {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     val c = result.cryptoObject?.cipher
-                    val key = VaultSession.masterKey()
-                    val sealed = if (c != null && key != null) runCatching { c.doFinal(key) }.getOrNull() else null
-                    key?.fill(0)
+                    val sealedResult = if (c != null) runCatching { c.doFinal(key) } else null
+                    key.fill(0)
+                    val sealed = sealedResult?.getOrNull()
                     if (c == null || sealed == null) {
+                        // Say why instead of failing silently (owner report: fingerprint setup failed).
+                        val why = when {
+                            c == null -> "no cipher"
+                            else -> sealedResult?.exceptionOrNull()?.toString() ?: "?"
+                        }
+                        android.util.Log.w("OMVault", "fingerprint enroll failed: $why", sealedResult?.exceptionOrNull())
+                        Toast.makeText(activity, activity.getString(R.string.om_vault_biometric_failed, why), Toast.LENGTH_LONG).show()
                         onDone(false)
                         return
                     }
@@ -260,6 +277,8 @@ object VaultAuth {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    android.util.Log.w("OMVault", "fingerprint enroll error $errorCode: $errString")
+                    key.fill(0)
                     if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
                         errorCode != BiometricPrompt.ERROR_CANCELED) {

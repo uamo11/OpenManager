@@ -63,4 +63,8 @@
     <string name="om_vault_unavailable">O mecanismo do cofre não está disponível neste aparelho</string>
     <string name="om_vault_working">Processando…</string>
     <string name="om_vault_name_hint">Nome</string>
+    <string name="om_vault_found_title">Cofre anterior encontrado</string>
+    <string name="om_vault_found_message">Já existe um cofre em %1$s (de uma instalação anterior ou de limpar os dados do app). Abra-o com a senha dele, ou apague-o com seus vídeos e crie um novo.</string>
+    <string name="om_vault_found_open">Abrir</string>
+    <string name="om_vault_found_replace">Apagar e criar novo</string>
 </resources>

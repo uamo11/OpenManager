@@ -63,4 +63,8 @@
     <string name="om_vault_unavailable">Движок сейфа недоступен на этом устройстве</string>
     <string name="om_vault_working">Обработка…</string>
     <string name="om_vault_name_hint">Имя</string>
+    <string name="om_vault_found_title">Найдено прежнее хранилище</string>
+    <string name="om_vault_found_message">В %1$s уже есть хранилище (от прежней установки или после очистки данных приложения). Откройте его паролем или удалите вместе с видео и создайте новое.</string>
+    <string name="om_vault_found_open">Открыть</string>
+    <string name="om_vault_found_replace">Удалить и создать новое</string>
 </resources>

@@ -63,4 +63,8 @@
     <string name="om_vault_unavailable">Công cụ kho bảo mật không khả dụng trên thiết bị này</string>
     <string name="om_vault_working">Đang xử lý…</string>
     <string name="om_vault_name_hint">Tên</string>
+    <string name="om_vault_found_title">Tìm thấy kho cũ</string>
+    <string name="om_vault_found_message">Đã có một kho trong %1$s (từ lần cài trước hoặc sau khi xóa dữ liệu ứng dụng). Mở bằng mật khẩu của nó, hoặc xóa nó cùng các video và tạo kho mới.</string>
+    <string name="om_vault_found_open">Mở</string>
+    <string name="om_vault_found_replace">Xóa và tạo mới</string>
 </resources>
