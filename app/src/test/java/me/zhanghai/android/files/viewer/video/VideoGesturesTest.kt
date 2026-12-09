@@ -49,4 +49,15 @@ class VideoGesturesTest {
         assertEquals("+00:15\n01:25 / 45:00", VideoGestures.seekLabel(70_000L, 85_000L, 2_700_000L))
         assertEquals("−00:10\n01:00", VideoGestures.seekLabel(70_000L, 60_000L, 0L))
     }
+
+    @Test
+    fun timeBarAndSystemEdgesKeepTheirGestures() {
+        // On the time bar only the horizontal seek is the player's.
+        assertEquals(true, VideoGestures.allowedIn(DragZone.SEEK_BAR, VideoDrag.SEEK))
+        assertEquals(false, VideoGestures.allowedIn(DragZone.SEEK_BAR, VideoDrag.BRIGHTNESS))
+        assertEquals(false, VideoGestures.allowedIn(DragZone.SEEK_BAR, VideoDrag.VOLUME))
+        // Swipe up to go home / pull down the notifications: none of the player's.
+        VideoDrag.values().forEach { assertEquals(false, VideoGestures.allowedIn(DragZone.SYSTEM_EDGE, it)) }
+        VideoDrag.values().forEach { assertEquals(true, VideoGestures.allowedIn(DragZone.FREE, it)) }
+    }
 }
