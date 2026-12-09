@@ -7478,6 +7478,42 @@ if vault_unlock_wait 15; then
 else
     fail "holding About for 7 s did not open the vault settings ('$apos')"
 fi
+
+# The app's data lost (reinstall, "Clear data") while the vault stays in /sdcard/.omdata: setting
+# up again failed with "Vault error (4)" (owner report, 3.2.2). Now it is offered to be opened.
+adb shell am force-stop $PKG; sleep 1
+adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
+adb logcat -c
+adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
+apos=""
+for _ in $(seq 1 25); do
+    apos=$(find_text "About" "Información") && break
+    adb shell input swipe 360 1150 360 350 250; sleep 1
+done
+[ -n "$apos" ] && { adb shell input swipe $apos $apos 7600; sleep 2; }
+if pos=$(wait_text 15 "Set up the vault" "Configurar la Bóveda"); then
+    adb shell input tap $pos; sleep 2
+    if wait_text 10 "Previous vault found" "Bóveda anterior encontrada" >/dev/null; then
+        shot 99b_vault_previous_found
+        pass "setting up over a vault left in shared storage offers to open it (no error 4)"
+        pos=$(find_text "Open it" "Abrirla") && adb shell input tap $pos
+        if vault_unlock_wait 15; then
+            vault_type_password $VPASS
+            if wait_text 30 "Open the vault" "Abrir la Bóveda" >/dev/null; then
+                shot 99c_vault_previous_opened
+                pass "the previous vault opens again with its password"
+            else
+                fail "the previous vault did not open with its password"
+            fi
+        else
+            fail "no password dialog for the previous vault"
+        fi
+    else
+        fail "no 'previous vault' dialog: $(adb logcat -d | grep -m1 -o 'Vault error ([0-9])')"
+    fi
+else
+    fail "vault set-up entry not shown after the app's vault data was cleared ('$apos')"
+fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/.omdata
 adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
