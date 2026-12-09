@@ -2846,7 +2846,9 @@ adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
 if pos=$(node_in_half left om_big.apk); then
     t0=$(date +%s%N)
     adb shell input tap $pos
-    if wait_contains 20 "Checking…" "Comprobando…" "Valid" "Válida" "Unsigned" "Sin firmar" >/dev/null; then
+    # The signature row: "Checking…", then the schemes ("V1 (verification failed)": the APK was
+    # changed after signing) or "Unsigned" (3.2.1 shows schemes instead of "Valid").
+    if wait_contains 20 "Checking…" "Comprobando…" "V1" "V2" "Unsigned" "Sin firmar" >/dev/null; then
         t1=$(date +%s%N); open_ms=$(( (t1 - t0) / 1000000 ))
         shot 50_big_apk_dialog
         sig_ms=0

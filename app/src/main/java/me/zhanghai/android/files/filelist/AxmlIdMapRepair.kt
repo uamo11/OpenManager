@@ -62,7 +62,7 @@ object AxmlIdMapRepair {
         return try {
             repair(doc)
         } catch (e: Exception) {
-            android.util.Log.w("OMAxml", "id map repair failed", e)
+            logQuietly { android.util.Log.w("OMAxml", "id map repair failed", e) }
             -1
         }
     }
@@ -101,11 +101,19 @@ object AxmlIdMapRepair {
 
     fun normalizeAttributeLayoutQuietly(doc: ResXmlDocument): Int = try {
         normalizeAttributeLayout(doc).also {
-            if (it > 0) android.util.Log.i("OMAxml", "attribute layout normalized in $it tags")
+            if (it > 0) logQuietly { android.util.Log.i("OMAxml", "attribute layout normalized in $it tags") }
         }
     } catch (e: Throwable) {
-        android.util.Log.w("OMAxml", "attribute layout normalize failed", e)
+        logQuietly { android.util.Log.w("OMAxml", "attribute layout normalize failed", e) }
         -1
+    }
+
+    /** android.util.Log throws in plain JVM unit tests ("not mocked"): a log must never fail the edit. */
+    private inline fun logQuietly(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: Throwable) {
+        }
     }
 
     /** attributeStart and attributeSize of a plain binary XML tag. */
