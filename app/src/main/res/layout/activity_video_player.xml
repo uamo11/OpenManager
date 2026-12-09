@@ -13,6 +13,17 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
+    <!-- Paused: the frame blurred over the video (privacy), sized like the surface. -->
+    <ImageView
+        android:id="@+id/videoPauseBlur"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:alpha="0"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
     <ProgressBar
         android:id="@+id/videoBuffering"
         android:layout_width="48dp"
@@ -183,18 +194,34 @@
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
 
-            <SeekBar
-                android:id="@+id/seekBarVideo"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:max="100"
-                android:progress="0"
-                android:progressTint="#2196F3"
-                android:secondaryProgressTint="#66FFFFFF"
-                android:thumbTint="#2196F3" />
+                android:layout_weight="1">
+
+                <SeekBar
+                    android:id="@+id/seekBarVideo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#2196F3"
+                    android:secondaryProgressTint="#66FFFFFF"
+                    android:thumbTint="#2196F3" />
+
+                <!-- Where the video was before the last seek gesture: tap to go back there. -->
+                <View
+                    android:id="@+id/videoSeekMark"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center_vertical|start"
+                    android:background="@drawable/video_seek_mark"
+                    android:contentDescription="@string/om_video_seek_mark"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tvVideoDuration"

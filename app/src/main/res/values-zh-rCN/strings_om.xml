@@ -2590,6 +2590,7 @@
     <string name="om_video_volume">音量 %1$d%%</string>
     <string name="om_video_fit">适应屏幕</string>
     <string name="om_video_fill">填满屏幕</string>
+    <string name="om_video_seek_mark">回到之前的位置</string>
     <string name="om_hex_searching">正在搜索…</string>
     <string name="om_text_editor_open_hex">在 HEX 编辑器中打开</string>
     <string name="om_text_editor_open_partial">查看前 %1$s（只读）</string>

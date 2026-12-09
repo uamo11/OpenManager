@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A white dot (10 dp) with a dark ring, centered in a 24 dp touch target. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="10dp"
+        android:height="10dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#FFFFFFFF" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#99000000" />
+        </shape>
+    </item>
+</layer-list>

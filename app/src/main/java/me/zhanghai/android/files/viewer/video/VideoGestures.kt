@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
 /** What a one-finger drag on the video controls, decided once it leaves the touch slop. */
 enum class VideoDrag { NONE, SEEK, BRIGHTNESS, VOLUME }
 
+/** Where a drag started: free, on the time bar, or on a system gesture edge. */
+enum class DragZone { FREE, SEEK_BAR, SYSTEM_EDGE }
+
 object VideoGestures {
     /** A swipe across the whole width moves this far (or the whole video, if shorter). */
     const val FULL_WIDTH_SEEK_MS = 120_000L
@@ -32,6 +35,16 @@ object VideoGestures {
         // Right half: wait until the swipe is long and straight enough to mean "volume".
         abs(dy) >= slop * VOLUME_START_SLOPS && abs(dy) > abs(dx) * 1.5f -> VideoDrag.VOLUME
         else -> VideoDrag.NONE
+    }
+
+    /**
+     * The system's edge gestures (swipe up to go home, pull down the notifications) win over
+     * every drag; on the time bar only the horizontal seek is the player's.
+     */
+    fun allowedIn(zone: DragZone, drag: VideoDrag): Boolean = when (zone) {
+        DragZone.FREE -> true
+        DragZone.SEEK_BAR -> drag == VideoDrag.SEEK
+        DragZone.SYSTEM_EDGE -> false
     }
 
     fun seekTarget(startMs: Long, dx: Float, width: Int, durationMs: Long): Long {

@@ -21,11 +21,16 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.FrameDropEffect
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -51,6 +56,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class VaultImporter(private val context: Context) {
     sealed class Step {
         data class Compressing(val percent: Int) : Step()
+        /** Re-encoding a heavy video to "HD++ smooth" (1440p/1080p the phone decodes in hardware). */
+        data class Smoothing(val percent: Int) : Step()
         data class Encrypting(val percent: Int) : Step()
     }
 
@@ -68,7 +75,8 @@ class VaultImporter(private val context: Context) {
         val durationMs: Long,
         val width: Int,
         val height: Int,
-        val bitrate: Long
+        val bitrate: Long,
+        val fps: Float
     )
 
     private fun probe(uri: Uri, size: Long): Probe? {
@@ -87,7 +95,8 @@ class VaultImporter(private val context: Context) {
                     durUs / 1000,
                     if (f.containsKey(MediaFormat.KEY_WIDTH)) f.getInteger(MediaFormat.KEY_WIDTH) else 0,
                     if (f.containsKey(MediaFormat.KEY_HEIGHT)) f.getInteger(MediaFormat.KEY_HEIGHT) else 0,
-                    bitrate
+                    bitrate,
+                    frameRate(f)
                 )
             }
             null
@@ -96,6 +105,28 @@ class VaultImporter(private val context: Context) {
         } finally {
             extractor.release()
         }
+    }
+
+    private fun frameRate(f: MediaFormat): Float {
+        if (!f.containsKey(MediaFormat.KEY_FRAME_RATE)) return 0f
+        return runCatching { f.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }
+            .recoverCatching { f.getFloat(MediaFormat.KEY_FRAME_RATE) }
+            .getOrDefault(0f)
+    }
+
+    /** "HD++ smooth": a video too heavy for this phone's decoder, and what to make of it. */
+    private fun smoothPlan(p: Probe): VaultSmoothProfile.Plan? {
+        if (!VaultConfig.smoothHd(context)) return null
+        val check = forceSmoothCheck ?: VaultSmoothProfile.hardwareCheck
+        val forced = forceSmoothCheck != null
+        // Forced (E2E on the emulator): whatever encoder there is, software included.
+        val hevc = if (forced) hasAnyHevcEncoder else VaultSmoothProfile.hasHardwareEncoder(MimeTypes.VIDEO_H265)
+        val avc = forced || VaultSmoothProfile.hasHardwareEncoder(MimeTypes.VIDEO_H264)
+        val plan = VaultSmoothProfile.plan(p.mime, p.width, p.height, p.fps, p.bitrate, check, hevc, avc)
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "smooth plan in=${p.width}x${p.height}@${p.fps} ${p.mime} ${p.bitrate}bps -> $plan")
+        }
+        return plan
     }
 
     /** Re-encoding pays off: an older codec, heavy enough, and an HEVC encoder in hardware. */
@@ -132,8 +163,19 @@ class VaultImporter(private val context: Context) {
         }
     }
 
-    /** HEVC re-encode into [out]; false when it failed or was cancelled. */
-    private fun reencode(uri: Uri, out: File, bitrate: Int, onProgress: (Int) -> Unit): Boolean {
+    /**
+     * Re-encode into [out] ([mime], [bitrate]; scaled to [shortSide] and capped to [maxFps] when
+     * given); false when it failed or was cancelled.
+     */
+    private fun reencode(
+        uri: Uri,
+        out: File,
+        bitrate: Int,
+        mime: String = MimeTypes.VIDEO_H265,
+        shortSide: Int = 0,
+        maxFps: Float = 0f,
+        onProgress: (Int) -> Unit
+    ): Boolean {
         val thread = HandlerThread("om-vault-hevc").apply { start() }
         val handler = Handler(thread.looper)
         val done = CountDownLatch(1)
@@ -148,16 +190,16 @@ class VaultImporter(private val context: Context) {
                     .build()
                 val t = Transformer.Builder(context)
                     .setLooper(thread.looper)
-                    .setVideoMimeType(MimeTypes.VIDEO_H265)
+                    .setVideoMimeType(mime)
                     .setEncoderFactory(encoders)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                            ok.set(exportResult.videoMimeType == null ||
-                                exportResult.videoMimeType == MimeTypes.VIDEO_H265)
+                            ok.set(exportResult.videoMimeType == null || exportResult.videoMimeType == mime)
                             if (BuildConfig.DEBUG) {
                                 Log.i(
-                                    TAG, "HEVC re-encode done mime=${exportResult.videoMimeType} " +
-                                        "encoder=${exportResult.videoEncoderName} bytes=${out.length()} target=$bitrate"
+                                    TAG, "${if (shortSide > 0) "Smooth" else "HEVC"} re-encode done " +
+                                        "mime=${exportResult.videoMimeType} encoder=${exportResult.videoEncoderName} " +
+                                        "bytes=${out.length()} target=$bitrate size=${exportResult.width}x${exportResult.height}"
                                 )
                             }
                             done.countDown()
@@ -174,7 +216,19 @@ class VaultImporter(private val context: Context) {
                     })
                     .build()
                 transformer = t
-                t.start(MediaItem.fromUri(uri), out.path)
+                val effects = ArrayList<Effect>(2)
+                if (shortSide > 0) effects += Presentation.createForShortSide(shortSide)
+                if (maxFps > 0f) effects += FrameDropEffect.createDefaultFrameDropEffect(maxFps)
+                if (effects.isEmpty()) {
+                    t.start(MediaItem.fromUri(uri), out.path)
+                } else {
+                    t.start(
+                        EditedMediaItem.Builder(MediaItem.fromUri(uri))
+                            .setEffects(Effects(emptyList(), effects))
+                            .build(),
+                        out.path
+                    )
+                }
             } catch (e: Throwable) {
                 Log.w(TAG, "HEVC re-encode could not start", e)
                 done.countDown()
@@ -261,7 +315,30 @@ class VaultImporter(private val context: Context) {
                     var storedSize = size
                     var codec = codecName(probe?.mime)
                     var reencoded = false
-                    if (probe != null && shouldReencode(probe, size)) {
+                    var width = probe?.width ?: 0
+                    var height = probe?.height ?: 0
+                    val smooth = probe?.let { smoothPlan(it) }
+                    if (smooth != null) {
+                        // Kept whatever its size: the point is a video that plays smoothly.
+                        val out = File(tmpDir, "${System.nanoTime()}.mp4")
+                        tmp = out
+                        onStep(index, Step.Smoothing(0))
+                        val ok = reencode(
+                            uri, out, smooth.bitrate, smooth.mime, smooth.shortSide, smooth.maxFps
+                        ) { onStep(index, Step.Smoothing(it)) }
+                        if (cancelled.get()) throw VaultException(OmVaultNative.Code.CANCELLED)
+                        if (ok) {
+                            source = out.path
+                            storedSize = out.length()
+                            codec = codecName(smooth.mime)
+                            reencoded = true
+                            width = smooth.width
+                            height = smooth.height
+                        } else {
+                            out.delete()
+                            tmp = null
+                        }
+                    } else if (probe != null && shouldReencode(probe, size)) {
                         val out = File(tmpDir, "${System.nanoTime()}.mp4")
                         tmp = out
                         val target = (probe.bitrate / 2).coerceIn(MIN_TARGET_BITRATE, Int.MAX_VALUE.toLong()).toInt()
@@ -284,8 +361,8 @@ class VaultImporter(private val context: Context) {
                         size = storedSize,
                         originalSize = size,
                         durationMs = probe?.durationMs ?: 0,
-                        width = probe?.width ?: 0,
-                        height = probe?.height ?: 0,
+                        width = width,
+                        height = height,
                         codec = codec,
                         reencoded = reencoded,
                         addedMs = System.currentTimeMillis()
@@ -300,7 +377,7 @@ class VaultImporter(private val context: Context) {
                         Log.i(TAG, "imported codec=$codec reencoded=$reencoded in=$size stored=$storedSize")
                     }
                     imported++
-                    if (reencoded) saved += size - storedSize
+                    if (reencoded && storedSize < size) saved += size - storedSize
                 }
                 if (deleteOriginals && !deleteOriginal(uri)) notDeleted++
             } catch (t: Throwable) {
@@ -327,6 +404,10 @@ class VaultImporter(private val context: Context) {
             MimeTypes.VIDEO_H264, MimeTypes.VIDEO_MP4V, MimeTypes.VIDEO_H263, MimeTypes.VIDEO_VP8,
             MimeTypes.VIDEO_MPEG2
         )
+
+        /** Debug builds (E2E): a stand-in for the decoders' limits, as the emulator has none in hardware. */
+        @Volatile
+        var forceSmoothCheck: VaultSmoothProfile.DecoderCheck? = null
 
         /** Debug builds may re-encode with a software HEVC encoder (the CI emulator has no other). */
         @Volatile

@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">已设置（隐藏）</string>
     <string name="om_vault_entry_settings_note">在设置中长按“信息”7 秒始终会打开这些设置。</string>
     <string name="om_vault_import_category">导入</string>
+    <string name="om_vault_smooth">重型视频使用 HD++ 流畅</string>
+    <string name="om_vault_smooth_summary">本机无法流畅播放的视频（超高码率 4K、120 fps 等）会以高码率重新编码为 1440p 或 1080p，保持原宽高比，最高 60 fps</string>
+    <string name="om_vault_smoothing">正在调整为 HD++ 流畅… %1$d%%</string>
     <string name="om_vault_compress">节省空间时压缩为 HEVC</string>
     <string name="om_vault_compress_summary">H.264 和大体积视频在可节省至少 15% 时使用硬件 HEVC 编码器重新编码</string>
     <string name="om_vault_delete_originals">导入后删除原文件</string>

@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">Definido (oculto)</string>
     <string name="om_vault_entry_settings_note">Segurar “Informações” nas Configurações por 7 segundos sempre abre estas configurações.</string>
     <string name="om_vault_import_category">Importar</string>
+    <string name="om_vault_smooth">HD++ fluido para vídeos pesados</string>
+    <string name="om_vault_smooth_summary">Vídeos que este celular não reproduz com fluidez (4K de bitrate muito alto, 120 fps…) são recodificados para 1440p ou 1080p com bitrate alto, mesma proporção e até 60 fps</string>
+    <string name="om_vault_smoothing">Adaptando para HD++ fluido… %1$d%%</string>
     <string name="om_vault_compress">Comprimir para HEVC quando economizar espaço</string>
     <string name="om_vault_compress_summary">Vídeos H.264 e pesados são recodificados com o codificador HEVC de hardware quando economiza ao menos 15%</string>
     <string name="om_vault_delete_originals">Excluir originais após importar</string>

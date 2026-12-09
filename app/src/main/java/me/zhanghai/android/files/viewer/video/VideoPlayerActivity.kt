@@ -9,14 +9,18 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.GestureDetector
+import android.view.PixelCopy
 import android.view.ScaleGestureDetector
 import android.view.ViewConfiguration
 import android.view.MotionEvent
@@ -50,6 +54,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.MediaSource
 import java8.nio.file.Path
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,7 +85,7 @@ import java.util.Locale
  * - a software decoder that cannot keep up with a big video is reported once, not left a mystery.
  */
 @OptIn(UnstableApi::class)
-class VideoPlayerActivity : AppActivity() {
+open class VideoPlayerActivity : AppActivity() {
     private lateinit var videoRoot: FrameLayout
     private lateinit var surfaceView: SurfaceView
     private lateinit var overlayControls: FrameLayout
@@ -95,6 +100,9 @@ class VideoPlayerActivity : AppActivity() {
     private lateinit var ivVideoPlayPause: ImageView
     private lateinit var btnVideoPlayPause: FrameLayout
     private lateinit var btnVideoAspect: ImageButton
+    private lateinit var ivPauseBlur: ImageView
+    private lateinit var seekMark: View
+    private lateinit var bottomBar: View
 
     private var player: ExoPlayer? = null
     private var currentPath: Path? = null
@@ -120,7 +128,48 @@ class VideoPlayerActivity : AppActivity() {
     private var lastScrubSeekAtMs = 0L
     private lateinit var resumeStore: VideoResumeStore
     private val resumeKey: String?
-        get() = currentPath?.toString() ?: externalUri?.toString()
+        get() = if (!remembersPosition) null else currentPath?.toString() ?: externalUri?.toString()
+
+    /** Played from [createCustomSource] (the vault) instead of a path or URI. */
+    private var hasCustomSource = false
+
+    /** Released in onStop ([releasesWhenHidden]): where to come back to. */
+    private var releasedWhileHidden = false
+    private var hiddenPositionMs = 0L
+
+    /** Paused by the seek gesture itself: no privacy blur, and play again when it ends. */
+    private var pausedBySeekGesture = false
+    private var resumeAfterSeekGesture = false
+
+    /** Where the video was before the last seek (gesture or bar), shown as a dot on the bar. */
+    private var seekMarkMs = -1L
+
+    /** The finger came down where a drag would fight the bar or the system's edge gestures. */
+    private var dragZone = DragZone.FREE
+    private var dragRejected = false
+
+    private var pauseBlurShown = false
+    private val showPauseBlurRunnable = Runnable { showPauseBlur() }
+
+    // Hooks for players of other sources (the vault player).
+    /** A source of its own instead of a path or URI; called again after [releasesWhenHidden]. */
+    protected open fun createCustomSource(): MediaSource? = null
+
+    /** Whether this player may open at all (the vault: only while unlocked). */
+    protected open fun canOpen(): Boolean = true
+
+    /** Frees the decoder and the source while hidden (the vault lets go of its file to lock). */
+    protected open val releasesWhenHidden: Boolean
+        get() = false
+
+    /** After being hidden and released: whether the video can come back (or the screen closes). */
+    protected open fun canResumeAfterHidden(): Boolean = true
+
+    protected open val remembersPosition: Boolean
+        get() = true
+
+    /** Called with each new player, e.g. to add a listener of its own. */
+    protected open fun onPlayerCreated(player: ExoPlayer) {}
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -159,6 +208,10 @@ class VideoPlayerActivity : AppActivity() {
             2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         }
         setContentView(R.layout.activity_video_player)
+        if (!canOpen()) {
+            finish()
+            return
+        }
 
         videoRoot = findViewById(R.id.videoRoot)
         surfaceView = findViewById(R.id.videoSurface)
@@ -174,7 +227,12 @@ class VideoPlayerActivity : AppActivity() {
         ivVideoPlayPause = findViewById(R.id.ivVideoPlayPause)
         btnVideoPlayPause = findViewById(R.id.btnVideoPlayPause)
         btnVideoAspect = findViewById(R.id.btnVideoAspect)
+        ivPauseBlur = findViewById(R.id.videoPauseBlur)
+        seekMark = findViewById(R.id.videoSeekMark)
+        bottomBar = seekBarVideo.parent.parent as View
         findViewById<ImageButton>(R.id.btnVideoRotate).setOnClickListener { cycleRotation() }
+        seekMark.setOnClickListener { jumpToSeekMark() }
+        seekBarVideo.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionSeekMark() }
 
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             Av1SoftwareDecoder.debugOverride = intent.getStringExtra("DEMO_AV1_DECODER")
@@ -182,7 +240,9 @@ class VideoPlayerActivity : AppActivity() {
         resumeStore = VideoResumeStore(this)
         currentPath = intent.extraPath
         externalUri = intent.data
-        if (currentPath == null && externalUri == null) {
+        val customSource = createCustomSource()
+        hasCustomSource = customSource != null
+        if (customSource == null && currentPath == null && externalUri == null) {
             Toast.makeText(this, R.string.om_video_invalid_path, Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -195,7 +255,9 @@ class VideoPlayerActivity : AppActivity() {
         tvVideoTitle.isSelected = true
 
         findViewById<ImageButton>(R.id.btnVideoBack).setOnClickListener { leaveToIncomingFile() }
-        findViewById<ImageButton>(R.id.btnVideoLocate).setOnClickListener { locateVideoInExplorer() }
+        findViewById<ImageButton>(R.id.btnVideoLocate).apply {
+            if (hasCustomSource) visibility = View.GONE else setOnClickListener { locateVideoInExplorer() }
+        }
         btnVideoPlayPause.setOnClickListener {
             togglePlayPause()
             scheduleControlsAutoHide()
@@ -237,6 +299,11 @@ class VideoPlayerActivity : AppActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {
                 isUserTracking = true
                 lastScrubSeekAtMs = 0L
+                player?.let {
+                    setSeekMark(it.currentPosition)
+                    setScrubbing(it, true)
+                }
+                hidePauseBlur()
                 player?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                 handler.removeCallbacks(hideControlsRunnable)
             }
@@ -244,13 +311,15 @@ class VideoPlayerActivity : AppActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) {
                 isUserTracking = false
                 player?.setSeekParameters(SeekParameters.EXACT)
+                player?.let { setScrubbing(it, false) }
                 sb?.let { player?.seekTo(it.progress.toLong()) }
+                schedulePauseBlurIfPaused()
                 scheduleControlsAutoHide()
             }
         })
 
         initPlayer()
-        resolveSource()
+        if (customSource != null) playSource(customSource) else resolveSource()
     }
 
     private fun initPlayer() {
@@ -312,6 +381,7 @@ class VideoPlayerActivity : AppActivity() {
         exoPlayer.addListener(playerListener)
         exoPlayer.addAnalyticsListener(analyticsListener)
         player = exoPlayer
+        onPlayerCreated(exoPlayer)
     }
 
     private val playerListener = object : Player.Listener {
@@ -323,6 +393,7 @@ class VideoPlayerActivity : AppActivity() {
                 if (duration != C.TIME_UNSET) {
                     seekBarVideo.max = duration.toInt()
                     tvVideoDuration.text = formatTime(duration)
+                    positionSeekMark()
                     maybeResume(p, duration)
                 }
             }
@@ -336,6 +407,18 @@ class VideoPlayerActivity : AppActivity() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             ivVideoPlayPause.setImageResource(if (isPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp)
             if (isPlaying) scheduleControlsAutoHide() else showControls()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Paused (by the user, the system or leaving): the frame is blurred, for privacy.
+            // Not for the pause of the seek gesture itself, nor while buffering.
+            if (playWhenReady) {
+                handler.removeCallbacks(showPauseBlurRunnable)
+                hidePauseBlur()
+            } else if (!pausedBySeekGesture && !isUserTracking) {
+                handler.removeCallbacks(showPauseBlurRunnable)
+                handler.post(showPauseBlurRunnable)
+            }
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -449,6 +532,16 @@ class VideoPlayerActivity : AppActivity() {
     private fun play(uri: Uri) {
         val p = player ?: return
         p.setMediaItem(MediaItem.fromUri(uri))
+        startPlayback(p)
+    }
+
+    private fun playSource(source: MediaSource) {
+        val p = player ?: return
+        p.setMediaSource(source)
+        startPlayback(p)
+    }
+
+    private fun startPlayback(p: ExoPlayer) {
         p.prepare()
         p.playWhenReady = true
         handler.removeCallbacks(progressRunnable)
@@ -470,12 +563,14 @@ class VideoPlayerActivity : AppActivity() {
             fitHeight = height
             fitWidth = (height * videoAspect).toInt()
         }
-        val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
-        if (lp.width != fitWidth || lp.height != fitHeight) {
-            lp.width = fitWidth
-            lp.height = fitHeight
-            lp.gravity = android.view.Gravity.CENTER
-            surfaceView.layoutParams = lp
+        for (view in listOf(surfaceView, ivPauseBlur)) {
+            val lp = view.layoutParams as FrameLayout.LayoutParams
+            if (lp.width != fitWidth || lp.height != fitHeight) {
+                lp.width = fitWidth
+                lp.height = fitHeight
+                lp.gravity = android.view.Gravity.CENTER
+                view.layoutParams = lp
+            }
         }
     }
 
@@ -537,15 +632,25 @@ class VideoPlayerActivity : AppActivity() {
                 MotionEvent.ACTION_DOWN -> {
                     isPinching = false
                     drag = VideoDrag.NONE
+                    dragRejected = false
                     dragStartX = event.x
                     dragStartY = event.y
+                    dragZone = dragZoneAt(event.y)
                 }
-                MotionEvent.ACTION_MOVE -> if (!isPinching && !isSpeedHeld && event.pointerCount == 1) {
+                MotionEvent.ACTION_MOVE -> if (!isPinching && !isSpeedHeld && !dragRejected && event.pointerCount == 1) {
                     if (drag == VideoDrag.NONE) {
-                        drag = VideoGestures.classify(
+                        val kind = VideoGestures.classify(
                             event.x - dragStartX, event.y - dragStartY, slop, dragStartX, videoRoot.width
                         )
-                        if (drag != VideoDrag.NONE) beginDrag(event)
+                        if (kind != VideoDrag.NONE && !VideoGestures.allowedIn(dragZone, kind)) {
+                            // Started on the time bar or on the system's edge (swipe up to go
+                            // home): that gesture is theirs, not the player's.
+                            dragRejected = true
+                            if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Gesture ignored $kind in $dragZone")
+                        } else {
+                            drag = kind
+                            if (drag != VideoDrag.NONE) beginDrag(event)
+                        }
                     }
                     if (drag != VideoDrag.NONE) updateDrag(event)
                 }
@@ -577,6 +682,29 @@ class VideoPlayerActivity : AppActivity() {
     private var isSpeedHeld = false
     private var lastGestureSeekAtMs = 0L
 
+    /**
+     * Where a drag starting at [y] would clash: the system's gesture edges (bottom: swipe up to go
+     * home; top: notifications) take every drag, the time bar (while shown) takes vertical ones.
+     */
+    private fun dragZoneAt(y: Float): DragZone {
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(videoRoot)
+        val gestures = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemGestures())
+        val mandatory = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures())
+        val minEdge = 20 * resources.displayMetrics.density
+        val bottomEdge = maxOf(gestures?.bottom ?: 0, mandatory?.bottom ?: 0).toFloat().coerceAtLeast(minEdge)
+        val topEdge = maxOf(gestures?.top ?: 0, mandatory?.top ?: 0).toFloat().coerceAtLeast(minEdge)
+        if (y >= videoRoot.height - bottomEdge || y <= topEdge) return DragZone.SYSTEM_EDGE
+        if (isControlsVisible && overlayControls.visibility == View.VISIBLE) {
+            val bar = IntArray(2)
+            val root = IntArray(2)
+            bottomBar.getLocationInWindow(bar)
+            videoRoot.getLocationInWindow(root)
+            val barTop = bar[1] - root[1] - 16 * resources.displayMetrics.density
+            if (y >= barTop) return DragZone.SEEK_BAR
+        }
+        return DragZone.FREE
+    }
+
     private val audioManager: AudioManager by lazy { getSystemService(AudioManager::class.java) }
 
     private fun beginDrag(event: MotionEvent) {
@@ -589,6 +717,21 @@ class VideoPlayerActivity : AppActivity() {
                 lastGestureSeekAtMs = 0L
                 // Preview with key frames: they decode at once, even in 4K.
                 p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                setScrubbing(p, true)
+                // Paused while the finger moves (the preview frames are not fought by playback),
+                // played again on release if it was playing. The bar follows the finger and a dot
+                // stays where the video was, to go back there with a tap.
+                resumeAfterSeekGesture = p.playWhenReady
+                if (p.playWhenReady) {
+                    pausedBySeekGesture = true
+                    p.pause()
+                }
+                handler.removeCallbacks(showPauseBlurRunnable)
+                hidePauseBlur()
+                isUserTracking = true
+                setSeekMark(dragStartPositionMs)
+                showControls()
+                handler.removeCallbacks(hideControlsRunnable)
             }
             VideoDrag.BRIGHTNESS -> {
                 val current = window.attributes.screenBrightness
@@ -610,6 +753,8 @@ class VideoPlayerActivity : AppActivity() {
                 dragTargetMs = VideoGestures.seekTarget(
                     dragStartPositionMs, event.x - dragStartX, videoRoot.width, duration
                 )
+                if (duration > 0) seekBarVideo.progress = dragTargetMs.toInt()
+                tvVideoElapsed.text = formatTime(dragTargetMs)
                 showGestureFeedback(
                     VideoGestures.seekLabel(dragStartPositionMs, dragTargetMs, duration),
                     if (dragTargetMs < dragStartPositionMs) R.drawable.ic_gesture_fast_rewind_32dp
@@ -652,15 +797,24 @@ class VideoPlayerActivity : AppActivity() {
         val ended = drag
         drag = VideoDrag.NONE
         if (ended == VideoDrag.NONE) return
+        val pausedForSeek = pausedBySeekGesture
+        val resumedAfterSeek = resumeAfterSeekGesture
         if (ended == VideoDrag.SEEK) {
+            isUserTracking = false
             player?.let { p ->
                 p.setSeekParameters(SeekParameters.EXACT)
+                setScrubbing(p, false)
                 if (commit) p.seekTo(dragTargetMs)
+                if (resumeAfterSeekGesture) p.play() else schedulePauseBlurIfPaused()
             }
+            pausedBySeekGesture = false
+            resumeAfterSeekGesture = false
+            scheduleControlsAutoHide()
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             Log.i(TAG, when (ended) {
-                VideoDrag.SEEK -> "Gesture seek from=$dragStartPositionMs to=$dragTargetMs"
+                VideoDrag.SEEK -> "Gesture seek from=$dragStartPositionMs to=$dragTargetMs " +
+                    "paused=$pausedForSeek resumed=$resumedAfterSeek"
                 VideoDrag.BRIGHTNESS -> "Gesture brightness=${window.attributes.screenBrightness} from=$dragStartBrightness"
                 VideoDrag.VOLUME -> "Gesture volume=${audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)}" +
                     "/${audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)} from=$dragStartVolume"
@@ -830,6 +984,121 @@ class VideoPlayerActivity : AppActivity() {
         }
     }
 
+    /**
+     * Media3's scrubbing mode while the finger moves (bar or gesture): rapid seeks are coalesced
+     * and only video is decoded; turned off before the last, exact seek.
+     */
+    private fun setScrubbing(p: ExoPlayer, enabled: Boolean) {
+        if (p.isScrubbingModeEnabled != enabled) {
+            runCatching { p.setScrubbingModeEnabled(enabled) }
+        }
+    }
+
+    private fun setSeekMark(positionMs: Long) {
+        seekMarkMs = positionMs
+        positionSeekMark()
+    }
+
+    private fun positionSeekMark() {
+        val max = seekBarVideo.max
+        val track = seekBarVideo.width - seekBarVideo.paddingLeft - seekBarVideo.paddingRight
+        if (seekMarkMs < 0 || max <= 0 || track <= 0) {
+            seekMark.visibility = View.GONE
+            return
+        }
+        val markWidth = if (seekMark.width > 0) seekMark.width else (24 * resources.displayMetrics.density).toInt()
+        val fraction = (seekMarkMs.toFloat() / max).coerceIn(0f, 1f)
+        val x = seekBarVideo.paddingLeft + track * fraction - markWidth / 2f
+        seekMark.translationX = if (seekBarVideo.layoutDirection == View.LAYOUT_DIRECTION_RTL) -x else x
+        seekMark.visibility = View.VISIBLE
+    }
+
+    /** Tap on the dot: back to where the video was; the dot moves to where it was just now. */
+    private fun jumpToSeekMark() {
+        val p = player ?: return
+        if (seekMarkMs < 0) return
+        val here = p.currentPosition
+        p.seekTo(seekMarkMs)
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Seek mark back to=$seekMarkMs from=$here")
+        setSeekMark(here)
+        scheduleControlsAutoHide()
+    }
+
+    private fun schedulePauseBlurIfPaused() {
+        handler.removeCallbacks(showPauseBlurRunnable)
+        if (player?.playWhenReady == false) {
+            // After the new frame is on screen, not the one before the seek.
+            handler.postDelayed(showPauseBlurRunnable, PAUSE_BLUR_AFTER_SEEK_MS)
+        }
+    }
+
+    /**
+     * Privacy while paused: the current frame, captured small (PixelCopy) and drawn blurred over
+     * the video: RenderEffect on Android 12+, the downscale alone (plus a dim) before; a plain
+     * dark veil if the frame cannot be read. Faded in, faded out on play.
+     */
+    private fun showPauseBlur() {
+        val p = player ?: return
+        if (pauseBlurShown || p.playWhenReady || isUserTracking || drag == VideoDrag.SEEK) return
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
+        pauseBlurShown = true
+        val width = surfaceView.width
+        val height = surfaceView.height
+        val strong = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val divisor = if (strong) 8 else 16
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && width > 0 && height > 0 &&
+            surfaceView.holder.surface?.isValid == true && videoAspect > 0f) {
+            val small = Bitmap.createBitmap(
+                (width / divisor).coerceAtLeast(1), (height / divisor).coerceAtLeast(1), Bitmap.Config.ARGB_8888
+            )
+            try {
+                PixelCopy.request(surfaceView, small, { result ->
+                    revealPauseBlur(if (result == PixelCopy.SUCCESS) small else null)
+                }, handler)
+            } catch (e: Exception) {
+                revealPauseBlur(null)
+            }
+        } else {
+            revealPauseBlur(null)
+        }
+    }
+
+    private fun revealPauseBlur(frame: Bitmap?) {
+        if (!pauseBlurShown || isFinishing) return
+        val view = ivPauseBlur
+        if (frame != null) {
+            view.setImageBitmap(frame)
+            view.setBackgroundColor(Color.TRANSPARENT)
+            view.setColorFilter(Color.argb(70, 0, 0, 0), android.graphics.PorterDuff.Mode.SRC_ATOP)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val radius = 18 * resources.displayMetrics.density
+                view.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                    radius, radius, android.graphics.Shader.TileMode.CLAMP
+                ))
+            }
+        } else {
+            view.setImageDrawable(null)
+            view.setBackgroundColor(Color.argb(200, 0, 0, 0))
+        }
+        view.animate().cancel()
+        view.visibility = View.VISIBLE
+        view.animate().alpha(1f).setDuration(PAUSE_BLUR_FADE_MS).start()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Pause blur shown frame=${frame != null}")
+    }
+
+    private fun hidePauseBlur() {
+        if (!pauseBlurShown) return
+        pauseBlurShown = false
+        ivPauseBlur.animate().cancel()
+        ivPauseBlur.animate().alpha(0f).setDuration(PAUSE_BLUR_FADE_MS).withEndAction {
+            if (!pauseBlurShown) {
+                ivPauseBlur.visibility = View.GONE
+                ivPauseBlur.setImageDrawable(null)
+            }
+        }.start()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Pause blur hidden")
+    }
+
     private fun togglePlayPause() {
         val p = player ?: return
         if (p.playbackState == Player.STATE_ENDED) {
@@ -883,8 +1152,32 @@ class VideoPlayerActivity : AppActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (releasedWhileHidden) {
+            // Released while hidden (the vault): back where it was, paused (and blurred), or
+            // closed when it cannot come back (the vault locked meanwhile: its list asks again).
+            if (!canResumeAfterHidden()) {
+                finish()
+                return
+            }
+            val source = createCustomSource()
+            if (source == null) {
+                finish()
+                return
+            }
+            releasedWhileHidden = false
+            initPlayer()
+            player?.let { p ->
+                p.setMediaSource(source)
+                p.seekTo(hiddenPositionMs)
+                p.prepare()
+                p.playWhenReady = false
+            }
+            Log.i(TAG, "Reopened after being hidden at ${hiddenPositionMs} ms")
+        }
         handler.removeCallbacks(progressRunnable)
         if (player != null) handler.post(progressRunnable)
+        // Back while paused: veiled again once the frame is on screen.
+        if (player?.playWhenReady == false) schedulePauseBlurIfPaused()
     }
 
     override fun onStop() {
@@ -903,9 +1196,24 @@ class VideoPlayerActivity : AppActivity() {
                 resumeStore.put(key, p.currentPosition, p.duration)
             }
         }
+        // A gesture cut short by leaving: ended without playing on, nor seeking.
+        resumeAfterSeekGesture = false
+        endDrag(commit = false)
+        stopSpeedHold()
         // Free the decoder while hidden; position and media item are kept.
         player?.pause()
         handler.removeCallbacks(progressRunnable)
+        handler.removeCallbacks(showPauseBlurRunnable)
+        if (releasesWhenHidden && !isChangingConfigurations) {
+            player?.let { p ->
+                hiddenPositionMs = p.currentPosition
+                releasedWhileHidden = true
+                p.removeListener(playerListener)
+                p.removeAnalyticsListener(analyticsListener)
+                p.release()
+            }
+            player = null
+        }
     }
 
     override fun onDestroy() {
@@ -956,6 +1264,8 @@ class VideoPlayerActivity : AppActivity() {
         private val SPEEDS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
         private const val NORMAL_SPEED_INDEX = 2
         private const val SCRUB_INTERVAL_MS = 120L
+        private const val PAUSE_BLUR_FADE_MS = 220L
+        private const val PAUSE_BLUR_AFTER_SEEK_MS = 350L
 
         fun start(context: Context, path: Path) {
             val intent = Intent(context, VideoPlayerActivity::class.java).apply {

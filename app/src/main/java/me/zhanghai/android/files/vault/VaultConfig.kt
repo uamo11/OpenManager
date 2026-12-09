@@ -29,6 +29,7 @@ object VaultConfig {
     const val KEY_AUTH = "auth"
     const val KEY_DIR = "dir"
     const val KEY_COMPRESS = "compress_hevc"
+    const val KEY_SMOOTH = "smooth_hd"
     const val KEY_DELETE_ORIGINALS = "delete_originals"
     const val KEY_CODE_HASH = "code_hash"
     const val KEY_CODE_SALT = "code_salt"
@@ -115,6 +116,8 @@ object VaultConfig {
         prefs(context).getBoolean(entry.key, entry.default)
 
     fun compressHevc(context: Context): Boolean = prefs(context).getBoolean(KEY_COMPRESS, true)
+
+    fun smoothHd(context: Context): Boolean = prefs(context).getBoolean(KEY_SMOOTH, true)
 
     fun deleteOriginals(context: Context): Boolean =
         prefs(context).getBoolean(KEY_DELETE_ORIGINALS, false)

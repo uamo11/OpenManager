@@ -247,6 +247,7 @@ class VaultActivity : VaultBaseActivity() {
         val head = getString(R.string.om_vault_importing, index + 1, total)
         val (line, percent) = when (step) {
             is VaultImporter.Step.Compressing -> getString(R.string.om_vault_compressing, step.percent) to step.percent
+            is VaultImporter.Step.Smoothing -> getString(R.string.om_vault_smoothing, step.percent) to step.percent
             is VaultImporter.Step.Encrypting -> getString(R.string.om_vault_encrypting, step.percent) to step.percent
         }
         progressText.text = "$head · $line"

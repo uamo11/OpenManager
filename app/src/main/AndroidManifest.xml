@@ -388,7 +388,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:label="@string/app_name"
-            android:theme="@style/Theme.MaterialFiles" />
+            android:theme="@style/Theme.MaterialFiles.Immersive" />
 
         <activity
             android:name="me.zhanghai.android.files.vault.VaultSettingsActivity"

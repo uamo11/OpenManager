@@ -976,7 +976,8 @@ class FileListActivity : AppActivity() {
                     )
                     "vault_import" -> me.zhanghai.android.files.vault.VaultDemo.importFile(
                         this, intent.getStringExtra("VAULT_PASSWORD").orEmpty(), demoFile.orEmpty(),
-                        intent.getBooleanExtra("VAULT_FORCE_HEVC", false)
+                        intent.getBooleanExtra("VAULT_FORCE_HEVC", false),
+                        intent.getIntExtra("VAULT_SMOOTH_BELOW", 0)
                     )
                     "apktool_roundtrip" -> {
                         // E2E: decompile DEMO_FILE, add a res/raw XML with tools:keep (Vitali's

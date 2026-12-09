@@ -41,7 +41,7 @@ object VaultDemo {
         }.start()
     }
 
-    fun importFile(context: Context, password: String, path: String, forceHevc: Boolean) {
+    fun importFile(context: Context, password: String, path: String, forceHevc: Boolean, smoothBelow: Int = 0) {
         if (!BuildConfig.DEBUG) return
         val app = context.applicationContext
         Thread {
@@ -52,11 +52,18 @@ object VaultDemo {
                     return@Thread
                 }
                 VaultImporter.forceSoftwareHevc = forceHevc
+                if (smoothBelow > 0) {
+                    // E2E: as if the decoder only kept up below that short side (emulator: none in hardware).
+                    VaultImporter.forceSmoothCheck = VaultSmoothProfile.DecoderCheck { _, w, h, _, _ ->
+                        minOf(w, h) < smoothBelow
+                    }
+                }
                 VaultSession.jobStarted()
                 val result = try {
                     VaultImporter(app).importAll(listOf(Uri.fromFile(File(path))), true) { _, _ -> }
                 } finally {
                     VaultImporter.forceSoftwareHevc = false
+                    VaultImporter.forceSmoothCheck = null
                     VaultSession.jobEnded()
                 }
                 VaultSession.lock()

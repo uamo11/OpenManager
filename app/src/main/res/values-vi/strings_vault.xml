@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">Đã đặt (ẩn)</string>
     <string name="om_vault_entry_settings_note">Giữ “Thông tin” trong Cài đặt 7 giây luôn mở các cài đặt này.</string>
     <string name="om_vault_import_category">Nhập</string>
+    <string name="om_vault_smooth">HD++ mượt cho video nặng</string>
+    <string name="om_vault_smooth_summary">Video mà điện thoại này không phát mượt (4K bitrate rất cao, 120 fps…) được mã hóa lại sang 1440p hoặc 1080p với bitrate cao, giữ tỉ lệ khung hình và tối đa 60 fps</string>
+    <string name="om_vault_smoothing">Đang chuyển sang HD++ mượt… %1$d%%</string>
     <string name="om_vault_compress">Nén sang HEVC khi tiết kiệm dung lượng</string>
     <string name="om_vault_compress_summary">Video H.264 và video nặng được mã hóa lại bằng bộ mã hóa HEVC phần cứng khi tiết kiệm ít nhất 15%</string>
     <string name="om_vault_delete_originals">Xóa bản gốc sau khi nhập</string>

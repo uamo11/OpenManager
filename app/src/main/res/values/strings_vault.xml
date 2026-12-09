@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">Set (hidden)</string>
     <string name="om_vault_entry_settings_note">Holding “Information” in Settings for 7 seconds always opens these settings.</string>
     <string name="om_vault_import_category">Import</string>
+    <string name="om_vault_smooth">HD++ smooth for heavy videos</string>
+    <string name="om_vault_smooth_summary">Videos this phone cannot play smoothly (very high bitrate 4K, 120 fps…) are re-encoded to 1440p or 1080p with a high bitrate, same aspect ratio and up to 60 fps</string>
+    <string name="om_vault_smoothing">Adapting to HD++ smooth… %1$d%%</string>
     <string name="om_vault_compress">Compress to HEVC when it saves space</string>
     <string name="om_vault_compress_summary">H.264 and heavy videos are re-encoded with the hardware HEVC encoder when that saves at least 15%</string>
     <string name="om_vault_delete_originals">Delete originals after importing</string>

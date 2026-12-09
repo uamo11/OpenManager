@@ -1189,6 +1189,64 @@ PY2
             fail "a short swipe turned up a muted video (volume ${muted:-?})"
         fi
         adb shell media volume --stream 3 --set 5 >/dev/null 2>&1 || true
+        # The seek gesture pauses while the finger moves and plays on when it lifts.
+        if grep -m1 "Gesture seek" "$OUT/video_gestures.log" | grep -q "paused=true resumed=true"; then
+            pass "the seek gesture pauses while dragging and plays on afterwards"
+        else
+            fail "the seek gesture did not pause and resume: $(grep -m1 'Gesture seek' "$OUT/video_gestures.log")"
+        fi
+        # Paused (first tap: controls, second: the centre play/pause): the frame is blurred, the
+        # dot marks where the seek started, and a vertical drag starting on the time bar is ignored.
+        adb logcat -c
+        adb shell input tap $((vx1 + vw / 2)) $((vy1 + vh / 2)); sleep 1
+        adb shell input tap $((vx1 + vw / 2)) $((vy1 + vh / 2)); sleep 2
+        if node_center_by_id seekBarVideo >/dev/null; then
+            shot 12k_video_paused_blur_mark
+            barinfo=$(python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+def box(rid):
+    for n in re.findall(r"<node [^>]*>", xml):
+        if re.search(r'resource-id="[^"]*:id/%s"' % rid, n):
+            return list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+    return None
+el, mark = box("tvVideoElapsed"), box("videoSeekMark")
+print("%d %d %s" % ((el[0] + el[2]) // 2, (el[1] + el[3]) // 2, "mark" if mark else "nomark") if el else "none")
+PY2
+)
+            read -r ex ey emark <<< "$barinfo"
+            if [ "$emark" = mark ]; then
+                pass "a dot on the time bar marks where the seek gesture started"
+            else
+                fail "no seek dot on the time bar ($barinfo)"
+            fi
+            if [ "$ex" != none ]; then
+                adb shell input swipe $ex $ey $ex $((vy1 + vh / 4)) 600; sleep 1
+            fi
+            adb logcat -d -s OMVideoPlayer > "$OUT/video_pause.log" 2>/dev/null || true
+            grep -E "Pause blur|Gesture" "$OUT/video_pause.log" | sed 's/.*OMVideoPlayer: /      /' | tee -a "$REPORT" >/dev/null
+            if grep -qE "Gesture ignored BRIGHTNESS in (SEEK_BAR|SYSTEM_EDGE)" "$OUT/video_pause.log" && \
+                ! grep -q "Gesture brightness" "$OUT/video_pause.log"; then
+                pass "a vertical drag that starts on the time bar does not change the brightness"
+            else
+                fail "a vertical drag from the time bar was taken as a player gesture"
+            fi
+            if grep -q "Pause blur shown" "$OUT/video_pause.log"; then
+                pass "pausing blurs the frame ($(grep -m1 -o 'frame=[a-z]*' "$OUT/video_pause.log"))"
+            else
+                fail "pausing did not blur the frame"
+            fi
+            # Play again: the blur fades out; then wait for the controls to hide.
+            adb shell input tap $((vx1 + vw / 2)) $((vy1 + vh / 2)); sleep 1
+            if adb logcat -d -s OMVideoPlayer | grep -q "Pause blur hidden"; then
+                pass "playing again removes the blur"
+            else
+                fail "the blur stayed after playing again"
+            fi
+            sleep 4
+        else
+            fail "the time bar was not shown after pausing"
+        fi
         # Rotation button: automatic -> landscape -> portrait.
         # While the video plays the controls hide after 3.5 s, and uiautomator waits longer than
         # that for a still screen. The first tap shows the controls, the second hits the centre
@@ -7331,6 +7389,29 @@ PY
     else
         fail "the .om4 file: '$vfile' $vcheck"
     fi
+    # "HD++ smooth": a 2880x1620 video this decoder (stand-in: smooth only below 1300 on the
+    # short side) cannot keep up with is re-encoded to 1920x1080, same aspect, before encrypting.
+    if [ -f /tmp/om_vault_heavy.mp4 ]; then
+        adb push /tmp/om_vault_heavy.mp4 /sdcard/Download/om_vault_heavy.mp4 >/dev/null
+        adb logcat -c
+        adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_import --es VAULT_PASSWORD $VPASS \
+            --es DEMO_FILE /sdcard/Download/om_vault_heavy.mp4 --ei VAULT_SMOOTH_BELOW 1300 >/dev/null 2>&1
+        vimp=""
+        for _ in $(seq 1 300); do
+            vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import " | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
+        done
+        adb logcat -d -s OMVault | grep -E "smooth plan|Smooth re-encode|imported codec|import failed" \
+            | sed 's/^.*OMVault *: /      /' | tee -a "$REPORT" >/dev/null
+        if printf '%s' "$vimp" | grep -q "imported=1 failed=0" && \
+            adb logcat -d -s OMVault | grep -q "Smooth re-encode done .*size=1920x1080" && \
+            adb logcat -d -s OMVault | grep -q "imported codec=[a-z0-9]* reencoded=true"; then
+            pass "HD++ smooth: a video too heavy for the decoder is re-encoded to 1080p (same aspect) before encrypting"
+        else
+            fail "HD++ smooth re-encode: '${vimp#*: }'"
+        fi
+    else
+        fail "missing test clip om_vault_heavy.mp4"
+    fi
 else
     fail "vault import skipped (clip or vault folder missing)"
 fi
@@ -7364,7 +7445,7 @@ vlist=""
 for _ in $(seq 1 20); do
     vlist=$(adb logcat -d -s OMVault | grep -m1 "list items=" | tr -d '\r'); [ -n "$vlist" ] && break; sleep 1
 done
-if printf '%s' "$vlist" | grep -q "items=1" && npos=$(wait_text 5 "om_vault_clip.mp4"); then
+if printf '%s' "$vlist" | grep -qE "items=[12]( |$)" && npos=$(wait_text 5 "om_vault_clip.mp4"); then
     pass "the list shows the video by its real name (decrypted from the header)"
 else
     fail "vault list: '$vlist'"
@@ -7385,18 +7466,36 @@ if [ -n "$npos" ]; then
         fail "vault player: '$vready'"
     fi
     vault_secure VaultPlayerActivity && pass "the player is FLAG_SECURE" || fail "the player is not FLAG_SECURE"
-    adb shell input tap 360 640; sleep 1
-    if node_center_by_id exo_progress >/dev/null; then
+    # The full player now (gestures, seek dot, blur): first tap shows the controls, the second
+    # pauses on the centre button, so the time bar stays for the dump.
+    sleep 4
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    vroot=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/videoRoot"', n):
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2); break
+PY
+)
+    [ -z "$vroot" ] && vroot="360 640"
+    adb shell input tap $vroot; sleep 1
+    adb shell input tap $vroot; sleep 2
+    if node_center_by_id seekBarVideo >/dev/null; then
         bar=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 for node in re.findall(r"<node [^>]*>", xml):
-    if re.search(r'resource-id="[^"]*:id/exo_progress"', node):
+    if re.search(r'resource-id="[^"]*:id/seekBarVideo"', node):
         x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
         print(x1 + (x2 - x1) * 3 // 4, (y1 + y2) // 2)
 PY
 )
         adb shell input tap $bar; sleep 3
+    else
+        shot 99_vault_player_no_bar
     fi
     vseek=$(adb logcat -d -s OMVault | grep "player seek" | tail -1 | sed -n 's/.*toMs=\([0-9]*\).*/\1/p')
     if [ -n "$vseek" ] && [ "$vseek" -ge 3000 ] && ! adb logcat -d -s OMVault | grep -q "playback error"; then
@@ -7404,6 +7503,29 @@ PY
     else
         fail "vault seek: '$vseek' $(adb logcat -d -s OMVault | grep -m1 'playback error')"
     fi
+    if adb logcat -d -s OMVideoPlayer | grep -q "Pause blur shown"; then
+        pass "the vault player blurs the paused frame too"
+    else
+        fail "the vault player did not blur the paused frame"
+    fi
+    # Leaving the app while it plays and coming back: the player let go of the file before the
+    # vault locked, and comes back closed to the locked vault (password asked), with no error.
+    adb shell input tap $vroot; sleep 2
+    adb logcat -c
+    adb shell input keyevent HOME; sleep 3
+    adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3
+    adb logcat -d > "$OUT/logcat_vault_return.txt" 2>/dev/null || true
+    grep -E "OMVault|OMVideoPlayer" "$OUT/logcat_vault_return.txt" | grep -E "locked|Reopened|playback error|vault player" \
+        | sed 's/^.*: /      /' | head -5 | tee -a "$REPORT" >/dev/null
+    if grep -q "OMVault.*: locked" "$OUT/logcat_vault_return.txt" && vault_unlock_wait 10 && \
+        ! grep -q "playback error" "$OUT/logcat_vault_return.txt" && ! app_crashed "$OUT/logcat_vault_return.txt"; then
+        pass "leaving during playback and coming back: the vault locked and asks again, no error"
+    else
+        shot 99_vault_player_return
+        fail "leaving the vault player during playback and coming back went wrong"
+    fi
+    # Unlocked again for the rest of the tests, then out of the vault.
+    vault_type_password $VPASS; sleep 3
     adb shell input keyevent BACK; sleep 1
 fi
 

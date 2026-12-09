@@ -3414,6 +3414,7 @@
     <string name="om_video_volume">Volumen %1$d%%</string>
     <string name="om_video_fit">Ajustar a la pantalla</string>
     <string name="om_video_fill">Llenar la pantalla</string>
+    <string name="om_video_seek_mark">Volver a donde estabas</string>
     <string name="om_hex_searching">Buscando…</string>
     <string name="om_text_editor_open_hex">Abrir en el editor HEX</string>
     <string name="om_text_editor_open_partial">Ver los primeros %1$s (solo lectura)</string>

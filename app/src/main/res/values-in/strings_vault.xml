@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">Sudah diatur (tersembunyi)</string>
     <string name="om_vault_entry_settings_note">Menahan “Informasi” di Pengaturan selama 7 detik selalu membuka pengaturan ini.</string>
     <string name="om_vault_import_category">Impor</string>
+    <string name="om_vault_smooth">HD++ lancar untuk video berat</string>
+    <string name="om_vault_smooth_summary">Video yang tidak bisa diputar lancar di ponsel ini (4K bitrate sangat tinggi, 120 fps…) dikodekan ulang ke 1440p atau 1080p dengan bitrate tinggi, rasio aspek sama, dan hingga 60 fps</string>
+    <string name="om_vault_smoothing">Menyesuaikan ke HD++ lancar… %1$d%%</string>
     <string name="om_vault_compress">Kompres ke HEVC jika menghemat ruang</string>
     <string name="om_vault_compress_summary">Video H.264 dan berukuran besar dikodekan ulang dengan encoder HEVC perangkat keras jika hemat minimal 15%</string>
     <string name="om_vault_delete_originals">Hapus file asli setelah impor</string>

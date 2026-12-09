@@ -172,6 +172,9 @@ jobs:
         # Vault import: 8 s of 720p H.264 at 8 Mbit/s (re-encoded to HEVC on import).
         ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
           -t 8 -c:v libx264 -preset veryfast -b:v 8M -maxrate 8M -bufsize 16M -pix_fmt yuv420p -c:a aac -shortest /tmp/om_vault_h264.mp4
+        # Vault "HD++ smooth": 3 s of 2880x1620 at 40 Mbit/s (scaled to 1080p on import).
+        ffmpeg -loglevel error -f lavfi -i testsrc2=size=2880x1620:rate=30 -f lavfi -i sine=frequency=440 \
+          -t 3 -c:v libx264 -preset veryfast -b:v 40M -pix_fmt yuv420p -c:a aac -shortest /tmp/om_vault_heavy.mp4
         ls -la /tmp/om_*.mp4
 
     - name: Generate test photos (12 MP with EXIF rotation, 720p)

@@ -39,6 +39,9 @@
     <string name="om_vault_code_is_set">Задан (скрыт)</string>
     <string name="om_vault_entry_settings_note">Удержание «Информация» в настройках 7 секунд всегда открывает эти настройки.</string>
     <string name="om_vault_import_category">Импорт</string>
+    <string name="om_vault_smooth">HD++ плавно для тяжёлых видео</string>
+    <string name="om_vault_smooth_summary">Видео, которые этот телефон не воспроизводит плавно (4K с очень высоким битрейтом, 120 fps…), перекодируются в 1440p или 1080p с высоким битрейтом, теми же пропорциями и до 60 fps</string>
+    <string name="om_vault_smoothing">Адаптация к HD++ плавно… %1$d%%</string>
     <string name="om_vault_compress">Сжимать в HEVC, если это экономит место</string>
     <string name="om_vault_compress_summary">H.264 и тяжёлые видео перекодируются аппаратным HEVC, если экономия не менее 15 %</string>
     <string name="om_vault_delete_originals">Удалять оригиналы после импорта</string>
