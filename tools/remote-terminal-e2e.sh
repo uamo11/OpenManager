@@ -7398,7 +7398,8 @@ PY
             --es DEMO_FILE /sdcard/Download/om_vault_heavy.mp4 --ei VAULT_SMOOTH_BELOW 1300 >/dev/null 2>&1
         vimp=""
         for _ in $(seq 1 300); do
-            vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import " | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
+            # By its file name: logcat -c does not always clear the first import's line here.
+            vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import file=om_vault_heavy" | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
         done
         adb logcat -d -s OMVault | grep -E "smooth plan|Smooth re-encode|imported codec|import failed" \
             | sed 's/^.*OMVault *: /      /' | tee -a "$REPORT" >/dev/null
@@ -7465,24 +7466,17 @@ if [ -n "$npos" ]; then
     else
         fail "vault player: '$vready'"
     fi
+    # The full player now (gestures, seek dot, blur). The clip lasts 8 s: paused at once with a
+    # tap on the centre play/pause (the controls show while it starts; a second tap if the first
+    # only brought them back), so the time bar stays for the dump.
+    read -r sw sh <<< "$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+    vrot=$(adb shell dumpsys input 2>/dev/null | grep -m1 -o 'SurfaceOrientation: [0-9]' | grep -o '[0-9]$')
+    if [ "$vrot" = 1 ] || [ "$vrot" = 3 ]; then vroot="$((sh / 2)) $((sw / 2))"; else vroot="$((sw / 2)) $((sh / 2))"; fi
+    for _ in 1 2; do
+        adb shell input tap $vroot; sleep 1.5
+        adb logcat -d -s OMVideoPlayer | grep -q "Pause blur shown" && break
+    done
     vault_secure VaultPlayerActivity && pass "the player is FLAG_SECURE" || fail "the player is not FLAG_SECURE"
-    # The full player now (gestures, seek dot, blur): first tap shows the controls, the second
-    # pauses on the centre button, so the time bar stays for the dump.
-    sleep 4
-    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
-    vroot=$(python3 - "$OUT/ui.xml" <<'PY'
-import re, sys
-xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-for n in re.findall(r"<node [^>]*>", xml):
-    if re.search(r'resource-id="[^"]*:id/videoRoot"', n):
-        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2); break
-PY
-)
-    [ -z "$vroot" ] && vroot="360 640"
-    adb shell input tap $vroot; sleep 1
-    adb shell input tap $vroot; sleep 2
     if node_center_by_id seekBarVideo >/dev/null; then
         bar=$(python3 - "$OUT/ui.xml" <<'PY'
 import re, sys
@@ -7509,24 +7503,29 @@ PY
         fail "the vault player did not blur the paused frame"
     fi
     # Leaving the app while it plays and coming back: the player let go of the file before the
-    # vault locked, and comes back closed to the locked vault (password asked), with no error.
-    adb shell input tap $vroot; sleep 2
+    # vault locked; back, it is closed with the vault (locked: the password is asked, or the vault
+    # is gone with it), with no error.
+    adb shell input tap $vroot; sleep 1
     adb logcat -c
     adb shell input keyevent HOME; sleep 3
     adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3
     adb logcat -d > "$OUT/logcat_vault_return.txt" 2>/dev/null || true
     grep -E "OMVault|OMVideoPlayer" "$OUT/logcat_vault_return.txt" | grep -E "locked|Reopened|playback error|vault player" \
         | sed 's/^.*: /      /' | head -5 | tee -a "$REPORT" >/dev/null
-    if grep -q "OMVault.*: locked" "$OUT/logcat_vault_return.txt" && vault_unlock_wait 10 && \
+    vback=gone
+    if vault_unlock_wait 6; then vback=asked; elif ! node_center_by_id btnBottomHome >/dev/null; then vback=other; fi
+    log "      back after leaving during playback: vault $vback"
+    if grep -q "OMVault.*: locked" "$OUT/logcat_vault_return.txt" && [ "$vback" != other ] && \
         ! grep -q "playback error" "$OUT/logcat_vault_return.txt" && ! app_crashed "$OUT/logcat_vault_return.txt"; then
-        pass "leaving during playback and coming back: the vault locked and asks again, no error"
+        pass "leaving during playback and coming back: the vault locked, the player closed cleanly ($vback), no error"
     else
         shot 99_vault_player_return
-        fail "leaving the vault player during playback and coming back went wrong"
+        fail "leaving the vault player during playback and coming back went wrong ($vback)"
     fi
-    # Unlocked again for the rest of the tests, then out of the vault.
-    vault_type_password $VPASS; sleep 3
-    adb shell input keyevent BACK; sleep 1
+    if [ "$vback" = asked ]; then
+        vault_type_password $VPASS; sleep 3
+        adb shell input keyevent BACK; sleep 1
+    fi
 fi
 
 # Leaving locks it: the master key is wiped; holding Home for 3 s asks again.

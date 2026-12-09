@@ -69,7 +69,7 @@ object VaultDemo {
                 VaultSession.lock()
                 Log.i(
                     TAG,
-                    "import imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
+                    "import file=${File(path).name} imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
                         "notDeleted=${result.originalsNotDeleted} hwHevc=${VaultImporter.hasHardwareHevcEncoder} " +
                         "anyHevc=${VaultImporter.hasAnyHevcEncoder}"
                 )
