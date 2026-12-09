@@ -209,6 +209,9 @@ jobs:
         profile: pixel_6
         # The runner has 4 cores; software video decoding (AV1 4K) scales with them.
         cores: 4
+        # The default ~6 GB filled up in part 2 (5.9 of 6.2 GB): adb push and screencap then hung
+        # until the job's time limit.
+        disk-size: 12G
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
         script: python3 tools/e2e-shard.py tools/remote-terminal-e2e.sh ${{ matrix.part }} > /tmp/e2e-part.sh && bash /tmp/e2e-part.sh

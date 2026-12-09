@@ -36,7 +36,7 @@ demo() {
 # Prints "x y" of the first node whose text matches one of the given labels.
 # content_pixels: bright pixels in the content area of the screen (a painted page has thousands).
 content_pixels() {
-    adb exec-out screencap > "$OUT/screen.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/screen.raw" 2>/dev/null
     python3 tools/content-pixels.py "$OUT/screen.raw"; rm -f "$OUT/screen.raw"
 }
 
@@ -260,7 +260,7 @@ PY2
 }
 # The explorer's bottom bar, to compare the terminal's key bar with it later.
 adb shell am start -n "$MAIN" >/dev/null 2>&1; sleep 3
-adb exec-out screencap > "$OUT/explorer_bar.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/explorer_bar.raw" 2>/dev/null
 explorer=$(dominant_color "$OUT/explorer_bar.raw" bottomBar || true)
 explorer_top=$(dominant_color "$OUT/explorer_bar.raw" mainToolbar || true)
 
@@ -481,7 +481,7 @@ fi
 
 log "=== Key bar: the explorer's bar colors, flat keys (user report: AI-slop look) ==="
 shot 07f_key_bar
-adb exec-out screencap > "$OUT/keybar.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/keybar.raw" 2>/dev/null
 keybar=$(dominant_color "$OUT/keybar.raw" extraKeysView || true)
 log "      key bar color: ${keybar:-?}  explorer bottom bar: ${explorer:-?}"
 same=$(python3 -c "
@@ -1272,7 +1272,7 @@ PY2
                 -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_gestures_720p.mp4" -t video/mp4 >/dev/null; sleep 6
             shot 12j_video_remembered_portrait
             # The screenshot's shape tells the rotation: taller than wide is portrait.
-            orient=$(adb exec-out screencap -p 2>/dev/null | python3 -c "import sys,struct; d=sys.stdin.buffer.read(); w,h=struct.unpack('>II', d[16:24]); print('portrait' if h > w else 'landscape', w, h)")
+            orient=$(timeout 30 adb exec-out screencap -p 2>/dev/null | python3 -c "import sys,struct; d=sys.stdin.buffer.read(); w,h=struct.unpack('>II', d[16:24]); print('portrait' if h > w else 'landscape', w, h)")
             log "      reopened: $orient"
             if printf '%s' "$orient" | grep -q "^portrait"; then
                 pass "the next video opens in the rotation chosen last time (portrait)"
@@ -1577,7 +1577,7 @@ adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
 demo more_menu; sleep 2
 shot 44_light_menu_icons
-adb exec-out screencap > "$OUT/light_menu.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/light_menu.raw" 2>/dev/null
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
 icons=$(python3 - "$OUT/light_menu.raw" "$OUT/ui.xml" "Select all" "Bookmarks" <<'PY'
@@ -1628,7 +1628,7 @@ adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.arsc.ArscEdito
     --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_arsc/resources.arsc" >/dev/null 2>&1
 sleep 8
 shot 45_light_arsc_toolbar
-adb exec-out screencap > "$OUT/light_arsc.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/light_arsc.raw" 2>/dev/null
 adb shell rm -f /data/local/tmp/ui.xml
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_arsc.xml" 2>/dev/null
@@ -2604,7 +2604,7 @@ adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_apkicons" >/dev/null; sleep 6
 shot 46a_apk_icons_vector_mode
-adb exec-out screencap > "$OUT/apk_icons.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/apk_icons.raw" 2>/dev/null
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/apk_icons.xml" 2>/dev/null
 apk_icon_diff=$(python3 - "$OUT/apk_icons.raw" "$OUT/apk_icons.xml" <<'PYAI'
@@ -3381,12 +3381,12 @@ fi
 # Theme switch in the side bar header (MT style): one tap from light to dark or back.
 lum_of() { python3 -c "r,g,b=map(int,'$1'.split()); print(int(0.299*r+0.587*g+0.114*b))" 2>/dev/null || echo -1; }
 adb shell input keyevent KEYCODE_BACK; sleep 1
-adb exec-out screencap > "$OUT/theme_before.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/theme_before.raw" 2>/dev/null
 before=$(dominant_color "$OUT/theme_before.raw" mainToolbar || true)
 demo drawer; sleep 2
 if pos=$(node_center_by_id btnDrawerNightMode); then
     adb shell input tap $pos; sleep 5
-    adb exec-out screencap > "$OUT/theme_after.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/theme_after.raw" 2>/dev/null
     after=$(dominant_color "$OUT/theme_after.raw" mainToolbar || true)
     shot 41c_theme_switched
     lb=$(lum_of "$before"); la=$(lum_of "$after")
@@ -3446,7 +3446,7 @@ timeout 20 adb shell rm -rf /sdcard/om_icons; timeout 20 adb shell mkdir -p /sdc
 timeout 120 adb push "$APK" /sdcard/om_icons/app.apk >/dev/null 2>&1 || log "      (pushing the APK timed out)"
 timeout 20 adb shell am force-stop $PKG; sleep 1
 timeout 30 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
-adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
 shot 41e_apk_icon_light
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
@@ -3861,13 +3861,13 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorAc
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_code.txt" \
     --es DEMO_EDITOR_THEME one_dark >/dev/null
 sleep 4
-adb exec-out screencap > "$OUT/syntax_before.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/syntax_before.raw" 2>/dev/null
 read -r ex1 ey1 <<< "$(node_center_by_id codeEditor)"
 if pos=$(node_center_by_id statusSyntaxText); then
     adb shell input tap $pos; sleep 2
     pos=$(find_text "Java") && adb shell input tap $pos
     sleep 4
-    adb exec-out screencap > "$OUT/syntax_after.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/syntax_after.raw" 2>/dev/null
     shot 66_editor_syntax_java
     before=$(raw_stats "$OUT/syntax_before.raw" 0 300 1080 1300)
     after=$(raw_stats "$OUT/syntax_after.raw" 0 300 1080 1300)
@@ -3933,7 +3933,7 @@ for apptheme in dark light; do
         --es DEMO_EDITOR_THEME light >/dev/null
     sleep 4
     shot 67_editor_symbols_app_$apptheme
-    adb exec-out screencap > "$OUT/symbols_$apptheme.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/symbols_$apptheme.raw" 2>/dev/null
     timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
     key=$(python3 - "$OUT/ui.xml" <<'PY'
@@ -4358,9 +4358,9 @@ for n in re.findall(r"<node [^>]*>", xml):
 PY2
 )
 sleep 2
-adb exec-out screencap > "$OUT/marquee_a.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/marquee_a.raw" 2>/dev/null
 sleep 1.5
-adb exec-out screencap > "$OUT/marquee_b.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/marquee_b.raw" 2>/dev/null
 moved=$(python3 - "$OUT/marquee_a.raw" "$OUT/marquee_b.raw" "${mx1:-0}" "${my:-0}" "${mx2:-0}" "${mh:-0}" <<'PY2'
 import struct, sys
 a = open(sys.argv[1], "rb").read(); b = open(sys.argv[2], "rb").read()
@@ -4861,7 +4861,7 @@ adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.image.ImageViewer
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/Pictures/om_transparent.png" >/dev/null 2>&1
 sleep 5
 shot 21d_transparent_png
-adb exec-out screencap > "$OUT/transparent.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/transparent.raw" 2>/dev/null
 checker=$(adb logcat -d -s OMImageViewer 2>/dev/null | grep -c "checkerboard behind it" || true)
 # The center of the screen shows the red circle; around it, inside the image, light checker squares.
 read -r t_sat t_dark t_light <<< "$(python3 - "$OUT/transparent.raw" <<'PY2'
@@ -5974,7 +5974,7 @@ fi
 if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 2
     shot 21c_image_viewer_menu_light
-    adb exec-out screencap > "$OUT/viewer_menu.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/viewer_menu.raw" 2>/dev/null
     timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
     timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_viewer_menu.xml" 2>/dev/null
     row=$(python3 - "$OUT/ui_viewer_menu.xml" <<'PY2'
@@ -6448,7 +6448,7 @@ adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.dex.DexEditorA
     --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_dex/classes.dex" >/dev/null 2>&1
 sleep 8
 shot 94e_dex_light_back_arrow
-adb exec-out screencap > "$OUT/dex_light.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/dex_light.raw" 2>/dev/null
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex_light.xml" 2>/dev/null
 arrow=$(python3 - "$OUT/dex_light.raw" "$OUT/ui_dex_light.xml" <<'PY2'
@@ -6622,7 +6622,7 @@ icon_shot() {
     demo "icon_style_$1"; sleep 2
     jump_to /sdcard/om_icons/
     shot "90_icons_style_$1"
-    adb exec-out screencap > "$OUT/icons_$1.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/icons_$1.raw" 2>/dev/null
 }
 # scroll_timing <style>: flings through the big folder; prints "p90_ms janky_percent frames".
 scroll_timing() {
@@ -6699,10 +6699,10 @@ ui_shot() {
     demo "ui_style_$1"; sleep 2
     demo close_drawer; sleep 1
     shot "91_ui_style_$1"
-    adb exec-out screencap > "$OUT/ui_bar_$1.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/ui_bar_$1.raw" 2>/dev/null
     demo drawer; sleep 2
     shot "91_ui_style_$1_drawer"
-    adb exec-out screencap > "$OUT/ui_drawer_$1.raw" 2>/dev/null
+    timeout 30 adb exec-out screencap > "$OUT/ui_drawer_$1.raw" 2>/dev/null
     demo close_drawer; sleep 1
 }
 # drawer_timing <style>: opens and closes the side bar 6 times; prints "p90_ms janky_percent frames".
@@ -7253,7 +7253,7 @@ if ! find_text ".hidden_e2e.txt" >/dev/null; then
     fi
 fi
 shot 98_hidden_files_faded
-adb exec-out screencap > "$OUT/hidden.raw" 2>/dev/null
+timeout 30 adb exec-out screencap > "$OUT/hidden.raw" 2>/dev/null
 timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
 timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_hidden.xml" 2>/dev/null
 fade=$(python3 - "$OUT/hidden.raw" "$OUT/ui_hidden.xml" <<'PY2'
