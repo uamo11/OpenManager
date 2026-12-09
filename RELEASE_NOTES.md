@@ -1,3 +1,27 @@
+# OpenManager v3.3.0: Reproductor más fluido y privado (también en la Bóveda)
+
+### 🎬 Reproductor de vídeo
+- **Seek con el dedo mejorado**: al arrastrar en horizontal el vídeo se pausa mientras mueves el dedo y vuelve a reproducirse al soltar, solo si estaba reproduciéndose. La barra de tiempo sigue al dedo y muestra el tiempo de destino, con el modo *scrubbing* de Media3, que agrupa los saltos rápidos y decodifica solo vídeo.
+- **Punto blanco en la barra**: marca dónde estabas antes del último salto, ya sea con gesto o con la barra. Tócalo para volver; el punto pasa entonces a donde estabas.
+- **Gestos que ya no chocan**: un arrastre vertical (brillo o volumen) que empieza sobre la barra de tiempo se ignora. Cualquier arrastre que empiece en los bordes de gestos del sistema, como deslizar arriba para ir al inicio o bajar las notificaciones, también.
+- **Desenfoque de privacidad al pausar**: al pausar, el fotograma se desenfoca con un fundido. En Android 12 o superior usa `RenderEffect`; antes, una versión reducida y oscurecida. Al reanudar, el desenfoque desaparece suavemente. También al volver a la app con el vídeo en pausa.
+
+### 🔐 Bóveda
+- **Los vídeos `.om4` usan el reproductor completo**: gestos, punto de seek, desenfoque, rotación y estadísticas. Se mantienen la protección contra capturas (FLAG_SECURE) y el no recordar nada (sin posición guardada ni recientes).
+- **Salir y volver durante la reproducción**: el reproductor suelta el archivo cifrado antes de que la Bóveda se bloquee. Al volver, si la Bóveda sigue abierta, retoma donde estaba (en pausa). Si se bloqueó, se cierra limpio y la Bóveda pide la contraseña, sin errores de lectura.
+- **Perfil «HD++ fluido»** (activado por defecto en Ajustes de la Bóveda › Importar): los vídeos que el decodificador por hardware de tu móvil no reproduce con fluidez se recodifican al importar, a 1440p o 1080p, con bitrate alto, la misma proporción y hasta 60 fps. Es el caso de un 4K de bitrate muy alto que iba a ~7 FPS, o de 120 fps. Se comprueba con los límites reales del decodificador (*performance points*). Los vídeos hasta 1080p60 no se tocan.
+
+### 🧪 Pruebas
+- E2E nuevos:
+  - el seek con gesto pausa y reanuda;
+  - aparece el punto en la barra;
+  - un arrastre vertical desde la barra no cambia el brillo;
+  - el desenfoque al pausar y su retirada al reanudar;
+  - el reproductor de la Bóveda pausado y desenfocado;
+  - salir durante la reproducción y volver, con la Bóveda bloqueada, sin errores;
+  - un vídeo 2880×1620 «demasiado pesado» importado a 1920×1080.
+- Tests unitarios del plan HD++ (4K → 1440p/1080p, vertical, ultrapanorámico, 120 fps → 60) y de las zonas de gestos.
+
 # OpenManager v3.2.2: Bóveda con huella más clara y bóvedas anteriores recuperables
 
 ### 🔐 Bóveda
