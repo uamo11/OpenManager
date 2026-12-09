@@ -205,7 +205,14 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                     abxText
                                 } else if (AxmlDecoder.isAxml(data)) {
                                     try {
-                                        AxmlDecoder.decode(data)
+                                        AxmlDecoder.decode(data).also { decoded ->
+                                            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                                                android.util.Log.d(
+                                                    "OMAxml", "decoded: " +
+                                                        decoded.lines().take(14).joinToString(" | ") { it.trim() }
+                                                )
+                                            }
+                                        }
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                         String(data, encoding)

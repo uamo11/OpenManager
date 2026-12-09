@@ -2934,6 +2934,70 @@ adb shell rm -rf /sdcard/om_sigapk
 adb logcat -d > "$OUT/logcat_apk_signature.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_apk_signature.txt"; then fail "crash in the APK signature dialog"; fi
 
+log "=== Protected AndroidManifest.xml: names by resource id, odd attribute layout (Valknut a377/a385, 3.2.1) ==="
+# The app's own manifest with the tricks protectors use and Android accepts: attribute-name strings
+# overwritten with junk, 4 bytes of padding before the attributes and 24-byte attribute records.
+python3 - "$APK" "$OUT/om_protected_manifest.xml" <<'PY'
+import struct, sys, zipfile
+d = bytearray(zipfile.ZipFile(sys.argv[1]).read("AndroidManifest.xml"))
+pos, pool, nids = 8, None, 0
+while pos < len(d):
+    t, hs, sz = struct.unpack_from('<HHI', d, pos)
+    if t == 1: pool = pos
+    if t == 0x180: nids = (sz - hs) // 4
+    pos += sz
+cnt, _, flags, sstart = struct.unpack_from('<IIII', d, pool + 8)
+for i in range(nids):
+    p = pool + sstart + struct.unpack_from('<I', d, pool + 28 + 4 * i)[0]
+    if flags & 0x100:
+        p += 2 if d[p] & 0x80 else 1
+        n = d[p] & 0x7f; p += 1
+        d[p:p + n] = b'?' * n
+    else:
+        n = struct.unpack_from('<H', d, p)[0] & 0x7fff
+        d[p + 2:p + 2 + 2 * n] = '?'.encode('utf-16le') * n
+out = bytearray(d[:8]); pos = 8
+while pos < len(d):
+    t, hs, sz = struct.unpack_from('<HHI', d, pos)
+    chunk = d[pos:pos + sz]
+    if t == 0x0102:
+        ext = bytearray(chunk[hs:hs + 20])
+        astart, asize, acount = struct.unpack_from('<HHH', ext, 8)
+        attrs = [chunk[hs + astart + i * asize:hs + astart + i * asize + 20] for i in range(acount)]
+        struct.pack_into('<HH', ext, 8, 24, 24)
+        new = bytearray(chunk[:hs]) + ext + b'\xde\xad\xbe\xef' + b''.join(a + b'\0\0\0\0' for a in attrs)
+        struct.pack_into('<I', new, 4, len(new)); out += new
+    else:
+        out += chunk
+    pos += sz
+struct.pack_into('<I', out, 4, len(out))
+open(sys.argv[2], 'wb').write(out)
+PY
+adb shell mkdir -p /sdcard/om_axml
+adb push "$OUT/om_protected_manifest.xml" /sdcard/om_axml/AndroidManifest.xml >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_axml/AndroidManifest.xml" >/dev/null
+decoded=""
+for _ in $(seq 1 20); do
+    decoded=$(adb logcat -d -s OMAxml 2>/dev/null | grep "decoded:" | tail -1 | sed 's/.*decoded: //')
+    [ -n "$decoded" ] && break
+    sleep 1
+done
+sleep 2
+shot 50d_protected_manifest_editor
+log "      ${decoded:0:400}"
+if printf '%s' "$decoded" | grep -q 'android:versionCode="' && printf '%s' "$decoded" | grep -q "package=\"$PKG\"" \
+    && ! printf '%s' "$decoded" | grep -qE '\?\?|attr[0-9]+='; then
+    pass "a protected manifest opens with its real attribute names (android:versionCode, package) and no junk"
+else
+    fail "the protected manifest is shown with junk names: ${decoded:0:200}"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_axml
+rm -f "$OUT/om_protected_manifest.xml"
+
 log "=== Running apps without root: real RAM of OpenManager and its scripts ==="
 open_running_apps() {
     adb shell am force-stop $PKG; sleep 1
