@@ -1,3 +1,15 @@
+# OpenManager v3.2.2: Bóveda con huella más clara y bóvedas anteriores recuperables
+
+### 🔐 Bóveda
+- **«Error de la Bóveda (4)» al configurarla**: los archivos de la Bóveda están en el almacenamiento compartido (`/sdcard/.omdata`) y sobreviven a reinstalar la app o a borrar sus datos; al configurarla de nuevo chocaba con la anterior. Ahora aparece **«Bóveda anterior encontrada»** con dos opciones: **abrirla** con su contraseña (vuelven sus vídeos) o **borrarla y crear una nueva**.
+- **Huella**: las opciones «Solo huella» y «Huella o contraseña de respaldo» ya no desaparecen sin explicación. Si no se pueden usar, al elegirlas se explica por qué: no hay ninguna huella registrada en el sistema, el sensor no es de clase fuerte (Clase 3) o el código que da Android.
+- Al registrar la huella, la clave se toma antes de mostrar el aviso del sistema (si ese aviso detenía la pantalla, la Bóveda se bloqueaba y el registro fallaba sin decir nada). Ahora cualquier fallo muestra su motivo.
+
+### 🧪 Pruebas
+- Nueva prueba E2E: con la Bóveda creada se borran los datos de la app; al configurarla aparece «Bóveda anterior encontrada» y se abre con su contraseña.
+- Nueva prueba E2E: un `AndroidManifest.xml` protegido (nombres de atributos borrados, relleno, atributos de 24 bytes) se abre en el editor con sus nombres reales.
+- Probado en un móvil real (HyperOS): sin huella registrada, la Bóveda ahora lo dice en lugar de fallar.
+
 # OpenManager v3.2.1: manifiestos protegidos y firma/protección del APK como en MT
 
 ### 🛡️ Manifiestos protegidos (reportes de Valknut)
