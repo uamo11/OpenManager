@@ -31,6 +31,15 @@ fn err(e: VaultError) -> jlong {
     -(e.code() as jlong)
 }
 
+/// Error codes are small negatives (-1..-4095). Every other non-zero value is a handle: on arm64
+/// Android 11+ heap pointers carry a tag in the top byte (0xB4…), so as a jlong they are negative
+/// too — "handle > 0" took real sessions for errors ("Vault error (2131796688)") and never freed them.
+const MAX_ERROR: jlong = 4096;
+
+fn is_handle(h: jlong) -> bool {
+    h != 0 && !(-MAX_ERROR..0).contains(&h)
+}
+
 fn call_progress(env: &mut JNIEnv, listener: &JObject, done: u64, total: u64) -> bool {
     if listener.is_null() {
         return true;
@@ -48,10 +57,16 @@ fn call_progress(env: &mut JNIEnv, listener: &JObject, done: u64, total: u64) ->
 }
 
 unsafe fn session<'a>(h: jlong) -> Option<&'a Session> {
+    if !is_handle(h) {
+        return None;
+    }
     (h as *const Session).as_ref()
 }
 
 unsafe fn vfile<'a>(h: jlong) -> Option<&'a VaultFile> {
+    if !is_handle(h) {
+        return None;
+    }
     (h as *const VaultFile).as_ref()
 }
 
@@ -136,7 +151,7 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 /// Locks: the master key is wiped (Zeroizing) as the session drops.
 #[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeClose(_env: JNIEnv, _c: JClass, h: jlong) {
-    if h > 0 {
+    if is_handle(h) {
         drop(unsafe { Box::from_raw(h as *mut Session) });
     }
 }
@@ -231,7 +246,7 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 
 #[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeFileClose(_env: JNIEnv, _c: JClass, fh: jlong) {
-    if fh > 0 {
+    if is_handle(fh) {
         drop(unsafe { Box::from_raw(fh as *mut VaultFile) });
     }
 }
@@ -269,4 +284,20 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeIsOm4(mut env: JNIEnv, _c: JClass, p: JString) -> jboolean {
     let p = path(&mut env, &p);
     crate::is_om4(&p) as jboolean
+}
+
+#[cfg(test)]
+mod handle_tests {
+    use super::*;
+
+    #[test]
+    fn tagged_pointers_are_handles_and_codes_are_not() {
+        // arm64 Android 11+: heap pointers tagged 0xB4 in the top byte are negative as jlong.
+        assert!(is_handle(0xb400_0077_7f10_a2d0_u64 as jlong));
+        assert!(is_handle(0x0000_7f10_a2d0_0000));
+        assert!(!is_handle(0));
+        for code in 1..=6 {
+            assert!(!is_handle(-code));
+        }
+    }
 }

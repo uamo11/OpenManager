@@ -28,6 +28,9 @@ import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 if "t responding" not in xml:
     sys.exit(1)
+# Which app (stderr, for the report): an ANR of OpenManager itself must not pass as the emulator's.
+title = re.search(r' text="([^"]*t responding[^"]*)"', xml)
+print(title.group(1) if title else "?", file=sys.stderr)
 for node in re.findall(r"<node [^>]*>", xml):
     if re.search(r' text="(Wait|WAIT|Esperar)"', node):
         x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
@@ -35,8 +38,12 @@ for node in re.findall(r"<node [^>]*>", xml):
         sys.exit(0)
 sys.exit(1)
 PY
-) || return 0
-    echo "      (an \"isn't responding\" dialog of the emulator was closed with Wait)" | tee -a "$REPORT"
+2>"$OUT/anr_title.txt") || return 0
+    echo "      (an \"isn't responding\" dialog was closed with Wait: $(cat "$OUT/anr_title.txt" 2>/dev/null))" | tee -a "$REPORT"
+    if grep -q "OpenManager" "$OUT/anr_title.txt" 2>/dev/null; then
+        cp "$OUT/anr.xml" "$OUT/anr_openmanager_$(date +%s).xml" 2>/dev/null || true
+        adb shell "cat /data/anr/traces.txt 2>/dev/null; ls -t /data/anr/ 2>/dev/null | head -1 | xargs -I{} cat /data/anr/{}" > "$OUT/anr_openmanager_traces.txt" 2>/dev/null || true
+    fi
     adb shell input tap $pos
     sleep 2
 }

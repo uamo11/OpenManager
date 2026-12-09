@@ -101,7 +101,7 @@ object VaultSession {
 
     @Synchronized
     private fun adopt(handle: Long): Int {
-        if (handle <= 0L) return (-handle).toInt()
+        if (OmVaultNative.isError(handle)) return (-handle).toInt()
         session?.close()
         session = NativeRef(handle) { OmVaultNative.nativeClose(it) }
         lockWhenIdle = false
@@ -113,7 +113,7 @@ object VaultSession {
         dir.mkdirs()
         VaultConfig.rememberDir(context, dir)
         val handle = OmVaultNative.nativeCreate(File(dir, ".omk").path, secret, 0, 0)
-        if (handle <= 0L) {
+        if (OmVaultNative.isError(handle)) {
             VaultConfig.prefs(context).edit().remove(VaultConfig.KEY_DIR).apply()
         }
         return adopt(handle)
@@ -148,7 +148,7 @@ object VaultSession {
     fun open(file: File): VaultFileRef {
         val handle = currentSession()?.use { OmVaultNative.nativeOpen(it, file.path) }
             ?: throw VaultException(OmVaultNative.Code.WRONG_SECRET)
-        if (handle <= 0L) throw VaultException((-handle).toInt())
+        if (OmVaultNative.isError(handle)) throw VaultException((-handle).toInt())
         val ref = VaultFileRef(handle)
         openFiles += ref
         if (!isUnlocked) {

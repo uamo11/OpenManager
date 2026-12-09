@@ -1,3 +1,13 @@
+# OpenManager v3.3.1: la Bóveda funciona en móviles ARM con Android 11+
+
+### 🔐 Bóveda
+- **«Error de la Bóveda (2131796688)» y similares al crear la Bóveda o poner huella o PIN**: en móviles ARM de 64 bits con Android 11 o superior, el sistema marca la memoria con una etiqueta en el byte alto de cada dirección. Eso hace que la dirección de la sesión cifrada se vea como un número negativo, y la app la tomaba por un código de error. Ahora solo los códigos pequeños cuentan como error. En el emulador x86_64 de las pruebas no ocurría.
+- Por el mismo motivo, al bloquear la Bóveda la sesión no se liberaba y la clave maestra seguía en memoria hasta cerrar la app. Ahora se borra al bloquear, como debe.
+
+### 🧪 Pruebas
+- Test de Rust: una dirección etiquetada (`0xB4…`) cuenta como sesión válida y los códigos de error, no.
+- El E2E del ABX anota de qué app es cada diálogo «no responde», para distinguir un ANR de OpenManager de uno del emulador.
+
 # OpenManager v3.3.0: Reproductor más fluido y privado (también en la Bóveda)
 
 ### 🎬 Reproductor de vídeo

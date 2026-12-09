@@ -20,6 +20,15 @@ object OmVaultNative {
         false
     }
 
+    /**
+     * Native calls return a handle or a small negative error code. A handle can be negative too:
+     * on arm64 Android 11+ heap pointers carry a tag in the top byte (0xB4…), so "<= 0" turned
+     * real sessions into "Vault error (2131796688)" on phones (never on the x86_64 emulator).
+     */
+    fun isError(handle: Long): Boolean = handle in -MAX_ERROR..0L
+
+    private const val MAX_ERROR = 4095L
+
     object Code {
         const val OK = 0
         const val WRONG_SECRET = 1
