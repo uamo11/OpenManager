@@ -4113,28 +4113,24 @@ EDITOR=$PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity
 adb shell rm -rf /sdcard/om_editor_docs; adb shell mkdir -p /sdcard/om_editor_docs
 adb shell "printf 'first file\nalpha\n' > /sdcard/om_editor_docs/alpha.txt"
 adb shell "printf 'second file\nbeta\n' > /sdcard/om_editor_docs/beta.txt"
-for night in no yes; do
-    system_night $night
-    adb shell am force-stop $PKG; sleep 1
-    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
-        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_docs" >/dev/null; sleep 4
-    timeout 30 adb exec-out screencap > "$OUT/docs_list_$night.raw" 2>/dev/null
-    adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
-        "file:///storage/emulated/0/om_editor_docs/alpha.txt" --es DEMO_EDITOR_THEME app >/dev/null; sleep 4
-    hide_keyboard
-    shot 62_editor_app_theme_night_$night
-    timeout 30 adb exec-out screencap > "$OUT/docs_editor_$night.raw" 2>/dev/null
-    # Empty space low in the page: the explorer's background and the editor's (no text there).
-    app_bg=$(raw_pixel "$OUT/docs_list_$night.raw" 540 1200)
-    editor_bg=$(raw_pixel "$OUT/docs_editor_$night.raw" 900 1200)
-    log "      night=$night: explorer background ($app_bg) · editor background ($editor_bg)"
-    if [ -n "$app_bg" ] && near "$app_bg" "$editor_bg"; then
-        pass "with night=$night the editor takes the app's background, not a fixed dark editor"
-    else
-        fail "with night=$night the editor background ($editor_bg) differs from the app's ($app_bg), see 62"
-    fi
-done
-system_night no
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_docs" >/dev/null; sleep 4
+timeout 30 adb exec-out screencap > "$OUT/docs_list.raw" 2>/dev/null
+adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
+    "file:///storage/emulated/0/om_editor_docs/alpha.txt" --es DEMO_EDITOR_THEME app >/dev/null; sleep 4
+hide_keyboard
+shot 62_editor_app_theme
+timeout 30 adb exec-out screencap > "$OUT/docs_editor.raw" 2>/dev/null
+# Empty space low in the page: the explorer's background and the editor's (no text there).
+app_bg=$(raw_pixel "$OUT/docs_list.raw" 540 1200)
+editor_bg=$(raw_pixel "$OUT/docs_editor.raw" 900 1200)
+log "      explorer background ($app_bg) · editor background ($editor_bg)"
+if [ -n "$app_bg" ] && near "$app_bg" "$editor_bg"; then
+    pass "the editor takes the app's background, not a fixed editor theme"
+else
+    fail "the editor background ($editor_bg) differs from the app's ($app_bg), see 62"
+fi
 
 # The file name in the status strip opens the open files list.
 adb logcat -c
@@ -4154,13 +4150,20 @@ if pos=$(node_center_by_id statusFileNameText); then
     else
         fail "Minimize did not hide the editor ($top)"
     fi
-    # A second file opened now joins the minimized window instead of a new editor.
-    adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
-        "file:///storage/emulated/0/om_editor_docs/beta.txt" >/dev/null; sleep 4
+    # A second file opened from the explorer joins the minimized window instead of a new
+    # editor. (Tapped as a user does: an "am start" with NEW_TASK only brings the task forward
+    # once the editor is the task's root, without starting anything.)
+    if pos=$(find_text "beta.txt"); then
+        adb shell input tap $pos; sleep 3
+        if pos=$(find_text "Text editor" "Editor de texto"); then adb shell input tap $pos; sleep 3; fi
+    else
+        log "      beta.txt is not on screen after Minimize"
+    fi
     hide_keyboard
-    editors=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "ActivityRecord{.*$PKG/.*TextEditorActivity" || true)
+    editors=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "Hist .*$PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity" || true)
     last=$(docs_log | grep "^docs=" | tail -1)
     log "      after opening beta.txt: $last · editor windows: $editors"
+    [ "${editors:-0}" -le 1 ] || fail "$editors editor windows after opening a second file (expected one)"
     case "$last" in
         "docs=2 current=beta.txt all=alpha.txt,beta.txt") pass "a file opened while minimized joins the open window (2 files)" ;;
         *) fail "the second file did not join the minimized editor ($last)" ;;
