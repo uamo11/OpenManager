@@ -4083,6 +4083,128 @@ PY
     fi
 fi
 
+log "=== Text editor: open files list, Minimize and the app's theme, as MT (a489, 3.4.4) ==="
+# raw_pixel <screencap.raw> <x> <y>: "r g b" of one pixel of a raw screencap.
+raw_pixel() {
+    python3 - "$1" "$2" "$3" <<'PY'
+import struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8])
+x, y = min(int(sys.argv[2]), w - 1), min(int(sys.argv[3]), h - 1)
+o = len(raw) - w * h * 4 + (y * w + x) * 4
+print(raw[o], raw[o + 1], raw[o + 2])
+PY
+}
+# near "r g b" "r g b": true when the two colors differ by at most 12 per channel.
+near() {
+    python3 - "$1" "$2" <<'PY'
+import sys
+a, b = [list(map(int, s.split())) for s in sys.argv[1:3]]
+sys.exit(0 if all(abs(p - q) <= 12 for p, q in zip(a, b)) else 1)
+PY
+}
+docs_log() { adb logcat -d -s OMEditorDocs 2>/dev/null | sed 's/.*OMEditorDocs: //'; }
+hide_keyboard() {
+    if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    fi
+}
+EDITOR=$PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity
+adb shell rm -rf /sdcard/om_editor_docs; adb shell mkdir -p /sdcard/om_editor_docs
+adb shell "printf 'first file\nalpha\n' > /sdcard/om_editor_docs/alpha.txt"
+adb shell "printf 'second file\nbeta\n' > /sdcard/om_editor_docs/beta.txt"
+for night in no yes; do
+    system_night $night
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_docs" >/dev/null; sleep 4
+    timeout 30 adb exec-out screencap > "$OUT/docs_list_$night.raw" 2>/dev/null
+    adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
+        "file:///storage/emulated/0/om_editor_docs/alpha.txt" --es DEMO_EDITOR_THEME app >/dev/null; sleep 4
+    hide_keyboard
+    shot 62_editor_app_theme_night_$night
+    timeout 30 adb exec-out screencap > "$OUT/docs_editor_$night.raw" 2>/dev/null
+    # Empty space low in the page: the explorer's background and the editor's (no text there).
+    app_bg=$(raw_pixel "$OUT/docs_list_$night.raw" 540 1200)
+    editor_bg=$(raw_pixel "$OUT/docs_editor_$night.raw" 900 1200)
+    log "      night=$night: explorer background ($app_bg) · editor background ($editor_bg)"
+    if [ -n "$app_bg" ] && near "$app_bg" "$editor_bg"; then
+        pass "with night=$night the editor takes the app's background, not a fixed dark editor"
+    else
+        fail "with night=$night the editor background ($editor_bg) differs from the app's ($app_bg), see 62"
+    fi
+done
+system_night no
+
+# The file name in the status strip opens the open files list.
+adb logcat -c
+if pos=$(node_center_by_id statusFileNameText); then
+    adb shell input tap $pos; sleep 2
+    shot 63_editor_open_files_one
+    if docs_log | grep -q "panel open docs=1" && node_center_by_id minimizeButton >/dev/null; then
+        pass "tapping the file name opens the open files list with Minimize"
+    else
+        fail "the open files list did not open from the file name (see 63)"
+    fi
+    pos=$(node_center_by_id minimizeButton) && adb shell input tap $pos; sleep 3
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
+    log "      after Minimize: ${top:-nothing} on top · $(docs_log | grep minimized | tail -1)"
+    if docs_log | grep -q "minimized docs=1" && case "$top" in *TextEditorActivity) false ;; *) true ;; esac; then
+        pass "Minimize leaves the editor open behind the explorer"
+    else
+        fail "Minimize did not hide the editor ($top)"
+    fi
+    # A second file opened now joins the minimized window instead of a new editor.
+    adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
+        "file:///storage/emulated/0/om_editor_docs/beta.txt" >/dev/null; sleep 4
+    hide_keyboard
+    editors=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "ActivityRecord{.*$PKG/.*TextEditorActivity" || true)
+    last=$(docs_log | grep "^docs=" | tail -1)
+    log "      after opening beta.txt: $last · editor windows: $editors"
+    case "$last" in
+        "docs=2 current=beta.txt all=alpha.txt,beta.txt") pass "a file opened while minimized joins the open window (2 files)" ;;
+        *) fail "the second file did not join the minimized editor ($last)" ;;
+    esac
+    if pos=$(node_center_by_id statusFileNameText); then
+        adb shell input tap $pos; sleep 2
+        shot 64_editor_open_files_two
+        a=$(find_text "alpha.txt" || true); b=$(find_text "beta.txt" || true)
+        if [ -n "$a" ] && [ -n "$b" ]; then
+            pass "the open files list shows both files"
+            adb shell input tap $a; sleep 2
+            title=$(node_text_by_id statusFileNameText || true)
+            log "      after tapping alpha.txt the editor shows: $title"
+            case "$title" in
+                alpha.txt*) pass "tapping a file in the list switches to it" ;;
+                *) fail "tapping alpha.txt in the list shows '$title'" ;;
+            esac
+        else
+            fail "the open files list does not show both files (see 64)"
+        fi
+    else
+        fail "no file name in the status strip after the second file"
+    fi
+    # Back closes only the file on screen while another one is open.
+    hide_keyboard
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    last=$(docs_log | grep "^docs=" | tail -1)
+    title=$(node_text_by_id statusFileNameText || true)
+    log "      after back: $last · showing $title"
+    case "$last" in
+        "docs=1 current=beta.txt all=beta.txt") pass "back closes the current file and shows the other one" ;;
+        *) fail "back with 2 open files did not close only the current one ($last)" ;;
+    esac
+    shot 65_editor_back_one_left
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
+    case "$top" in
+        *TextEditorActivity) fail "back with the last file did not close the editor" ;;
+        *) pass "back with the last file closes the editor" ;;
+    esac
+else
+    fail "no file name in the editor's status strip"
+fi
+
 log "=== Text editor: word wrap folds a one-line JSON (user report) ==="
 python3 - "$OUT/om_oneline.json" <<'PY'
 import json, sys

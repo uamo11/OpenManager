@@ -3158,4 +3158,9 @@
     <string name="om_smali_reference">Tham khảo smali</string>
     <string name="om_smali_reference_search">Tìm lệnh</string>
     <string name="om_smali_reference_registers">v0, v1… là các thanh ghi cục bộ của phương thức; p0, p1… là tham số (p0 là <i>this</i> trong phương thức không tĩnh). vA: thanh ghi 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
+    <string name="om_text_editor_theme_app">Giao diện ứng dụng</string>
+    <string name="om_text_editor_open_files">Tệp đang mở</string>
+    <string name="om_text_editor_close_all">Đóng tất cả</string>
+    <string name="om_text_editor_minimize">Thu nhỏ</string>
+    <string name="om_text_editor_close_file">Đóng %1$s</string>
 </resources>

@@ -3063,4 +3063,9 @@
     <string name="om_smali_reference">Smali 参考</string>
     <string name="om_smali_reference_search">搜索指令</string>
     <string name="om_smali_reference_registers">v0、v1… 是方法的局部寄存器；p0、p1… 是参数（非静态方法中 p0 为 <i>this</i>）。vA：寄存器 0–15，vAA：0–255，vAAAA：0–65535。</string>
+    <string name="om_text_editor_theme_app">跟随应用主题</string>
+    <string name="om_text_editor_open_files">已打开的文件</string>
+    <string name="om_text_editor_close_all">全部关闭</string>
+    <string name="om_text_editor_minimize">最小化</string>
+    <string name="om_text_editor_close_file">关闭 %1$s</string>
 </resources>

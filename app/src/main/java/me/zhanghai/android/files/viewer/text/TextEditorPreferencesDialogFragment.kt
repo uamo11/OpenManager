@@ -31,7 +31,7 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
         val currentTheme = TextEditorSettings.getTheme(context)
         binding.textThemeValue.text = currentTheme.displayName
         binding.layoutTheme.setOnClickListener {
-            val themes = EditorTheme.entries.toTypedArray()
+            val themes = EditorTheme.choices(context).toTypedArray()
             val themeNames = themes.map { it.displayName }.toTypedArray()
             val selectedIndex = themes.indexOf(TextEditorSettings.getTheme(context))
 

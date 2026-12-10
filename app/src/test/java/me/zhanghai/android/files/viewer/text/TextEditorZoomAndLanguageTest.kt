@@ -335,4 +335,68 @@ class TextEditorZoomAndLanguageTest {
         )
         assertEquals(38f, zoomMaxClamped, 0.01f)
     }
+
+    @Test
+    fun testAppThemeFollowsLightAppColors() {
+        // Light app theme: white surface, Material text alphas, the default teal accent.
+        val theme = EditorTheme.fromAppColors(
+            "App", 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xDE000000.toInt(), 0x8A000000.toInt(),
+            0xFF009688.toInt()
+        )
+        assertEquals(EditorTheme.APP_ID, theme.id)
+        assertEquals(0xFFFFFFFF.toInt(), theme.backgroundColor)
+        // The status strip and the line numbers sit on the app bar's color, not a dark editor.
+        assertEquals(0xFFFFFFFF.toInt(), theme.gutterColor)
+        assertTrue(EditorTheme.luminance(theme.backgroundColor) > 0.5)
+        assertTrue(EditorTheme.contrast(theme.textColor, theme.backgroundColor) >= 4.5)
+        assertTrue(EditorTheme.contrast(theme.keywordColor, theme.backgroundColor) >= 3.0)
+        assertTrue(EditorTheme.contrast(theme.commentColor, theme.backgroundColor) >= 3.0)
+        for (color in listOf(theme.typeColor, theme.stringColor, theme.numberColor, theme.annotationColor,
+            theme.tagColor, theme.attributeColor, theme.operatorColor)) {
+            assertEquals(0xFF, color ushr 24)
+            assertTrue(EditorTheme.contrast(color, theme.backgroundColor) >= 3.0)
+        }
+        // The accent marks keywords, the cursor's line number and (faintly) the current line.
+        assertEquals(theme.keywordColor, theme.gutterCurrentLineColor)
+        assertEquals(theme.keywordColor and 0xFFFFFF, theme.currentLineColor and 0xFFFFFF)
+        assertTrue((theme.currentLineColor ushr 24) in 1..0x40)
+        // Smali directives (keywords) and instructions (annotations) stay apart.
+        assertNotEquals(theme.keywordColor, theme.annotationColor)
+        // Equal to any other app theme by id, so the picker finds it whatever the colors.
+        assertEquals(theme, EditorTheme.fromAppColors("x", 0, 0, 0, 0, 0))
+    }
+
+    @Test
+    fun testAppThemeFollowsDarkAppColorsAndFixesWeakAccents() {
+        // Black theme with a translucent app bar and a dark blue accent too dim on black.
+        val theme = EditorTheme.fromAppColors(
+            "App", 0xFF000000.toInt(), 0x80303030.toInt(), 0xFFFFFFFF.toInt(), 0xB3FFFFFF.toInt(),
+            0xFF0D1A6E.toInt()
+        )
+        assertEquals(0xFF000000.toInt(), theme.backgroundColor)
+        assertEquals(0xFF, theme.gutterColor ushr 24)
+        assertTrue(EditorTheme.luminance(theme.backgroundColor) < 0.5)
+        assertTrue(EditorTheme.contrast(theme.keywordColor, theme.backgroundColor) >= 3.0)
+        assertTrue(EditorTheme.contrast(theme.textColor, theme.backgroundColor) >= 4.5)
+        // Dark themes take One Dark's other token colors.
+        assertEquals(EditorTheme.ONE_DARK.stringColor, theme.stringColor)
+
+        // A yellow accent on white is darkened until it reads.
+        val light = EditorTheme.fromAppColors(
+            "App", 0xFFFAFAFA.toInt(), 0xFFFAFAFA.toInt(), 0xDE000000.toInt(), 0x8A000000.toInt(),
+            0xFFFFEB3B.toInt()
+        )
+        assertTrue(EditorTheme.contrast(light.keywordColor, light.backgroundColor) >= 3.0)
+        assertNotEquals(0xFFFFEB3B.toInt(), light.keywordColor)
+    }
+
+    @Test
+    fun testColorMath() {
+        assertEquals(21.0, EditorTheme.contrast(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.01)
+        assertEquals(1.0, EditorTheme.contrast(0xFF777777.toInt(), 0xFF777777.toInt()), 0.001)
+        // Half-transparent white over black is middle gray.
+        assertEquals(0xFF808080.toInt(), EditorTheme.opaque(0x80FFFFFF.toInt(), 0xFF000000.toInt()))
+        assertEquals(0xFF000000.toInt(), EditorTheme.blend(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0f))
+        assertEquals(0xFFFFFFFF.toInt(), EditorTheme.blend(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 1f))
+    }
 }

@@ -3889,4 +3889,9 @@
     <string name="om_smali_reference">Referencia smali</string>
     <string name="om_smali_reference_search">Buscar instrucciones</string>
     <string name="om_smali_reference_registers">v0, v1… son los registros locales del método; p0, p1… sus parámetros (p0 es <i>this</i> en métodos no estáticos). vA: registros 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
+    <string name="om_text_editor_theme_app">Tema de la app</string>
+    <string name="om_text_editor_open_files">Archivos abiertos</string>
+    <string name="om_text_editor_close_all">Cerrar todos</string>
+    <string name="om_text_editor_minimize">Minimizar</string>
+    <string name="om_text_editor_close_file">Cerrar %1$s</string>
 </resources>

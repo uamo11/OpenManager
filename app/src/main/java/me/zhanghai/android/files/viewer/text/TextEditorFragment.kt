@@ -176,7 +176,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             launch {
                 viewModel.isTextChanged.collect {
-                    onBackPressedCallback.isEnabled = viewModel.isTextChanged.value
+                    updateBackCallback()
                 }
             }
             addOnBackPressedCallback(onBackPressedCallback)
@@ -209,7 +209,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         this.argsFile = argsFile
 
         // Auto-detect language or use forced syntax from intent
-        val forced = requireActivity().intent.getStringExtra("FORCED_SYNTAX")
+        val forced = args.intent.getStringExtra("FORCED_SYNTAX")
         currentLanguage = if (!forced.isNullOrEmpty()) {
             when (forced.uppercase()) {
                 "XML" -> SyntaxLanguage.XML
@@ -241,8 +241,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val ctx = requireContext()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             // E2E: open the editor in a given color theme.
-            requireActivity().intent.getStringExtra("DEMO_EDITOR_THEME")?.let {
-                TextEditorSettings.setTheme(ctx, EditorTheme.fromId(it))
+            args.intent.getStringExtra("DEMO_EDITOR_THEME")?.let {
+                TextEditorSettings.setThemeId(ctx, it)
             }
         }
         currentTheme = TextEditorSettings.getTheme(ctx)
@@ -267,9 +267,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         setupWindowInsets()
 
         // Check for Demo Screen intents in Debug builds
-        val demoSearch = requireActivity().intent.getBooleanExtra("DEMO_OPEN_SEARCH", false)
-        val demoPrefs = requireActivity().intent.getBooleanExtra("DEMO_OPEN_PREFS", false)
-        val demoSyntax = requireActivity().intent.getBooleanExtra("DEMO_OPEN_SYNTAX", false)
+        val demoSearch = args.intent.getBooleanExtra("DEMO_OPEN_SEARCH", false)
+        val demoPrefs = args.intent.getBooleanExtra("DEMO_OPEN_PREFS", false)
+        val demoSyntax = args.intent.getBooleanExtra("DEMO_OPEN_SYNTAX", false)
         if (demoSearch) {
             view.postDelayed({
                 openSearchPanel()
@@ -594,14 +594,16 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
      * view remembers its original color and gets the matching color of [theme].
      */
     private fun recolorChrome(root: View, theme: EditorTheme) {
+        // The app's theme keeps the strip and the search panel plain, like the app's own bars:
+        // the accent for what can be tapped or changed, the secondary text color for the rest.
+        val plain = theme.id == EditorTheme.APP_ID
         fun mapped(original: Int): Int = when (original) {
             0xFFDCDFE4.toInt(), 0xFFFFFFFF.toInt() -> theme.textColor
+            0xFFE5C07B.toInt() -> if (plain) theme.gutterCurrentLineColor else theme.typeColor
+            0xFF98C379.toInt(), 0xFFC678DD.toInt() -> if (plain) theme.commentColor else mappedFixed(original, theme)
             0xFFABB2BF.toInt() -> theme.commentColor
             0xFF5C6370.toInt() -> theme.gutterTextColor
             0xFF61AFEF.toInt() -> theme.gutterCurrentLineColor
-            0xFFE5C07B.toInt() -> theme.typeColor
-            0xFF98C379.toInt() -> theme.stringColor
-            0xFFC678DD.toInt() -> theme.keywordColor
             else -> original
         }
         fun walk(v: View) {
@@ -627,6 +629,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         walk(root)
     }
 
+    private fun mappedFixed(original: Int, theme: EditorTheme): Int =
+        if (original == 0xFF98C379.toInt()) theme.stringColor else theme.keywordColor
+
     /** Language names are universal except plain text, which is translated. */
     private fun syntaxName(language: SyntaxLanguage): String =
         if (language == SyntaxLanguage.PLAIN_TEXT) getString(R.string.om_syntax_plain_text) else language.displayName
@@ -636,6 +641,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (isDraft) getString(R.string.om_text_editor_untitled) else viewModel.file.value.fileName.toString()
 
     private fun setupStatusStrip() {
+        // Tapping the file name shows the open files (MT Manager's list, also a swipe away).
+        binding.statusFileNameText.setOnClickListener {
+            (activity as? TextEditorActivity)?.showOpenFiles()
+        }
         // Tapping Cursor Pos jumps to line
         binding.statusCursorPosText.setOnClickListener {
             showGotoLineDialog()
@@ -684,7 +693,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             if (isAbx) android.text.TextUtils.TruncateAt.END else android.text.TextUtils.TruncateAt.MIDDLE
         val abxTag = if (isAbx) "[" + getString(R.string.om_text_editor_abx_tag) + "] " else ""
         binding.statusFileNameText.text = "$abxTag${if (changed) "*" else ""}$fileName$formattedSize"
-        binding.statusFileNameText.setTextColor(if (changed) currentTheme.typeColor else currentTheme.textColor)
+        val changedColor = if (currentTheme.id == EditorTheme.APP_ID) currentTheme.gutterCurrentLineColor else currentTheme.typeColor
+        binding.statusFileNameText.setTextColor(if (changed) changedColor else currentTheme.textColor)
 
         binding.statusCursorPosText.text = "$currentCursorLine:$currentCursorCol"
         binding.statusEncodingText.text = charsetName
@@ -1287,7 +1297,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun showThemeSelectorDialog() {
-        val themes = EditorTheme.entries.toTypedArray()
+        val themes = EditorTheme.choices(requireContext()).toTypedArray()
         val names = themes.map { it.displayName }.toTypedArray()
         val selectedIndex = themes.indexOf(currentTheme)
 
@@ -1650,6 +1660,61 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             else -> super.onOptionsItemSelected(item)
         }
 
+    /** The file this document edits (a scratch file for a new one). */
+    val documentPath: Path?
+        get() = if (::argsFile.isInitialized) argsFile else args.intent.extraPath
+
+    /** Its name in the window's list of open files. */
+    val documentName: String
+        get() = if (isDraft) getString(R.string.om_text_editor_untitled)
+            else documentPath?.fileName?.toString().orEmpty()
+
+    val isDraftDocument: Boolean
+        get() = isDraft
+
+    val hasUnsavedChanges: Boolean
+        get() = ::argsFile.isInitialized && viewModel.isTextChanged.value
+
+    /** Closes this document, asking first when its text is not saved (as back does). */
+    fun requestClose() {
+        updateBackCallback()
+        if (::onBackPressedCallback.isInitialized && onBackPressedCallback.isEnabled) {
+            onBackPressedCallback.handleOnBackPressed()
+        } else {
+            finish()
+        }
+    }
+
+    fun goToLine(line: Int) {
+        if (this::binding.isInitialized) editor.post { if (this::binding.isInitialized) jumpToLine(line) }
+    }
+
+    fun hideKeyboard() {
+        val view = view ?: return
+        val imm = requireContext().getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    /** Back asks about unsaved text only for the document on screen. */
+    private fun updateBackCallback() {
+        if (!::onBackPressedCallback.isInitialized) return
+        onBackPressedCallback.isEnabled = !isHidden && viewModel.isTextChanged.value
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        updateBackCallback()
+        if (hidden || view == null) return
+        // Shown again in the window: its toolbar, title and colors are the window's again.
+        val activity = requireActivity() as AppCompatActivity
+        activity.setSupportActionBar(binding.toolbar)
+        activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        updateTitle()
+        updateSubtitle()
+        applyTheme(currentTheme)
+        activity.invalidateOptionsMenu()
+    }
+
     fun onSupportNavigateUp(): Boolean {
         if (binding.searchPanel.visibility == View.VISIBLE) {
             closeSearchPanel()
@@ -1664,8 +1729,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     override fun finish() {
         if (isDraft && ::argsFile.isInitialized) TextEditorActivity.deleteDraft(argsFile)
-        // A file sent by another app goes back to the explorer (to keep or copy it).
         val activity = requireActivity()
+        // Other files open in this window: only this one closes.
+        if ((activity as? TextEditorActivity)?.closeDocument(this) == true) return
+        // A file sent by another app goes back to the explorer (to keep or copy it).
         (activity as? me.zhanghai.android.files.app.AppActivity)?.leaveToIncomingFile() ?: activity.finish()
     }
 
@@ -1767,7 +1834,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     setText(newText)
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         // E2E: an edit made in the loaded text, saved by tapping Save.
-                        val intent = requireActivity().intent
+                        val intent = args.intent
                         val from = intent.getStringExtra("DEMO_REPLACE_FROM")
                         val to = intent.getStringExtra("DEMO_REPLACE_TO")
                         if (from != null && to != null) {
@@ -1784,9 +1851,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     viewModel.releaseLoaded()
                     pendingRestore?.let { restoreSelection(it[0], it[1]) }
                     pendingRestore = null
-                    val gotoLine = requireActivity().intent.getIntExtra("EXTRA_GOTO_LINE", -1)
+                    val gotoLine = args.intent.getIntExtra("EXTRA_GOTO_LINE", -1)
                     if (gotoLine > 0) {
-                        requireActivity().intent.removeExtra("EXTRA_GOTO_LINE")
+                        args.intent.removeExtra("EXTRA_GOTO_LINE")
                         editor.post { if (this::binding.isInitialized) jumpToLine(gotoLine) }
                     }
                 }
@@ -1848,7 +1915,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         )
         binding.errorOpenHexButton.setOnClickListener {
             me.zhanghai.android.files.viewer.hex.HexEditorActivity.start(requireContext(), argsFile)
-            requireActivity().finish()
+            if ((activity as? TextEditorActivity)?.closeDocument(this) != true) requireActivity().finish()
         }
         binding.errorOpenPartialButton.setOnClickListener { viewModel.loadPartial() }
     }
@@ -1898,12 +1965,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun onIsTextChangedChanged(changed: Boolean) {
+        (activity as? TextEditorActivity)?.onDocumentStateChanged()
         updateTitle()
         updateSubtitle()
         updateSaveMenuItem()
     }
 
     private fun updateTitle() {
+        if (isHidden) return
         val fileName = displayName()
         val changed = viewModel.isTextChanged.value
         requireActivity().title = getString(
@@ -2057,7 +2126,16 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     /** Saved under another name: continue in that file (and drop the draft). */
     private fun continueIn(target: Path) {
         val activity = requireActivity()
-        startActivity(Intent(activity, TextEditorActivity::class.java).apply { extraPath = target })
+        val intent = Intent(activity, TextEditorActivity::class.java).apply { extraPath = target }
+        val window = activity as? TextEditorActivity
+        if (window != null && window.documentCount > 1) {
+            // Other files are open here: the new one takes this one's place in the list.
+            if (isDraft) TextEditorActivity.deleteDraft(argsFile)
+            window.openDocument(intent)
+            window.closeDocument(this)
+            return
+        }
+        startActivity(intent)
         if (isDraft) TextEditorActivity.deleteDraft(argsFile)
         activity.finish()
     }

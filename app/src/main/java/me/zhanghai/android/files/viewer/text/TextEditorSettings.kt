@@ -74,13 +74,16 @@ object TextEditorSettings {
 
     fun getTheme(context: Context): EditorTheme {
         val sp = PreferenceManager.getDefaultSharedPreferences(context)
-        val id = sp.getString(PREF_THEME, EditorTheme.ONE_DARK.id) ?: EditorTheme.ONE_DARK.id
-        return EditorTheme.fromId(id)
+        // The app's own theme unless one of the fixed themes was picked.
+        val id = sp.getString(PREF_THEME, EditorTheme.APP_ID) ?: EditorTheme.APP_ID
+        return EditorTheme.fromId(context, id)
     }
 
-    fun setTheme(context: Context, theme: EditorTheme) {
+    fun setTheme(context: Context, theme: EditorTheme) = setThemeId(context, theme.id)
+
+    fun setThemeId(context: Context, id: String) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
-            putString(PREF_THEME, theme.id)
+            putString(PREF_THEME, id)
         }
     }
 

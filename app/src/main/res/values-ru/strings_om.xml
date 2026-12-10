@@ -3089,4 +3089,9 @@
     <string name="om_smali_reference">Справочник smali</string>
     <string name="om_smali_reference_search">Поиск инструкций</string>
     <string name="om_smali_reference_registers">v0, v1… — локальные регистры метода; p0, p1… — его параметры (p0 — это <i>this</i> в нестатических методах). vA: регистры 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
+    <string name="om_text_editor_theme_app">Тема приложения</string>
+    <string name="om_text_editor_open_files">Открытые файлы</string>
+    <string name="om_text_editor_close_all">Закрыть все</string>
+    <string name="om_text_editor_minimize">Свернуть</string>
+    <string name="om_text_editor_close_file">Закрыть %1$s</string>
 </resources>

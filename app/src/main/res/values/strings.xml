@@ -3992,4 +3992,9 @@
     <string name="om_smali_reference">Smali reference</string>
     <string name="om_smali_reference_search">Search instructions</string>
     <string name="om_smali_reference_registers">v0, v1… are the method’s local registers; p0, p1… its parameters (p0 is <i>this</i> in non-static methods). vA: registers 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
+    <string name="om_text_editor_theme_app">App theme</string>
+    <string name="om_text_editor_open_files">Open files</string>
+    <string name="om_text_editor_close_all">Close all</string>
+    <string name="om_text_editor_minimize">Minimize</string>
+    <string name="om_text_editor_close_file">Close %1$s</string>
 </resources>

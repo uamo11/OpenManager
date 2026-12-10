@@ -1,3 +1,11 @@
+# OpenManager v3.4.4: el editor sigue el tema de la app y abre varios archivos
+
+### 📝 Editor de texto
+- **Lista de archivos abiertos**, como en MT Manager: al tocar el nombre del archivo en la barra inferior se abre un panel lateral con todos los archivos abiertos. Toca uno para cambiar a él, ciérralo con su ✕ o usa «Cerrar todos». Los archivos con cambios sin guardar llevan un «*» y piden confirmación antes de cerrarse.
+- **Minimizar**: el botón del panel deja el editor abierto detrás del explorador. Cualquier otro archivo de texto que abras mientras tanto se añade a la misma ventana en lugar de abrir otro editor.
+- Con varios archivos abiertos, **atrás cierra solo el que tienes en pantalla** y muestra el anterior.
+- **El editor sigue el tema de la app** (tema nuevo por defecto, «Tema de la app»): mismo fondo, barras del color de la barra superior, texto del tema y tu color de acento para las palabras clave, el número de línea actual y la línea del cursor. Funciona en claro, oscuro y negro, y con acentos personalizados; los colores se ajustan solos si no se leerían bien sobre el fondo. Los temas fijos (One Dark, Dracula, Monokai, GitHub Dark y Claro) siguen en el selector.
+
 # OpenManager v3.4.3: editor DEX completo, bóveda más rápida y SSH que espera a la red
 
 ### 🧬 Editor DEX

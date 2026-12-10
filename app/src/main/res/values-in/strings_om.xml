@@ -3064,4 +3064,9 @@
     <string name="om_smali_reference">Referensi smali</string>
     <string name="om_smali_reference_search">Cari instruksi</string>
     <string name="om_smali_reference_registers">v0, v1… adalah register lokal metode; p0, p1… parameternya (p0 adalah <i>this</i> di metode non-statis). vA: register 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
+    <string name="om_text_editor_theme_app">Tema aplikasi</string>
+    <string name="om_text_editor_open_files">File terbuka</string>
+    <string name="om_text_editor_close_all">Tutup semua</string>
+    <string name="om_text_editor_minimize">Perkecil</string>
+    <string name="om_text_editor_close_file">Tutup %1$s</string>
 </resources>
