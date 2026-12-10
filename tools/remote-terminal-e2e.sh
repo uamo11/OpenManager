@@ -939,10 +939,13 @@ for _ in 1 2 3; do
         break
     fi
 done
+# Two panels side by side: pull to refresh in the middle of the left one (x=540 is the divider).
+on_server=$(sudo test -f /home/omtest/om_stab_marker && echo yes || echo no)
 for _ in 1 2 3; do
-    adb shell input swipe 540 700 540 1500 400; sleep 4
+    adb shell input swipe 270 600 270 1500 400; sleep 4
     if find_text "om_stab_marker" >/dev/null; then stab_sftp=yes; break; fi
 done
+log "      marker on the server: $on_server"
 shot 09l_stability_sftp
 log "      local tab: '${stab_local:-nothing}' · SSH tab: $stab_ssh · SFTP panel sees the SSH file: $stab_sftp"
 if [ "$stab_local" = "OM_STAB_LOCAL" ] && [ "$stab_ssh" = yes ] && [ "$stab_sftp" = yes ]; then
