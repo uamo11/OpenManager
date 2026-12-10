@@ -3143,6 +3143,8 @@
     <string name="om_editor_action_open_link">Mở liên kết</string>
     <string name="om_editor_action_customize">Tùy chỉnh menu</string>
     <string name="om_editor_action_customize_title">Các nút của menu nổi</string>
+    <string name="om_editor_pref_selection_menu">Menu khi chọn</string>
+    <string name="om_editor_action_long_select">Chọn dài</string>
     <string name="om_editor_action_no_app">Không có ứng dụng nào mở được</string>
     <string name="om_font_preview_hint">Nhập chữ để xem trước</string>
     <string name="om_font_preview_default">Tiếng Việt có dấu: ăâđêôơư 0123456789 中文</string>

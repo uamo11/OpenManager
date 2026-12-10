@@ -3074,6 +3074,8 @@
     <string name="om_editor_action_open_link">Открыть ссылку</string>
     <string name="om_editor_action_customize">Настроить меню</string>
     <string name="om_editor_action_customize_title">Кнопки плавающего меню</string>
+    <string name="om_editor_pref_selection_menu">Меню выделения</string>
+    <string name="om_editor_action_long_select">Длинное выделение</string>
     <string name="om_editor_action_no_app">Нет приложения, чтобы открыть это</string>
     <string name="om_font_preview_hint">Введите текст для просмотра</string>
     <string name="om_font_preview_default">Съешь же ещё этих мягких французских булок 0123456789 中文</string>

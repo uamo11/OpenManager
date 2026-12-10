@@ -3977,6 +3977,8 @@
     <string name="om_editor_action_open_link">Open link</string>
     <string name="om_editor_action_customize">Customize menu</string>
     <string name="om_editor_action_customize_title">Floating menu buttons</string>
+    <string name="om_editor_pref_selection_menu">Selection menu</string>
+    <string name="om_editor_action_long_select">Long select</string>
     <string name="om_editor_action_no_app">No app can open this</string>
     <string name="om_font_preview_hint">Type to preview</string>
     <string name="om_font_preview_default">The quick brown fox jumps over the lazy dog 0123456789 中文字体预览</string>

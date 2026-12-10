@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.text
 
+import android.content.Context
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.os.Build
@@ -14,7 +15,9 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
+import androidx.annotation.IdRes
 import androidx.annotation.StringRes
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -23,7 +26,8 @@ import me.zhanghai.android.files.R
 /**
  * The editor's floating menu with MT Manager's extra buttons (Valknut_77 request): Delete, Share,
  * Translate, Toggle comment, Open link and Customize, after sora's Select all, Copy, Paste, Long
- * select and Cut. Which extra buttons show is chosen in Customize ([TextEditorSettings]).
+ * select and Cut. Which buttons show, sora's too, is chosen in Customize or in the editor's
+ * preferences ([showCustomizeDialog], [TextEditorSettings]).
  */
 class OmTextActionWindow(
     private val codeEditor: CodeEditor,
@@ -32,6 +36,7 @@ class OmTextActionWindow(
 
     interface Host {
         fun enabledActions(): Set<String>
+        fun hiddenBaseActions(): Set<String>
         fun canToggleComment(): Boolean
         fun toggleComment()
         fun share(text: String)
@@ -41,6 +46,9 @@ class OmTextActionWindow(
     }
 
     class Action(val key: String, @DrawableRes val icon: Int, @StringRes val label: Int)
+
+    /** One of sora's own buttons, found by its id in sora's layout. */
+    class BaseAction(val key: String, @IdRes val viewId: Int, @StringRes val label: Int)
 
     // Filled in init: sora's constructor calls applyColorScheme() before this class is set up.
     private var buttons: MutableMap<String, ImageButton>? = null
@@ -131,8 +139,19 @@ class OmTextActionWindow(
     }
 
     override fun show() {
-        // sora caps the bar at 230 dp (five buttons); with ours it scrolls past about seven.
         val root = view
+        // sora set its buttons for the selection just before; the ones turned off go now.
+        val hidden = host.hiddenBaseActions()
+        if (hidden.isNotEmpty()) {
+            for (base in BASE_ACTIONS) {
+                if (base.key in hidden) root.findViewById<View>(base.viewId)?.visibility = View.GONE
+            }
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(1_000_000, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(100_000, View.MeasureSpec.AT_MOST)
+            )
+        }
+        // sora caps the bar at 230 dp (five buttons); with ours it scrolls past about seven.
         if (root.measuredWidth > 0) {
             setSize(minOf(root.measuredWidth, (MAX_WIDTH_DP * codeEditor.dpUnit).toInt()), height)
         }
@@ -195,6 +214,61 @@ class OmTextActionWindow(
         /** Extra buttons that Customize can hide (Customize itself always shows). */
         val CUSTOMIZABLE = ACTIONS.filter { it.key != CUSTOMIZE }
         val DEFAULT_ENABLED: Set<String> = CUSTOMIZABLE.mapTo(LinkedHashSet()) { it.key }
+
+        /** sora's own buttons; shown unless turned off (stored apart, so old settings keep them). */
+        val BASE_ACTIONS = listOf(
+            BaseAction("select_all", io.github.rosemoe.sora.R.id.panel_btn_select_all, android.R.string.selectAll),
+            BaseAction("cut", io.github.rosemoe.sora.R.id.panel_btn_cut, android.R.string.cut),
+            BaseAction("copy", io.github.rosemoe.sora.R.id.panel_btn_copy, android.R.string.copy),
+            BaseAction("paste", io.github.rosemoe.sora.R.id.panel_btn_paste, android.R.string.paste),
+            BaseAction(
+                "long_select", io.github.rosemoe.sora.R.id.panel_btn_long_select,
+                R.string.om_editor_action_long_select
+            )
+        )
+
+        /**
+         * Which buttons the floating menu shows, like MT's "Edit floating menu": from the menu's
+         * Customize button and from the editor's preferences.
+         */
+        fun showCustomizeDialog(context: Context, onSaved: () -> Unit = {}) {
+            val enabled = TextEditorSettings.getFloatingActions(context)
+            val hidden = TextEditorSettings.getHiddenBaseActions(context)
+            val labels = BASE_ACTIONS.map { context.getString(it.label) } +
+                CUSTOMIZABLE.map { context.getString(it.label) }
+            val checked = BooleanArray(labels.size) { i ->
+                if (i < BASE_ACTIONS.size) BASE_ACTIONS[i].key !in hidden
+                else CUSTOMIZABLE[i - BASE_ACTIONS.size].key in enabled
+            }
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.om_editor_action_customize_title)
+                .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, isChecked ->
+                    checked[which] = isChecked
+                }
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    TextEditorSettings.setHiddenBaseActions(
+                        context,
+                        BASE_ACTIONS.filterIndexed { i, _ -> !checked[i] }.mapTo(LinkedHashSet()) { it.key }
+                    )
+                    TextEditorSettings.setFloatingActions(
+                        context,
+                        CUSTOMIZABLE.filterIndexed { i, _ -> checked[BASE_ACTIONS.size + i] }
+                            .mapTo(LinkedHashSet()) { it.key }
+                    )
+                    onSaved()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        /** The buttons on, by name, for the preferences ("Copy, Paste, Share…"). */
+        fun summary(context: Context): String {
+            val enabled = TextEditorSettings.getFloatingActions(context)
+            val hidden = TextEditorSettings.getHiddenBaseActions(context)
+            return (BASE_ACTIONS.filter { it.key !in hidden }.map { context.getString(it.label) } +
+                CUSTOMIZABLE.filter { it.key in enabled }.map { context.getString(it.label) })
+                .joinToString(", ")
+        }
     }
 }
 

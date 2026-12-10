@@ -198,4 +198,17 @@ object TextEditorSettings {
             putStringSet(PREF_FLOATING_ACTIONS, actions.toSet())
         }
     }
+
+    private const val PREF_FLOATING_HIDDEN_BASE = "text_editor_floating_hidden_base"
+
+    /** sora's own buttons of the floating menu turned off (none by default). */
+    fun getHiddenBaseActions(context: Context): Set<String> =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getStringSet(PREF_FLOATING_HIDDEN_BASE, null)?.toSet() ?: emptySet()
+
+    fun setHiddenBaseActions(context: Context, actions: Set<String>) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putStringSet(PREF_FLOATING_HIDDEN_BASE, actions.toSet())
+        }
+    }
 }

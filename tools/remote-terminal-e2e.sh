@@ -4132,6 +4132,21 @@ else
     fail "the editor background ($editor_bg) differs from the app's ($app_bg), see 62"
 fi
 
+# A swipe from the left edge must not open the list: it took the touch meant to select a word at
+# the line start, and with gesture navigation that swipe is the system's back. Skipped under
+# gesture navigation, where the swipe would be back itself.
+if [ "$(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')" != "2" ]; then
+    adb logcat -c
+    adb shell input swipe 15 900 700 900 300; sleep 2
+    if docs_log | grep -q "panel open" || node_center_by_id minimizeButton >/dev/null; then
+        fail "a swipe from the left edge opened the open files list"
+        adb shell input keyevent KEYCODE_BACK; sleep 2
+    else
+        pass "a swipe from the left edge does not open the open files list"
+    fi
+    hide_keyboard
+fi
+
 # The file name in the status strip opens the open files list.
 adb logcat -c
 if pos=$(node_center_by_id statusFileNameText); then
@@ -8440,6 +8455,52 @@ print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m
         fi
     else
         fail "could not tap Customize menu in the floating menu ($(fm_line))"
+    fi
+    # Preferences > Selection menu: the same choice from the editor's preferences, sora's own
+    # buttons included (3.4.5: the translate button could only be hidden from the menu itself).
+    fm_prefs_ok=""
+    hide_kb() {
+        if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        fi
+    }
+    hide_kb
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 2
+        for try in 1 2 3; do
+            pos=$(find_text "Preferences" "Preferencias") && break
+            adb shell input swipe 800 1600 800 700 300; sleep 1
+        done
+        if [ -n "$pos" ]; then
+            adb shell input tap $pos; sleep 2
+            if pos=$(find_text "Selection menu" "Menú de selección"); then
+                shot 69d_editor_prefs_selection_menu
+                adb shell input tap $pos; sleep 2
+                for d in "Translate" "Copy"; do
+                    pos=$(find_text "$d") && adb shell input tap $pos; sleep 1
+                done
+                shot 69e_editor_prefs_selection_menu_dialog
+                pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 1
+                pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 1
+                fm_prefs_ok=1
+            fi
+        fi
+    fi
+    if [ -n "$fm_prefs_ok" ]; then
+        fm_hidden=$(prefs_xml | tr -d '\r' | python3 -c '
+import re, sys
+m = re.search(r"<set name=\"text_editor_floating_hidden_base\">(.*?)</set>", sys.stdin.read(), re.S)
+print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
+        fm_select_all
+        log "      hidden sora buttons: $fm_hidden · menu: $(fm_line)"
+        shot 69f_editor_floating_menu_after_prefs
+        if [ "$fm_hidden" = "copy" ] && ! fm_has "Translate" && ! fm_has "Copy" && fm_has "Delete"; then
+            pass "Preferences > Selection menu hides Translate and sora's Copy, the rest stays"
+        else
+            fail "Preferences > Selection menu did not hide Translate and Copy (hidden=$fm_hidden, menu $(fm_line))"
+        fi
+    else
+        fail "could not reach Preferences > Selection menu in the editor (see 69d)"
     fi
     # Toggle comment from the floating menu, then save.
     if fm_tap "Toggle comment"; then

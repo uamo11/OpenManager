@@ -3874,6 +3874,8 @@
     <string name="om_editor_action_open_link">Abrir enlace</string>
     <string name="om_editor_action_customize">Personalizar menú</string>
     <string name="om_editor_action_customize_title">Botones del menú flotante</string>
+    <string name="om_editor_pref_selection_menu">Menú de selección</string>
+    <string name="om_editor_action_long_select">Selección larga</string>
     <string name="om_editor_action_no_app">Ninguna app puede abrir esto</string>
     <string name="om_font_preview_hint">Escribe para previsualizar</string>
     <string name="om_font_preview_default">El veloz murciélago hindú comía feliz cardillo y kiwi 0123456789 中文字体预览</string>

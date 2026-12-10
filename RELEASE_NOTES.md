@@ -1,3 +1,9 @@
+# OpenManager v3.4.5: menú de selección configurable y panel del editor sin gestos
+
+### 📝 Editor de texto
+- **Preferencias → «Menú de selección»**: elige qué botones aparecen al seleccionar texto. Están todos: Seleccionar todo, Cortar, Copiar, Pegar, Selección larga, Eliminar, Compartir, Traducir, Comentar y Abrir enlace. Por ejemplo, puedes quitar el botón de traducir. Es la misma lista que «Personalizar menú» del menú flotante, que sigue disponible.
+- **El panel de archivos abiertos ya no se abre deslizando desde el borde izquierdo.** Ese gesto robaba el toque al seleccionar una palabra al principio de una línea y, con la navegación por gestos, chocaba con el gesto de atrás del sistema. Ahora se abre tocando el nombre del archivo en la barra inferior o desde ⋮ → «Archivos abiertos». Una vez abierto, se puede cerrar deslizando.
+
 # OpenManager v3.4.4: el editor sigue el tema de la app y abre varios archivos
 
 ### 📝 Editor de texto

@@ -262,6 +262,10 @@ class TextEditorActivity : AppActivity() {
         binding.openFilesList.adapter = adapter
         binding.closeAllButton.setOnClickListener { closeAll() }
         binding.minimizeButton.setOnClickListener { minimize() }
+        // Opened only from the file name or the menu, never by a swipe: an edge swipe took the
+        // touch meant to select a word at the line start, and with gesture navigation the same
+        // swipe is the system's back.
+        binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START)
         binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerStateChanged(newState: Int) {
                 if (newState != DrawerLayout.STATE_IDLE) adapter.notifyDataSetChanged()
@@ -272,12 +276,15 @@ class TextEditorActivity : AppActivity() {
                 closeDrawerCallback.remove()
                 onBackPressedDispatcher.addCallback(this@TextEditorActivity, closeDrawerCallback)
                 closeDrawerCallback.isEnabled = true
+                // Open: a swipe may close it.
+                binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.START)
                 current?.hideKeyboard()
                 if (BuildConfig.DEBUG) Log.i("OMEditorDocs", "panel open docs=${documents.size}")
             }
 
             override fun onDrawerClosed(drawerView: View) {
                 closeDrawerCallback.isEnabled = false
+                binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START)
             }
         })
     }

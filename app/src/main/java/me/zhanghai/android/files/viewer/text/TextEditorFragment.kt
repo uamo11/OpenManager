@@ -643,7 +643,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (isDraft) getString(R.string.om_text_editor_untitled) else viewModel.file.value.fileName.toString()
 
     private fun setupStatusStrip() {
-        // Tapping the file name shows the open files (MT Manager's list, also a swipe away).
+        // Tapping the file name shows the open files (MT Manager's list, also in the menu).
         binding.statusFileNameText.setOnClickListener {
             (activity as? TextEditorActivity)?.showOpenFiles()
         }
@@ -1548,6 +1548,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 if (!refusePartialSave()) showSaveAsDialog()
                 true
             }
+            R.id.action_open_files -> {
+                (activity as? TextEditorActivity)?.showOpenFiles()
+                true
+            }
             R.id.action_preview_html -> {
                 openHtmlPreview()
                 true
@@ -2269,6 +2273,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         override fun enabledActions(): Set<String> =
             TextEditorSettings.getFloatingActions(requireContext())
 
+        override fun hiddenBaseActions(): Set<String> =
+            TextEditorSettings.getHiddenBaseActions(requireContext())
+
         override fun canToggleComment(): Boolean =
             !isReadOnly && CodeFormatter.toggleComment(listOf("x"), currentLanguage) != null
 
@@ -2295,7 +2302,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         }
 
-        override fun customize() = showFloatingMenuCustomizeDialog()
+        override fun customize() = OmTextActionWindow.showCustomizeDialog(requireContext())
     }
 
     private fun startTextIntent(intent: Intent) {
@@ -2304,26 +2311,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         } catch (e: android.content.ActivityNotFoundException) {
             showToast(R.string.om_editor_action_no_app)
         }
-    }
-
-    /** Which extra buttons the floating menu shows, like MT's "Edit floating menu". */
-    private fun showFloatingMenuCustomizeDialog() {
-        val ctx = requireContext()
-        val actions = OmTextActionWindow.CUSTOMIZABLE
-        val enabled = TextEditorSettings.getFloatingActions(ctx)
-        val checked = BooleanArray(actions.size) { actions[it].key in enabled }
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle(R.string.om_editor_action_customize_title)
-            .setMultiChoiceItems(
-                actions.map { getString(it.label) }.toTypedArray(), checked
-            ) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                TextEditorSettings.setFloatingActions(
-                    ctx, actions.filterIndexed { i, _ -> checked[i] }.mapTo(LinkedHashSet()) { it.key }
-                )
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun toggleCommentSelection() {

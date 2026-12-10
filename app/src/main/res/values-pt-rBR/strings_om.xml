@@ -3057,6 +3057,8 @@
     <string name="om_editor_action_open_link">Abrir link</string>
     <string name="om_editor_action_customize">Personalizar menu</string>
     <string name="om_editor_action_customize_title">Botões do menu flutuante</string>
+    <string name="om_editor_pref_selection_menu">Menu de seleção</string>
+    <string name="om_editor_action_long_select">Seleção longa</string>
     <string name="om_editor_action_no_app">Nenhum app pode abrir isto</string>
     <string name="om_font_preview_hint">Digite para pré-visualizar</string>
     <string name="om_font_preview_default">Um pequeno jabuti xereta viu dez cegonhas felizes 0123456789 中文</string>

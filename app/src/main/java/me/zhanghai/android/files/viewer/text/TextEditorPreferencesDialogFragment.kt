@@ -105,6 +105,14 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
             notifyChanged()
         }
 
+        // Floating selection menu: which buttons show when text is selected (MT's "Edit floating menu")
+        binding.textSelectionMenuValue.text = OmTextActionWindow.summary(context)
+        binding.layoutSelectionMenu.setOnClickListener {
+            OmTextActionWindow.showCustomizeDialog(context) {
+                _binding?.textSelectionMenuValue?.text = OmTextActionWindow.summary(context)
+            }
+        }
+
         // 8. Auto Indent
         binding.switchAutoIndent.isChecked = TextEditorSettings.isAutoIndent(context)
         binding.switchAutoIndent.setOnCheckedChangeListener { _, isChecked ->

@@ -212,6 +212,33 @@
             android:paddingTop="16dp"
             android:paddingBottom="4dp" />
 
+        <!-- Menú flotante de selección (botones que aparecen al seleccionar) -->
+        <LinearLayout
+            android:id="@+id/layoutSelectionMenu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="?attr/selectableItemBackground"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/om_editor_pref_selection_menu"
+                android:textSize="15sp"
+                android:textColor="?android:attr/textColorPrimary" />
+
+            <TextView
+                android:id="@+id/textSelectionMenuValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="?android:attr/textColorSecondary" />
+        </LinearLayout>
+
         <!-- 7. Barra de funciones / símbolos -->
         <LinearLayout
             android:layout_width="match_parent"
