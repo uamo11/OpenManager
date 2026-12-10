@@ -7622,7 +7622,8 @@ fi
 adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 apos=""
 for _ in $(seq 1 25); do
-    apos=$(find_text "About" "Información") && break
+    # A row laid out below the screen has bounds [0,0][0,0]: keep scrolling until it is visible.
+    apos=$(find_text "About" "Información") && [ "$apos" != "0 0" ] && break
     adb shell input swipe 360 1150 360 350 250; sleep 1
 done
 if [ -n "$apos" ]; then
@@ -7651,7 +7652,8 @@ adb logcat -c
 adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 apos=""
 for _ in $(seq 1 25); do
-    apos=$(find_text "About" "Información") && break
+    # A row laid out below the screen has bounds [0,0][0,0]: keep scrolling until it is visible.
+    apos=$(find_text "About" "Información") && [ "$apos" != "0 0" ] && break
     adb shell input swipe 360 1150 360 350 250; sleep 1
 done
 [ -n "$apos" ] && { adb shell input swipe $apos $apos 7600; sleep 2; }

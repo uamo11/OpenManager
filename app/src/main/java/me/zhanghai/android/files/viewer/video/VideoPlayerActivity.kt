@@ -1427,6 +1427,7 @@ open class VideoPlayerActivity : AppActivity() {
             if (player?.playWhenReady == false) schedulePauseBlurIfPaused()
         } else if (!isFinishing) {
             // The small window was closed (and the activity already stopped).
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "PiP closed")
             finish()
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
