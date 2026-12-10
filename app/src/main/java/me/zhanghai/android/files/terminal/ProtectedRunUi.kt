@@ -58,6 +58,8 @@ object ProtectedRunUi {
         val source = if (path.isLinuxPath) path.toFile().absolutePath else path.toString()
         val name = File(source).name
         val elf = runCatching { ElfInspector.inspect(path) }.getOrNull()
+        // "x86_64 (64-bit)" -> "x86_64": the subtitle puts it in parentheses itself.
+        val arch = elf?.machineArch?.substringBefore(" (")
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(activity.dp(24), activity.dp(4), activity.dp(24), 0)
@@ -65,8 +67,8 @@ object ProtectedRunUi {
         box.addView(TextView(activity).apply {
             text = when {
                 elf == null -> activity.getString(R.string.om_prun_subtitle_unknown)
-                !elf.isAbiCompatible -> activity.getString(R.string.om_prun_incompatible, elf.machineArch)
-                else -> activity.getString(R.string.om_prun_subtitle, elf.machineArch)
+                !elf.isAbiCompatible -> activity.getString(R.string.om_prun_incompatible, arch)
+                else -> activity.getString(R.string.om_prun_subtitle, arch)
             }
             if (elf != null && !elf.isAbiCompatible) setTextColor(RED)
             alpha = if (elf?.isAbiCompatible == false) 1f else 0.75f
@@ -317,7 +319,7 @@ object ProtectedRunUi {
         if (elf == null) {
             appendLine("—")
         } else {
-            appendLine("${elf.machineArch} · ${if (elf.is64Bit) "64-bit" else "32-bit"} · " +
+            appendLine("${elf.machineArch} · " +
                 "${if (elf.isPie) "PIE" else "EXEC"} · ${if (elf.isDynamic) "dynamic" else "static"}" +
                 (if (elf.isStripped) " · stripped" else "") + (if (elf.isPacked) " · packed" else "") +
                 (if (elf.hasRwxSegment) " · RWX" else ""))
