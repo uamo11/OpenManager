@@ -52,4 +52,27 @@ rm -rf /data/local/tmp/omg
 a=$(date +%s%N); find /system -type f 2>/dev/null | wc -l >/dev/null; b=$(date +%s%N)
 "$S" --dfroot -- sh -c 'find /system -type f 2>/dev/null | wc -l >/dev/null'; c=$(date +%s%N)
 say "INFO speed find /system: plain $(( (b-a)/1000000 )) ms, sentinel $(( (c-b)/1000000 )) ms"
+# Protected run (--app-guard): the traffic light of the one-tap ELF launcher. The sentinel's own
+# probes play the real patterns; test folders play /data/data and /data/adb.
+G=/data/local/tmp/omguard; rm -rf $G; mkdir -p $G/run $G/data/com.bank.app $G/adb/service.d; echo secret > $G/data/com.bank.app/db
+guard() { rep=$G/r.jsonl; rm -f $rep; "$S" --app-guard --report $rep --exempt $G/run --test-private $G/data --test-persist $G/adb "$@" >/dev/null 2>&1; echo $?; }
+has() { grep -q "\"kind\":\"$1\",\"blocked\":$2" $G/r.jsonl; }
+cp "$S" $G/run/probe; chmod 700 $G/run/probe
+c=$(guard -- sh -c "cd $G/run && echo work > out && cat out >/dev/null && ls /system/lib64 >/dev/null 2>&1; cat /proc/self/maps >/dev/null; exit 5")
+if [ "$c" = 5 ] && ! grep -q '"level":"red"\|"level":"yellow"' $G/r.jsonl && grep -q '"summary"' $G/r.jsonl; then say "PASS protected run: benign script stays green, exit code kept"; else say "FAIL benign: c=$c $(cat $G/r.jsonl)"; fi
+guard -- $G/run/probe --probe-memfd-exec >/dev/null
+has fileless true && say "PASS protected run: code run from memory (memfd + execveat) blocked" || say "FAIL fileless: $(cat $G/r.jsonl)"
+guard -- $G/run/probe --probe-kworker >/dev/null
+has disguise true && say "PASS protected run: renaming itself [kworker] blocked" || say "FAIL disguise: $(cat $G/r.jsonl)"
+guard -- sh -c "$G/run/probe --probe-read $G/data/com.bank.app/db; $G/run/probe --probe-connect 192.0.2.5:443" >/dev/null
+has steal true && has exfil true && say "PASS protected run: reading another app's data blocked, then connecting is exfiltration" || say "FAIL steal/exfil: $(cat $G/r.jsonl)"
+real=$(ls -d /data/data/com.android.settings /data/data/com.android.providers.settings 2>/dev/null | head -n 1)
+if [ -n "$real" ]; then guard -- $G/run/probe --probe-read "$real" >/dev/null; has steal true && say "PASS protected run: the real $real is refused" || say "FAIL real app data: $(cat $G/r.jsonl)"; fi
+guard -- $G/run/probe --probe-write $G/adb/service.d/boot.sh >/dev/null
+has persist true && [ ! -e $G/adb/service.d/boot.sh ] && say "PASS protected run: a boot script in service.d blocked" || say "FAIL persist: $(cat $G/r.jsonl)"
+guard -- $G/run/probe --probe-connect 192.0.2.5:443 >/dev/null
+has net false && grep -q '192.0.2.5:443' $G/r.jsonl && say "PASS protected run: an internet connection is yellow with its address" || say "FAIL net: $(cat $G/r.jsonl)"
+guard --block-net -- $G/run/probe --probe-connect 192.0.2.5:443 >/dev/null
+has net_blocked true && say "PASS protected run: Block internet refuses the connection" || say "FAIL block-net: $(cat $G/r.jsonl)"
+rm -rf $G
 rm -rf $SYS $USR

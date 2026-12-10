@@ -788,6 +788,18 @@ class FileListActivity : AppActivity() {
                     )
                 )
             }
+            "prun_launcher", "prun_kworker", "prun_net" -> {
+                // The protected launcher on a real Android program: the sentinel binary itself, whose
+                // probes play a kernel-thread disguise and an internet connection.
+                val probe = java.io.File(dir, "om_probe")
+                java.io.File(applicationInfo.nativeLibraryDir, "libomsentinel.so").copyTo(probe, overwrite = true)
+                val path = java8.nio.file.Paths.get(probe.absolutePath)
+                when (action) {
+                    "prun_launcher" -> ScriptRunnerHelper.showScriptActionDialog(this, path)
+                    "prun_kworker" -> me.zhanghai.android.files.terminal.ProtectedRunUi.launch(this, path, false, "--probe-kworker")
+                    else -> me.zhanghai.android.files.terminal.ProtectedRunUi.launch(this, path, true, "--probe-connect 192.0.2.5:443")
+                }
+            }
             "multi_sessions" -> {
                 // Two scripts started one after the other must both keep running.
                 fun launch(name: String) {
@@ -1121,7 +1133,7 @@ class FileListActivity : AppActivity() {
                         }
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
-                    "multi_sessions" -> handleGuardDemo(action)
+                    "multi_sessions", "prun_launcher", "prun_kworker", "prun_net" -> handleGuardDemo(action)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
                         me.zhanghai.android.files.terminal.Terminal.open(

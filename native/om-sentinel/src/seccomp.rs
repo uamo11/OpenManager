@@ -1,5 +1,9 @@
 //! The seccomp filter: only the watched syscalls stop the program (opens only when they write,
 //! ioctl only for the disk requests); everything else runs at full speed.
+//!
+//! A protected run (--app-guard) also stops on every open (reads of other apps' data), exec,
+//! memfd_create, prctl(PR_SET_NAME), and on internet sockets and connects. What graphics and games
+//! use every frame (ioctl, futex, clock_gettime, epoll, read/write, mmap) never stops.
 
 use crate::sys_tables::{self, Sys};
 
@@ -17,6 +21,28 @@ pub const WRITE_FLAGS: u32 = 0o1 | 0o2 | 0o100 | 0o1000;
 
 /// BLKROSET, BLKPG, BLKDISCARD, BLKSECDISCARD, BLKZEROOUT, MMC_IOC_CMD, MMC_IOC_MULTI_CMD, SG_IO.
 pub const DISK_IOCTLS: &[u32] = &[0x125d, 0x1269, 0x1277, 0x127d, 0x127f, 0xc048_b300, 0xc008_b301, 0x2285];
+
+pub const AF_INET: u32 = 2;
+pub const AF_INET6: u32 = 10;
+pub const PR_SET_NAME: u32 = 15;
+/// socketcall (i386) numbers: SYS_SOCKET, SYS_CONNECT.
+pub const SOCKETCALL_SOCKET: u32 = 1;
+pub const SOCKETCALL_CONNECT: u32 = 3;
+
+/// What the filter stops on.
+#[derive(Clone, Copy, Default)]
+pub struct Mode {
+    /// A protected run: reads, execs, memfd, process names and the network too.
+    pub app_guard: bool,
+}
+
+/// Watched only in a protected run.
+pub fn app_only(sys: Sys) -> bool {
+    matches!(
+        sys,
+        Sys::MemfdCreate | Sys::Execve | Sys::Execveat | Sys::Socket | Sys::Connect | Sys::Prctl | Sys::Socketcall
+    )
+}
 
 #[derive(Clone, Copy)]
 pub struct Arch {
@@ -74,7 +100,18 @@ fn off_arg(i: u32) -> u32 {
     16 + 8 * i
 }
 
-pub fn build() -> Vec<libc::sock_filter> {
+/// Traces the syscall only when its first argument is one of `values`.
+fn on_arg0(prog: &mut Vec<Insn>, hit: usize, values: &[u32], trace: u32) {
+    prog.push(Insn::Ld(off_arg(0)));
+    for v in values {
+        prog.push(Insn::Jeq(*v, Target::Label(hit), Target::Next));
+    }
+    prog.push(Insn::Ret(RET_ALLOW));
+    prog.push(Insn::Label(hit));
+    prog.push(Insn::Ret(trace));
+}
+
+pub fn build(mode: Mode) -> Vec<libc::sock_filter> {
     let arches = arches();
     let mut prog: Vec<Insn> = Vec::new();
     let mut labels = 0usize;
@@ -103,15 +140,22 @@ pub fn build() -> Vec<libc::sock_filter> {
             prog.push(Insn::Ret(RET_KILL));
             prog.push(Insn::Label(ok));
         }
-        let blocks: Vec<usize> = a.table.iter().map(|_| new_label()).collect();
-        for (k, (nr, _)) in a.table.iter().enumerate() {
+        let table: Vec<(u32, Sys)> =
+            a.table.iter().copied().filter(|(_, s)| mode.app_guard || !app_only(*s)).collect();
+        let blocks: Vec<usize> = table.iter().map(|_| new_label()).collect();
+        for (k, (nr, _)) in table.iter().enumerate() {
             prog.push(Insn::Jeq(*nr, Target::Label(blocks[k]), Target::Next));
         }
         prog.push(Insn::Ret(RET_ALLOW));
-        for (k, (_, sys)) in a.table.iter().enumerate() {
+        for (k, (_, sys)) in table.iter().enumerate() {
             prog.push(Insn::Label(blocks[k]));
             let trace = RET_TRACE | trace_data(i, *sys);
             match sys {
+                // A protected run judges every open (reading another app's data counts too).
+                Sys::Openat | Sys::Open if mode.app_guard => prog.push(Insn::Ret(trace)),
+                Sys::Socket => on_arg0(&mut prog, new_label(), &[AF_INET, AF_INET6], trace),
+                Sys::Socketcall => on_arg0(&mut prog, new_label(), &[SOCKETCALL_SOCKET, SOCKETCALL_CONNECT], trace),
+                Sys::Prctl => on_arg0(&mut prog, new_label(), &[PR_SET_NAME], trace),
                 Sys::Openat | Sys::Open => {
                     let flags_arg = if *sys == Sys::Openat { 2 } else { 1 };
                     prog.push(Insn::Ld(off_arg(flags_arg)));
@@ -205,8 +249,10 @@ mod tests {
 
     #[test]
     fn filter_builds_and_round_trips_data() {
-        let f = build();
+        let f = build(Mode::default());
         assert!(f.len() > 50 && f.len() < 4096);
+        let g = build(Mode { app_guard: true });
+        assert!(g.len() > f.len() && g.len() < 4096);
         let (a, s) = decode_data(trace_data(1, Sys::Renameat2));
         assert_eq!((a, s), (1, Sys::Renameat2));
         for (i, s) in sys_tables::ALL.iter().enumerate() {

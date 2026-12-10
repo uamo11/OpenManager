@@ -15,7 +15,8 @@ ftruncate ftruncate64 chmod fchmod fchmodat fchmodat2 chown lchown fchown chown3
 link linkat symlink symlinkat mkdir mkdirat mknod mknodat mount umount umount2 pivot_root chroot reboot
 init_module finit_module delete_module kexec_load kexec_file_load swapon swapoff ioctl ptrace process_vm_writev
 io_uring_setup open_by_handle_at setxattr lsetxattr fsetxattr removexattr lremovexattr fremovexattr
-fsopen fsconfig fsmount move_mount open_tree mount_setattr""".split()
+fsopen fsconfig fsmount move_mount open_tree mount_setattr
+memfd_create execve execveat socket connect prctl socketcall""".split()
 
 ARCHES = [
     ("X86_64", "x86_64.tbl", {"common", "64"}),

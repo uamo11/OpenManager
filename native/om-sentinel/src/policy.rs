@@ -76,7 +76,7 @@ fn is_fstab(path: &str) -> bool {
     dir == "/" || dir == "/system/etc/" || dir == "/vendor/etc/" || dir == "/odm/etc/"
 }
 
-fn is_app_private(path: &str) -> bool {
+pub fn is_app_private(path: &str) -> bool {
     let p: Vec<&str> = path.split('/').collect();
     // ["", "data", "data", pkg, ...] or ["", "data", "user"|"user_de", N, pkg, ...]
     if p.len() >= 4 && p[1] == "data" && p[2] == "data" && !p[3].is_empty() {

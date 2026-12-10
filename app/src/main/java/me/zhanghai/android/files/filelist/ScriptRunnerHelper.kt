@@ -547,6 +547,17 @@ object ScriptRunnerHelper {
             return
         }
 
+        // An ELF binary: the one-tap protected launcher (More options opens this full screen).
+        if (path.isLinuxPath && isElfBinary(path)) {
+            try {
+                me.zhanghai.android.files.terminal.ProtectedRunUi.showLauncher(activity, path) {
+                    showScriptActionDialogUi(activity, path, fileItem)
+                }
+                return
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            }
+        }
         try {
             showScriptActionDialogUi(activity, path, fileItem)
         } catch (t: Throwable) {

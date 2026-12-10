@@ -29,7 +29,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
@@ -270,6 +269,12 @@ class TerminalActivity : AppActivity() {
                     activity.renderTabs()
                     // Only the session on screen updates the HUD; others just end in the list.
                     if (activity.terminalSession !== finishedSession) return@runOnUiThread
+                    // A protected run: its traffic-light card as soon as it ends.
+                    ProtectedRun.runFor(ScriptExecutionManager.entryFor(finishedSession)?.command)?.let { run ->
+                        activity.terminalView.postDelayed({
+                            if (activity.isUiAlive) ProtectedRunUi.showReport(activity, run)
+                        }, 400)
+                    }
                     activity.stopRuntimeTicker()
                     activity.toolbar.subtitle = activity.getString(
                         R.string.om_term_finished_code_format,
@@ -373,8 +378,6 @@ class TerminalActivity : AppActivity() {
         remoteShortcutsScroll = findViewById(R.id.remoteShortcutsScroll)
         btnShowExtraKeys = findViewById(R.id.btnShowExtraKeys)
         remoteShortcutsContainer = findViewById(R.id.remoteShortcutsContainer)
-        terminalTabsScroll = findViewById(R.id.terminalTabsScroll)
-        terminalTabsContainer = findViewById(R.id.terminalTabsContainer)
         RemotePrompter.attach(this)
 
         setupEdgeToEdgeInsets()
@@ -467,6 +470,12 @@ class TerminalActivity : AppActivity() {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             showSessionQuickMenu(it)
         }
+        // Long press: the open sessions (terminals and connections), to switch, rename or close.
+        layoutSessionBadge?.setOnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            showSessionsDialog()
+            true
+        }
 
         layoutCwdChip?.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -495,7 +504,13 @@ class TerminalActivity : AppActivity() {
         }
 
         btnScriptAudit?.setOnClickListener {
-            if (remoteProfile != null) showConnectionDetails() else showScriptAuditDialog()
+            val protectedRun = ProtectedRun.runFor(terminalSession?.let { ScriptExecutionManager.entryFor(it) }?.command)
+            when {
+                remoteProfile != null -> showConnectionDetails()
+                // A protected run: its traffic light (live while it runs).
+                protectedRun != null -> ProtectedRunUi.showReport(this, protectedRun)
+                else -> showScriptAuditDialog()
+            }
         }
 
         btnCopyScreen?.setOnClickListener {
@@ -1120,7 +1135,7 @@ class TerminalActivity : AppActivity() {
         )
         terminalSession = session
 
-        val scriptName = if (initialCommand != null) {
+        val scriptName = ProtectedRun.runFor(initialCommand)?.name ?: if (initialCommand != null) {
             val lastPathPart = initialCommand.split(" ", ";").lastOrNull { it.contains("/") } ?: initialCommand
             val fileName = File(lastPathPart.trim().trim('"', '\'', ')', '(')).name
             if (fileName.isNotEmpty()) fileName else initialCommand
@@ -1315,29 +1330,45 @@ class TerminalActivity : AppActivity() {
 
     // --- Tabs ---------------------------------------------------------------------------------
 
-    private var terminalTabsScroll: HorizontalScrollView? = null
-    private var terminalTabsContainer: LinearLayout? = null
+    /** The open sessions list (long press on the session badge), refreshed while it is shown. */
+    private var sessionsDialog: androidx.appcompat.app.AlertDialog? = null
+    private var sessionsList: LinearLayout? = null
 
-    /** One chip per session, oldest first (badge, name, state), then "+" for a new tab. */
+    /** Refreshes the sessions list when it is open (sessions started, closed or renamed). */
     fun renderTabs() {
-        val container = terminalTabsContainer ?: return
-        container.removeAllViews()
-        val sessions = ScriptExecutionManager.sessions
-        for (entry in sessions) container.addView(buildTabChip(entry, entry.session === terminalSession))
-        container.addView(buildNewTabChip())
-        val index = sessions.indexOfFirst { it.session === terminalSession }
-        if (index >= 0) {
-            container.post {
-                val chip = container.getChildAt(index) ?: return@post
-                val scroll = terminalTabsScroll ?: return@post
-                if (chip.left < scroll.scrollX || chip.right > scroll.scrollX + scroll.width) {
-                    scroll.smoothScrollTo((chip.left - dp(24)).coerceAtLeast(0), 0)
-                }
+        val list = sessionsList ?: return
+        list.removeAllViews()
+        for (entry in ScriptExecutionManager.sessions) list.addView(buildSessionRow(entry, entry.session === terminalSession))
+        list.addView(buildNewSessionRow())
+    }
+
+    /**
+     * Every open session (local, root, command, SSH/Telnet) with its state, like MT's terminal list:
+     * tap to switch, long press to rename or close, the last row for a new one.
+     */
+    private fun showSessionsDialog() {
+        sessionsDialog?.dismiss()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        sessionsList = list
+        renderTabs()
+        sessionsDialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_term_sessions_title)
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                sessionsDialog = null
+                sessionsList = null
             }
+            .show()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.i(TAG_TABS, "Sessions list shown tabs=${ScriptExecutionManager.sessions.size}")
         }
     }
 
-    /** Local `$`, root `#`, a command or script `▶`, SSH or Telnet: what each tab runs. */
+    /** Local `$`, root `#`, a command or script `▶`, SSH or Telnet: what each session runs. */
     private fun tabBadge(entry: ScriptExecutionManager.Entry): Pair<String, Int> {
         val session = entry.session
         return when {
@@ -1351,91 +1382,91 @@ class TerminalActivity : AppActivity() {
         }
     }
 
-    private fun tabBackground(selected: Boolean): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dpF(8f)
-        setColor(if (selected) 0xFF1C2636.toInt() else 0xFF161B22.toInt())
-        setStroke(dp(1), if (selected) 0xFF388BFD.toInt() else 0xFF30363D.toInt())
+    private fun sessionRowBase(selected: Boolean): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        setPadding(dp(12), 0, dp(12), 0)
+        background = GradientDrawable().apply {
+            cornerRadius = dpF(8f)
+            setColor(if (selected) 0x33388BFD else 0x00000000)
+        }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = dp(2) }
+        isClickable = true
+        isFocusable = true
     }
 
-    private fun buildTabChip(entry: ScriptExecutionManager.Entry, selected: Boolean): View {
+    private fun buildSessionRow(entry: ScriptExecutionManager.Entry, selected: Boolean): View {
         val (badge, badgeColor) = tabBadge(entry)
-        val chip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, if (selected) dp(2) else dp(10), 0)
-            background = tabBackground(selected)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30))
-                .apply { marginEnd = dp(6) }
-            isClickable = true
-            isFocusable = true
+        val row = sessionRowBase(selected).apply {
             setOnClickListener {
+                sessionsDialog?.dismiss()
                 if (entry.session !== terminalSession) {
                     showEntry(entry)
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.i(TAG_TABS, "Tab switched to ${entry.name}")
                 }
             }
             setOnLongClickListener {
-                showTabMenu(it, entry)
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showTabMenu(entry)
                 true
             }
         }
-        chip.addView(TextView(this).apply {
+        row.addView(TextView(this).apply {
             text = badge
             setTextColor(badgeColor)
-            textSize = 12f
+            textSize = 13f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            minWidth = dp(36)
         })
-        chip.addView(TextView(this).apply {
+        row.addView(TextView(this).apply {
             text = entry.name
-            // Finished tabs stay (their output can still be read) but look dimmed.
-            setTextColor(if (entry.isRunning) 0xFFE6EDF3.toInt() else 0xFF6E7681.toInt())
-            textSize = 12f
-            maxWidth = dp(160)
+            // Finished sessions stay (their output can still be read) but look dimmed.
+            alpha = if (entry.isRunning) 1f else 0.55f
+            textSize = 15f
             setSingleLine(true)
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(6), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        if (selected) {
-            chip.addView(TextView(this).apply {
-                text = "✕"
-                setTextColor(0xFF8B949E.toInt())
-                textSize = 12f
-                gravity = android.view.Gravity.CENTER
-                setPadding(dp(8), 0, dp(8), 0)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
-                contentDescription = getString(R.string.om_term_tab_close)
-                setOnClickListener { closeTab(entry) }
-            })
-        }
-        return chip
+        row.addView(TextView(this).apply {
+            text = if (entry.isRunning) "●" else "○ ${entry.session.exitStatus}"
+            setTextColor(if (entry.isRunning) 0xFF3FB950.toInt() else 0xFF8B949E.toInt())
+            textSize = 12f
+            setPadding(dp(8), 0, 0, 0)
+        })
+        return row
     }
 
-    private fun buildNewTabChip(): View = TextView(this).apply {
-        text = "+"
-        setTextColor(0xFFC9D1D9.toInt())
-        textSize = 16f
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = android.view.Gravity.CENTER
-        background = tabBackground(false)
-        layoutParams = LinearLayout.LayoutParams(dp(36), dp(30))
-        contentDescription = getString(R.string.om_term_tab_new)
-        setOnClickListener { showNewTabMenu(it) }
+    private fun buildNewSessionRow(): View = sessionRowBase(false).apply {
+        addView(TextView(this@TerminalActivity).apply {
+            text = "+"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            minWidth = dp(36)
+        })
+        addView(TextView(this@TerminalActivity).apply {
+            setText(R.string.om_term_tab_new)
+            textSize = 15f
+        })
+        setOnClickListener { showNewTabMenu() }
     }
 
-    private fun showNewTabMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(Menu.NONE, 1, 1, R.string.om_term_tab_new_local)
-        if (TerminalExpansionManager.isRootAvailable()) popup.menu.add(Menu.NONE, 2, 2, R.string.om_term_tab_new_root)
-        popup.menu.add(Menu.NONE, 3, 3, R.string.om_term_tab_new_remote)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> startTerminalSession(forceRootOverride = false, newTab = true, newTabCwd = focusedTabCwd())
-                2 -> startTerminalSession(forceRootOverride = true, newTab = true, newTabCwd = focusedTabCwd())
-                3 -> startActivity(ConnectionsActivity.createIntent(this))
+    private fun showNewTabMenu() {
+        val choices = mutableListOf(getString(R.string.om_term_tab_new_local) to 1)
+        if (TerminalExpansionManager.isRootAvailable()) choices += getString(R.string.om_term_tab_new_root) to 2
+        choices += getString(R.string.om_term_tab_new_remote) to 3
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_term_tab_new)
+            .setItems(choices.map { it.first }.toTypedArray()) { _, which ->
+                sessionsDialog?.dismiss()
+                when (choices[which].second) {
+                    1 -> startTerminalSession(forceRootOverride = false, newTab = true, newTabCwd = focusedTabCwd())
+                    2 -> startTerminalSession(forceRootOverride = true, newTab = true, newTabCwd = focusedTabCwd())
+                    3 -> startActivity(ConnectionsActivity.createIntent(this))
+                }
             }
-            true
-        }
-        popup.show()
+            .show()
     }
 
     /** The folder the tab on screen is in (a local shell's own working directory). */
@@ -1450,18 +1481,16 @@ class TerminalActivity : AppActivity() {
         return entry.scriptPath?.let { File(it) }?.let { if (it.isDirectory) it.path else it.parent }
     }
 
-    private fun showTabMenu(anchor: View, entry: ScriptExecutionManager.Entry) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(Menu.NONE, 1, 1, R.string.om_term_tab_rename)
-        popup.menu.add(Menu.NONE, 2, 2, R.string.om_term_tab_close)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> renameTab(entry)
-                2 -> closeTab(entry)
+    private fun showTabMenu(entry: ScriptExecutionManager.Entry) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(entry.name)
+            .setItems(arrayOf(getString(R.string.om_term_tab_rename), getString(R.string.om_term_tab_close))) { _, which ->
+                when (which) {
+                    0 -> renameTab(entry)
+                    1 -> closeTab(entry)
+                }
             }
-            true
-        }
-        popup.show()
+            .show()
     }
 
     private fun renameTab(entry: ScriptExecutionManager.Entry) {

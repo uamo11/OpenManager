@@ -77,6 +77,13 @@ sys.exit(1)
 EOF
 }
 
+# open_sessions: long press on the terminal's session badge (SH / SSH ▾) shows the open sessions.
+open_sessions() {
+    local at
+    at=$(node_center_by_id layoutSessionBadge) || return 1
+    adb shell input swipe $at $at 900; sleep 2
+}
+
 # find_text_prefix <prefix>: center of the first node whose text starts with it (tabs with counts).
 find_text_prefix() {
     timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
@@ -924,6 +931,7 @@ adb shell "input text 'echo%sOM_STAB_LOCAL%s>%s\$TMPDIR/om_stab_local'"
 adb shell input keyevent KEYCODE_ENTER; sleep 2
 stab_local=$(adb shell run-as $PKG cat cache/om_stab_local 2>/dev/null | tr -d '\r')
 stab_ssh=no
+open_sessions
 if pos=$(find_text "CI Tunnel"); then
     adb shell input tap $pos; sleep 2
     adb shell "input text 'echo%sOM_STAB_SSH%s>/tmp/om_stab_probe;%stouch%som_stab_marker'"
@@ -1187,12 +1195,52 @@ adb push tools/sentinel-e2e-device.sh /data/local/tmp/om_sentinel_e2e.sh >/dev/n
 adb shell su 0 sh /data/local/tmp/om_sentinel_e2e.sh "$sentinel" "$s32" /data/local/tmp/om_seatbelt.sh 2>&1 | tr -d '\r' > "$OUT/sentinel_e2e.txt"
 sentinel_pass=$(grep -c "^SENTINEL PASS" "$OUT/sentinel_e2e.txt"); sentinel_fail=$(grep -c "^SENTINEL FAIL" "$OUT/sentinel_e2e.txt")
 grep "^SENTINEL" "$OUT/sentinel_e2e.txt" | while read -r l; do log "      ${l#SENTINEL }"; done
-if [ "$sentinel_fail" = 0 ] && [ "$sentinel_pass" -ge 11 ]; then
+if [ "$sentinel_fail" = 0 ] && [ "$sentinel_pass" -ge 18 ]; then
     pass "om-sentinel refuses hidden deletions, writes, mv, chmod and disk writes on Android ($sentinel_pass checks, 32-bit included)"
 else
     fail "om-sentinel: $sentinel_fail failed, $sentinel_pass passed (see sentinel_e2e.txt)"
 fi
 adb shell rm -f /data/local/tmp/om_sentinel32 /data/local/tmp/om_sentinel_e2e.sh
+
+log "=== Protected run of an ELF (one-tap launcher + traffic light) ==="
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+demo prun_launcher; sleep 4
+shot 14b1_prun_launcher
+if adb logcat -d -s OMProtectedRun | grep -q "Launcher shown for om_probe" && find_text "Run protected" >/dev/null; then
+    pass "tapping an ELF opens the one-tap launcher (Run protected + Block internet)"
+else
+    fail "the protected launcher did not open for an ELF"
+fi
+if at=$(find_text "Run protected"); then
+    adb shell input tap $at; sleep 8
+    shot 14b2_prun_green
+fi
+green=$(adb logcat -d -s OMProtectedRun | grep "Report om_probe" | grep "finished=true" | tail -n 1)
+log "      $green"
+case "$green" in *"light=GREEN"*) pass "a harmless program ends green (All good)";; *) fail "harmless run not green: $green";; esac
+adb shell am force-stop $PKG; sleep 1; adb logcat -c
+demo prun_kworker; sleep 10
+shot 14b3_prun_red
+red=$(adb logcat -d -s OMProtectedRun | grep "Report om_probe" | grep "finished=true" | tail -n 1)
+log "      $red"
+case "$red" in *"light=RED"*"disguise"*) pass "a program disguising itself as [kworker] is blocked and shown red";; *) fail "disguise not red: $red";; esac
+if at=$(find_text "▸ See technical details (advanced)"); then
+    adb shell input tap $at; sleep 2; shot 14b4_prun_tech
+    find_text "▾ See technical details (advanced)" >/dev/null
+    grep -q 'prctl \[kworker/0:1H\]' "$OUT/ui.xml" && pass "the technical details list the blocked syscall" || fail "technical details missing the prctl line"
+else
+    fail "no technical details on the report"
+fi
+adb shell am force-stop $PKG; sleep 1; adb logcat -c
+demo prun_net; sleep 10
+shot 14b5_prun_net_blocked
+net=$(adb logcat -d -s OMProtectedRun | grep "Report om_probe" | grep "finished=true" | tail -n 1)
+log "      $net"
+case "$net" in *"light=YELLOW"*"net_blocked"*) pass "Block internet refuses the connection and shows it yellow";; *) fail "blocked internet not shown: $net";; esac
+left=$(adb shell run-as $PKG ls cache 2>/dev/null | tr -d '\r' | grep -c '^om_run_')
+[ "$left" = 0 ] && pass "the private run folders are removed when the program ends" || fail "$left run folders left in the cache"
+adb shell rm -f /sdcard/om_guard_test/om_probe
 
 log "=== Two scripts at the same time ==="
 adb shell am force-stop $PKG; sleep 1
@@ -1223,6 +1271,8 @@ else
     fail "open in terminal did not make two tabs (see terminal_tabs.txt)"
 fi
 adb shell input text "pwd" >/dev/null 2>&1; adb shell input keyevent KEYCODE_ENTER; sleep 2
+open_sessions
+shot 14d2_sessions_list
 if pos=$(find_text "Terminal (Download)"); then
     adb shell input tap $pos; sleep 2
     if adb logcat -d -s OMTermTabs | grep -q "Tab switched to Terminal (Download)"; then
@@ -1231,8 +1281,9 @@ if pos=$(find_text "Terminal (Download)"); then
         fail "tapping the Download tab did not switch"
     fi
 else
-    fail "no Terminal (Download) tab on screen"
+    fail "no Terminal (Download) session in the sessions list"
 fi
+open_sessions
 if pos=$(find_text "New tab" "Nueva pestaña"); then
     adb shell input tap $pos; sleep 2
     shot 14e_new_tab_menu
@@ -1243,9 +1294,9 @@ if pos=$(find_text "New tab" "Nueva pestaña"); then
     fi
     sleep 3
     if adb logcat -d -s OMTermTabs | grep -q "tabs=3"; then
-        pass "the + chip opens a third tab"
+        pass "New tab in the sessions list opens a third tab"
     else
-        fail "the + chip did not open a new tab"
+        fail "New tab in the sessions list did not open a new tab"
     fi
     # om-box (libom_box.so): its tools are on PATH in a plain local tab, no extra APK.
     adb shell run-as $PKG rm -f cache/ombox_probe cache/ombox.tzst 2>/dev/null || true
@@ -1261,8 +1312,9 @@ if pos=$(find_text "New tab" "Nueva pestaña"); then
         fail "om-box tools missing or broken in a local tab (see ombox.txt)"
     fi
 else
-    fail "no + (New tab) chip"
+    fail "no New tab row in the sessions list"
 fi
+open_sessions
 if pos=$(find_text "Terminal (Music)"); then
     adb shell input swipe $pos $pos 900; sleep 2
     if item=$(find_text "Rename tab" "Renombrar pestaña"); then
@@ -1273,8 +1325,9 @@ if pos=$(find_text "Terminal (Music)"); then
         if ok=$(find_text "OK" "Aceptar"); then adb shell input tap $ok; fi
         sleep 2
         shot 14f_tab_renamed
+        # The sessions list stays open under the rename dialog and shows the new name.
         if find_text "vps-logs" >/dev/null; then
-            pass "a tab can be renamed from its long-press menu"
+            pass "a session can be renamed from its long-press menu"
         else
             fail "the renamed tab does not show its new name"
         fi
@@ -1284,16 +1337,26 @@ if pos=$(find_text "Terminal (Music)"); then
 else
     fail "no Terminal (Music) tab to rename"
 fi
+# The sessions list is still open (after the rename): long press on a row, Close tab.
+pos=$(find_text "vps-logs") || { open_sessions; pos=$(find_text "vps-logs"); }
+if [ -n "$pos" ]; then
+    adb shell input swipe $pos $pos 900; sleep 2
+fi
 if pos=$(find_text "Close tab" "Cerrar pestaña"); then
     adb shell input tap $pos; sleep 2
     shot 14g_tab_closed
     if adb logcat -d -s OMTermTabs | grep -q "Tab closed"; then
-        pass "the x on the selected tab closes it"
+        pass "Close tab in a session's long-press menu closes it"
     else
-        fail "the x did not close the tab"
+        fail "Close tab did not close the session"
     fi
 else
-    fail "the selected tab has no close button"
+    fail "a session's long-press menu has no Close tab"
+fi
+if adb logcat -d -s OMTermTabs | grep -q "Sessions list shown" && ! node_center_by_id terminalTabsScroll >/dev/null; then
+    pass "no tab bar: the sessions open from a long press on the session badge"
+else
+    fail "the sessions list did not open from the badge, or the tab bar is back"
 fi
 if app_crashed "$OUT/terminal_tabs.txt" || adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then
     fail "the app crashed while using terminal tabs"

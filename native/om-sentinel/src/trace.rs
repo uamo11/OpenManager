@@ -2,6 +2,7 @@
 //! real path it would touch (cwd, dirfd and symbolic links resolved) and refused with EPERM when it
 //! would wipe or rewrite the OS, a partition or the boot chain.
 
+use crate::guard::{self, Kind, Level, Rules};
 use crate::policy::{self, Policy, Zone};
 use crate::regs::Regs;
 use crate::seccomp;
@@ -44,6 +45,15 @@ pub struct Options {
     pub exempt: Vec<String>,
     /// Exact counts of the watched syscalls, rewritten while the program runs.
     pub stats: Option<String>,
+    /// A protected run (the one-tap launcher): other apps' data, fileless code, persistence, the OS.
+    pub app_guard: bool,
+    /// Protected run: no internet sockets at all.
+    pub block_net: bool,
+    /// Protected run: what happened, one JSON line each, for the app's traffic light.
+    pub report: Option<std::fs::File>,
+    pub rules: Rules,
+    /// OpenManager's uid: its processes' memory is never written.
+    pub protect_uid: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -61,6 +71,8 @@ enum Reason {
     Escape,
     /// The script's deletion policy (Block, or Ask and the user said no).
     ScriptPolicy,
+    /// A protected run's rules (red findings, or internet blocked by the switch).
+    AppGuard,
 }
 
 impl Reason {
@@ -70,6 +82,7 @@ impl Reason {
             Reason::DeadMan => "Dead Man",
             Reason::Escape => "escape",
             Reason::ScriptPolicy => "script policy",
+            Reason::AppGuard => "protected run",
         }
     }
 }
@@ -118,6 +131,18 @@ fn read_string(pid: i32, addr: u64) -> Option<String> {
         at += n as u64;
     }
     Some(String::from_utf8_lossy(&out).into_owned())
+}
+
+fn read_bytes(pid: i32, addr: u64, len: usize) -> Option<Vec<u8>> {
+    use std::os::unix::fs::FileExt;
+    if addr == 0 {
+        return None;
+    }
+    let f = std::fs::File::open(format!("/proc/{}/mem", pid)).ok()?;
+    let mut b = vec![0u8; len];
+    let n = f.read_at(&mut b, addr).ok()?;
+    b.truncate(n);
+    Some(b)
 }
 
 fn read_u64(pid: i32, addr: u64) -> Option<u64> {
@@ -169,7 +194,32 @@ pub struct Tracer {
     shown: HashSet<String>,
     /// Stop signals handed to a process: its next stop with that signal is the stop itself.
     injected_stop: HashMap<i32, i32>,
+    /// Protected run: it tried to read private data (a later connection is refused) / went online.
+    steal_seen: bool,
+    net_seen: bool,
+    /// Report lines already written (each finding once) and how many of each kind happened.
+    reported: HashSet<String>,
+    kinds: HashMap<&'static str, u64>,
 }
+
+/// A protected run's decision on one syscall.
+struct Finding {
+    kind: Kind,
+    deny: bool,
+    path: String,
+    detail: String,
+    /// Settled here (another app's memory a game tool writes): the other rules do not apply.
+    settled: bool,
+}
+
+impl Finding {
+    fn new(kind: Kind, deny: bool, path: String) -> Finding {
+        Finding { kind, deny, path, detail: String::new(), settled: false }
+    }
+}
+
+const REPORT_LIMIT: usize = 400;
+const AT_EMPTY_PATH: u64 = 0x1000;
 
 impl Tracer {
     pub fn new(opts: Options) -> Tracer {
@@ -193,6 +243,10 @@ impl Tracer {
             counts: HashMap::new(),
             stats_written: std::time::Instant::now(),
             seq: 0,
+            steal_seen: false,
+            net_seen: false,
+            reported: HashSet::new(),
+            kinds: HashMap::new(),
         }
     }
 
@@ -368,6 +422,9 @@ impl Tracer {
                     Verdict::allow(fd.path)
                 }
             }
+            // Judged by the protected run's rules only.
+            Sys::MemfdCreate | Sys::Execve | Sys::Execveat | Sys::Socket | Sys::Connect | Sys::Prctl |
+            Sys::Socketcall => Verdict::allow(String::new()),
             Sys::Ptrace | Sys::ProcessVmWritev | Sys::IoUringSetup | Sys::OpenByHandleAt | Sys::Fsopen |
             Sys::Fsconfig | Sys::Fsmount | Sys::MoveMount | Sys::OpenTree | Sys::MountSetattr => {
                 Verdict { deny: Some(Reason::Escape), path: String::new(), notable: true }
@@ -609,6 +666,249 @@ impl Tracer {
         }
     }
 
+    /// The places a change syscall touches (both ends of a rename).
+    fn changed_paths(&self, pid: i32, sys: Sys, r: &Regs) -> Vec<Resolved> {
+        let a = |i: usize| r.arg(i);
+        let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
+        let cwd = AT_FDCWD as u64;
+        match sys {
+            Sys::Unlink | Sys::Rmdir | Sys::Mkdir | Sys::Lchown | Sys::Lchown32 | Sys::Lsetxattr |
+            Sys::Lremovexattr | Sys::Mknod => vec![self.resolve(pid, cwd, &s(0), false)],
+            Sys::Truncate | Sys::Truncate64 | Sys::Chmod | Sys::Chown | Sys::Chown32 | Sys::Setxattr |
+            Sys::Removexattr | Sys::Creat => vec![self.resolve(pid, cwd, &s(0), true)],
+            Sys::Unlinkat | Sys::Mkdirat | Sys::Mknodat => vec![self.resolve(pid, a(0), &s(1), false)],
+            Sys::Fchmodat | Sys::Fchmodat2 | Sys::Fchownat => vec![self.resolve(pid, a(0), &s(1), true)],
+            Sys::Rename | Sys::Link => {
+                vec![self.resolve(pid, cwd, &s(0), false), self.resolve(pid, cwd, &s(1), false)]
+            }
+            Sys::Symlink => vec![self.resolve(pid, cwd, &s(1), false)],
+            Sys::Renameat | Sys::Renameat2 | Sys::Linkat => {
+                vec![self.resolve(pid, a(0), &s(1), false), self.resolve(pid, a(2), &s(3), false)]
+            }
+            Sys::Symlinkat => vec![self.resolve(pid, a(1), &s(2), false)],
+            Sys::Ftruncate | Sys::Ftruncate64 | Sys::Fchmod | Sys::Fchown | Sys::Fchown32 | Sys::Fsetxattr |
+            Sys::Fremovexattr => vec![self.fd_path(pid, a(0))],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The worst thing changing these places would be (red first), if anything.
+    fn change_finding(&self, places: &[Resolved]) -> Option<Finding> {
+        let mut best: Option<Finding> = None;
+        for p in places {
+            let lexical = p.path.split(" -> ").next().unwrap_or(&p.path).to_string();
+            let kind = self.opts.rules.write_kind(&self.opts.policy, &p.real)
+                .or_else(|| self.opts.rules.write_kind(&self.opts.policy, &lexical))
+                .or(if p.disk { Some(Kind::System) } else { None });
+            if let Some(k) = kind {
+                let red = k.level() == Level::Red;
+                if best.as_ref().map_or(true, |b| red && !b.deny) {
+                    best = Some(Finding::new(k, red, p.path.clone()));
+                }
+            }
+        }
+        best
+    }
+
+    /// Another process's memory may be written when it is the program's own or an ordinary app's
+    /// (a game), never OpenManager's, the sentinel's or a system process's.
+    fn memory_target_ok(&self, target: i32) -> bool {
+        if self.known.contains(&target) {
+            return true;
+        }
+        if target == std::process::id() as i32 {
+            return false;
+        }
+        let uid = std::fs::read_to_string(format!("/proc/{}/status", target)).ok().and_then(|s| {
+            s.lines().find(|l| l.starts_with("Uid:")).and_then(|l| l[4..].split_whitespace().next()?.parse::<u32>().ok())
+        });
+        match uid {
+            Some(u) => u % 100_000 >= 10_000 && Some(u) != self.opts.protect_uid,
+            None => false,
+        }
+    }
+
+    fn memory_finding(&self, target: i32, path: String) -> Finding {
+        if self.memory_target_ok(target) {
+            let mut f = Finding::new(Kind::Memory, false, path);
+            f.detail = format!("pid {}", target);
+            f.settled = true;
+            f
+        } else {
+            Finding::new(Kind::Escape, true, path)
+        }
+    }
+
+    fn connect_finding(&mut self, pid: i32, addr: u64, len: u64, sys: Sys) -> Option<Finding> {
+        let bytes = read_bytes(pid, addr, (len as usize).clamp(2, 128))?;
+        let (internet, target) = guard::sockaddr(&bytes)?;
+        if self.steal_seen {
+            return Some(Finding::new(Kind::Exfil, true, target));
+        }
+        if self.opts.block_net {
+            return Some(Finding::new(Kind::NetBlocked, true, target));
+        }
+        if !internet {
+            // Loopback: something on the phone itself.
+            let _ = sys;
+            return None;
+        }
+        self.net_seen = true;
+        Some(Finding::new(Kind::Net, false, target))
+    }
+
+    fn socket_finding(&mut self, domain: u64) -> Option<Finding> {
+        let d = domain as u32;
+        if d != seccomp::AF_INET && d != seccomp::AF_INET6 {
+            return None;
+        }
+        if self.opts.block_net {
+            return Some(Finding::new(Kind::NetBlocked, true, String::new()));
+        }
+        None
+    }
+
+    /// A protected run's rules on one syscall: None when it is nothing worth telling.
+    fn app_judge(&mut self, pid: i32, sys: Sys, r: &Regs) -> Option<Finding> {
+        let a = |i: usize| r.arg(i);
+        let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
+        match sys {
+            Sys::Open | Sys::Openat | Sys::Openat2 => {
+                let (dirfd, path, flags) = match sys {
+                    Sys::Open => (AT_FDCWD as u64, s(0), a(1)),
+                    Sys::Openat => (a(0), s(1), a(2)),
+                    _ => (a(0), s(1), read_u64(pid, a(2)).unwrap_or(u64::MAX)),
+                };
+                let path = guard::proc_self(&path, pid);
+                let t = self.resolve(pid, dirfd, &path, true);
+                let lexical = t.path.split(" -> ").next().unwrap_or(&t.path).to_string();
+                if flags as u32 & seccomp::WRITE_FLAGS != 0 {
+                    if let Some(target) = guard::memory_pid(&lexical, pid).or_else(|| guard::memory_pid(&t.real, pid)) {
+                        return Some(self.memory_finding(target, t.path));
+                    }
+                    return self.change_finding(&[t]);
+                }
+                if self.opts.rules.sensitive_read(&t.real) || self.opts.rules.sensitive_read(&lexical) {
+                    self.steal_seen = true;
+                    let mut f = Finding::new(Kind::Steal, true, t.path);
+                    if self.net_seen {
+                        f.detail = "online".to_string();
+                    }
+                    return Some(f);
+                }
+                None
+            }
+            Sys::MemfdCreate => {
+                let mut f = Finding::new(Kind::Memfd, false, String::new());
+                f.detail = s(0);
+                Some(f)
+            }
+            Sys::Execve | Sys::Execveat => {
+                let (dirfd, path, flags) = if sys == Sys::Execve { (AT_FDCWD as u64, s(0), 0) } else { (a(0), s(1), a(4)) };
+                let link = if path.is_empty() && flags & AT_EMPTY_PATH != 0 {
+                    read_link(&format!("/proc/{}/fd/{}", pid, dirfd as u32 as i32)).unwrap_or_default()
+                } else {
+                    let p = guard::proc_self(&path, pid);
+                    let fd_link = if p.starts_with("/proc/") && p.contains("/fd/") { read_link(&p) } else { None };
+                    fd_link.unwrap_or_else(|| self.resolve(pid, dirfd, &p, true).real)
+                };
+                if guard::is_memfd(&link) {
+                    let mut f = Finding::new(Kind::Fileless, true, link);
+                    f.detail = path;
+                    return Some(f);
+                }
+                Some(Finding::new(guard::exec_kind(&link), false, link))
+            }
+            Sys::Prctl => {
+                let name = s(1);
+                if guard::disguised_name(&name) {
+                    return Some(Finding::new(Kind::Disguise, true, name));
+                }
+                None
+            }
+            Sys::Socket => self.socket_finding(a(0)),
+            Sys::Connect => self.connect_finding(pid, a(1), a(2), sys),
+            Sys::Socketcall => {
+                // i386: the arguments are 32-bit words in the program's memory.
+                let words = read_bytes(pid, a(1), 12)?;
+                let w = |i: usize| u32::from_ne_bytes(words[i * 4..i * 4 + 4].try_into().unwrap()) as u64;
+                if words.len() < 12 {
+                    return None;
+                }
+                match a(0) as u32 {
+                    seccomp::SOCKETCALL_SOCKET => self.socket_finding(w(0)),
+                    seccomp::SOCKETCALL_CONNECT => self.connect_finding(pid, w(1), w(2), sys),
+                    _ => None,
+                }
+            }
+            Sys::ProcessVmWritev => {
+                let target = a(0) as u32 as i32;
+                Some(self.memory_finding(target, format!("pid {}", target)))
+            }
+            Sys::Reboot => Some(Finding::new(Kind::Reboot, true, String::new())),
+            Sys::Mount | Sys::Umount | Sys::Umount2 | Sys::PivotRoot | Sys::Chroot | Sys::InitModule |
+            Sys::FinitModule | Sys::DeleteModule | Sys::KexecLoad | Sys::KexecFileLoad | Sys::Swapon | Sys::Swapoff |
+            Sys::Fsopen | Sys::Fsconfig | Sys::Fsmount | Sys::MoveMount | Sys::OpenTree | Sys::MountSetattr => {
+                let what = match sys {
+                    Sys::Mount => s(1),
+                    Sys::Umount | Sys::Umount2 | Sys::PivotRoot | Sys::Chroot | Sys::Swapon | Sys::Swapoff => s(0),
+                    _ => String::new(),
+                };
+                Some(Finding::new(Kind::System, true, what))
+            }
+            Sys::Ioctl => {
+                // Only the disk requests stop here.
+                let fd = self.fd_path(pid, a(0));
+                if fd.disk { Some(Finding::new(Kind::System, true, fd.path)) } else { None }
+            }
+            Sys::Ptrace | Sys::IoUringSetup | Sys::OpenByHandleAt => Some(Finding::new(Kind::Escape, true, String::new())),
+            _ => {
+                let places = self.changed_paths(pid, sys, r);
+                if sys == Sys::Mknod || sys == Sys::Mknodat {
+                    let mode = if sys == Sys::Mknod { a(1) } else { a(2) };
+                    if mode & S_IFMT == S_IFBLK {
+                        return Some(Finding::new(Kind::System, true, places.first().map(|p| p.path.clone()).unwrap_or_default()));
+                    }
+                }
+                self.change_finding(&places)
+            }
+        }
+    }
+
+    /// One report line per distinct finding (and a count of every one) for the app's traffic light.
+    fn record(&mut self, pid: i32, sys: Sys, f: &Finding) {
+        *self.kinds.entry(f.kind.name()).or_insert(0) += 1;
+        let key = format!("{}|{}|{}|{}", f.kind.name(), f.deny, f.path, f.detail);
+        if self.reported.len() >= REPORT_LIMIT || !self.reported.insert(key) {
+            return;
+        }
+        let Some(out) = self.opts.report.as_mut() else { return };
+        let esc = |t: &str| {
+            t.chars().take(300).collect::<String>().replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+        };
+        let _ = writeln!(
+            out,
+            "{{\"level\":\"{}\",\"kind\":\"{}\",\"blocked\":{},\"sys\":\"{}\",\"path\":\"{}\",\"detail\":\"{}\",\"pid\":{}}}",
+            f.kind.level().name(),
+            f.kind.name(),
+            f.deny,
+            sys.name(),
+            esc(&f.path),
+            esc(&f.detail),
+            pid
+        );
+    }
+
+    /// The last report line: how many findings of each kind, and the exit code.
+    pub fn finish_report(&mut self, exit_code: i32) {
+        let mut kinds: Vec<_> = self.kinds.iter().collect();
+        kinds.sort();
+        let counts = kinds.iter().map(|(k, v)| format!("\"{}\":{}", k, v)).collect::<Vec<_>>().join(",");
+        if let Some(out) = self.opts.report.as_mut() {
+            let _ = writeln!(out, "{{\"summary\":{{{}}},\"exit\":{}}}", counts, exit_code);
+        }
+    }
+
     fn on_seccomp(&mut self, pid: i32) {
         let mut msg: libc::c_ulong = 0;
         ptrace(libc::PTRACE_GETEVENTMSG as _, pid, 0, &mut msg as *mut _ as usize);
@@ -618,7 +918,18 @@ impl Tracer {
             return;
         };
         self.count(sys);
-        let mut verdict = self.judge(pid, sys, &regs);
+        let finding = if self.opts.app_guard { self.app_judge(pid, sys, &regs) } else { None };
+        if let Some(f) = &finding {
+            self.record(pid, sys, f);
+        }
+        let mut verdict = match &finding {
+            Some(f) if f.deny => Verdict { deny: Some(Reason::AppGuard), path: f.path.clone(), notable: true },
+            Some(f) if f.settled => Verdict { deny: None, path: f.path.clone(), notable: true },
+            _ => self.judge(pid, sys, &regs),
+        };
+        if self.opts.app_guard && matches!(verdict.deny, Some(Reason::Escape)) && finding.is_none() {
+            self.record(pid, sys, &Finding::new(Kind::Escape, true, verdict.path.clone()));
+        }
         // Without DFRoot / Dead Man only the ways around the sentinel are refused here.
         if !self.opts.dfroot && !self.opts.deadman && matches!(verdict.deny, Some(Reason::Dfroot | Reason::DeadMan)) {
             verdict.deny = None;
@@ -633,8 +944,11 @@ impl Tracer {
                 Reason::DeadMan => "block-deadman",
                 _ => "block-escape",
             };
-            let path = verdict.path.rsplit(" -> ").next().unwrap_or("").to_string();
-            self.note(pid, sys, None, &path, mode);
+            // A protected run's findings go to its own report (the traffic light), not the guard log.
+            if reason != Reason::AppGuard {
+                let path = verdict.path.rsplit(" -> ").next().unwrap_or("").to_string();
+                self.note(pid, sys, None, &path, mode);
+            }
         }
         self.report(pid, sys, &verdict);
         if verdict.deny.is_some() {
@@ -666,7 +980,7 @@ impl Tracer {
 
     /// Runs argv under supervision; returns its exit code.
     pub fn run(&mut self, argv: &[String]) -> i32 {
-        let filter = seccomp::build();
+        let filter = seccomp::build(seccomp::Mode { app_guard: self.opts.app_guard });
         let cargs: Vec<CString> = argv.iter().map(|a| CString::new(a.as_str()).unwrap_or_default()).collect();
         let mut ptrs: Vec<*const libc::c_char> = cargs.iter().map(|c| c.as_ptr()).collect();
         ptrs.push(std::ptr::null());

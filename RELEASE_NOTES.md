@@ -1,3 +1,33 @@
+# OpenManager v3.4.2: ejecución protegida de binarios con semáforo
+
+### 🛡️ Ejecutar binarios con protección
+- **Lanzador de un toque**: al tocar un binario de Android (ELF) se abre un diálogo sencillo con un botón grande, «Ejecutar protegido», y un interruptor, «Bloquear internet a este archivo». «Más opciones» abre la pantalla completa de antes, con la auditoría y los demás modos de ejecución.
+- El binario se copia a una carpeta privada (`/data/local/tmp/om_run_<id>` con root, la caché de la app sin root) con permisos 700, nunca 777. Se ejecuta allí vigilado por om-sentinel, y la carpeta se borra al terminar.
+- La elección de bloquear internet se recuerda para cada archivo.
+
+### 🚦 Resultado en semáforo
+- Al terminar aparece una tarjeta con el resultado, en palabras claras:
+  - 🟢 **Todo bien**: no intentó tocar tus apps privadas, el sistema ni persistir en tu teléfono.
+  - 🟡 **Atención**: por ejemplo, «Se conectó a internet (IP:puerto)» o «Modificó N archivos en tu almacenamiento».
+  - 🔴 **Amenaza bloqueada**: por ejemplo, «Intentó leer datos privados de com.banco.app — BLOQUEADO», «Intentó ejecutar código oculto en memoria — BLOQUEADO» o «Intentó instalarse para arrancar solo al reiniciar — BLOQUEADO».
+- «Ver detalles técnicos (avanzado)» está plegado. Al abrirlo muestra cada llamada al sistema vigilada, la ruta real y si se bloqueó, más la cabecera ELF, las librerías y los símbolos de riesgo.
+- El botón del escudo de la terminal abre la misma tarjeta, también mientras el programa sigue en ejecución.
+
+### 🧠 om-sentinel: reglas nuevas
+- **Código sin archivo**: `memfd_create` seguido de `execve`/`execveat` desde la memoria (`/proc/self/fd/…`), y procesos que se renombran como hilos del kernel (`[kworker…`, `[kthread…`). Se bloquean.
+- **Robo de datos**: lecturas en `/data/data/<paquete>` de otras apps, `/data/user/N/…`, `/data/adb`, cuentas, llaves y contraseñas Wi-Fi del sistema. Se bloquean. Si además intenta conectarse a internet, se marca como exfiltración y también se bloquea. Leer `/proc/<pid>/maps` del propio programa no cuenta.
+- **Persistencia**: escribir en `/data/adb/service.d`, `post-fs-data.d`, `modules`, scripts de arranque, `/system`, `/vendor`, `/dev/block/*` o `/sys/fs/selinux/enforce`. Se bloquea.
+- **Sin ruido**: las lecturas de `/system/lib64`, de los shaders y drivers gráficos y de su propia carpeta no se avisan.
+- **Rendimiento**: el filtro seccomp solo detiene las llamadas que importan (`openat`, `unlinkat`, `renameat2`, `memfd_create`, `execve`, `connect`/`socket` de internet, `prctl(PR_SET_NAME)`, `mount`, `ptrace`, `reboot`…). `ioctl`, `futex`, `clock_gettime`, `epoll_wait` y las lecturas y escrituras de cada fotograma van a velocidad nativa, así que los overlays (ImGui) mantienen sus FPS.
+
+### 🖥️ Terminal
+- **Fuera la barra de pestañas**: las sesiones siguen abiertas en segundo plano, pero ya no ocupan una fila. Mantén pulsada la insignia de arriba («SSH ▾», «SH ▾») para ver las sesiones abiertas. Allí puedes tocar una para cambiar a ella, mantenerla pulsada para renombrarla o cerrarla, o abrir una nueva con «+».
+
+### 🧪 Pruebas
+- Pruebas en Android real (CI, como root): un script inofensivo queda en verde y conserva su código de salida. Ejecutar desde `memfd`, renombrarse `[kworker]`, leer datos de otra app (también la real `/data/data/com.android.settings`) seguido de conexión, escribir en `service.d` y conectarse con internet bloqueado se detectan y bloquean.
+- E2E de interfaz: el lanzador se abre al tocar un ELF, un programa inofensivo acaba en verde, uno que se disfraza de `[kworker]` acaba en rojo con la llamada en los detalles técnicos, «Bloquear internet» acaba en amarillo, y la carpeta privada se borra al terminar.
+- Pruebas locales de om-sentinel con programas C que reproducen cada patrón (`tools/app-guard-tests.sh`), incluida una medición de que las llamadas por fotograma no se frenan.
+
 # OpenManager v3.4.1: SSH más completo, herramientas propias en la terminal y QR del servidor FTP
 
 ### 🔐 SSH / SFTP
