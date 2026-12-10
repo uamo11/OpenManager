@@ -6953,7 +6953,13 @@ PY2
         else
             fail "the fixed smali was not compiled into the DEX"
         fi
-        adb shell input keyevent KEYCODE_BACK
+        # The first BACK may only hide the keyboard (it is up after typing): press it until the
+        # code editor is gone.
+        for _ in 1 2 3; do
+            adb shell input keyevent KEYCODE_BACK; sleep 2
+            adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|topResumedActivity" \
+                | grep -q TextEditorActivity || break
+        done
         # Reading a big DEX again takes a few seconds (8,586 classes: 5 s on the CI emulator).
         reload=""
         for _ in $(seq 1 30); do
