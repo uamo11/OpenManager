@@ -6953,8 +6953,13 @@ PY2
         else
             fail "the fixed smali was not compiled into the DEX"
         fi
-        adb shell input keyevent KEYCODE_BACK; sleep 3
-        reload=$(adb logcat -d -s OMDex | grep "Loaded classes=" | tail -1 | sed 's/.*OMDex: //')
+        adb shell input keyevent KEYCODE_BACK
+        # Reading a big DEX again takes a few seconds (8,586 classes: 5 s on the CI emulator).
+        reload=""
+        for _ in $(seq 1 30); do
+            reload=$(adb logcat -d -s OMDex | grep "Loaded classes=" | tail -1 | sed 's/.*OMDex: //')
+            [ -n "$reload" ] && break; sleep 1
+        done
         if [ -n "$good" ] && [ -n "$reload" ]; then
             pass "back in the DEX editor, the edited DEX is read again ($reload)"
         elif [ -n "$good" ]; then
