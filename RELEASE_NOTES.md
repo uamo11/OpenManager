@@ -1,3 +1,14 @@
+# OpenManager v3.4.0: pestañas en la terminal
+
+### 🖥️ Terminal
+- **Pestañas**: debajo de la barra superior hay ahora una fila de pestañas, una por sesión abierta (shells, scripts, SSH y Telnet), que siguen ejecutándose en segundo plano. Toca una pestaña para cambiar a ella. Cada pestaña lleva su insignia: `$` local, `#` root, `▶` comando o script, `SSH` o `TEL` remota. Las que ya terminaron se ven atenuadas y conservan su salida.
+- **+ abre una pestaña nueva**: local o root en la carpeta de la pestaña actual, o una conexión SSH/Telnet.
+- **Mantén pulsada una pestaña** para renombrarla (por ejemplo «vps-logs») o cerrarla. La ✕ de la pestaña activa la cierra. Si dentro hay una conexión o un script en marcha, se pide confirmación antes de cortarlo.
+- **«Abrir en terminal» desde los paneles** abre siempre una pestaña nueva en esa carpeta, junto a las que ya estaban abiertas, en lugar de volver a la última sesión.
+
+### 🧪 Pruebas
+- E2E nuevo de pestañas: abrir la terminal desde dos carpetas da dos pestañas en esas carpetas, y se prueba cambiar de pestaña, abrir una tercera con +, renombrar con pulsación larga y cerrar con la ✕, sin cierres.
+
 # OpenManager v3.3.2: imagen en imagen y un APK más ligero
 
 ### 🎬 Reproductor de vídeo

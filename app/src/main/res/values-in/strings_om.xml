@@ -2233,6 +2233,14 @@
     <string name="script_exec_conflict_run_parallel">Jalankan bersamaan</string>
     <string name="script_exec_notification_running_many">Berjalan: %1$s (+%2$d lagi)</string>
     <string name="om_term_close_this_session">Tutup sesi ini</string>
+    <string name="om_term_tab_new">Tab baru</string>
+    <string name="om_term_tab_new_local">Tab lokal baru ($)</string>
+    <string name="om_term_tab_new_root">Tab root baru (#)</string>
+    <string name="om_term_tab_new_remote">Tab SSH / Telnet baru…</string>
+    <string name="om_term_tab_close">Tutup tab</string>
+    <string name="om_term_tab_close_running">“%1$s” masih berjalan. Tutup dan hentikan yang dijalankannya?</string>
+    <string name="om_term_tab_rename">Ganti nama tab</string>
+    <string name="om_term_tab_rename_hint">Nama tab</string>
     <string name="om_term_compose_bar">Bilah tulis</string>
     <string name="om_term_compose_hint">Ketik di sini, kirim sekaligus</string>
     <string name="om_term_compose_send">Kirim</string>

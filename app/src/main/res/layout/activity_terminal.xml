@@ -256,6 +256,25 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="#21262D" />
+
+        <!-- Tabs: one per session (Local $, Root #, SSH/Telnet), + for a new one. -->
+        <HorizontalScrollView
+            android:id="@+id/terminalTabsScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#0D1117"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/terminalTabsContainer"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
+        </HorizontalScrollView>
     </com.google.android.material.appbar.AppBarLayout>
 
     <!-- 3. Terminal Canvas Monitor Frame -->

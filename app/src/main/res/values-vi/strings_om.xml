@@ -2233,6 +2233,14 @@
     <string name="script_exec_conflict_run_parallel">Chạy song song</string>
     <string name="script_exec_notification_running_many">Đang chạy: %1$s (+%2$d)</string>
     <string name="om_term_close_this_session">Đóng phiên này</string>
+    <string name="om_term_tab_new">Thẻ mới</string>
+    <string name="om_term_tab_new_local">Thẻ cục bộ mới ($)</string>
+    <string name="om_term_tab_new_root">Thẻ root mới (#)</string>
+    <string name="om_term_tab_new_remote">Thẻ SSH / Telnet mới…</string>
+    <string name="om_term_tab_close">Đóng thẻ</string>
+    <string name="om_term_tab_close_running">“%1$s” vẫn đang chạy. Đóng và dừng những gì nó đang chạy?</string>
+    <string name="om_term_tab_rename">Đổi tên thẻ</string>
+    <string name="om_term_tab_rename_hint">Tên thẻ</string>
     <string name="om_term_compose_bar">Thanh soạn</string>
     <string name="om_term_compose_hint">Gõ ở đây, gửi một lần</string>
     <string name="om_term_compose_send">Gửi</string>

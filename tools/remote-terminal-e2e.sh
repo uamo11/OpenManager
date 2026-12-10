@@ -1037,6 +1037,83 @@ else
     fail "only one script kept running"
 fi
 
+log "=== Terminal tabs: open in two folders, switch, new, rename, close ==="
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+demo terminal_tabs; sleep 9
+shot 14d_terminal_tabs
+tabs_log=$(adb logcat -d -s OMTermTabs)
+echo "$tabs_log" > "$OUT/terminal_tabs.txt"
+if echo "$tabs_log" | grep -q "cwd=/sdcard/Download\|cwd=/storage/emulated/0/Download" &&
+    echo "$tabs_log" | grep -q "cwd=/sdcard/Music.*tabs=2\|cwd=/storage/emulated/0/Music.*tabs=2"; then
+    pass "open in terminal from two folders gives two tabs in those folders"
+else
+    fail "open in terminal did not make two tabs (see terminal_tabs.txt)"
+fi
+adb shell input text "pwd" >/dev/null 2>&1; adb shell input keyevent KEYCODE_ENTER; sleep 2
+if pos=$(find_text "Terminal (Download)"); then
+    adb shell input tap $pos; sleep 2
+    if adb logcat -d -s OMTermTabs | grep -q "Tab switched to Terminal (Download)"; then
+        pass "tapping a tab switches to its session"
+    else
+        fail "tapping the Download tab did not switch"
+    fi
+else
+    fail "no Terminal (Download) tab on screen"
+fi
+if pos=$(find_text "New tab" "Nueva pestaña"); then
+    adb shell input tap $pos; sleep 2
+    shot 14e_new_tab_menu
+    if item=$(find_text "New local tab (\$)" "Nueva pestaña local (\$)"); then
+        adb shell input tap $item
+    else
+        adb shell input keyevent KEYCODE_DPAD_DOWN; adb shell input keyevent KEYCODE_ENTER
+    fi
+    sleep 3
+    if adb logcat -d -s OMTermTabs | grep -q "tabs=3"; then
+        pass "the + chip opens a third tab"
+    else
+        fail "the + chip did not open a new tab"
+    fi
+else
+    fail "no + (New tab) chip"
+fi
+if pos=$(find_text "Terminal (Music)"); then
+    adb shell input swipe $pos $pos 900; sleep 2
+    if item=$(find_text "Rename tab" "Renombrar pestaña"); then
+        adb shell input tap $item; sleep 2
+        adb shell input keyevent KEYCODE_MOVE_END
+        for _ in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
+        adb shell input text "vps-logs"; sleep 1
+        if ok=$(find_text "OK" "Aceptar"); then adb shell input tap $ok; fi
+        sleep 2
+        shot 14f_tab_renamed
+        if find_text "vps-logs" >/dev/null; then
+            pass "a tab can be renamed from its long-press menu"
+        else
+            fail "the renamed tab does not show its new name"
+        fi
+    else
+        fail "long press on a tab shows no Rename"
+    fi
+else
+    fail "no Terminal (Music) tab to rename"
+fi
+if pos=$(find_text "Close tab" "Cerrar pestaña"); then
+    adb shell input tap $pos; sleep 2
+    shot 14g_tab_closed
+    if adb logcat -d -s OMTermTabs | grep -q "Tab closed"; then
+        pass "the x on the selected tab closes it"
+    else
+        fail "the x did not close the tab"
+    fi
+else
+    fail "the selected tab has no close button"
+fi
+if app_crashed "$OUT/terminal_tabs.txt" || adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then
+    fail "the app crashed while using terminal tabs"
+fi
+
 log "=== Dead Man: relative path to /system from / is blocked without asking ==="
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c

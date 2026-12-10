@@ -14,7 +14,9 @@ import me.zhanghai.android.files.util.startActivitySafe
 
 object Terminal {
     fun open(path: String, context: Context) {
+        // From the file panels: always a new tab in that folder, next to the open ones.
         val intent = TerminalActivity.createIntent(context, path)
+            .putExtra(TerminalActivity.EXTRA_NEW_TAB, true)
         context.startActivitySafe(intent)
     }
 }

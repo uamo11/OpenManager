@@ -29,6 +29,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.ViewCompat
@@ -140,7 +142,10 @@ class TerminalActivity : AppActivity() {
         const val EXTRA_FORCE_TERMEX = "me.zhanghai.android.files.terminal.extra.FORCE_TERMEX"
         const val EXTRA_ACTIVE_SCRIPT_PATH = "me.zhanghai.android.files.terminal.extra.ACTIVE_SCRIPT_PATH"
         const val EXTRA_REMOTE_PROFILE_ID = "me.zhanghai.android.files.terminal.extra.REMOTE_PROFILE_ID"
+        /** Opened from the file panels: a new tab in [EXTRA_CWD], next to the open ones. */
+        const val EXTRA_NEW_TAB = "me.zhanghai.android.files.terminal.extra.NEW_TAB"
         private const val MENU_SESSION_BASE = 1000
+        private const val TAG_TABS = "OMTermTabs"
 
         /** Remote sessions that ended while the terminal was not in front, not yet told. */
         private val remoteLostUnseen: MutableSet<TerminalSession> =
@@ -259,6 +264,7 @@ class TerminalActivity : AppActivity() {
             if (activity != null) {
                 activity.runOnUiThread {
                     if (!activity.isUiAlive) return@runOnUiThread
+                    activity.renderTabs()
                     // Only the session on screen updates the HUD; others just end in the list.
                     if (activity.terminalSession !== finishedSession) return@runOnUiThread
                     activity.stopRuntimeTicker()
@@ -364,6 +370,8 @@ class TerminalActivity : AppActivity() {
         remoteShortcutsScroll = findViewById(R.id.remoteShortcutsScroll)
         btnShowExtraKeys = findViewById(R.id.btnShowExtraKeys)
         remoteShortcutsContainer = findViewById(R.id.remoteShortcutsContainer)
+        terminalTabsScroll = findViewById(R.id.terminalTabsScroll)
+        terminalTabsContainer = findViewById(R.id.terminalTabsContainer)
         RemotePrompter.attach(this)
 
         setupEdgeToEdgeInsets()
@@ -371,7 +379,12 @@ class TerminalActivity : AppActivity() {
         setupPinchZoomDetector()
         setupExtraKeys()
         applyPreferences()
-        startTerminalSession()
+        // A recreation (rotation) reattaches to the tab on screen instead of opening another.
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_NEW_TAB, false)) {
+            startTerminalSession(newTab = true, newTabCwd = intent.getStringExtra(EXTRA_CWD))
+        } else {
+            startTerminalSession()
+        }
     }
 
     /** Whether this screen is in front (read from the session thread's callbacks). */
@@ -386,6 +399,7 @@ class TerminalActivity : AppActivity() {
         RemotePrompter.attach(this)
         me.zhanghai.android.files.terminal.tracer.GuardPrompter.attach(this)
         applyPreferences()
+        renderTabs()
         if (terminalSession?.isRunning == true) {
             startRuntimeTicker()
         }
@@ -407,6 +421,10 @@ class TerminalActivity : AppActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_NEW_TAB, false)) {
+            startTerminalSession(newTab = true, newTabCwd = intent.getStringExtra(EXTRA_CWD))
+            return
+        }
         if (intent.hasExtra(EXTRA_REMOTE_PROFILE_ID)) {
             startTerminalSession()
             return
@@ -915,9 +933,13 @@ class TerminalActivity : AppActivity() {
     private fun startTerminalSession(
         forceRootOverride: Boolean? = null,
         forceTermexOverride: Boolean? = null,
-        forceLocal: Boolean = false
+        forceLocal: Boolean = false,
+        newTab: Boolean = false,
+        newTabCwd: String? = null
     ) {
-        val initialCommand = if (forceRootOverride == null && forceTermexOverride == null) {
+        val initialCommand = if (newTab) {
+            null
+        } else if (forceRootOverride == null && forceTermexOverride == null) {
             intent.getStringExtra(EXTRA_COMMAND)
         } else {
             null
@@ -990,7 +1012,7 @@ class TerminalActivity : AppActivity() {
             override fun logStackTrace(tag: String?, e: Exception?) {}
         }
 
-        val remoteProfileId = if (forceRootOverride == null && forceTermexOverride == null &&
+        val remoteProfileId = if (!newTab && forceRootOverride == null && forceTermexOverride == null &&
             !forceLocal
         ) {
             intent.getStringExtra(EXTRA_REMOTE_PROFILE_ID)
@@ -998,7 +1020,7 @@ class TerminalActivity : AppActivity() {
             null
         }
         // 1. Reattach to a live session (several can run at once) unless a new one is requested.
-        if (forceRootOverride == null && forceTermexOverride == null && initialCommand == null) {
+        if (!newTab && forceRootOverride == null && forceTermexOverride == null && initialCommand == null) {
             val existing = if (remoteProfileId != null) {
                 ScriptExecutionManager.sessions.lastOrNull {
                     it.isRunning && (it.session.remoteTransport as? ProfileTransport)?.profile?.id == remoteProfileId
@@ -1016,7 +1038,7 @@ class TerminalActivity : AppActivity() {
 
         // Switching environment (system / root / Termex) replaces an idle interactive shell;
         // scripts, commands and SSH sessions are never killed by starting another session.
-        if (forceRootOverride != null || forceTermexOverride != null) {
+        if (!newTab && (forceRootOverride != null || forceTermexOverride != null)) {
             ScriptExecutionManager.focusedEntry
                 ?.takeIf { it.command == null && !it.session.isRemote && it.session === terminalSession }
                 ?.let { ScriptExecutionManager.terminate(this, it) }
@@ -1038,7 +1060,7 @@ class TerminalActivity : AppActivity() {
 
         // Only a root shell can harm the system; without root Android already refuses.
         val rootRequested = forceRootOverride
-            ?: (if (intent.hasExtra(EXTRA_FORCE_ROOT)) intent.getBooleanExtra(EXTRA_FORCE_ROOT, false) else null)
+            ?: (if (!newTab && intent.hasExtra(EXTRA_FORCE_ROOT)) intent.getBooleanExtra(EXTRA_FORCE_ROOT, false) else null)
             ?: TerminalSettings.isRootSession(this)
         val willBeRoot = rootRequested && TerminalExpansionManager.isRootAvailable()
         if (!initialCommand.isNullOrEmpty() && willBeRoot &&
@@ -1051,18 +1073,26 @@ class TerminalActivity : AppActivity() {
             return
         }
 
-        val overridePath = intent.getStringExtra(EXTRA_PATH)
-            ?: intent.getStringExtra(EXTRA_CWD)
-            ?: intent.data?.path
+        val overridePath = if (newTab) {
+            newTabCwd?.takeIf { File(it).isDirectory } ?: TerminalSettings.getStartPath(this)
+        } else {
+            intent.getStringExtra(EXTRA_PATH)
+                ?: intent.getStringExtra(EXTRA_CWD)
+                ?: intent.data?.path
+        }
 
         val forceRoot = forceRootOverride
-            ?: if (intent.hasExtra(EXTRA_FORCE_ROOT)) intent.getBooleanExtra(EXTRA_FORCE_ROOT, false) else null
+            ?: if (!newTab && intent.hasExtra(EXTRA_FORCE_ROOT)) intent.getBooleanExtra(EXTRA_FORCE_ROOT, false) else null
         val forceTermex = forceTermexOverride
-            ?: if (intent.hasExtra(EXTRA_FORCE_TERMEX)) intent.getBooleanExtra(EXTRA_FORCE_TERMEX, false) else null
+            ?: if (!newTab && intent.hasExtra(EXTRA_FORCE_TERMEX)) intent.getBooleanExtra(EXTRA_FORCE_TERMEX, false) else null
 
-        val activeScript = intent.getStringExtra(EXTRA_ACTIVE_SCRIPT_PATH)
-            ?: intent.getStringExtra(EXTRA_PATH)
-            ?: intent.getStringExtra(EXTRA_CWD)
+        val activeScript = if (newTab) {
+            null
+        } else {
+            intent.getStringExtra(EXTRA_ACTIVE_SCRIPT_PATH)
+                ?: intent.getStringExtra(EXTRA_PATH)
+                ?: intent.getStringExtra(EXTRA_CWD)
+        }
 
         val config = TerminalExpansionManager.prepareLaunchConfig(
             this,
@@ -1114,6 +1144,10 @@ class TerminalActivity : AppActivity() {
             isRunning = true,
             cwd = config.cwd
         )
+        renderTabs()
+        if (newTab && me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.i(TAG_TABS, "New tab root=${config.isRoot} cwd=${config.cwd} tabs=${ScriptExecutionManager.sessions.size}")
+        }
     }
 
     /**
@@ -1203,6 +1237,212 @@ class TerminalActivity : AppActivity() {
         if (!session.isRunning) {
             toolbar.subtitle = getString(R.string.om_term_finished_code_format, session.exitStatus)
         }
+        renderTabs()
+    }
+
+    // --- Tabs ---------------------------------------------------------------------------------
+
+    private var terminalTabsScroll: HorizontalScrollView? = null
+    private var terminalTabsContainer: LinearLayout? = null
+
+    /** One chip per session, oldest first (badge, name, state), then "+" for a new tab. */
+    fun renderTabs() {
+        val container = terminalTabsContainer ?: return
+        container.removeAllViews()
+        val sessions = ScriptExecutionManager.sessions
+        for (entry in sessions) container.addView(buildTabChip(entry, entry.session === terminalSession))
+        container.addView(buildNewTabChip())
+        val index = sessions.indexOfFirst { it.session === terminalSession }
+        if (index >= 0) {
+            container.post {
+                val chip = container.getChildAt(index) ?: return@post
+                val scroll = terminalTabsScroll ?: return@post
+                if (chip.left < scroll.scrollX || chip.right > scroll.scrollX + scroll.width) {
+                    scroll.smoothScrollTo((chip.left - dp(24)).coerceAtLeast(0), 0)
+                }
+            }
+        }
+    }
+
+    /** Local `$`, root `#`, a command or script `▶`, SSH or Telnet: what each tab runs. */
+    private fun tabBadge(entry: ScriptExecutionManager.Entry): Pair<String, Int> {
+        val session = entry.session
+        return when {
+            session.isRemote -> {
+                val protocol = (session.remoteTransport as? ProfileTransport)?.profile?.protocol
+                (if (protocol == RemoteProtocol.TELNET) "TEL" else "SSH") to 0xFF58A6FF.toInt()
+            }
+            entry.isRoot -> "#" to 0xFFF85149.toInt()
+            entry.command != null -> "▶" to 0xFFD29922.toInt()
+            else -> "$" to 0xFF3FB950.toInt()
+        }
+    }
+
+    private fun tabBackground(selected: Boolean): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dpF(8f)
+        setColor(if (selected) 0xFF1C2636.toInt() else 0xFF161B22.toInt())
+        setStroke(dp(1), if (selected) 0xFF388BFD.toInt() else 0xFF30363D.toInt())
+    }
+
+    private fun buildTabChip(entry: ScriptExecutionManager.Entry, selected: Boolean): View {
+        val (badge, badgeColor) = tabBadge(entry)
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, if (selected) dp(2) else dp(10), 0)
+            background = tabBackground(selected)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30))
+                .apply { marginEnd = dp(6) }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                if (entry.session !== terminalSession) {
+                    showEntry(entry)
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.i(TAG_TABS, "Tab switched to ${entry.name}")
+                }
+            }
+            setOnLongClickListener {
+                showTabMenu(it, entry)
+                true
+            }
+        }
+        chip.addView(TextView(this).apply {
+            text = badge
+            setTextColor(badgeColor)
+            textSize = 12f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        })
+        chip.addView(TextView(this).apply {
+            text = entry.name
+            // Finished tabs stay (their output can still be read) but look dimmed.
+            setTextColor(if (entry.isRunning) 0xFFE6EDF3.toInt() else 0xFF6E7681.toInt())
+            textSize = 12f
+            maxWidth = dp(160)
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(6), 0, 0, 0)
+        })
+        if (selected) {
+            chip.addView(TextView(this).apply {
+                text = "✕"
+                setTextColor(0xFF8B949E.toInt())
+                textSize = 12f
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(8), 0, dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
+                contentDescription = getString(R.string.om_term_tab_close)
+                setOnClickListener { closeTab(entry) }
+            })
+        }
+        return chip
+    }
+
+    private fun buildNewTabChip(): View = TextView(this).apply {
+        text = "+"
+        setTextColor(0xFFC9D1D9.toInt())
+        textSize = 16f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = android.view.Gravity.CENTER
+        background = tabBackground(false)
+        layoutParams = LinearLayout.LayoutParams(dp(36), dp(30))
+        contentDescription = getString(R.string.om_term_tab_new)
+        setOnClickListener { showNewTabMenu(it) }
+    }
+
+    private fun showNewTabMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(Menu.NONE, 1, 1, R.string.om_term_tab_new_local)
+        if (TerminalExpansionManager.isRootAvailable()) popup.menu.add(Menu.NONE, 2, 2, R.string.om_term_tab_new_root)
+        popup.menu.add(Menu.NONE, 3, 3, R.string.om_term_tab_new_remote)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> startTerminalSession(forceRootOverride = false, newTab = true, newTabCwd = focusedTabCwd())
+                2 -> startTerminalSession(forceRootOverride = true, newTab = true, newTabCwd = focusedTabCwd())
+                3 -> startActivity(ConnectionsActivity.createIntent(this))
+            }
+            true
+        }
+        popup.show()
+    }
+
+    /** The folder the tab on screen is in (a local shell's own working directory). */
+    private fun focusedTabCwd(): String? {
+        val entry = terminalSession?.let { ScriptExecutionManager.entryFor(it) } ?: return null
+        if (entry.session.isRemote) return null
+        if (!entry.isRoot && entry.pid > 0) {
+            runCatching { File("/proc/${entry.pid}/cwd").canonicalPath }.getOrNull()
+                ?.takeIf { File(it).isDirectory }
+                ?.let { return it }
+        }
+        return entry.scriptPath?.let { File(it) }?.let { if (it.isDirectory) it.path else it.parent }
+    }
+
+    private fun showTabMenu(anchor: View, entry: ScriptExecutionManager.Entry) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(Menu.NONE, 1, 1, R.string.om_term_tab_rename)
+        popup.menu.add(Menu.NONE, 2, 2, R.string.om_term_tab_close)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> renameTab(entry)
+                2 -> closeTab(entry)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun renameTab(entry: ScriptExecutionManager.Entry) {
+        val input = android.widget.EditText(this).apply {
+            setText(entry.name)
+            setSingleLine(true)
+            setSelection(text.length)
+            hint = getString(R.string.om_term_tab_rename_hint)
+        }
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input)
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_term_tab_rename)
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) {
+                    entry.name = name
+                    if (entry.session === terminalSession) toolbar.title = name
+                    ScriptExecutionService.updateNotification(applicationContext)
+                    renderTabs()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        input.requestFocus()
+    }
+
+    /**
+     * Closes a tab. A running connection or command asks first (a VPS session or a script must not
+     * end on a stray tap); a plain shell closes at once.
+     */
+    private fun closeTab(entry: ScriptExecutionManager.Entry) {
+        val close = {
+            if (entry.session === terminalSession) {
+                closeCurrentSession()
+            } else {
+                if (entry.isRunning) ScriptExecutionManager.terminate(this, entry) else ScriptExecutionManager.dismiss(entry)
+                renderTabs()
+            }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.i(TAG_TABS, "Tab closed ${entry.name}")
+        }
+        if (entry.isRunning && (entry.session.isRemote || entry.command != null)) {
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.om_term_tab_close)
+                .setMessage(getString(R.string.om_term_tab_close_running, entry.name))
+                .setPositiveButton(R.string.om_term_tab_close) { _, _ -> close() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        } else {
+            close()
+        }
     }
 
     private fun startRemoteSession(
@@ -1235,6 +1475,7 @@ class TerminalActivity : AppActivity() {
         toolbar.title = profile.displayName
         tvTerminalBreadcrumb?.text = profile.endpoint
         updateHudState(isRoot = false, isTermex = false, isRunning = true)
+        renderTabs()
     }
 
     private fun updatePredictiveEcho() {

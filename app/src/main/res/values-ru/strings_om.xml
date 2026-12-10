@@ -2245,6 +2245,14 @@
     <string name="script_exec_conflict_run_parallel">Запустить параллельно</string>
     <string name="script_exec_notification_running_many">Выполняется: %1$s (+%2$d)</string>
     <string name="om_term_close_this_session">Закрыть эту сессию</string>
+    <string name="om_term_tab_new">Новая вкладка</string>
+    <string name="om_term_tab_new_local">Новая локальная вкладка ($)</string>
+    <string name="om_term_tab_new_root">Новая root-вкладка (#)</string>
+    <string name="om_term_tab_new_remote">Новая вкладка SSH / Telnet…</string>
+    <string name="om_term_tab_close">Закрыть вкладку</string>
+    <string name="om_term_tab_close_running">«%1$s» ещё работает. Закрыть её и завершить то, что в ней выполняется?</string>
+    <string name="om_term_tab_rename">Переименовать вкладку</string>
+    <string name="om_term_tab_rename_hint">Имя вкладки</string>
     <string name="om_term_compose_bar">Строка ввода</string>
     <string name="om_term_compose_hint">Пишите здесь, отправка разом</string>
     <string name="om_term_compose_send">Отправить</string>

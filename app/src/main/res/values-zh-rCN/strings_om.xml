@@ -2235,6 +2235,14 @@
     <string name="script_exec_conflict_run_parallel">同时运行</string>
     <string name="script_exec_notification_running_many">运行中：%1$s（另外 %2$d 个）</string>
     <string name="om_term_close_this_session">关闭此会话</string>
+    <string name="om_term_tab_new">新建标签页</string>
+    <string name="om_term_tab_new_local">新建本地标签页 ($)</string>
+    <string name="om_term_tab_new_root">新建 Root 标签页 (#)</string>
+    <string name="om_term_tab_new_remote">新建 SSH / Telnet 标签页…</string>
+    <string name="om_term_tab_close">关闭标签页</string>
+    <string name="om_term_tab_close_running">“%1$s”仍在运行。关闭它并结束其中运行的内容？</string>
+    <string name="om_term_tab_rename">重命名标签页</string>
+    <string name="om_term_tab_rename_hint">标签页名称</string>
     <string name="om_term_compose_bar">输入栏</string>
     <string name="om_term_compose_hint">在此输入，一次性发送</string>
     <string name="om_term_compose_send">发送</string>

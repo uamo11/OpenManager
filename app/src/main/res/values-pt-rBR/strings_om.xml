@@ -2237,6 +2237,14 @@
     <string name="script_exec_conflict_run_parallel">Executar em paralelo</string>
     <string name="script_exec_notification_running_many">Em execução: %1$s (+%2$d)</string>
     <string name="om_term_close_this_session">Fechar esta sessão</string>
+    <string name="om_term_tab_new">Nova aba</string>
+    <string name="om_term_tab_new_local">Nova aba local ($)</string>
+    <string name="om_term_tab_new_root">Nova aba root (#)</string>
+    <string name="om_term_tab_new_remote">Nova aba SSH / Telnet…</string>
+    <string name="om_term_tab_close">Fechar aba</string>
+    <string name="om_term_tab_close_running">“%1$s” ainda está em execução. Fechar e encerrar o que ela executa?</string>
+    <string name="om_term_tab_rename">Renomear aba</string>
+    <string name="om_term_tab_rename_hint">Nome da aba</string>
     <string name="om_term_compose_bar">Barra de escrita</string>
     <string name="om_term_compose_hint">Digite aqui e envie de uma vez</string>
     <string name="om_term_compose_send">Enviar</string>

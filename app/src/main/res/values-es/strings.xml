@@ -3061,6 +3061,14 @@
     <string name="script_exec_conflict_run_parallel">Ejecutar a la vez</string>
     <string name="script_exec_notification_running_many">En ejecución: %1$s (+%2$d más)</string>
     <string name="om_term_close_this_session">Cerrar esta sesión</string>
+    <string name="om_term_tab_new">Nueva pestaña</string>
+    <string name="om_term_tab_new_local">Nueva pestaña local ($)</string>
+    <string name="om_term_tab_new_root">Nueva pestaña root (#)</string>
+    <string name="om_term_tab_new_remote">Nueva pestaña SSH / Telnet…</string>
+    <string name="om_term_tab_close">Cerrar pestaña</string>
+    <string name="om_term_tab_close_running">«%1$s» sigue en marcha. ¿Cerrarla y terminar lo que ejecuta?</string>
+    <string name="om_term_tab_rename">Renombrar pestaña</string>
+    <string name="om_term_tab_rename_hint">Nombre de la pestaña</string>
     <string name="om_term_compose_bar">Barra de escritura</string>
     <string name="om_term_compose_hint">Escribe aquí y envía de una vez</string>
     <string name="om_term_compose_send">Enviar</string>

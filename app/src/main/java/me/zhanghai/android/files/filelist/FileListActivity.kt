@@ -1108,6 +1108,15 @@ class FileListActivity : AppActivity() {
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions" -> handleGuardDemo(action)
+                    "terminal_tabs" -> {
+                        // "Open in terminal" from two folders: two tabs side by side.
+                        val download = java.io.File("/sdcard/Download").apply { mkdirs() }
+                        val music = java.io.File("/sdcard/Music").apply { mkdirs() }
+                        me.zhanghai.android.files.terminal.Terminal.open(download.path, this)
+                        window.decorView.postDelayed({
+                            me.zhanghai.android.files.terminal.Terminal.open(music.path, this)
+                        }, 2500)
+                    }
                     "remote_profiles", "remote_add_sheet", "remote_ssh", "remote_telnet", "remote_chooser", "remote_edit",
                     "remote_vps_root" ->
                         handleRemoteTerminalDemo(action)
