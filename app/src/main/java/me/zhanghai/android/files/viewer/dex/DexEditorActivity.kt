@@ -98,8 +98,9 @@ class DexEditorActivity : AppActivity() {
         }
 
         setSupportActionBar(binding.toolbar)
-        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // After the up option: it can put the layout's untinted (white) arrow back.
+        binding.toolbar.tintNavigationIconLikeActions()
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = path.fileName.toString()
 
@@ -145,7 +146,7 @@ class DexEditorActivity : AppActivity() {
     private fun setupRecyclerViews() {
         classAdapter = ClassesAdapter(
             displayedClasses,
-            onClick = { classModel -> openClassEditor(classModel, 0) },
+            onClick = { classModel -> openSmaliInCodeEditor(classModel) },
             onLongClick = { classModel -> showClassActionDialog(classModel) },
             onFolder = { pkg -> openPackage(pkg) }
         )
@@ -277,6 +278,22 @@ class DexEditorActivity : AppActivity() {
         startActivity(intent)
     }
 
+    /** A tap on a class: its smali in the full code editor; saving there compiles it (MT Manager). */
+    private fun openSmaliInCodeEditor(classModel: DexClassModel) {
+        val dex = localDexFile ?: return
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching { DexSmaliEditing.prepare(this@DexEditorActivity, dex, classModel.descriptor, path) }
+            }
+            binding.progressBar.visibility = View.GONE
+            file.onSuccess { startActivity(DexSmaliEditing.editorIntent(this@DexEditorActivity, it)) }
+                .onFailure {
+                    Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, it.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
     private fun showClassActionDialog(classModel: DexClassModel) {
         val options = arrayOf(
             getString(R.string.dex_tab_smali),
@@ -288,6 +305,10 @@ class DexEditorActivity : AppActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(classModel.simpleName)
             .setItems(options) { _, which ->
+                if (which == 0) {
+                    openSmaliInCodeEditor(classModel)
+                    return@setItems
+                }
                 val targetTab = when (which) {
                     0 -> 0 // Smali
                     1 -> 4 // Java

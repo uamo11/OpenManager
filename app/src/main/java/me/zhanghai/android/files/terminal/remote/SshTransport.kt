@@ -157,6 +157,7 @@ class SshTransport(
         )
         shell = sshSession.startShell()
         connectedAtMs = System.currentTimeMillis()
+        localAddress = runCatching { sshClient.socket?.localAddress }.getOrNull()
         sink.print(status(appContext.getString(R.string.om_remote_status_connected, profile.endpoint)))
     }
 
@@ -296,12 +297,66 @@ class SshTransport(
         val exit = channel?.exitStatus
         // Only the network going away reconnects by itself: an `exit`, or the server ending the
         // session, keeps the "Connection lost" choice.
-        linkLost = connectedAtMs > 0 && exit == null && (droppedForNetwork || writeFailed)
+        linkLost = connectedAtMs > 0 && exit == null &&
+            (droppedForNetwork || writeFailed || isNetworkError(readError) || leftFromGoneNetwork())
+        if (me.zhanghai.android.files.BuildConfig.DEBUG && connectedAtMs > 0 && exit == null) {
+            android.util.Log.i(
+                "OMReconnect", "Session of ${profile.endpoint} ended: linkLost=$linkLost " +
+                    "read=${readError?.let { rootMessage(it) }} write=$writeFailed dropped=$droppedForNetwork"
+            )
+        }
         return exit ?: 0
     }
 
     @Volatile private var droppedForNetwork = false
     @Volatile private var writeFailed = false
+    @Volatile private var readError: Exception? = null
+    /** The address this connection left from (the socket forgets it once closed). */
+    @Volatile private var localAddress: java.net.InetAddress? = null
+
+    override fun onReadFailed(e: Exception) {
+        readError = e
+    }
+
+    private fun rootMessage(t: Throwable): String {
+        var c: Throwable = t
+        while (c.cause != null && c.cause !== c) c = c.cause!!
+        return "${c.javaClass.simpleName}: ${c.message}"
+    }
+
+    /**
+     * The read failed the way a dropped network fails: Android aborts the sockets of a network that
+     * went away (ECONNABORTED, "Software caused connection abort"), or the network is unreachable
+     * or timed out. A server closing the connection ends the stream instead (EOF, reset).
+     */
+    private fun isNetworkError(error: Throwable?): Boolean {
+        var c = error
+        var depth = 0
+        while (c != null && depth++ < 10) {
+            if (c is java.net.SocketTimeoutException || c is java.net.NoRouteToHostException) return true
+            val m = c.message?.lowercase().orEmpty()
+            if (NETWORK_ERRORS.any { it in m }) return true
+            c = c.cause?.takeIf { it !== c }
+        }
+        return false
+    }
+
+    /**
+     * The link ended on its own (no exit status) and the address it left from belongs to no network
+     * any more, or there is no network at all. The network callback may come a moment after the
+     * socket was aborted: it is looked at for up to 1.5 s (this runs on the session's reader thread).
+     */
+    private fun leftFromGoneNetwork(): Boolean {
+        if (client?.isConnected == true) return false
+        val local = localAddress ?: return false
+        if (local.isLoopbackAddress || local.isAnyLocalAddress) return false
+        repeat(6) {
+            val current = RemoteReconnector.currentAddresses(appContext)
+            if (current.isEmpty() || local !in current || !RemoteReconnector.isOnline(appContext)) return true
+            Thread.sleep(250)
+        }
+        return false
+    }
 
     /** The session ended because the network went away (not by `exit` or the server): reconnect. */
     @Volatile var linkLost = false
@@ -445,6 +500,11 @@ class SshTransport(
 
     companion object {
         const val TERMINAL_TYPE = "xterm-256color"
+        /** How a socket fails when its network goes away (errno names and their messages). */
+        private val NETWORK_ERRORS = listOf(
+            "connection abort", "econnaborted", "network is unreachable", "enetunreach", "network is down",
+            "enetdown", "no route to host", "ehostunreach", "etimedout", "timed out"
+        )
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val MAX_ATTEMPTS = 3
         private val KEY_PROVIDER_FACTORIES by lazy { DefaultConfig().fileKeyProviderFactories }

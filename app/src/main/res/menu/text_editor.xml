@@ -85,6 +85,14 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_smali_reference"
+        android:icon="@drawable/ic_code_24dp"
+        android:orderInCategory="61"
+        android:title="@string/om_smali_reference"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_goto_line"
         android:icon="@drawable/ic_editor_goto_line_24dp"
         android:orderInCategory="70"

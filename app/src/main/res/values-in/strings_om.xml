@@ -3059,4 +3059,9 @@
     <string name="om_mdict_not_a_dictionary">File .mdx ini bukan kamus MDict</string>
     <string name="om_mdict_pack_failed_format">Tidak dapat membuat kamus MDict: %1$s</string>
     <string name="om_mdict_pack_hint">.txt MdxBuilder (baris kata, HTML, baris &lt;/&gt;) menjadi .mdx; file dan folder menjadi .mdd</string>
+    <string name="om_dex_open_code_editor">Editor kode</string>
+    <string name="om_dex_go_to_line_format">Ke baris %1$d</string>
+    <string name="om_smali_reference">Referensi smali</string>
+    <string name="om_smali_reference_search">Cari instruksi</string>
+    <string name="om_smali_reference_registers">v0, v1… adalah register lokal metode; p0, p1… parameternya (p0 adalah <i>this</i> di metode non-statis). vA: register 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
 </resources>

@@ -1508,6 +1508,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         updateNavigationHistoryMenuItems()
         updateEditModeIcon()
         menuBinding.previewHtmlItem.isVisible = isHtmlDocument()
+        menuBinding.menu.findItem(R.id.action_smali_reference)?.isVisible = currentLanguage == SyntaxLanguage.SMALI
         menuBinding.menu.findItem(R.id.action_translation_mode)?.isVisible = isJsonDocument() && !isDraft
         menuBinding.menu.findItem(R.id.action_translation_mode)?.isEnabled = !isReadOnly
         menuBinding.toggleCommentItem.isEnabled = !isReadOnly
@@ -1559,6 +1560,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_syntax -> {
                 showSyntaxLanguageDialog()
+                true
+            }
+            R.id.action_smali_reference -> {
+                SmaliReference.show(requireContext(), if (isReadOnly) null else { opcode ->
+                    insertIfEditable { editor.insertText(opcode, opcode.length) }
+                })
                 true
             }
             R.id.action_goto_line -> {
@@ -2084,6 +2091,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             is ActionState.Error -> {
                 closeAfterSave = false
+                val compile = state.throwable as? me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException
+                if (compile != null) {
+                    viewModel.finishWritingFile()
+                    showSmaliCompileError(compile)
+                    return
+                }
                 me.zhanghai.android.files.app.CrashHandler.logHandledException(state.throwable, "TextEditorSave")
                 val reason = state.throwable.message
                 showToast(
@@ -2096,6 +2109,24 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 viewModel.finishWritingFile()
             }
         }
+    }
+
+    /** The smali of a DEX class did not compile: smali's messages, and a jump to the first line. */
+    private fun showSmaliCompileError(error: me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException) {
+        val activity = activity ?: return
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.i("OMDex", "Compile failed line=${error.line}: ${error.message?.lineSequence()?.firstOrNull()}")
+        }
+        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.dex_compile_failed)
+            .setMessage(error.message)
+            .setNegativeButton(R.string.close, null)
+        if (error.line > 0) {
+            builder.setPositiveButton(getString(R.string.om_dex_go_to_line_format, error.line)) { _, _ ->
+                if (this::binding.isInitialized) jumpToLine(error.line)
+            }
+        }
+        builder.show()
     }
 
     private fun offerToSignApk(written: me.zhanghai.android.files.provider.archive.ArchiveWriteBack.Result) {

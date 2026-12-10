@@ -29,6 +29,7 @@ object VaultConfig {
     const val KEY_AUTH = "auth"
     const val KEY_DIR = "dir"
     const val KEY_COMPRESS = "compress_hevc"
+    private const val KEY_COMPRESS_RESET = "compress_default_off_3_4_3"
     const val KEY_SMOOTH = "smooth_hd"
     const val KEY_DELETE_ORIGINALS = "delete_originals"
     const val KEY_CODE_HASH = "code_hash"
@@ -54,23 +55,59 @@ object VaultConfig {
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun canShared(context: Context): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    /** The vault's folder in shared storage: /sdcard/Android/.omdata (owner request, 3.4.3). */
+    @Suppress("DEPRECATION")
+    fun sharedDir(): File = File(Environment.getExternalStorageDirectory(), "Android/.omdata")
+
+    /** Where it was before 3.4.3, at the root of the storage. */
+    @Suppress("DEPRECATION")
+    fun legacySharedDir(): File = File(Environment.getExternalStorageDirectory(), ".omdata")
+
+    @Volatile
+    private var migrationChecked = false
+
+    /**
+     * A vault in the old /sdcard/.omdata moves to /sdcard/Android/.omdata in one rename (same
+     * storage, nothing copied), and the saved folder follows it. It never merges: when the new
+     * folder already has files, both are left alone. Runs before any vault file is opened in this
+     * process (every path to the vault's files goes through [dir] or [newDir]).
+     */
+    @Synchronized
+    fun migrateSharedDir(context: Context): Boolean {
+        if (migrationChecked) return false
+        if (!canShared(context)) return false
+        migrationChecked = true
+        val old = legacySharedDir()
+        val new = sharedDir()
+        if (!old.isDirectory) return false
+        if (new.exists() && new.list()?.isNotEmpty() != false) return false
+        new.parentFile?.mkdirs()
+        if (new.exists()) new.delete()
+        if (!old.renameTo(new)) return false
+        val saved = prefs(context).getString(KEY_DIR, null)?.trimEnd('/')
+        if (saved == old.absolutePath || saved == "/sdcard/.omdata") rememberDir(context, new)
+        return true
+    }
+
     /** Shared storage when the app may write there (the videos then survive a reinstall). */
     private fun defaultDir(context: Context): File {
-        val canShared = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-        }
-        if (canShared) {
-            @Suppress("DEPRECATION")
-            val shared = File(Environment.getExternalStorageDirectory(), ".omdata")
+        migrateSharedDir(context)
+        if (canShared(context)) {
+            val shared = sharedDir()
             if (shared.isDirectory || shared.mkdirs()) return shared
         }
         return File(context.filesDir, "vault")
     }
 
     fun dir(context: Context): File {
+        migrateSharedDir(context)
         val saved = prefs(context).getString(KEY_DIR, null)
         val dir = if (saved != null) File(saved) else defaultDir(context)
         if (!dir.isDirectory) dir.mkdirs()
@@ -86,6 +123,7 @@ object VaultConfig {
         get() = OmVaultNative.isAvailable
 
     fun isSetUp(context: Context): Boolean {
+        migrateSharedDir(context)
         val dir = prefs(context).getString(KEY_DIR, null) ?: return false
         return File(dir, ".omk").isFile
     }
@@ -115,7 +153,21 @@ object VaultConfig {
     fun isEntryEnabled(context: Context, entry: Entry): Boolean =
         prefs(context).getBoolean(entry.key, entry.default)
 
-    fun compressHevc(context: Context): Boolean = prefs(context).getBoolean(KEY_COMPRESS, true)
+    /** Off unless turned on: re-encoding takes minutes per video (owner: "importing takes forever"). */
+    fun compressHevc(context: Context): Boolean {
+        resetCompressDefaultOnce(context)
+        return prefs(context).getBoolean(KEY_COMPRESS, false)
+    }
+
+    /**
+     * Up to 3.4.2 compression was on by default, and the settings screen wrote that default as if
+     * chosen: once, the stored value goes, so everyone starts from the new default (off).
+     */
+    fun resetCompressDefaultOnce(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean(KEY_COMPRESS_RESET, false)) return
+        p.edit().remove(KEY_COMPRESS).putBoolean(KEY_COMPRESS_RESET, true).apply()
+    }
 
     fun smoothHd(context: Context): Boolean = prefs(context).getBoolean(KEY_SMOOTH, true)
 

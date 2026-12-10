@@ -37,6 +37,14 @@ public interface RemoteTransport {
     default void onWriteFailed() {
     }
 
+    /**
+     * Reading from the link failed (not a clean end of the stream): called before
+     * {@link #getExitStatus()}. When Wi-Fi goes away Android aborts the socket at once, so this is
+     * usually how a dropped network shows up first.
+     */
+    default void onReadFailed(Exception e) {
+    }
+
     /** Closes the connection; must be safe to call several times and before connect() finished. */
     void close();
 

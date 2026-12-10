@@ -287,12 +287,28 @@ object DexEngine {
             val options = SmaliOptions().apply {
                 apiLevel = 28
                 outputDexFile = outDexFile.absolutePath
-                verboseErrors = true
+                verboseErrors = false
             }
 
-            val success = Smali.assemble(options, listOf(smaliFile.absolutePath))
+            // smali prints its errors ("temp.smali[7,4] mismatched input…") to System.err: they
+            // are caught and shown as "7:4 …", so the editor can say what and where.
+            val (success, errors) = synchronized(stderrLock) {
+                val old = System.err
+                val buffer = java.io.ByteArrayOutputStream()
+                System.setErr(java.io.PrintStream(buffer, true, "UTF-8"))
+                try {
+                    Smali.assemble(options, listOf(smaliFile.absolutePath)) to buffer.toString("UTF-8")
+                } finally {
+                    System.setErr(old)
+                }
+            }
             if (!success || !outDexFile.exists() || outDexFile.length() == 0L) {
-                return Pair(false, "Smali syntax compilation error")
+                val problems = parseSmaliErrors(errors)
+                return Pair(
+                    false,
+                    if (problems.isEmpty()) "Smali syntax compilation error" else
+                        problems.joinToString("\n") { "${it.line}:${it.column} ${it.message}" }
+                )
             }
 
             // Load new class from outDexFile
@@ -340,6 +356,30 @@ object DexEngine {
             workDir.deleteRecursively()
         }
     }
+
+    private val stderrLock = Any()
+
+    data class SmaliProblem(val line: Int, val column: Int, val message: String)
+
+    private val SMALI_ERROR = Regex("""^.*?\[(\d+),(\d+)]\s*(.*)$""")
+    private val SHOWN_ERROR = Regex("""^(\d+):(\d+) (.*)$""")
+
+    /** smali's "file[line,col] message" lines; other lines are kept as they are, at line 0. */
+    fun parseSmaliErrors(text: String): List<SmaliProblem> = text.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { line ->
+            SMALI_ERROR.find(line)?.let { m ->
+                SmaliProblem(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3])
+            } ?: SmaliProblem(0, 0, line)
+        }
+        .take(20)
+        .toList()
+
+    /** The first line named in a message made by [assembleClassSmali], or 0. */
+    fun firstErrorLine(message: String): Int = message.lineSequence()
+        .mapNotNull { SHOWN_ERROR.find(it.trim())?.groupValues?.get(1)?.toIntOrNull() }
+        .firstOrNull { it > 0 } ?: 0
 
     private fun getSimpleClassName(descriptor: String): String {
         val clean = descriptor.trimStart('L').trimEnd(';')

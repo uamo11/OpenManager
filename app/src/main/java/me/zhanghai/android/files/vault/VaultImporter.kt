@@ -70,6 +70,9 @@ class VaultImporter(private val context: Context) {
 
     val cancelled = AtomicBoolean(false)
 
+    /** "Skip": stops re-encoding the current video, which is then stored as it is. */
+    val skipCurrent = AtomicBoolean(false)
+
     private data class Probe(
         val mime: String,
         val durationMs: Long,
@@ -131,7 +134,7 @@ class VaultImporter(private val context: Context) {
 
     /** Re-encoding pays off: an older codec, heavy enough, and an HEVC encoder in hardware. */
     private fun shouldReencode(p: Probe, size: Long): Boolean {
-        if (!VaultConfig.compressHevc(context)) return false
+        if (!VaultConfig.compressHevc(context) && !forceSoftwareHevc) return false
         if (p.mime !in REENCODE_FROM) return false
         if (p.bitrate < MIN_BITRATE && size < MIN_SIZE) return false
         // Without any HEVC encoder Transformer falls back to H.264: time and battery for nothing.
@@ -236,7 +239,8 @@ class VaultImporter(private val context: Context) {
         }
         val holder = ProgressHolder()
         while (!done.await(400, TimeUnit.MILLISECONDS)) {
-            if (cancelled.get()) {
+            if (cancelled.get() || skipCurrent.get()) {
+                if (BuildConfig.DEBUG && skipCurrent.get()) Log.i(TAG, "re-encode skipped at ${percent.get()}%")
                 handler.post { runCatching { transformer?.cancel() } }
                 break
             }
@@ -249,7 +253,7 @@ class VaultImporter(private val context: Context) {
             onProgress(percent.get())
         }
         thread.quitSafely()
-        return ok.get() && !cancelled.get() && out.length() > 0
+        return ok.get() && !cancelled.get() && !skipCurrent.get() && out.length() > 0
     }
 
     private fun queryNameAndSize(uri: Uri): Pair<String, Long> {
@@ -302,6 +306,7 @@ class VaultImporter(private val context: Context) {
         var notDeleted = 0
         for ((index, uri) in uris.withIndex()) {
             if (cancelled.get()) break
+            skipCurrent.set(false)
             val (name, querySize) = queryNameAndSize(uri)
             var tmp: File? = null
             try {

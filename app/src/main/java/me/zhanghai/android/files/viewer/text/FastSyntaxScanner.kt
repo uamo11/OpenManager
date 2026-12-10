@@ -171,6 +171,7 @@ object FastSyntaxScanner {
         if (language == SyntaxLanguage.PLAIN_TEXT || !isWithinHighlightLimit(text.length, isLive = false)) {
             return emptyList()
         }
+        if (language == SyntaxLanguage.SMALI) return SmaliSyntaxScanner.scan(text, theme)
         val estimatedTokens = kotlin.math.min(text.length / 10, 15_000)
         val tokens = ArrayList<SyntaxToken>(estimatedTokens)
         val len = text.length

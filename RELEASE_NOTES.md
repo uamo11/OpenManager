@@ -1,3 +1,29 @@
+# OpenManager v3.4.3: editor DEX completo, bóveda más rápida y SSH que espera a la red
+
+### 🧬 Editor DEX
+- **Las clases se abren en el editor de código**, como en MT Manager: al tocar una clase, su smali se abre en el editor completo, con colores, números de línea, búsqueda, ir a línea, deshacer y rehacer, barra de símbolos y menú de selección. Al **guardar se compila** y la clase se reemplaza en el DEX.
+- Si el smali tiene un error, se muestra el mensaje del propio smali con línea y columna (por ejemplo «7:4 mismatched input…») y un botón «Ir a la línea N». Antes solo decía «Smali syntax compilation error».
+- **Colores smali más ricos**: directivas y modificadores, instrucciones, registros (`v0`, `p1`), tipos (`Lpaquete/Clase;`, `[I` y las letras de las firmas), etiquetas (`:cond_0`) y `->`, cadenas, números y comentarios tienen cada uno su color.
+- **Referencia smali** en el menú del editor (solo en archivos smali): todas las instrucciones con sus operandos y qué hacen, con buscador. Al tocar una, se escribe en el cursor.
+- La pantalla de la clase (pestañas Métodos, Campos, Detalles y Java) sigue disponible con una pulsación larga. Su pestaña Smali ahora tiene colores y un botón «Editor de código». Tocar un método o un campo lo abre en el editor, en su línea.
+- La flecha atrás de los editores DEX, ARSC y DOCX se veía blanca sobre blanco en el tema claro. Ahora se tiñe después de activar el botón «arriba».
+
+### 🔐 Bóveda
+- **Importar videos ya no tarda una eternidad**: la recompresión a HEVC (minutos por video) queda **desactivada por defecto** y se puede activar en los ajustes de la bóveda. El video se cifra tal cual, en segundos.
+- Mientras un video se recomprime (HEVC o HD++ fluido) se muestran el **tiempo restante** y un botón **«Saltar»**, que detiene la recompresión de ese video y lo guarda como está.
+- La carpeta de la bóveda pasa de `/sdcard/.omdata` a **`/sdcard/Android/.omdata`**. Una bóveda existente se mueve sola, sin volver a cifrar nada.
+
+### 🖼️ Miniaturas de video
+- Con las miniaturas activadas, los videos que llevan más de un día en su carpeta, en carpetas con no demasiados videos (hasta 300), guardan su miniatura en la caché del disco. Al volver a la carpeta, aunque la app se haya cerrado, aparecen al instante en vez de decodificar el video otra vez. Los videos nuevos y las carpetas enormes de la cámara solo se guardan en memoria, como antes.
+
+### 🌐 SSH
+- **Al perder el Wi-Fi ya no aparece «Conexión perdida» al instante**: Android cierra el socket en cuanto se va la red, y ese corte se trataba como un cierre normal. Ahora se reconoce como pérdida de red: la pestaña espera a que vuelva la conexión y se reconecta sola en la misma pestaña.
+
+### 🧪 Pruebas
+- E2E: tocar una clase abre su smali en el editor de código con colores smali, la referencia smali se abre desde el menú, un error de escritura da un error de compilación con su línea y, ya corregido, se compila en el DEX y el editor DEX lo vuelve a leer.
+- E2E: Wi-Fi apagado con una sesión SSH abierta (sin diálogo de conexión perdida; reconexión al volver), «Saltar» durante la recompresión de la bóveda y la carpeta nueva de la bóveda con su migración.
+- Pruebas unitarias del resaltado smali y de la regla de miniaturas en disco.
+
 # OpenManager v3.4.2: ejecución protegida de binarios con semáforo
 
 ### 🛡️ Ejecutar binarios con protección

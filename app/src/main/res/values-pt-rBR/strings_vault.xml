@@ -71,4 +71,6 @@
     <string name="om_vault_found_open">Abrir</string>
     <string name="om_vault_found_replace">Apagar e criar novo</string>
     <string name="om_vault_biometric_weak">O Android não classifica a digital ou o desbloqueio facial deste celular como forte (Classe 3), então não pode proteger a chave do cofre. Use uma senha.</string>
+    <string name="om_vault_skip_reencode">Pular</string>
+    <string name="om_vault_time_left">faltam cerca de %1$s</string>
 </resources>

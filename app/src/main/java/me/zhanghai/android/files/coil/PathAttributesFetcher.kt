@@ -77,7 +77,7 @@ class PathAttributesFetcher(
         val px = maxOf((width as? Dimension.Pixels)?.px ?: 0, (height as? Dimension.Pixels)?.px ?: 0)
         // Ultra RAM: the memory cache is tiny, so expensive thumbnails (video frame, APK icon,
         // PDF page) are kept as small files instead of being made again on every scroll back.
-        if (!PerformanceModeManager.isEnabled || px !in 1..512) return fetchUncached()
+        if (px !in 1..512 || !(PerformanceModeManager.isEnabled || keepVideoFrameOnDisk())) return fetchUncached()
         val context = options.context
         val key = ThumbnailDiskCache.key(
             path.toString(), attributes.lastModifiedInstant.toEpochMilli(), attributes.size(), px
@@ -96,6 +96,22 @@ class PathAttributesFetcher(
             android.util.Log.d("OMThumb", "fetch ${path.fileName} px=$px -> ${result?.javaClass?.simpleName}")
         }
         return result
+    }
+
+    /** Outside Ultra RAM: an old video in a folder with few videos (see [VideoThumbnailPolicy]). */
+    private fun keepVideoFrameOnDisk(): Boolean {
+        val (path, attributes) = data
+        if (!AndroidFileTypeDetector.getMimeType(path, attributes).asMimeType().isVideo) return false
+        val videos = if (path.isLinuxPath) {
+            val parent = runCatching { path.toFile().parentFile }.getOrNull() ?: return false
+            VideoThumbnailPolicy.videosIn(parent).takeIf { it >= 0 } ?: return false
+        } else {
+            // A remote or document folder cannot be counted cheaply; its frames cost the most.
+            0
+        }
+        return VideoThumbnailPolicy.shouldKeep(
+            attributes.lastModifiedInstant.toEpochMilli(), System.currentTimeMillis(), videos
+        )
     }
 
     private suspend fun fetchUncached(): FetchResult? {

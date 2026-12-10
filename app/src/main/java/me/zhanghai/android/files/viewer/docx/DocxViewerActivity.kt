@@ -96,8 +96,9 @@ class DocxViewerActivity : AppActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.toolbar)
-        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // After the up option: it can put the layout's untinted (white) arrow back.
+        binding.toolbar.tintNavigationIconLikeActions()
         binding.toolbar.setNavigationOnClickListener { leaveToIncomingFile() }
 
         setupSystemUi()

@@ -11,8 +11,10 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Environment
 import android.provider.MediaStore
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
@@ -53,6 +55,10 @@ class VaultActivity : VaultBaseActivity() {
     private lateinit var progressView: View
     private lateinit var progressText: TextView
     private lateinit var progressBar: LinearProgressIndicator
+    private lateinit var skipButton: View
+    /** When the current re-encode step started, for the time left. */
+    private var stepKey = ""
+    private var stepStartMs = 0L
 
     private val items = mutableListOf<Item>()
     private val adapter = Adapter()
@@ -81,6 +87,11 @@ class VaultActivity : VaultBaseActivity() {
         progressView = findViewById(R.id.progressView)
         progressText = findViewById(R.id.progressText)
         progressBar = findViewById(R.id.progressBar)
+        skipButton = findViewById(R.id.skipButton)
+        skipButton.setOnClickListener {
+            importer?.skipCurrent?.set(true)
+            skipButton.isEnabled = false
+        }
         recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
         fab.setOnClickListener {
@@ -227,6 +238,7 @@ class VaultActivity : VaultBaseActivity() {
                 importer = null
                 if (isDestroyed) return@runOnUiThread
                 progressView.visibility = View.GONE
+                skipButton.visibility = View.GONE
                 val message = StringBuilder(
                     getString(
                         R.string.om_vault_import_done, result.imported, result.failed,
@@ -250,9 +262,27 @@ class VaultActivity : VaultBaseActivity() {
             is VaultImporter.Step.Smoothing -> getString(R.string.om_vault_smoothing, step.percent) to step.percent
             is VaultImporter.Step.Encrypting -> getString(R.string.om_vault_encrypting, step.percent) to step.percent
         }
-        progressText.text = "$head · $line"
+        val reencoding = step is VaultImporter.Step.Compressing || step is VaultImporter.Step.Smoothing
+        val key = "$index:${step.javaClass.simpleName}"
+        if (key != stepKey) {
+            stepKey = key
+            stepStartMs = SystemClock.elapsedRealtime()
+            skipButton.isEnabled = true
+        }
+        // Re-encoding a long video takes minutes: say how long, and offer to store it as it is.
+        skipButton.visibility = if (reencoding) View.VISIBLE else View.GONE
+        val left = if (reencoding) timeLeft(percent) else null
+        progressText.text = if (left != null) "$head · $line · $left" else "$head · $line"
         progressBar.isIndeterminate = false
         progressBar.setProgressCompat(percent, true)
+    }
+
+    private fun timeLeft(percent: Int): String? {
+        val elapsed = SystemClock.elapsedRealtime() - stepStartMs
+        if (percent < 2 || elapsed < 3_000) return null
+        val leftMs = elapsed * (100 - percent) / percent
+        val text = DateUtils.formatElapsedTime(leftMs / 1000)
+        return getString(R.string.om_vault_time_left, text)
     }
 
     private fun play(item: Item) {

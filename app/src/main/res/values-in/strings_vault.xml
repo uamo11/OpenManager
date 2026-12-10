@@ -71,4 +71,6 @@
     <string name="om_vault_found_open">Buka</string>
     <string name="om_vault_found_replace">Hapus dan buat baru</string>
     <string name="om_vault_biometric_weak">Android tidak menilai sidik jari atau buka wajah ponsel ini sebagai kuat (Kelas 3), jadi tidak bisa melindungi kunci brankas. Gunakan kata sandi.</string>
+    <string name="om_vault_skip_reencode">Lewati</string>
+    <string name="om_vault_time_left">sekitar %1$s lagi</string>
 </resources>

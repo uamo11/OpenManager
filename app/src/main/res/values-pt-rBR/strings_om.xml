@@ -3067,4 +3067,9 @@
     <string name="om_mdict_not_a_dictionary">Este arquivo .mdx não é um dicionário MDict</string>
     <string name="om_mdict_pack_failed_format">Não foi possível criar o dicionário MDict: %1$s</string>
     <string name="om_mdict_pack_hint">Um .txt do MdxBuilder (linha da palavra, HTML, linha &lt;/&gt;) cria um .mdx; arquivos e pastas criam um .mdd</string>
+    <string name="om_dex_open_code_editor">Editor de código</string>
+    <string name="om_dex_go_to_line_format">Ir para a linha %1$d</string>
+    <string name="om_smali_reference">Referência smali</string>
+    <string name="om_smali_reference_search">Pesquisar instruções</string>
+    <string name="om_smali_reference_registers">v0, v1… são os registradores locais do método; p0, p1… seus parâmetros (p0 é <i>this</i> em métodos não estáticos). vA: registradores 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
 </resources>

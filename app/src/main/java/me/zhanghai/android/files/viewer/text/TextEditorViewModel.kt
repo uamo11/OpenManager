@@ -302,6 +302,35 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 textToSave.toByteArray(encoding.value)
             }
 
+            // A DEX class opened as smali: saved, then compiled back into its DEX (MT Manager).
+            val dexTarget = me.zhanghai.android.files.viewer.dex.DexSmaliEditing.targetFor(path)
+            if (dexTarget != null) {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val file = path.toFile()
+                        file.writeBytes(bytes)
+                        me.zhanghai.android.files.viewer.dex.DexSmaliEditing.compile(context, file, dexTarget, text)
+                        file.lastModified()
+                    }
+                }
+                result.onSuccess { modified ->
+                    loadJob?.cancel()?.also { loadJob = null }
+                    reloadJob?.cancel()?.also { reloadJob = null }
+                    lastLoadedModifiedTime = modified
+                    lastLoadedFileSize = bytes.size.toLong()
+                    fileSize.value = bytes.size.toLong()
+                    releaseSavedBytes()
+                }
+                // A failed compile still wrote the smali: no "changed outside" prompt for it.
+                result.onFailure { acknowledgeExternalChange(path) }
+                isSelfSaving = false
+                _writeFileState.value = result.fold(
+                    { ActionState.Success(argument, Unit) },
+                    { ActionState.Error(argument, it) }
+                )
+                return@launch
+            }
+
             // Inside an APK/ZIP: written back into the archive (its file system is read only).
             if (me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(path)) {
                 val result = withContext(Dispatchers.IO) {

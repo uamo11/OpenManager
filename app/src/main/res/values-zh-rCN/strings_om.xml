@@ -3058,4 +3058,9 @@
     <string name="om_mdict_not_a_dictionary">此 .mdx 文件不是 MDict 词典</string>
     <string name="om_mdict_pack_failed_format">无法创建 MDict 词典：%1$s</string>
     <string name="om_mdict_pack_hint">MdxBuilder 源文本 .txt（词条行、HTML、&lt;/&gt; 行）打包为 .mdx；文件和文件夹打包为 .mdd</string>
+    <string name="om_dex_open_code_editor">代码编辑器</string>
+    <string name="om_dex_go_to_line_format">转到第 %1$d 行</string>
+    <string name="om_smali_reference">Smali 参考</string>
+    <string name="om_smali_reference_search">搜索指令</string>
+    <string name="om_smali_reference_registers">v0、v1… 是方法的局部寄存器；p0、p1… 是参数（非静态方法中 p0 为 <i>this</i>）。vA：寄存器 0–15，vAA：0–255，vAAAA：0–65535。</string>
 </resources>

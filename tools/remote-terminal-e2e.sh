@@ -889,6 +889,32 @@ if find_text "Connection lost" "Conexión perdida" >/dev/null; then
     fail "a network drop showed 'Connection lost' instead of reconnecting"
 fi
 
+log "=== SSH: Wi-Fi switched off under a live session (the socket is aborted on read) ==="
+# The injected failure above breaks a write. Real Wi-Fi going away makes Android abort the socket,
+# so the read fails first; that showed "Connection lost" at once instead of reconnecting.
+adb logcat -c
+wifi_before=$(adb shell dumpsys connectivity 2>/dev/null | grep -m1 -o "Active default network: [0-9]*" | tr -d '\r')
+adb shell svc wifi disable; sleep 8
+shot 09g2_ssh_wifi_off
+lost_now=0; find_text "Connection lost" "Conexión perdida" >/dev/null && lost_now=1
+adb shell svc wifi enable
+for _ in $(seq 1 30); do
+    adb logcat -d -s OMReconnect 2>/dev/null | grep -q "Reconnecting" && break; sleep 1
+done
+sleep 6
+shot 09g3_ssh_wifi_back
+adb logcat -d -s OMReconnect OMForward > "$OUT/reconnect_wifi.txt" 2>/dev/null || true
+sed 's/^/      /' "$OUT/reconnect_wifi.txt" | tail -6
+log "      before: $wifi_before"
+if ! grep -q "Session of .* ended" "$OUT/reconnect_wifi.txt"; then
+    log "      INFO the session survived Wi-Fi off (its link did not go through Wi-Fi on this emulator)"
+elif [ "$lost_now" = 0 ] && grep -q "ended: linkLost=true" "$OUT/reconnect_wifi.txt" && grep -q "Reconnecting" "$OUT/reconnect_wifi.txt"; then
+    pass "Wi-Fi off under SSH: no 'Connection lost', the tab waited and reconnected by itself"
+else
+    fail "Wi-Fi off under SSH: lost dialog=$lost_now, see reconnect_wifi.txt"
+fi
+for _ in $(seq 1 20); do adb shell dumpsys connectivity 2>/dev/null | grep -q "Active default network: [0-9]" && break; sleep 1; done
+
 log "=== Connections: live dot on a connected profile, SFTP from its card ==="
 adb logcat -c
 demo_bg remote_profiles; sleep 5
@@ -3194,6 +3220,32 @@ else
     fail "turning Ultra RAM off lost the thumbnail choice ($thumb_off)"
 fi
 adb shell am force-stop $PKG; sleep 1
+
+log "=== Video thumbnails on disk outside Ultra RAM: old videos in small folders (3.4.3) ==="
+# Owner request: videos that have been in a folder for long, in folders without many videos,
+# keep their thumbnail in the cache instead of being decoded again at each visit.
+src=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 -i '\.mp4$')
+adb shell rm -rf /sdcard/om_oldvid; adb shell mkdir -p /sdcard/om_oldvid
+if [ -n "$src" ]; then
+    adb shell cp "/sdcard/Movies/$src" /sdcard/om_oldvid/old_clip.mp4
+    adb shell cp "/sdcard/Movies/$src" /sdcard/om_oldvid/new_clip.mp4
+    adb shell touch -t 202001011200 /sdcard/om_oldvid/old_clip.mp4
+    adb shell run-as $PKG rm -rf cache/om_thumbs
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_oldvid" >/dev/null; sleep 12
+    shot 47b_old_video_thumbs_on_disk
+    thumbs=$(adb shell run-as $PKG ls cache/om_thumbs 2>/dev/null | tr -d '\r' | grep -c "webp$" || true)
+    log "      Ultra RAM off, one old and one new video: ${thumbs:-0} thumbnail(s) on disk"
+    if [ "${thumbs:-0}" = 1 ]; then
+        pass "outside Ultra RAM the old video's thumbnail is kept on disk, the new one's is not"
+    else
+        fail "video thumbnails on disk outside Ultra RAM: ${thumbs:-0} (expected 1)"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+else
+    fail "no video in /sdcard/Movies for the thumbnail cache check"
+fi
+adb shell rm -rf /sdcard/om_oldvid
 
 log "=== File icon: a tap opens the file, a swipe across it selects ==="
 # A fresh start: the left panel active (the previous section leaves the right one active).
@@ -6810,6 +6862,103 @@ if [ -n "$(echo $tap | tr -d ' ')" ]; then
         fail "Back did not go up a package ($back)"
     fi
 fi
+log "=== DEX editor: a class opens as smali in the code editor, saving compiles it (3.4.3) ==="
+# Users found the class screen's plain text box raw; MT/NP open the smali in their full editor.
+r=$(dex_rows); tap=$(echo "$r" | cut -d'|' -f3)
+[ -n "$(echo $tap | tr -d ' ')" ] && { adb shell input tap $tap; sleep 2; }
+adb shell rm -f /data/local/tmp/ui.xml
+timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_dex_pkg.xml" 2>/dev/null
+cls=$(python3 - "$OUT/ui_dex_pkg.xml" <<'PY2'
+import re, sys, html
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if ':id/tvClassBadge"' not in n:
+        continue
+    t = html.unescape((re.search(r' text="([^"]*)"', n) or [None, ""])[1])
+    if t in ("P", "\u2191", ""):
+        continue
+    x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+    print("%d %d" % ((x1 + x2) // 2 + 300, (y1 + y2) // 2)); break
+PY2
+)
+if [ -n "$cls" ]; then
+    adb logcat -c
+    adb shell input tap $cls; sleep 6
+    shot 94b_dex_smali_code_editor
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 "mResumedActivity" | tr -d '\r')
+    lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 "analyzed lang=SMALI" | sed 's/.*OMEditor: //')
+    log "      ${top##* } · ${lang:-no SMALI analysis}"
+    if printf '%s' "$top" | grep -q TextEditorActivity && [ -n "$lang" ]; then
+        pass "tapping a class opens its smali in the code editor, colored as smali"
+    else
+        fail "the class did not open as smali in the code editor"
+    fi
+    # Smali reference sheet from the editor's menu.
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if rpos=$(find_text "Smali reference" "Referencia smali"); then
+            adb shell input tap $rpos; sleep 2
+            shot 94c_smali_reference
+            if adb logcat -d -s OMDex | grep -q "Smali reference shown entries=1[0-9][0-9]"; then
+                pass "the editor's menu has the smali reference (instructions with their operands)"
+            else
+                fail "the smali reference did not open"
+            fi
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        else
+            fail "no 'Smali reference' item in the editor's menu"
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        fi
+    fi
+    # A typo on the first line: saving says what and where, and offers to go there.
+    if epos=$(node_center_by_id codeEditor); then
+        etop=$(python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for n in re.findall(r"<node [^>]*>", xml):
+    if re.search(r'resource-id="[^"]*:id/codeEditor"', n):
+        print(re.search(r'bounds="\[\d+,(\d+)\]', n).group(1)); break
+PY2
+)
+        adb shell input tap 400 $(( ${etop:-300} + 30 )); sleep 1
+        adb shell input keyevent KEYCODE_MOVE_HOME
+        adb shell input text "zz"; sleep 1
+        if spos=$(node_center_by_id action_save); then adb shell input tap $spos; fi
+        for _ in $(seq 1 60); do adb logcat -d -s OMDex | grep -q "Compile failed line=\|Compiled L" && break; sleep 1; done
+        shot 94d_dex_smali_compile_error
+        bad=$(adb logcat -d -s OMDex | grep -m1 "Compile failed line=" | sed 's/.*OMDex: //')
+        log "      ${bad:-no compile error}"
+        if printf '%s' "$bad" | grep -q "line=[1-9]" && find_text "Syntax error compiling Smali" "Error de sintaxis al compilar Smali" >/dev/null; then
+            pass "a smali typo is refused with smali's own message and its line (Go to line)"
+        else
+            fail "the smali typo did not give a compile error with a line ($bad)"
+        fi
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+        adb shell input keyevent KEYCODE_DEL; adb shell input keyevent KEYCODE_DEL; sleep 1
+        if spos=$(node_center_by_id action_save); then adb shell input tap $spos; fi
+        for _ in $(seq 1 90); do adb logcat -d -s OMDex | grep -q "Compiled L" && break; sleep 1; done
+        good=$(adb logcat -d -s OMDex | grep -m1 "Compiled L" | sed 's/.*OMDex: //')
+        log "      ${good:-not compiled}"
+        if [ -n "$good" ]; then
+            pass "once fixed, Save compiles the class back into the DEX"
+        else
+            fail "the fixed smali was not compiled into the DEX"
+        fi
+        adb shell input keyevent KEYCODE_BACK; sleep 3
+        reload=$(adb logcat -d -s OMDex | grep "Loaded classes=" | tail -1 | sed 's/.*OMDex: //')
+        if [ -n "$good" ] && [ -n "$reload" ]; then
+            pass "back in the DEX editor, the edited DEX is read again ($reload)"
+        elif [ -n "$good" ]; then
+            fail "the DEX editor did not reload the compiled DEX"
+        fi
+    else
+        fail "the code editor view was not found"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+else
+    fail "no class row inside the package to open"
+fi
 adb logcat -d > "$OUT/logcat_dex.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_dex.txt"; then fail "crash in the DEX editor"; fi
 # Light theme + Material 3: the back arrow was white on the white toolbar (默默, 3.1.2).
@@ -7684,7 +7833,7 @@ sys.exit(0 if hits and all(re.search(r"fl=[^\n]*\bSECURE\b", b) for b in hits) e
 PY
 }
 adb shell am force-stop $PKG; sleep 1
-adb shell rm -rf /sdcard/.omdata
+adb shell rm -rf /sdcard/.omdata /sdcard/Android/.omdata
 adb logcat -c
 adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS --es VAULT_CODE 4242 >/dev/null 2>&1
 vsetup=""
@@ -7698,6 +7847,7 @@ if printf '%s' "$vsetup" | grep -q "setup code=0 "; then
 else
     fail "vault set-up: '$vsetup'"
 fi
+case "$VDIR" in */Android/.omdata) pass "the vault lives in Android/.omdata, not at the root of the storage";; *) fail "vault folder: '$VDIR'";; esac
 
 # Import: an 8 Mbit/s 720p H.264 clip; with the software HEVC encoder allowed (no hardware one on
 # the emulator) it must come out at least 15 % smaller, encrypted, and the original gone.
@@ -7781,6 +7931,26 @@ PY
             pass "HD++ smooth: a video too heavy for the decoder is re-encoded to 1080p (same aspect) before encrypting"
         else
             fail "HD++ smooth re-encode: '${vimp#*: }'"
+        fi
+        # "Skip" while re-encoding (owner: importing took forever at 20 %): the re-encode stops and
+        # the video is stored as it is, at once.
+        adb push /tmp/om_vault_heavy.mp4 /sdcard/Download/om_vault_skip.mp4 >/dev/null
+        adb logcat -c
+        adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_import --es VAULT_PASSWORD $VPASS \
+            --es DEMO_FILE /sdcard/Download/om_vault_skip.mp4 --ei VAULT_SMOOTH_BELOW 1300 \
+            --ei VAULT_SKIP_AFTER_MS 300 >/dev/null 2>&1
+        vimp=""
+        for _ in $(seq 1 120); do
+            vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import file=om_vault_skip" | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
+        done
+        adb logcat -d -s OMVault | grep -E "skipped|imported codec|import failed" \
+            | sed 's/^.*OMVault *: /      /' | tee -a "$REPORT" >/dev/null
+        if printf '%s' "$vimp" | grep -q "imported=1 failed=0" && \
+            adb logcat -d -s OMVault | grep -q "re-encode skipped at" && \
+            adb logcat -d -s OMVault | grep -q "imported codec=[a-z0-9]* reencoded=false"; then
+            pass "Skip during the re-encode: it stops and the original video is encrypted as it is"
+        else
+            fail "Skip during the re-encode: '${vimp#*: }'"
         fi
     else
         fail "missing test clip om_vault_heavy.mp4"
@@ -7969,10 +8139,14 @@ else
     fail "holding About for 7 s did not open the vault settings ('$apos')"
 fi
 
-# The app's data lost (reinstall, "Clear data") while the vault stays in /sdcard/.omdata: setting
+# The app's data lost (reinstall, "Clear data") while the vault stays in shared storage: setting
 # up again failed with "Vault error (4)" (owner report, 3.2.2). Now it is offered to be opened.
+# It is left where versions before 3.4.3 kept it, /sdcard/.omdata: it must move to
+# /sdcard/Android/.omdata by itself and still open.
 adb shell am force-stop $PKG; sleep 1
 adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
+adb shell rm -rf /sdcard/.omdata
+adb shell mv /sdcard/Android/.omdata /sdcard/.omdata
 adb logcat -c
 adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 apos=""
@@ -7987,6 +8161,11 @@ if pos=$(wait_text 15 "Set up the vault" "Configurar la Bóveda"); then
     if wait_text 10 "Previous vault found" "Bóveda anterior encontrada" >/dev/null; then
         shot 99b_vault_previous_found
         pass "setting up over a vault left in shared storage offers to open it (no error 4)"
+        if adb shell ls /sdcard/Android/.omdata/.omk >/dev/null 2>&1 && ! adb shell ls -d /sdcard/.omdata >/dev/null 2>&1; then
+            pass "a vault in the old /sdcard/.omdata moved to /sdcard/Android/.omdata"
+        else
+            fail "the old /sdcard/.omdata was not moved: $(adb shell ls -a /sdcard/ /sdcard/Android 2>&1 | grep omdata | tr '\n' ' ')"
+        fi
         pos=$(find_text "Open it" "Abrirla") && adb shell input tap $pos
         if vault_unlock_wait 15; then
             vault_type_password $VPASS
@@ -8006,7 +8185,7 @@ else
     fail "vault set-up entry not shown after the app's vault data was cleared ('$apos')"
 fi
 adb shell am force-stop $PKG; sleep 1
-adb shell rm -rf /sdcard/.omdata
+adb shell rm -rf /sdcard/.omdata /sdcard/Android/.omdata
 adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
 
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="

@@ -68,6 +68,9 @@ object RemoteReconnector {
         }
     }
 
+    fun currentAddresses(context: Context): Set<InetAddress> =
+        context.getSystemService(ConnectivityManager::class.java)?.let { currentAddresses(it) } ?: emptySet()
+
     @Suppress("DEPRECATION")
     private fun currentAddresses(cm: ConnectivityManager): Set<InetAddress> =
         runCatching {

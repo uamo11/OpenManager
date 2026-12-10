@@ -71,4 +71,6 @@
     <string name="om_vault_found_open">Open it</string>
     <string name="om_vault_found_replace">Delete and create new</string>
     <string name="om_vault_biometric_weak">Android does not rate this phone\'s fingerprint or face unlock as strong (Class 3), so it cannot protect the vault\'s key. Use a password.</string>
+    <string name="om_vault_skip_reencode">Skip</string>
+    <string name="om_vault_time_left">about %1$s left</string>
 </resources>

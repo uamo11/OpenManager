@@ -84,7 +84,13 @@ class FastSyntaxScannerTest {
         // Verify smali register token v0
         val registers = tokens.filter { smali.substring(it.start, it.end) == "v0" }
         assertEquals(1, registers.size)
-        assertEquals(FastSyntaxScanner.COLOR_TYPE, registers[0].color)
+        assertEquals(FastSyntaxScanner.currentTheme.tagColor, registers[0].color)
+
+        // The instruction has its own color, apart from directives and modifiers.
+        val op = tokens.single { smali.substring(it.start, it.end) == "const/4" }
+        assertEquals(FastSyntaxScanner.currentTheme.annotationColor, op.color)
+        val type = tokens.single { smali.substring(it.start, it.end) == "Lcom/example/Test;" }
+        assertEquals(FastSyntaxScanner.currentTheme.typeColor, type.color)
 
         // Verify hex number 0x1
         val hex = tokens.filter { smali.substring(it.start, it.end) == "0x1" }

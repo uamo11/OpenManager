@@ -71,4 +71,6 @@
     <string name="om_vault_found_open">打开它</string>
     <string name="om_vault_found_replace">删除并新建</string>
     <string name="om_vault_biometric_weak">Android 未将此手机的指纹或人脸解锁评为强（3 级），无法保护保险库的密钥。请使用密码。</string>
+    <string name="om_vault_skip_reencode">跳过</string>
+    <string name="om_vault_time_left">大约还剩 %1$s</string>
 </resources>

@@ -84,6 +84,7 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.sharedPreferencesName = VaultConfig.PREFS
+        VaultConfig.resetCompressDefaultOnce(requireContext())
         rebuild()
     }
 
@@ -158,7 +159,7 @@ class VaultSettingsFragment : PreferenceFragmentCompat() {
 
         val importCategory = category(R.string.om_vault_import_category)
         importCategory.addPreference(switch(VaultConfig.KEY_SMOOTH, R.string.om_vault_smooth, R.string.om_vault_smooth_summary, true))
-        importCategory.addPreference(switch(VaultConfig.KEY_COMPRESS, R.string.om_vault_compress, R.string.om_vault_compress_summary, true))
+        importCategory.addPreference(switch(VaultConfig.KEY_COMPRESS, R.string.om_vault_compress, R.string.om_vault_compress_summary, false))
         importCategory.addPreference(switch(VaultConfig.KEY_DELETE_ORIGINALS, R.string.om_vault_delete_originals, null, false))
 
         screen.addPreference(pref(R.string.om_vault_delete_vault) { deleteVault() })

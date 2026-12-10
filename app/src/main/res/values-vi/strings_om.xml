@@ -3153,4 +3153,9 @@
     <string name="om_mdict_not_a_dictionary">Tệp .mdx này không phải từ điển MDict</string>
     <string name="om_mdict_pack_failed_format">Không thể tạo từ điển MDict: %1$s</string>
     <string name="om_mdict_pack_hint">Tệp .txt MdxBuilder (dòng từ, HTML, dòng &lt;/&gt;) tạo .mdx; tệp và thư mục tạo .mdd</string>
+    <string name="om_dex_open_code_editor">Trình soạn mã</string>
+    <string name="om_dex_go_to_line_format">Đến dòng %1$d</string>
+    <string name="om_smali_reference">Tham khảo smali</string>
+    <string name="om_smali_reference_search">Tìm lệnh</string>
+    <string name="om_smali_reference_registers">v0, v1… là các thanh ghi cục bộ của phương thức; p0, p1… là tham số (p0 là <i>this</i> trong phương thức không tĩnh). vA: thanh ghi 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
 </resources>

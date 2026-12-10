@@ -3084,4 +3084,9 @@
     <string name="om_mdict_not_a_dictionary">Этот файл .mdx не является словарём MDict</string>
     <string name="om_mdict_pack_failed_format">Не удалось создать словарь MDict: %1$s</string>
     <string name="om_mdict_pack_hint">Файл .txt MdxBuilder (строка слова, HTML, строка &lt;/&gt;) создаёт .mdx; файлы и папки создают .mdd</string>
+    <string name="om_dex_open_code_editor">Редактор кода</string>
+    <string name="om_dex_go_to_line_format">Перейти к строке %1$d</string>
+    <string name="om_smali_reference">Справочник smali</string>
+    <string name="om_smali_reference_search">Поиск инструкций</string>
+    <string name="om_smali_reference_registers">v0, v1… — локальные регистры метода; p0, p1… — его параметры (p0 — это <i>this</i> в нестатических методах). vA: регистры 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
 </resources>

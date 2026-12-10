@@ -3987,4 +3987,9 @@
     <string name="om_mdict_not_a_dictionary">This .mdx file is not an MDict dictionary</string>
     <string name="om_mdict_pack_failed_format">Could not create the MDict dictionary: %1$s</string>
     <string name="om_mdict_pack_hint">An MdxBuilder .txt (keyword line, HTML, &lt;/&gt; line) makes a .mdx; files and folders make a .mdd</string>
+    <string name="om_dex_open_code_editor">Code editor</string>
+    <string name="om_dex_go_to_line_format">Go to line %1$d</string>
+    <string name="om_smali_reference">Smali reference</string>
+    <string name="om_smali_reference_search">Search instructions</string>
+    <string name="om_smali_reference_registers">v0, v1… are the method’s local registers; p0, p1… its parameters (p0 is <i>this</i> in non-static methods). vA: registers 0–15, vAA: 0–255, vAAAA: 0–65535.</string>
 </resources>

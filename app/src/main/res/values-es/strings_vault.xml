@@ -71,4 +71,6 @@
     <string name="om_vault_found_open">Abrirla</string>
     <string name="om_vault_found_replace">Borrar y crear nueva</string>
     <string name="om_vault_biometric_weak">Android no considera fuerte (Clase 3) la huella o el desbloqueo facial de este móvil, así que no puede proteger la clave de la Bóveda. Usa una contraseña.</string>
+    <string name="om_vault_skip_reencode">Saltar</string>
+    <string name="om_vault_time_left">quedan unos %1$s</string>
 </resources>

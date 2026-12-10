@@ -280,6 +280,7 @@ public final class TerminalSession extends TerminalOutput {
                     }
                 } catch (Exception e) {
                     // Connection dropped.
+                    remote.onReadFailed(e);
                 }
                 int exitStatus = remote.getExitStatus();
                 remote.close();

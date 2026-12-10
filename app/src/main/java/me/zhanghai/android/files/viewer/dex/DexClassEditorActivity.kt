@@ -54,6 +54,9 @@ class DexClassEditorActivity : AppActivity() {
     private lateinit var methodsAdapter: MethodsAdapter
     private lateinit var fieldsAdapter: FieldsAdapter
 
+    /** The DEX's time when the class was read: saved from the code editor, it is read again. */
+    private var loadedDexModified = 0L
+
     private var cachedJavaCode: String? = null
     private var isDecompilingJava = false
 
@@ -85,8 +88,9 @@ class DexClassEditorActivity : AppActivity() {
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME) ?: ""
 
         setSupportActionBar(binding.toolbar)
-        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // After the up option: it can put the layout's untinted (white) arrow back.
+        binding.toolbar.tintNavigationIconLikeActions()
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = className
         binding.toolbar.subtitle = if (packageName.isNotEmpty()) packageName else classDescriptor
@@ -98,6 +102,29 @@ class DexClassEditorActivity : AppActivity() {
 
         if (initialTab in 1..4) {
             binding.tabLayout.getTabAt(initialTab)?.select()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::dexFile.isInitialized && loadedDexModified != 0L && dexFile.lastModified() > loadedDexModified) {
+            cachedJavaCode = null
+            loadClassData()
+        }
+    }
+
+    /** The class's smali (as typed here) in the full code editor, at [line] when given. */
+    private fun openInCodeEditor(line: Int = 0) {
+        val text = binding.etSmaliCode.text.toString().takeIf { it.isNotBlank() }
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching { DexSmaliEditing.prepare(this@DexClassEditorActivity, dexFile, classDescriptor, originalPath, text) }
+            }
+            if (!isUiAlive) return@launch
+            file.onSuccess { startActivity(DexSmaliEditing.editorIntent(this@DexClassEditorActivity, it, line)) }
+                .onFailure {
+                    Toast.makeText(this@DexClassEditorActivity, getString(R.string.om_error_format, it.message ?: ""), Toast.LENGTH_LONG).show()
+                }
         }
     }
 
@@ -155,6 +182,8 @@ class DexClassEditorActivity : AppActivity() {
             saveAndCompileSmali()
         }
 
+        binding.btnCodeEditor.setOnClickListener { openInCodeEditor() }
+
         binding.btnCopyJava.setOnClickListener {
             val code = binding.etJavaCode.text.toString()
             clipboardManager.copyText(code, this)
@@ -171,10 +200,15 @@ class DexClassEditorActivity : AppActivity() {
 
         lifecycleScope.launch(Dispatchers.IO) {
             val smaliText = DexEngine.disassembleClass(dexFile, classDescriptor)
+            val colored = me.zhanghai.android.files.viewer.text.FastSyntaxScanner.highlightToSpannable(
+                smaliText, me.zhanghai.android.files.viewer.text.SyntaxLanguage.SMALI
+            )
+            val modified = dexFile.lastModified()
             val (methods, fields) = DexEngine.getClassMembers(dexFile, classDescriptor)
 
             withContext(Dispatchers.Main) {
-                binding.etSmaliCode.setText(smaliText)
+                loadedDexModified = modified
+                binding.etSmaliCode.setText(colored)
 
                 methodsList.clear()
                 methodsList.addAll(methods)
@@ -379,7 +413,7 @@ class DexClassEditorActivity : AppActivity() {
                 tvMemberSignature.text = item.signature
 
                 root.setOnClickListener {
-                    binding.tabLayout.getTabAt(0)?.select()
+                    openInCodeEditor(DexSmaliEditing.methodLine(binding.etSmaliCode.text.toString(), item.name))
                 }
             }
         }
@@ -412,7 +446,7 @@ class DexClassEditorActivity : AppActivity() {
                 tvMemberSignature.text = item.displayType
 
                 root.setOnClickListener {
-                    binding.tabLayout.getTabAt(0)?.select()
+                    openInCodeEditor(DexSmaliEditing.fieldLine(binding.etSmaliCode.text.toString(), item.name))
                 }
             }
         }

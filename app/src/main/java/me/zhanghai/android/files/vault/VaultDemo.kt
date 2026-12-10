@@ -41,7 +41,14 @@ object VaultDemo {
         }.start()
     }
 
-    fun importFile(context: Context, password: String, path: String, forceHevc: Boolean, smoothBelow: Int = 0) {
+    fun importFile(
+        context: Context,
+        password: String,
+        path: String,
+        forceHevc: Boolean,
+        smoothBelow: Int = 0,
+        skipAfterMs: Int = 0
+    ) {
         if (!BuildConfig.DEBUG) return
         val app = context.applicationContext
         Thread {
@@ -60,7 +67,17 @@ object VaultDemo {
                 }
                 VaultSession.jobStarted()
                 val result = try {
-                    VaultImporter(app).importAll(listOf(Uri.fromFile(File(path))), true) { _, _ -> }
+                    val importer = VaultImporter(app)
+                    // E2E: the "Skip" button, pressed this long after the re-encode started.
+                    var reencodeStarted = 0L
+                    importer.importAll(listOf(Uri.fromFile(File(path))), true) { _, step ->
+                        val reencoding = step is VaultImporter.Step.Smoothing || step is VaultImporter.Step.Compressing
+                        if (skipAfterMs > 0 && reencoding) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (reencodeStarted == 0L) reencodeStarted = now
+                            if (now - reencodeStarted >= skipAfterMs) importer.skipCurrent.set(true)
+                        }
+                    }
                 } finally {
                     VaultImporter.forceSoftwareHevc = false
                     VaultImporter.forceSmoothCheck = null

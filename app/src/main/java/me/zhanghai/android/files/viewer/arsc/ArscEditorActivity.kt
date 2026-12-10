@@ -79,8 +79,9 @@ class ArscEditorActivity : AppActivity() {
         }
 
         setSupportActionBar(binding.toolbar)
-        binding.toolbar.tintNavigationIconLikeActions()
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        // After the up option: it can put the layout's untinted (white) arrow back.
+        binding.toolbar.tintNavigationIconLikeActions()
         binding.toolbar.setNavigationOnClickListener { handleBack() }
         binding.toolbar.title = path.fileName.toString()
 
