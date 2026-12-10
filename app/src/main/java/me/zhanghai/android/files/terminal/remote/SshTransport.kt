@@ -368,10 +368,10 @@ class SshTransport(
 
     /** The session ended because the network went away (not by `exit` or the server): reconnect. */
     @Volatile var linkLost = false
+        private set
 
     /** Set before [connect] when the tab reconnects by itself after its link died with the network. */
     @Volatile var reconnecting = false
-        private set
 
     override fun onWriteFailed() {
         writeFailed = true
