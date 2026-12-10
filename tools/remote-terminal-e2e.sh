@@ -4197,6 +4197,17 @@ if pos=$(node_center_by_id statusFileNameText); then
         "docs=1 current=beta.txt all=beta.txt") pass "back closes the current file and shows the other one" ;;
         *) fail "back with 2 open files did not close only the current one ($last)" ;;
     esac
+    # 3.4.4 on a phone: the closed file's layout listener crashed the app right after the log above.
+    adb logcat -d > "$OUT/logcat_editor_docs.txt" 2>/dev/null
+    if app_crashed "$OUT/logcat_editor_docs.txt"; then
+        fail "the app crashed after back closed one of two files"
+        grep -A 12 "FATAL EXCEPTION" "$OUT/logcat_editor_docs.txt" | head -14 >> "$REPORT"
+    else
+        case "$title" in
+            beta.txt*) pass "after back the editor is still open on the other file, no crash" ;;
+            *) fail "after back the editor does not show beta.txt ('$title')" ;;
+        esac
+    fi
     shot 65_editor_back_one_left
     adb shell input keyevent KEYCODE_BACK; sleep 2
     top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
