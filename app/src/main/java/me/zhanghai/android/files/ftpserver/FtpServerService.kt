@@ -92,10 +92,19 @@ class FtpServerService : Service() {
         if (server != null) {
             return
         }
-        val isAnonymous = Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat
+        val temporary = Settings.FTP_SERVER_TEMPORARY_CREDENTIALS.valueCompat
+        val isAnonymous = Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat && !temporary
         val username: String
         val password: String?
-        if (isAnonymous) {
+        if (temporary) {
+            // Never saved: they die with the server, so a QR shown once cannot be reused later.
+            username = "om" + generateRandomPassword(4).lowercase()
+            password = generateRandomPassword(12)
+            _temporaryCredentials = username to password
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.d("OMFtp", "Temporary credentials user=$username")
+            }
+        } else if (isAnonymous) {
             username = USERNAME_ANONYMOUS
             password = null
         } else {
@@ -118,6 +127,7 @@ class FtpServerService : Service() {
         } catch (e: Exception) {
             e.printStackTrace()
             this.server = null
+            _temporaryCredentials = null
             mainExecutorCompat.execute { onStartError(e) }
             return
         }
@@ -129,11 +139,19 @@ class FtpServerService : Service() {
         val server = server ?: return
         server.stop()
         this.server = null
+        _temporaryCredentials = null
         postState(State.STOPPED)
     }
 
     companion object {
         const val USERNAME_ANONYMOUS = "anonymous"
+
+        @Volatile
+        private var _temporaryCredentials: Pair<String, String>? = null
+
+        /** User and password of the running server when it uses temporary credentials. */
+        val temporaryCredentials: Pair<String, String>?
+            get() = _temporaryCredentials
 
         private val PASSWORD_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray()
 

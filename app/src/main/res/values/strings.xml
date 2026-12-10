@@ -3187,6 +3187,12 @@
     <string name="om_conn_forwards">Tunnels</string>
     <string name="om_remote_waiting_network">Waiting for a network to reconnect…</string>
     <string name="om_remote_reconnecting">Network changed: reconnecting to %1$s…</string>
+    <string name="om_ftp_qr_title">Show QR code</string>
+    <string name="om_ftp_qr_summary">Scan it from another device to connect, with the user and password in it</string>
+    <string name="om_ftp_qr_credentials">User: %1$s · Password: %2$s</string>
+    <string name="om_ftp_qr_start_first">Start the server first: temporary credentials are created when it starts</string>
+    <string name="om_ftp_temp_credentials_title">Temporary credentials</string>
+    <string name="om_ftp_temp_credentials_summary">A new random user and password every time the server starts. They are never saved and stop working when it stops</string>
     <string name="om_term_compose_bar">Writing bar</string>
     <string name="om_term_compose_hint">Type here, send at once</string>
     <string name="om_term_compose_send">Send</string>

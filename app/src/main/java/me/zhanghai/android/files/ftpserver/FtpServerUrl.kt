@@ -17,17 +17,41 @@ import me.zhanghai.android.files.util.valueCompat
 import java.net.InetAddress
 
 object FtpServerUrl {
-    fun getUrl(): String? {
+    fun getUrl(): String? = buildUrl(withPassword = false)
+
+    /**
+     * The URL with the password in it (ftp://user:pass@host:port/), for the QR code: file
+     * managers that scan it log in at once. Null without a local address.
+     */
+    fun getUrlWithPassword(): String? = buildUrl(withPassword = true)
+
+    /** User and password the server accepts now (null when anonymous). */
+    fun credentials(): Pair<String, String>? {
+        FtpServerService.temporaryCredentials?.let { return it }
+        if (Settings.FTP_SERVER_TEMPORARY_CREDENTIALS.valueCompat ||
+            Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat) {
+            return null
+        }
+        val username = Settings.FTP_SERVER_USERNAME.valueCompat.trim().ifEmpty { "admin" }
+        return username to Settings.FTP_SERVER_PASSWORD.valueCompat
+    }
+
+    private fun buildUrl(withPassword: Boolean): String? {
         val localAddress = InetAddress::class.getLocalAddress() ?: return null
-        val username = if (!Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat) {
-            Settings.FTP_SERVER_USERNAME.valueCompat
-        } else {
-            null
+        val credentials = credentials()
+        val userInfo = when {
+            credentials == null -> ""
+            withPassword && credentials.second.isNotEmpty() ->
+                "${encode(credentials.first)}:${encode(credentials.second)}@"
+            else -> "${encode(credentials.first)}@"
         }
         val host = localAddress.hostAddress
         val port = Settings.FTP_SERVER_PORT.valueCompat
-        return "ftp://${if (username != null) "$username@" else ""}$host:$port/"
+        return "ftp://$userInfo$host:$port/"
     }
+
+    private fun encode(part: String): String =
+        java.net.URLEncoder.encode(part, "UTF-8").replace("+", "%20")
 
     fun createChangeReceiver(context: Context, onChange: () -> Unit): RuntimeBroadcastReceiver =
         RuntimeBroadcastReceiver(

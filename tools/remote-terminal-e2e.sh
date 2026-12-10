@@ -32,6 +32,11 @@ app_crashed() {
 demo() {
     timeout 30 adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG "$1" >/dev/null 2>&1
 }
+# demo_bg <action>: the same demo through the debug broadcast, for when another screen (the
+# terminal) is on top: an activity start would only bring the task forward without delivering it.
+demo_bg() {
+    timeout 30 adb shell am broadcast -a me.zhanghai.android.files.action.DEMO -p "$PKG" --es action "$1" >/dev/null 2>&1
+}
 
 # Prints "x y" of the first node whose text matches one of the given labels.
 # content_pixels: bright pixels in the content area of the screen (a painted page has thousands).
@@ -879,7 +884,7 @@ fi
 
 log "=== Connections: live dot on a connected profile, SFTP from its card ==="
 adb logcat -c
-demo remote_profiles; sleep 5
+demo_bg remote_profiles; sleep 5
 shot 09h_connections_live
 if find_text_prefix "● Connected" >/dev/null || find_text_prefix "● Conectado" >/dev/null; then
     pass "a profile with an open tab shows '● Connected' on its card"
@@ -905,8 +910,50 @@ if pos=$(find_text "CI Tunnel"); then
 else
     fail "no CI Tunnel card"
 fi
+log "=== Stability: SSH tab + local tab + SFTP panel at the same time ==="
+# The SFTP panel stays open underneath; the SSH tab (with its tunnels) keeps running.
+clear_probe /tmp/om_stab_probe
+sudo rm -f /home/omtest/om_stab_marker
+adb shell run-as $PKG rm -f cache/om_stab_local 2>/dev/null || true
+adb logcat -c
+demo terminal_new_tab; sleep 6
+shot 09j_stability_tabs
+stab_tabs=$(adb logcat -d -s OMTermTabs | grep -o "tabs=[0-9]*" | tail -1)
+log "      after a new local tab: ${stab_tabs:-no tab log}"
+adb shell "input text 'echo%sOM_STAB_LOCAL%s>%s\$TMPDIR/om_stab_local'"
+adb shell input keyevent KEYCODE_ENTER; sleep 2
+stab_local=$(adb shell run-as $PKG cat cache/om_stab_local 2>/dev/null | tr -d '\r')
+stab_ssh=no
+if pos=$(find_text "CI Tunnel"); then
+    adb shell input tap $pos; sleep 2
+    adb shell "input text 'echo%sOM_STAB_SSH%s>/tmp/om_stab_probe;%stouch%som_stab_marker'"
+    adb shell input keyevent KEYCODE_ENTER
+    wait_file 15 /tmp/om_stab_probe OM_STAB_SSH && stab_ssh=yes
+fi
+shot 09k_stability_ssh
+# Back to the SFTP panel: refresh it and look for the file the SSH tab just made.
+stab_sftp=no
+for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    if adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -q "FileListActivity"; then
+        break
+    fi
+done
+for _ in 1 2 3; do
+    adb shell input swipe 540 700 540 1500 400; sleep 4
+    if find_text "om_stab_marker" >/dev/null; then stab_sftp=yes; break; fi
+done
+shot 09l_stability_sftp
+log "      local tab: '${stab_local:-nothing}' · SSH tab: $stab_ssh · SFTP panel sees the SSH file: $stab_sftp"
+if [ "$stab_local" = "OM_STAB_LOCAL" ] && [ "$stab_ssh" = yes ] && [ "$stab_sftp" = yes ]; then
+    pass "SSH tab, local tab and SFTP panel work at the same time"
+else
+    fail "SSH + local + SFTP at the same time did not all work"
+fi
+sudo rm -f /home/omtest/om_stab_marker
+
 adb logcat -d > "$OUT/logcat_tunnels.txt" 2>/dev/null || true
-if app_crashed "$OUT/logcat_tunnels.txt"; then fail "crash in the tunnels / reconnect / SFTP-from-card checks"; fi
+if app_crashed "$OUT/logcat_tunnels.txt"; then fail "crash in the tunnels / reconnect / SFTP-from-card / stability checks"; fi
 adb shell am force-stop $PKG; sleep 1
 
 log "=== SSH: a changed host key must be blocked ==="
@@ -979,6 +1026,51 @@ if [ -f /tmp/om_ftp.log ]; then
 else
     fail "no test FTP server on the runner"
 fi
+
+log "=== FTP server: temporary credentials and a QR code to connect ==="
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+demo ftp_qr; sleep 8
+shot 11d_ftp_server_temp
+if pos=$(find_text "Show QR code" "Mostrar código QR"); then
+    adb shell input tap $pos; sleep 2
+    shot 11e_ftp_qr
+    qr_log=$(adb logcat -d -s OMFtp | tr -d '\r')
+    echo "$qr_log" > "$OUT/ftp_qr.txt"
+    ftp_user=$(echo "$qr_log" | grep -o "Temporary credentials user=om[a-z0-9]*" | tail -1 | sed 's/.*user=//')
+    adb shell uiautomator dump /sdcard/ftp_qr.xml >/dev/null 2>&1
+    qr_ui=$(adb shell cat /sdcard/ftp_qr.xml 2>/dev/null)
+    shown=$(echo "$qr_ui" | grep -q "User: $ftp_user\|Usuario: $ftp_user" && echo yes || echo no)
+    if echo "$qr_log" | grep -q "QR shown user=$ftp_user temporary=true" && [ -n "$ftp_user" ] && [ "$shown" = yes ]; then
+        pass "the FTP QR dialog shows the temporary user ($ftp_user) and password"
+    else
+        fail "no QR with temporary credentials (user '$ftp_user', text shown $shown, see ftp_qr.txt)"
+    fi
+    # The password is only on screen: read it from the dialog, then log in on the control channel.
+    ftp_pass=$(echo "$qr_ui" | grep -o "Password: [A-Za-z0-9]*\|Contraseña: [A-Za-z0-9]*" | head -1 | sed 's/.*: //')
+    adb forward tcp:22121 tcp:2121 >/dev/null 2>&1
+    ftp_reply() {
+        exec 7<>/dev/tcp/127.0.0.1/22121 || return 1
+        { printf 'USER %s\r\nPASS %s\r\nQUIT\r\n' "$1" "$2" >&7; timeout 6 cat <&7; } 2>/dev/null
+        exec 7>&- 7<&-
+    }
+    good=$(ftp_reply "$ftp_user" "$ftp_pass" | grep -o "^230" | head -1)
+    bad=$(ftp_reply "$ftp_user" "wrong-$ftp_pass" | grep -o "^530" | head -1)
+    log "      login with the QR password: ${good:-no 230} · with a wrong one: ${bad:-no 530}"
+    if [ "$good" = 230 ] && [ "$bad" = 530 ]; then
+        pass "the temporary FTP user logs in with its password and a wrong one is refused"
+    else
+        fail "temporary FTP credentials did not work as expected"
+    fi
+    adb forward --remove tcp:22121 >/dev/null 2>&1 || true
+    if ok=$(find_text "OK" "Aceptar"); then adb shell input tap $ok; fi
+else
+    fail "the FTP server screen has no Show QR code"
+fi
+adb shell am stopservice -n $PKG/me.zhanghai.android.files.ftpserver.FtpServerService >/dev/null 2>&1 || true
+adb shell am force-stop $PKG; sleep 1
+adb shell run-as $PKG sed -i '/key_ftp_server_temporary_credentials/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml 2>/dev/null || true
+adb shell rm -f /sdcard/ftp_qr.xml
 
 # Keep the terminal-phase log: the video phase clears logcat per clip.
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true

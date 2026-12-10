@@ -2254,6 +2254,12 @@
     <string name="om_conn_forwards">Terowongan</string>
     <string name="om_remote_waiting_network">Menunggu jaringan untuk menyambung ulang…</string>
     <string name="om_remote_reconnecting">Jaringan berganti: menyambung ulang ke %1$s…</string>
+    <string name="om_ftp_qr_title">Tampilkan kode QR</string>
+    <string name="om_ftp_qr_summary">Pindai dari perangkat lain untuk terhubung, sudah berisi nama pengguna dan kata sandi</string>
+    <string name="om_ftp_qr_credentials">Pengguna: %1$s · Kata sandi: %2$s</string>
+    <string name="om_ftp_qr_start_first">Mulai server terlebih dahulu: kredensial sementara dibuat saat server dimulai</string>
+    <string name="om_ftp_temp_credentials_title">Kredensial sementara</string>
+    <string name="om_ftp_temp_credentials_summary">Nama pengguna dan kata sandi acak yang baru setiap kali server dimulai. Tidak pernah disimpan dan tidak berlaku lagi saat server berhenti</string>
     <string name="om_term_compose_bar">Bilah tulis</string>
     <string name="om_term_compose_hint">Ketik di sini, kirim sekaligus</string>
     <string name="om_term_compose_send">Kirim</string>

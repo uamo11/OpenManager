@@ -1122,6 +1122,19 @@ class FileListActivity : AppActivity() {
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions" -> handleGuardDemo(action)
+                    "terminal_new_tab" ->
+                        // A local tab next to whatever tabs are open (the stability check).
+                        me.zhanghai.android.files.terminal.Terminal.open(
+                            java.io.File("/sdcard/Download").apply { mkdirs() }.path, this
+                        )
+                    "ftp_qr" -> {
+                        // The FTP server with temporary credentials, on its settings screen.
+                        me.zhanghai.android.files.settings.Settings.FTP_SERVER_TEMPORARY_CREDENTIALS.putValue(true)
+                        me.zhanghai.android.files.ftpserver.FtpServerService.start(this)
+                        startActivity(
+                            Intent(this, me.zhanghai.android.files.ftpserver.FtpServerActivity::class.java)
+                        )
+                    }
                     "terminal_tabs" -> {
                         // "Open in terminal" from two folders: two tabs side by side.
                         val download = java.io.File("/sdcard/Download").apply { mkdirs() }

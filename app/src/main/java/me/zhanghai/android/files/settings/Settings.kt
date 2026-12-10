@@ -112,6 +112,13 @@ object Settings {
             R.string.pref_key_ftp_server_writable, R.bool.pref_default_value_ftp_server_writable
         )
 
+    /** A new random user and password every time the FTP server starts, kept only in memory. */
+    val FTP_SERVER_TEMPORARY_CREDENTIALS: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_ftp_server_temporary_credentials,
+            R.bool.pref_default_value_ftp_server_temporary_credentials
+        )
+
     val THEME_COLOR: SettingLiveData<ThemeColor> =
         EnumSettingLiveData(
             R.string.pref_key_theme_color, R.string.pref_default_value_theme_color,

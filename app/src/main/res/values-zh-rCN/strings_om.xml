@@ -2256,6 +2256,12 @@
     <string name="om_conn_forwards">隧道</string>
     <string name="om_remote_waiting_network">正在等待网络以重新连接…</string>
     <string name="om_remote_reconnecting">网络已切换：正在重新连接 %1$s…</string>
+    <string name="om_ftp_qr_title">显示二维码</string>
+    <string name="om_ftp_qr_summary">在另一台设备上扫描即可连接，已包含用户名和密码</string>
+    <string name="om_ftp_qr_credentials">用户名：%1$s · 密码：%2$s</string>
+    <string name="om_ftp_qr_start_first">请先启动服务器：临时凭据会在启动时生成</string>
+    <string name="om_ftp_temp_credentials_title">临时凭据</string>
+    <string name="om_ftp_temp_credentials_summary">每次启动服务器时生成新的随机用户名和密码。它们从不保存，服务器停止后即失效</string>
     <string name="om_term_compose_bar">输入栏</string>
     <string name="om_term_compose_hint">在此输入，一次性发送</string>
     <string name="om_term_compose_send">发送</string>

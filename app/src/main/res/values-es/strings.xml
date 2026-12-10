@@ -3082,6 +3082,12 @@
     <string name="om_conn_forwards">Túneles</string>
     <string name="om_remote_waiting_network">Esperando una red para reconectar…</string>
     <string name="om_remote_reconnecting">Cambió la red: reconectando a %1$s…</string>
+    <string name="om_ftp_qr_title">Mostrar código QR</string>
+    <string name="om_ftp_qr_summary">Escanéalo desde otro dispositivo para conectarte, con el usuario y la contraseña incluidos</string>
+    <string name="om_ftp_qr_credentials">Usuario: %1$s · Contraseña: %2$s</string>
+    <string name="om_ftp_qr_start_first">Inicia antes el servidor: las credenciales temporales se crean al arrancarlo</string>
+    <string name="om_ftp_temp_credentials_title">Credenciales temporales</string>
+    <string name="om_ftp_temp_credentials_summary">Un usuario y una contraseña aleatorios cada vez que arranca el servidor. Nunca se guardan y dejan de valer al detenerlo</string>
     <string name="om_term_compose_bar">Barra de escritura</string>
     <string name="om_term_compose_hint">Escribe aquí y envía de una vez</string>
     <string name="om_term_compose_send">Enviar</string>

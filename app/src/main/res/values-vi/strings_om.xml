@@ -2254,6 +2254,12 @@
     <string name="om_conn_forwards">Đường hầm</string>
     <string name="om_remote_waiting_network">Đang chờ mạng để kết nối lại…</string>
     <string name="om_remote_reconnecting">Mạng đã đổi: đang kết nối lại tới %1$s…</string>
+    <string name="om_ftp_qr_title">Hiện mã QR</string>
+    <string name="om_ftp_qr_summary">Quét từ thiết bị khác để kết nối, đã kèm tên người dùng và mật khẩu</string>
+    <string name="om_ftp_qr_credentials">Người dùng: %1$s · Mật khẩu: %2$s</string>
+    <string name="om_ftp_qr_start_first">Hãy khởi động máy chủ trước: thông tin đăng nhập tạm thời được tạo khi khởi động</string>
+    <string name="om_ftp_temp_credentials_title">Thông tin đăng nhập tạm thời</string>
+    <string name="om_ftp_temp_credentials_summary">Tên người dùng và mật khẩu ngẫu nhiên mới mỗi lần máy chủ khởi động. Không bao giờ được lưu và hết hiệu lực khi máy chủ dừng</string>
     <string name="om_term_compose_bar">Thanh soạn</string>
     <string name="om_term_compose_hint">Gõ ở đây, gửi một lần</string>
     <string name="om_term_compose_send">Gửi</string>

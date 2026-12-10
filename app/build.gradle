@@ -468,6 +468,8 @@ dependencies {
     }
     // Also a dependency of jCIFS-NG.
     implementation 'org.slf4j:slf4j-android:1.7.36'
+    // QR codes of the FTP server address (Nayuki's encoder: one small class, no Android deps).
+    implementation 'io.nayuki:qrcodegen:1.8.0'
 
     // JADX Java Decompiler
     def jadx_version = '1.4.7'

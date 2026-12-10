@@ -34,6 +34,8 @@
     <string name="pref_key_ftp_server_home_directory">key_ftp_server_home_directory</string>
     <string name="pref_key_ftp_server_writable">key_ftp_server_writable</string>
     <bool name="pref_default_value_ftp_server_writable">false</bool>
+    <string name="pref_key_ftp_server_temporary_credentials">key_ftp_server_temporary_credentials</string>
+    <bool name="pref_default_value_ftp_server_temporary_credentials">false</bool>
 
     <string name="pref_key_locale">key_locale</string>
     <string name="pref_key_theme_color">key_theme_color</string>

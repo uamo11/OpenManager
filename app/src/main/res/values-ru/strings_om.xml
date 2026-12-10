@@ -2266,6 +2266,12 @@
     <string name="om_conn_forwards">Туннели</string>
     <string name="om_remote_waiting_network">Ожидание сети для переподключения…</string>
     <string name="om_remote_reconnecting">Сеть сменилась: переподключение к %1$s…</string>
+    <string name="om_ftp_qr_title">Показать QR-код</string>
+    <string name="om_ftp_qr_summary">Отсканируйте с другого устройства, чтобы подключиться: имя и пароль уже внутри</string>
+    <string name="om_ftp_qr_credentials">Пользователь: %1$s · Пароль: %2$s</string>
+    <string name="om_ftp_qr_start_first">Сначала запустите сервер: временные данные входа создаются при запуске</string>
+    <string name="om_ftp_temp_credentials_title">Временные данные входа</string>
+    <string name="om_ftp_temp_credentials_summary">Новые случайные имя и пароль при каждом запуске сервера. Они не сохраняются и перестают действовать после остановки</string>
     <string name="om_term_compose_bar">Строка ввода</string>
     <string name="om_term_compose_hint">Пишите здесь, отправка разом</string>
     <string name="om_term_compose_send">Отправить</string>

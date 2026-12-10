@@ -17,6 +17,10 @@
     <me.zhanghai.android.files.ftpserver.FtpServerUrlPreference
         android:title="@string/ftp_server_url_title" />
 
+    <me.zhanghai.android.files.ftpserver.FtpServerQrPreference
+        android:title="@string/om_ftp_qr_title"
+        android:summary="@string/om_ftp_qr_summary" />
+
     <me.zhanghai.android.files.ftpserver.FtpServerAddTilePreference
         android:title="@string/ftp_server_add_tile_title"
         app:isPreferenceVisible="@bool/pref_visible_ftp_server_add_tile" />
@@ -24,6 +28,12 @@
     <PreferenceCategory
         android:title="@string/ftp_server_configuration_title"
         android:dependency="@string/pref_key_ftp_server_state">
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_ftp_server_temporary_credentials"
+            android:title="@string/om_ftp_temp_credentials_title"
+            android:summary="@string/om_ftp_temp_credentials_summary"
+            android:defaultValue="@bool/pref_default_value_ftp_server_temporary_credentials" />
 
         <SwitchPreferenceCompat
             android:key="@string/pref_key_ftp_server_anonymous_login"

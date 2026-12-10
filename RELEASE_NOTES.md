@@ -1,4 +1,4 @@
-# OpenManager v3.4.1: SSH más completo y herramientas propias en la terminal
+# OpenManager v3.4.1: SSH más completo, herramientas propias en la terminal y QR del servidor FTP
 
 ### 🔐 SSH / SFTP
 - **Una tarjeta, dos accesos**: en Conexiones, el menú de una tarjeta SSH tiene «Abrir terminal SSH» y «Abrir archivos por SFTP». Los dos usan las mismas credenciales guardadas, y si ya hay una sesión abierta, SFTP reutiliza esa conexión en lugar de abrir otra.
@@ -12,8 +12,15 @@
 - Las herramientas del sistema (toybox) tienen prioridad: om-box completa lo que falta, como `zstd`, o `xxd` en Android antiguos. `om-box <herramienta>` usa siempre la versión de om-box, por ejemplo `om-box tar --zstd -cf copia.tar.zst carpeta`.
 - `tar` crea, lista y extrae `.tar`, `.tar.gz`/`.tgz` y `.tar.zst`, y reconoce el formato por su contenido. Al extraer rechaza rutas con `..` y enlaces que salgan de la carpeta de destino.
 
+### 📡 Servidor FTP
+- **Código QR**: «Mostrar código QR» en el servidor FTP muestra la dirección con el usuario y la contraseña dentro (`ftp://usuario:contraseña@ip:puerto/`). Al escanearlo desde otro móvil, un gestor de archivos se conecta sin escribir nada. Debajo se ven la dirección, el usuario y la contraseña, y el botón para copiar la dirección.
+- **Credenciales temporales**: con esta opción, cada vez que arranca el servidor se crean un usuario y una contraseña aleatorios. No se guardan nunca y dejan de valer al detener el servidor, así que un QR que alguien haya visto no sirve la próxima vez.
+- «Copiar contraseña» copia la contraseña que el servidor acepta en ese momento, también la temporal.
+
 ### 🧪 Pruebas
 - E2E nuevos: túneles -L y -R de verdad contra el servidor SSH de pruebas (los dos devuelven el banner SSH), reconexión automática tras un fallo de red inyectado (vuelve a la misma pestaña con sus túneles), indicador «● Conectado» y «Abrir archivos por SFTP» reutilizando la sesión, y om-box en una pestaña local (zstd de ida y vuelta, `tar --zstd` y PATH).
+- E2E nuevo del servidor FTP: con credenciales temporales, el QR muestra el usuario y la contraseña; ese usuario inicia sesión con su contraseña (230) y con una contraseña incorrecta se rechaza (530).
+- Prueba de estabilidad: una pestaña SSH con túneles, una pestaña local nueva y el panel SFTP abiertos a la vez. Un comando funciona en cada pestaña, y el archivo creado por SSH aparece en el panel SFTP al refrescarlo.
 - Pruebas unitarias del analizador de túneles, de las llaves RSA (sshj las lee) y de cada herramienta de om-box (`cargo test`).
 
 # OpenManager v3.4.0: pestañas en la terminal

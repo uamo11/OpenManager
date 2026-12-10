@@ -56,6 +56,8 @@ class FtpServerUrlPreference : Preference {
         Settings.FTP_SERVER_USERNAME.observeForever(observer)
         Settings.FTP_SERVER_PASSWORD.observeForever(observer)
         Settings.FTP_SERVER_PORT.observeForever(observer)
+        Settings.FTP_SERVER_TEMPORARY_CREDENTIALS.observeForever(observer)
+        FtpServerService.stateLiveData.observeForever(observer)
         receiver.register()
     }
 
@@ -66,6 +68,8 @@ class FtpServerUrlPreference : Preference {
         Settings.FTP_SERVER_USERNAME.removeObserver(observer)
         Settings.FTP_SERVER_PASSWORD.removeObserver(observer)
         Settings.FTP_SERVER_PORT.removeObserver(observer)
+        Settings.FTP_SERVER_TEMPORARY_CREDENTIALS.removeObserver(observer)
+        FtpServerService.stateLiveData.removeObserver(observer)
         receiver.unregister()
     }
 
@@ -91,8 +95,7 @@ class FtpServerUrlPreference : Preference {
                             clipboardManager.copyText(url, context)
                             true
                         }
-                    if (!Settings.FTP_SERVER_ANONYMOUS_LOGIN.valueCompat) {
-                        val password = Settings.FTP_SERVER_PASSWORD.valueCompat
+                    FtpServerUrl.credentials()?.let { (_, password) ->
                         if (password.isNotEmpty()) {
                             add(
                                 Menu.NONE, Menu.NONE, Menu.NONE,

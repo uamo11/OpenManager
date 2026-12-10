@@ -2258,6 +2258,12 @@
     <string name="om_conn_forwards">Túneis</string>
     <string name="om_remote_waiting_network">Aguardando uma rede para reconectar…</string>
     <string name="om_remote_reconnecting">A rede mudou: reconectando a %1$s…</string>
+    <string name="om_ftp_qr_title">Mostrar código QR</string>
+    <string name="om_ftp_qr_summary">Escaneie em outro dispositivo para conectar, com usuário e senha incluídos</string>
+    <string name="om_ftp_qr_credentials">Usuário: %1$s · Senha: %2$s</string>
+    <string name="om_ftp_qr_start_first">Inicie o servidor antes: as credenciais temporárias são criadas ao iniciar</string>
+    <string name="om_ftp_temp_credentials_title">Credenciais temporárias</string>
+    <string name="om_ftp_temp_credentials_summary">Um usuário e uma senha aleatórios a cada vez que o servidor inicia. Nunca são salvos e deixam de valer quando ele para</string>
     <string name="om_term_compose_bar">Barra de escrita</string>
     <string name="om_term_compose_hint">Digite aqui e envie de uma vez</string>
     <string name="om_term_compose_send">Enviar</string>
