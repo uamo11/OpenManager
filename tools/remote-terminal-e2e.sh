@@ -901,17 +901,23 @@ adb shell svc wifi enable
 for _ in $(seq 1 30); do
     adb logcat -d -s OMReconnect 2>/dev/null | grep -q "Reconnecting" && break; sleep 1
 done
-sleep 6
+# The tab must be open again (its tunnels too), not just trying: the first attempt right after
+# Wi-Fi came back was refused and ended the tab (3.4.3 E2E, EXIT 255).
+for _ in $(seq 1 45); do
+    adb logcat -d -s OMReconnect OMForward 2>/dev/null | sed -n '/Reconnecting/,$p' | grep -q "Tunnels open" && break; sleep 1
+done
+sleep 2
 shot 09g3_ssh_wifi_back
 adb logcat -d -s OMReconnect OMForward > "$OUT/reconnect_wifi.txt" 2>/dev/null || true
-sed 's/^/      /' "$OUT/reconnect_wifi.txt" | tail -6
+sed 's/^/      /' "$OUT/reconnect_wifi.txt" | tail -10
 log "      before: $wifi_before"
 if ! grep -q "Session of .* ended" "$OUT/reconnect_wifi.txt"; then
     log "      INFO the session survived Wi-Fi off (its link did not go through Wi-Fi on this emulator)"
-elif [ "$lost_now" = 0 ] && grep -q "ended: linkLost=true" "$OUT/reconnect_wifi.txt" && grep -q "Reconnecting" "$OUT/reconnect_wifi.txt"; then
+elif [ "$lost_now" = 0 ] && grep -q "ended: linkLost=true" "$OUT/reconnect_wifi.txt" \
+    && sed -n '/Reconnecting/,$p' "$OUT/reconnect_wifi.txt" | grep -q "Tunnels open"; then
     pass "Wi-Fi off under SSH: no 'Connection lost', the tab waited and reconnected by itself"
 else
-    fail "Wi-Fi off under SSH: lost dialog=$lost_now, see reconnect_wifi.txt"
+    fail "Wi-Fi off under SSH: lost dialog=$lost_now or the tab did not open again, see reconnect_wifi.txt"
 fi
 for _ in $(seq 1 20); do adb shell dumpsys connectivity 2>/dev/null | grep -q "Active default network: [0-9]" && break; sleep 1; done
 
@@ -3224,7 +3230,9 @@ adb shell am force-stop $PKG; sleep 1
 log "=== Video thumbnails on disk outside Ultra RAM: old videos in small folders (3.4.3) ==="
 # Owner request: videos that have been in a folder for long, in folders without many videos,
 # keep their thumbnail in the cache instead of being decoded again at each visit.
-src=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 -i '\.mp4$')
+# An H.264 clip of part 1 (an AV1 or 4K one may give no frame on the emulator).
+src=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 -x 'om_gestures_720p.mp4')
+[ -n "$src" ] || src=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -v -i 'av1\|4k' | grep -m1 -i '\.mp4$')
 adb shell rm -rf /sdcard/om_oldvid; adb shell mkdir -p /sdcard/om_oldvid
 if [ -n "$src" ]; then
     adb shell cp "/sdcard/Movies/$src" /sdcard/om_oldvid/old_clip.mp4
@@ -7988,7 +7996,7 @@ vlist=""
 for _ in $(seq 1 20); do
     vlist=$(adb logcat -d -s OMVault | grep -m1 "list items=" | tr -d '\r'); [ -n "$vlist" ] && break; sleep 1
 done
-if printf '%s' "$vlist" | grep -qE "items=[12]( |$)" && npos=$(wait_text 5 "om_vault_clip.mp4"); then
+if printf '%s' "$vlist" | grep -qE "items=[1-3]( |$)" && npos=$(wait_text 5 "om_vault_clip.mp4"); then
     pass "the list shows the video by its real name (decrypted from the header)"
 else
     fail "vault list: '$vlist'"

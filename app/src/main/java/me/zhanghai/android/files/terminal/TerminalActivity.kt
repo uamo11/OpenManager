@@ -1303,8 +1303,11 @@ class TerminalActivity : AppActivity() {
         val sessionClient = DetachableSessionClient(applicationContext, this)
         detachableClient?.detach(this)
         detachableClient = sessionClient
+        val transport = ProfileTransport.create(this, profile)
+        // The network may not carry traffic yet: the connect keeps trying for a while.
+        (transport as? SshTransport)?.reconnecting = true
         val newSession = TerminalSession(
-            ProfileTransport.create(this, profile),
+            transport,
             PerformanceModeManager.currentBudget.terminalTranscriptRows,
             sessionClient
         )
