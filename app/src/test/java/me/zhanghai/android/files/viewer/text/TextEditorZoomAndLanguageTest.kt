@@ -294,7 +294,8 @@ class TextEditorZoomAndLanguageTest {
         val tokens = FastSyntaxScanner.scan(smaliCode, SyntaxLanguage.SMALI)
         assertTrue(tokens.isNotEmpty())
 
-        val instructions = tokens.filter { it.color == FastSyntaxScanner.COLOR_KEYWORD }
+        // Instructions have their own color (3.4.3), apart from directives and modifiers.
+        val instructions = tokens.filter { it.color == FastSyntaxScanner.currentTheme.annotationColor }
         val instructionStrings = instructions.map { smaliCode.substring(it.start, it.end) }
         assertTrue(instructionStrings.contains("invoke-virtual"))
         assertTrue(instructionStrings.contains("move-result-object"))
@@ -302,6 +303,10 @@ class TextEditorZoomAndLanguageTest {
         assertTrue(instructionStrings.contains("const-string"))
         assertTrue(instructionStrings.contains("return-object"))
         assertTrue(instructionStrings.contains("return-void"))
+        val directives = tokens.filter { it.color == FastSyntaxScanner.currentTheme.keywordColor }
+            .map { smaliCode.substring(it.start, it.end) }
+        assertTrue(directives.contains(".method"))
+        assertTrue(directives.contains("public"))
     }
 
     @Test
