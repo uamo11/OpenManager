@@ -272,6 +272,10 @@ open class VideoPlayerActivity : AppActivity() {
 
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             Av1SoftwareDecoder.debugOverride = intent.getStringExtra("DEMO_AV1_DECODER")
+            if (intent.hasExtra("DEMO_AUTO_PIP")) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_AUTO_PIP, intent.getBooleanExtra("DEMO_AUTO_PIP", false)).apply()
+            }
         }
         resumeStore = VideoResumeStore(this)
         currentPath = intent.extraPath
@@ -1305,8 +1309,12 @@ open class VideoPlayerActivity : AppActivity() {
         allowsPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
+    /**
+     * Entering picture-in-picture on Home: off by default (a video suddenly floating over the
+     * launcher surprises in a file manager); a long press on the PiP button turns it on.
+     */
     private fun autoPip(): Boolean =
-        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_PIP, true)
+        getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_PIP, false)
 
     private fun setupPip() {
         val button = findViewById<ImageButton>(R.id.btnVideoPip)

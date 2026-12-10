@@ -105,17 +105,6 @@ android {
                     '/META-INF/DEPENDENCIES',
                     '/META-INF/INDEX.LIST',
                     'META-INF/*.version',
-                    // APKEditor ships the framework of every Android version from 6 to 16 (2.2 MB).
-                    // Only the newest is kept: framework resource IDs are public and never change,
-                    // so it resolves the attributes of every older one; the library picks the
-                    // nearest available version.
-                    '/frameworks/android/android-23.apk', '/frameworks/android/android-24.apk',
-                    '/frameworks/android/android-25.apk', '/frameworks/android/android-26.apk',
-                    '/frameworks/android/android-27.apk', '/frameworks/android/android-28.apk',
-                    '/frameworks/android/android-29.apk', '/frameworks/android/android-30.apk',
-                    '/frameworks/android/android-31.apk', '/frameworks/android/android-32.apk',
-                    '/frameworks/android/android-33.apk', '/frameworks/android/android-34.apk',
-                    '/frameworks/android/android-35.apk',
             ]
             pickFirsts += [
                     '**/*.txt',

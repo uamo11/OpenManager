@@ -1287,19 +1287,22 @@ PY2
             cp "$OUT/ui.xml" "$OUT/ui_video_controls.xml" 2>/dev/null || true
             fail "no rotation button in the player"
         fi
-        # Picture-in-picture (3.3.2): Home while the video plays leaves it playing in a small
-        # window on top of the launcher; closing that window ends the player.
+        # Picture-in-picture (3.3.2): with "PiP when leaving" on (a long press on the PiP button;
+        # off by default), Home while the video plays leaves it playing in a small window on top
+        # of the launcher; closing that window ends the player.
         adb shell am force-stop $PKG; sleep 1
         adb logcat -c
         timeout 30 adb shell am start -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
-            -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_gestures_720p.mp4" -t video/mp4 >/dev/null 2>&1; sleep 6
+            -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_gestures_720p.mp4" -t video/mp4 \
+            --ez DEMO_AUTO_PIP true >/dev/null 2>&1; sleep 6
         timeout 10 adb shell input keyevent KEYCODE_HOME; sleep 4
         shot 12l_video_pip
         timeout 20 adb shell dumpsys activity activities > "$OUT/pip_activities.txt" 2>/dev/null || true
         pinned=$(grep -ciE "mode=pinned|windowingMode=pinned|WINDOWING_MODE_PINNED" "$OUT/pip_activities.txt")
         sleep 3
         timeout 20 adb shell am stack list > "$OUT/pip_stacks.txt" 2>/dev/null || true
-        pip_stack=$(grep -iE "pinned" "$OUT/pip_stacks.txt" | grep -o "id=[0-9]*" | head -1 | cut -d= -f2)
+        # "Stack id=N ..." comes a line before its "mWindowingMode=pinned".
+        pip_stack=$(awk '/^Stack id=/ { id = $2; sub("id=", "", id) } /mWindowingMode=pinned/ { print id; exit }' "$OUT/pip_stacks.txt")
         [ -n "$pip_stack" ] && { timeout 20 adb shell am stack remove "$pip_stack" >/dev/null 2>&1; sleep 3; }
         timeout 20 adb logcat -d -s OMVideoPlayer > "$OUT/video_pip.log" 2>/dev/null || true
         grep -E "PiP|Summary" "$OUT/video_pip.log" | sed 's/^.*OMVideoPlayer *: /      /' | tee -a "$REPORT" >/dev/null
@@ -1323,6 +1326,8 @@ PY2
             log "      (no pinned stack id from 'am stack list': closing the window is not checked)"
         fi
         adb shell am force-stop $PKG; sleep 1
+        # Off again (the default) for the players after this one: they are left with Home.
+        adb shell run-as $PKG rm -f shared_prefs/om_video_player.xml 2>/dev/null || true
         if grep -q "Gesture speed hold 2.0" "$OUT/video_gestures.log" && grep -q "Gesture speed back 1.0" "$OUT/video_gestures.log"; then
             pass "holding the finger plays at 2x and lifting it goes back to 1x"
         else
