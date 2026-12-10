@@ -255,10 +255,6 @@ class TextEditorActivity : AppActivity() {
     private fun setupOpenFilesPanel() {
         adapter = OpenFilesAdapter()
         binding.openFilesList.adapter = adapter
-        binding.openFilesList.setOnItemClickListener { _, _, position, _ ->
-            documents.getOrNull(position)?.let { showDocument(it) }
-            binding.drawerLayout.closeDrawer(GravityCompat.START)
-        }
         binding.closeAllButton.setOnClickListener { closeAll() }
         binding.minimizeButton.setOnClickListener { minimize() }
         binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
@@ -344,7 +340,13 @@ class TextEditorActivity : AppActivity() {
                     if (isCurrent) accent else getColorByAttr(android.R.attr.textColorSecondary)
                 )
             }
+            // On the row itself: a ListView's item click never fires for rows with a button.
+            view.setOnClickListener {
+                showDocument(document)
+                binding.drawerLayout.closeDrawer(GravityCompat.START)
+            }
             view.findViewById<ImageButton>(R.id.openFileClose).apply {
+                isFocusable = false
                 contentDescription = getString(R.string.om_text_editor_close_file, name)
                 setOnClickListener {
                     if (document !== current) showDocument(document)

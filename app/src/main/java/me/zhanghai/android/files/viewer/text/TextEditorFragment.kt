@@ -25,6 +25,7 @@ import android.view.ScaleGestureDetector
 import android.view.SubMenu
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -462,6 +463,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             binding.zoomIndicator.removeCallbacks(hideZoomIndicatorRunnable)
             binding.zoomIndicator.removeCallbacks(saveFontSizeRunnable)
             binding.zoomIndicator.removeCallbacks(forgetRevealRunnable)
+            binding.root.viewTreeObserver.removeOnGlobalLayoutListener(imeLayoutListener)
             // Rotation or theme change: the new view continues with this document and its undo
             // history. Leaving the editor: nothing to keep.
             if (viewModel.textState.value is DataState.Success && activity?.isFinishing != true) {
@@ -887,22 +889,28 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
         )
 
-        binding.root.viewTreeObserver.addOnGlobalLayoutListener {
-            if (!this::binding.isInitialized) return@addOnGlobalLayoutListener
-            val insets = ViewCompat.getRootWindowInsets(binding.root)
-            if (insets != null) {
-                updateInsetsFromWindow(insets)
-            } else {
-                val r = Rect()
-                binding.root.getWindowVisibleDisplayFrame(r)
-                val screenHeight = binding.root.rootView.height
-                val heightDiff = screenHeight - r.bottom
-                val density = resources.displayMetrics.density
-                val imeBottom = if (heightDiff > (120 * density).toInt()) heightDiff else 0
-                if (currentImeBottom != imeBottom) {
-                    currentImeBottom = imeBottom
-                    applyBottomBarInsets()
-                }
+        binding.root.viewTreeObserver.addOnGlobalLayoutListener(imeLayoutListener)
+    }
+
+    // Registered on the window's observer, which outlives this fragment when it is one of several
+    // open documents: removed in onDestroyView, and a pending layout pass finds it detached.
+    private val imeLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+        if (!this::binding.isInitialized || !isAdded || view == null) {
+            return@OnGlobalLayoutListener
+        }
+        val insets = ViewCompat.getRootWindowInsets(binding.root)
+        if (insets != null) {
+            updateInsetsFromWindow(insets)
+        } else {
+            val r = Rect()
+            binding.root.getWindowVisibleDisplayFrame(r)
+            val screenHeight = binding.root.rootView.height
+            val heightDiff = screenHeight - r.bottom
+            val density = binding.root.resources.displayMetrics.density
+            val imeBottom = if (heightDiff > (120 * density).toInt()) heightDiff else 0
+            if (currentImeBottom != imeBottom) {
+                currentImeBottom = imeBottom
+                applyBottomBarInsets()
             }
         }
     }
