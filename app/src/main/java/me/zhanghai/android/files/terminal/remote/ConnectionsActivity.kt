@@ -48,7 +48,10 @@ import me.zhanghai.android.files.storage.SftpServer
 import me.zhanghai.android.files.storage.SmbServer
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.storage.WebDavServer
+import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.startActivitySafe
@@ -80,9 +83,25 @@ class ConnectionsActivity : AppActivity() {
         }
     }
 
+    // The "connected" dot follows the terminal tabs while this screen is shown.
+    private val liveTicker = object : Runnable {
+        override fun run() {
+            val live = liveProfileIds()
+            if (live != shownLiveIds) refresh()
+            recyclerView.postDelayed(this, LIVE_REFRESH_MS)
+        }
+    }
+    private var shownLiveIds: Set<String> = emptySet()
+
     override fun onResume() {
         super.onResume()
         refresh()
+        recyclerView.postDelayed(liveTicker, LIVE_REFRESH_MS)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        recyclerView.removeCallbacks(liveTicker)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -104,6 +123,7 @@ class ConnectionsActivity : AppActivity() {
     }
 
     private fun refresh() {
+        shownLiveIds = liveProfileIds()
         val rows = mutableListOf<Row>()
         val profiles = RemoteProfileStore.listSorted(this)
         if (profiles.isNotEmpty()) {
@@ -125,7 +145,12 @@ class ConnectionsActivity : AppActivity() {
 
     private fun showProfileMenu(anchor: View, profile: RemoteProfile) {
         val popup = PopupMenu(this, anchor)
-        popup.menu.add(Menu.NONE, 1, 1, R.string.om_remote_connect)
+        popup.menu.add(Menu.NONE, 1, 1, R.string.om_remote_open_ssh_terminal.takeIf {
+            profile.protocol == RemoteProtocol.SSH
+        } ?: R.string.om_remote_connect)
+        if (profile.protocol == RemoteProtocol.SSH) {
+            popup.menu.add(Menu.NONE, 6, 1, R.string.om_remote_open_sftp_files)
+        }
         popup.menu.add(Menu.NONE, 2, 2, R.string.om_remote_profile_edit)
         popup.menu.add(Menu.NONE, 3, 3, R.string.om_remote_profile_duplicate)
         if (profile.protocol == RemoteProtocol.SSH) {
@@ -135,6 +160,7 @@ class ConnectionsActivity : AppActivity() {
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> connect(this, profile)
+                6 -> openFiles(profile)
                 2 -> startActivity(RemoteProfileEditActivity.createIntent(this, profile.id))
                 3 -> {
                     val copy = profile.copy(
@@ -162,6 +188,65 @@ class ConnectionsActivity : AppActivity() {
             true
         }
         popup.show()
+    }
+
+    private var openingFiles = false
+
+    /**
+     * The profile's server in the dual-panel explorer over SFTP, with the same credentials as its
+     * terminal: an open SSH tab of this profile lends its connection (no second login).
+     */
+    private fun openFiles(profile: RemoteProfile, typedPassword: String? = null) {
+        if (openingFiles) return
+        val shared = liveTransport(profile.id)?.let { it as? SshTransport }?.sharedClient()
+        val auth = RemoteFilesLauncher.authentication(profile, typedPassword)
+        if (auth == null && shared == null) {
+            askPassword(profile)
+            return
+        }
+        openingFiles = true
+        Toast.makeText(this, getString(R.string.om_remote_files_opening, profile.displayName), Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val result = runCatching { RemoteFilesLauncher.resolveStartDirectory(profile, auth, null, shared) }
+            openingFiles = false
+            if (isFinishing || isDestroyed) return@launch
+            result.onSuccess { dir ->
+                RemoteProfileStore.markUsed(this@ConnectionsActivity, profile.id)
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.i("OMRemoteFiles", "SFTP from card ${profile.displayName} shared=${shared != null} dir=$dir")
+                }
+                startActivity(RemoteFilesLauncher.explorerIntent(dir))
+            }.onFailure { e ->
+                android.util.Log.w("OMRemoteFiles", "Opening the server files failed", e)
+                MaterialAlertDialogBuilder(this@ConnectionsActivity)
+                    .setTitle(R.string.om_remote_files_error_title)
+                    .setMessage(RemoteFilesLauncher.describeError(this@ConnectionsActivity, profile, e))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun askPassword(profile: RemoteProfile) {
+        val input = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            hint = getString(R.string.om_remote_password_hint)
+        }
+        val box = android.widget.FrameLayout(this).apply {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.om_remote_password_title, profile.endpoint))
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                input.text.toString().takeIf { it.isNotEmpty() }?.let { openFiles(profile, it) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        input.requestFocus()
     }
 
     private fun showServerMenu(anchor: View, storage: Storage) {
@@ -241,7 +326,18 @@ class ConnectionsActivity : AppActivity() {
             applyType(tile, icon, ConnectionType.forProtocol(profile.protocol))
             name.text = profile.displayName
             endpoint.text = profile.endpoint
-            detail.text = describe(itemView.context, profile)
+            val live = profile.id in shownLiveIds
+            detail.text = if (live) {
+                android.text.SpannableStringBuilder().apply {
+                    append("● " + itemView.context.getString(R.string.om_remote_live_session),
+                        android.text.style.ForegroundColorSpan(0xFF3FB950.toInt()),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    append(" · ")
+                    append(describe(itemView.context, profile))
+                }
+            } else {
+                describe(itemView.context, profile)
+            }
             detail.visibility = View.VISIBLE
             menu.visibility = View.VISIBLE
             itemView.setOnClickListener { connect(this@ConnectionsActivity, profile) }
@@ -454,6 +550,20 @@ class ConnectionsActivity : AppActivity() {
          * Opens the terminal on [profile]. Telnet to a host outside the local network first asks the
          * user to acknowledge that everything, password included, travels in clear text.
          */
+        private const val LIVE_REFRESH_MS = 2_000L
+
+        /** The transport of a running terminal tab of this profile, if one is open. */
+        fun liveTransport(profileId: String): ProfileTransport? =
+            ScriptExecutionManager.sessions.lastOrNull {
+                it.isRunning && (it.session.remoteTransport as? ProfileTransport)?.profile?.id == profileId
+            }?.session?.remoteTransport as? ProfileTransport
+
+        /** Profiles with a running terminal tab (SSH or Telnet). */
+        fun liveProfileIds(): Set<String> =
+            ScriptExecutionManager.sessions.filter { it.isRunning }
+                .mapNotNull { (it.session.remoteTransport as? ProfileTransport)?.profile?.id }
+                .toSet()
+
         fun connect(activity: Activity, profile: RemoteProfile) {
             val error = profile.validationError()
             if (error != null) {

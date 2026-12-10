@@ -51,6 +51,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.settings.PerformanceModeManager
 import me.zhanghai.android.files.terminal.remote.ProfileTransport
+import me.zhanghai.android.files.terminal.remote.RemoteReconnector
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.terminal.remote.RemoteFilesLauncher
 import me.zhanghai.android.files.terminal.remote.RemoteProfile
@@ -257,7 +258,9 @@ class TerminalActivity : AppActivity() {
             // An SSH/Telnet link that died while the user was elsewhere: on return, a clear choice
             // instead of a frozen "[Connection closed - press Enter]" screen.
             val host = hostActivity
-            if (finishedSession.isRemote && (host == null || !host.isResumedNow)) {
+            // A link lost with the network reconnects by itself (RemoteReconnector) instead.
+            val linkLost = (finishedSession.remoteTransport as? SshTransport)?.linkLost == true
+            if (finishedSession.isRemote && !linkLost && (host == null || !host.isResumedNow)) {
                 synchronized(remoteLostUnseen) { remoteLostUnseen.add(finishedSession) }
             }
             val activity = hostActivity
@@ -379,6 +382,8 @@ class TerminalActivity : AppActivity() {
         setupPinchZoomDetector()
         setupExtraKeys()
         applyPreferences()
+        ScriptExecutionManager.addListener(tabsListener)
+        RemoteReconnector.onNetworkReady = networkReady
         // A recreation (rotation) reattaches to the tab on screen instead of opening another.
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_NEW_TAB, false)) {
             startTerminalSession(newTab = true, newTabCwd = intent.getStringExtra(EXTRA_CWD))
@@ -399,7 +404,9 @@ class TerminalActivity : AppActivity() {
         RemotePrompter.attach(this)
         me.zhanghai.android.files.terminal.tracer.GuardPrompter.attach(this)
         applyPreferences()
+        RemoteReconnector.onNetworkReady = networkReady
         renderTabs()
+        terminalSession?.let { ScriptExecutionManager.entryFor(it) }?.let { reconnectIfPending(it) }
         if (terminalSession?.isRunning == true) {
             startRuntimeTicker()
         }
@@ -1026,7 +1033,7 @@ class TerminalActivity : AppActivity() {
                     it.isRunning && (it.session.remoteTransport as? ProfileTransport)?.profile?.id == remoteProfileId
                 }
             } else {
-                ScriptExecutionManager.focusedEntry?.takeIf { it.isRunning }
+                ScriptExecutionManager.focusedEntry?.takeIf { it.isRunning || RemoteReconnector.isPending(it.session) }
                     ?: ScriptExecutionManager.sessions.lastOrNull { it.isRunning }
             }
             if (existing != null) {
@@ -1238,6 +1245,72 @@ class TerminalActivity : AppActivity() {
             toolbar.subtitle = getString(R.string.om_term_finished_code_format, session.exitStatus)
         }
         renderTabs()
+        reconnectIfPending(entry)
+    }
+
+    // --- Reconnect after a network change -----------------------------------------------------
+
+    private val tabsListener = object : ScriptExecutionManager.SessionListener {
+        override fun onEntryFinished(session: TerminalSession) {
+            runOnUiThread {
+                if (!isUiAlive) return@runOnUiThread
+                renderTabs()
+                val transport = session.remoteTransport as? SshTransport ?: return@runOnUiThread
+                if (!transport.linkLost) return@runOnUiThread
+                val entry = ScriptExecutionManager.entryFor(session) ?: return@runOnUiThread
+                if (!RemoteReconnector.markPending(session, transport.profile.id)) {
+                    // Gave up (it kept dropping): the usual "Connection lost" choice.
+                    if (!isResumedNow) synchronized(remoteLostUnseen) { remoteLostUnseen.add(session) }
+                    return@runOnUiThread
+                }
+                if (session === terminalSession) reconnectIfPending(entry)
+            }
+        }
+    }
+
+    private val networkReady: () -> Unit = {
+        if (isUiAlive) terminalSession?.let { ScriptExecutionManager.entryFor(it) }?.let { reconnectIfPending(it) }
+    }
+
+    /** The tab on screen lost its link with the network: open it again once a network is up. */
+    private fun reconnectIfPending(entry: ScriptExecutionManager.Entry) {
+        val session = entry.session
+        if (session.isRunning || !RemoteReconnector.isPending(session)) return
+        if (session !== terminalSession) return
+        if (!RemoteReconnector.isOnline(this)) {
+            toolbar.subtitle = getString(R.string.om_remote_waiting_network)
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) android.util.Log.i("OMReconnect", "Waiting for a network")
+            return
+        }
+        val old = session.remoteTransport as? ProfileTransport ?: return
+        val profile = RemoteProfileStore.get(this, old.profile.id) ?: old.profile
+        RemoteReconnector.clear(session)
+        val sessionClient = DetachableSessionClient(applicationContext, this)
+        detachableClient?.detach(this)
+        detachableClient = sessionClient
+        val newSession = TerminalSession(
+            ProfileTransport.create(this, profile),
+            PerformanceModeManager.currentBudget.terminalTranscriptRows,
+            sessionClient
+        )
+        terminalSession = newSession
+        setRemoteProfile(profile)
+        ScriptExecutionManager.startExecution(
+            context = this,
+            session = newSession,
+            scriptName = entry.name,
+            replacing = entry
+        )
+        currentPid = -1
+        terminalView.attachSession(newSession)
+        updatePredictiveEcho()
+        toolbar.title = entry.name
+        toolbar.subtitle = null
+        tvTerminalBreadcrumb?.text = profile.endpoint
+        updateHudState(isRoot = false, isTermex = false, isRunning = true)
+        renderTabs()
+        Toast.makeText(this, getString(R.string.om_remote_reconnecting, profile.displayName), Toast.LENGTH_SHORT).show()
+        android.util.Log.i("OMReconnect", "Reconnecting ${profile.endpoint} in its tab")
     }
 
     // --- Tabs ---------------------------------------------------------------------------------
@@ -1450,6 +1523,7 @@ class TerminalActivity : AppActivity() {
         sessionClient: DetachableSessionClient,
         viewClient: TerminalViewClient
     ) {
+        RemoteReconnector.ensureWatching(this)
         val transport = ProfileTransport.create(this, profile)
         val session = TerminalSession(
             transport,
@@ -1999,6 +2073,8 @@ class TerminalActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        ScriptExecutionManager.removeListener(tabsListener)
+        if (RemoteReconnector.onNetworkReady === networkReady) RemoteReconnector.onNetworkReady = null
         RemotePrompter.detach(this)
         stopRuntimeTicker()
         detachableClient?.detach(this)

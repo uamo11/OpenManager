@@ -33,6 +33,10 @@ public interface RemoteTransport {
     /** Exit status of the remote shell once its output stream ended, 0 when unknown. */
     int getExitStatus();
 
+    /** A write on the link failed (the network went away): called before {@link #close()}. */
+    default void onWriteFailed() {
+    }
+
     /** Closes the connection; must be safe to call several times and before connect() finished. */
     void close();
 

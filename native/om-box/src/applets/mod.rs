@@ -1,0 +1,12 @@
+pub mod base64;
+pub mod cat;
+pub mod find;
+pub mod grep;
+pub mod head;
+pub mod ls;
+pub mod sha256sum;
+pub mod stat;
+pub mod tail;
+pub mod tar;
+pub mod xxd;
+pub mod zstd;

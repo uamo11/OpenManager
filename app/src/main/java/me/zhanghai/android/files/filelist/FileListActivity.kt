@@ -604,6 +604,19 @@ class FileListActivity : AppActivity() {
             password = "Root-Pass1",
             startupCommands = "printf '\\033]0;vpsroot@vps: ~\\007'"
         )
+        // Tunnels: -L 18080 on the phone reaches the server's sshd; -R 19022 on the server comes
+        // back to the phone's 18080 (so both directions can be checked from the runner).
+        val tunnel = me.zhanghai.android.files.terminal.remote.RemoteProfile(
+            id = "ci-tunnel",
+            name = "CI Tunnel",
+            protocol = me.zhanghai.android.files.terminal.remote.RemoteProtocol.SSH,
+            host = "10.0.2.2",
+            port = 2222,
+            username = "omtest",
+            password = "omtest-Pass1",
+            portForwards = "L 18080:127.0.0.1:2222\nR 19022:127.0.0.1:18080"
+        )
+        store.save(this, tunnel)
         if (store.get(this, ssh.id) == null) store.save(this, ssh)
         if (store.get(this, telnet.id) == null) store.save(this, telnet)
         if (store.get(this, vpsRoot.id) == null) store.save(this, vpsRoot)
@@ -613,6 +626,7 @@ class FileListActivity : AppActivity() {
             "remote_ssh" -> profiles.connect(this, store.get(this, ssh.id)!!)
             "remote_telnet" -> profiles.connect(this, store.get(this, telnet.id)!!)
             "remote_vps_root" -> profiles.connect(this, store.get(this, vpsRoot.id)!!)
+            "remote_tunnel" -> profiles.connect(this, store.get(this, tunnel.id)!!)
             "remote_chooser" -> me.zhanghai.android.files.terminal.remote.TerminalLaunchChooser.show(this) {
                 activeFragment.openTerminal()
             }
@@ -1118,7 +1132,7 @@ class FileListActivity : AppActivity() {
                         }, 2500)
                     }
                     "remote_profiles", "remote_add_sheet", "remote_ssh", "remote_telnet", "remote_chooser", "remote_edit",
-                    "remote_vps_root" ->
+                    "remote_vps_root", "remote_tunnel" ->
                         handleRemoteTerminalDemo(action)
                     "terminal" -> {
                         startActivity(

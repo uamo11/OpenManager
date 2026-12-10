@@ -90,6 +90,9 @@ class SshTransport(
             rows += context.getString(R.string.om_conn_compression) to
                 distinct(algs.client2ServerCompressionAlgorithm, algs.server2ClientCompressionAlgorithm)
         }
+        activeForwards.takeIf { it.isNotEmpty() }?.let { forwards ->
+            rows += context.getString(R.string.om_conn_forwards) to forwards.joinToString("\n") { it.label }
+        }
         if (profile.keepAliveSeconds > 0) {
             rows += context.getString(R.string.om_conn_keepalive) to "${profile.keepAliveSeconds} s"
         }
@@ -145,6 +148,7 @@ class SshTransport(
         }
 
         authenticate(sshClient, sink)
+        startForwards(sshClient, sink)
 
         val sshSession = sshClient.startSession()
         session = sshSession
@@ -154,6 +158,66 @@ class SshTransport(
         shell = sshSession.startShell()
         connectedAtMs = System.currentTimeMillis()
         sink.print(status(appContext.getString(R.string.om_remote_status_connected, profile.endpoint)))
+    }
+
+    /** Listening sockets of the -L tunnels, closed with the session. */
+    private val forwardSockets = java.util.concurrent.CopyOnWriteArrayList<java.net.ServerSocket>()
+
+    /** Live tunnels of this session, for the connection details. */
+    @Volatile var activeForwards: List<PortForward> = emptyList()
+        private set
+
+    /**
+     * Opens the profile's tunnels on the logged-in connection. A tunnel that cannot open (port in
+     * use, refused by the server) is reported in the terminal and skipped; the shell still opens.
+     */
+    private fun startForwards(sshClient: SSHClient, sink: RemoteTransport.StatusSink) {
+        val forwards = PortForward.parseAll(profile.portForwards)
+        if (forwards.isEmpty()) return
+        val opened = mutableListOf<PortForward>()
+        for (forward in forwards) {
+            try {
+                if (forward.remote) {
+                    sshClient.remotePortForwarder.bind(
+                        net.schmizz.sshj.connection.channel.forwarded.RemotePortForwarder.Forward(
+                            forward.bindHost, forward.bindPort
+                        ),
+                        net.schmizz.sshj.connection.channel.forwarded.SocketForwardingConnectListener(
+                            java.net.InetSocketAddress(forward.targetHost, forward.targetPort)
+                        )
+                    )
+                } else {
+                    val socket = java.net.ServerSocket()
+                    socket.reuseAddress = true
+                    socket.bind(java.net.InetSocketAddress(forward.bindHost, forward.bindPort))
+                    forwardSockets += socket
+                    val forwarder = sshClient.newLocalPortForwarder(
+                        net.schmizz.sshj.connection.channel.direct.Parameters(
+                            forward.bindHost, forward.bindPort, forward.targetHost, forward.targetPort
+                        ),
+                        socket
+                    )
+                    Thread({
+                        // Returns when the socket closes (session end) or the connection drops.
+                        runCatching { forwarder.listen() }
+                        runCatching { socket.close() }
+                    }, "OMForward-${forward.bindPort}").apply { isDaemon = true }.start()
+                }
+                opened += forward
+                sink.print(status(appContext.getString(R.string.om_remote_status_forward_open, forward.label)))
+            } catch (e: Exception) {
+                android.util.Log.w("OMForward", "Tunnel ${forward.label} failed", e)
+                sink.print(
+                    "\u001b[1;33m» " + appContext.getString(
+                        R.string.om_remote_status_forward_failed, forward.label, e.message ?: e.javaClass.simpleName
+                    ) + "\u001b[0m\r\n"
+                )
+            }
+        }
+        activeForwards = opened
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.i("OMForward", "Tunnels open: ${opened.joinToString { it.label }}")
+        }
     }
 
     private fun authenticate(sshClient: SSHClient, sink: RemoteTransport.StatusSink) {
@@ -228,8 +292,44 @@ class SshTransport(
         val currentShell = shell ?: return 0
         // The exit-status request can arrive just after EOF.
         runCatching { currentShell.join(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
-        return (currentShell as? SessionChannel)?.exitStatus ?: 0
+        val channel = currentShell as? SessionChannel
+        val exit = channel?.exitStatus
+        // Only the network going away reconnects by itself: an `exit`, or the server ending the
+        // session, keeps the "Connection lost" choice.
+        linkLost = connectedAtMs > 0 && exit == null && (droppedForNetwork || writeFailed)
+        return exit ?: 0
     }
+
+    @Volatile private var droppedForNetwork = false
+    @Volatile private var writeFailed = false
+
+    /** The session ended because the network went away (not by `exit` or the server): reconnect. */
+    @Volatile var linkLost = false
+        private set
+
+    override fun onWriteFailed() {
+        writeFailed = true
+    }
+
+    /**
+     * After a network change: when the address this connection left from is gone from every
+     * network, the TCP link is dead even if nothing noticed yet (keepalive would take minutes).
+     * Closes the socket so the session ends now and its tab reconnects.
+     */
+    fun dropIfStale(current: Set<java.net.InetAddress>): Boolean {
+        val sshClient = client ?: return false
+        if (closed || shell == null || !sshClient.isConnected) return false
+        val local = sshClient.socket?.localAddress ?: return false
+        if (local.isLoopbackAddress || local.isAnyLocalAddress || local in current) return false
+        droppedForNetwork = true
+        android.util.Log.i("OMReconnect", "Link of ${profile.endpoint} left from a gone address: dropping it")
+        runCatching { sshClient.socket?.close() }
+        return true
+    }
+
+    /** When the session connected (0 until then). */
+    val connectedAt: Long
+        get() = connectedAtMs
 
     /**
      * The live, authenticated connection, for opening the VPS files over it (an SFTP channel next
@@ -240,6 +340,8 @@ class SshTransport(
 
     override fun close() {
         closed = true
+        for (socket in forwardSockets) runCatching { socket.close() }
+        forwardSockets.clear()
         runCatching { shell?.close() }
         runCatching { session?.close() }
         runCatching { client?.disconnect() }

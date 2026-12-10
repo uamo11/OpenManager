@@ -1,3 +1,21 @@
+# OpenManager v3.4.1: SSH más completo y herramientas propias en la terminal
+
+### 🔐 SSH / SFTP
+- **Una tarjeta, dos accesos**: en Conexiones, el menú de una tarjeta SSH tiene «Abrir terminal SSH» y «Abrir archivos por SFTP». Los dos usan las mismas credenciales guardadas, y si ya hay una sesión abierta, SFTP reutiliza esa conexión en lugar de abrir otra.
+- **Indicador en vivo**: las tarjetas con una sesión abierta muestran «● Conectado» en verde. Se actualiza solo mientras la pantalla está visible.
+- **Reconexión al cambiar de red**: si pasas de Wi-Fi a datos (o se cae la red) y la conexión se pierde, la pestaña espera a que vuelva la red y se reconecta sola en la misma pestaña, con los mismos túneles. Si cierras la sesión desde el servidor (`exit`, `pkill`), no se reconecta.
+- **Llaves RSA**: «Generar llave» deja elegir Ed25519 (recomendada) o RSA de 3072 bits, para servidores antiguos que no aceptan Ed25519.
+- **Túneles -L y -R**: en el perfil SSH hay una sección nueva «Túneles», con una línea por túnel: `L 8080:localhost:80` abre el puerto 8080 del móvil hacia el puerto 80 visto desde el servidor, y `R 9000:localhost:3000` abre el puerto 9000 del servidor hacia el 3000 del móvil. Admite hasta 8 túneles, y se valida cada línea al guardar. Al conectar, la terminal indica qué túneles se abrieron y cuáles fallaron, y los detalles de la conexión los listan.
+
+### 🧰 Terminal: om-box
+- **Herramientas propias sin instalar nada**: la app incluye `om-box`, un único binario nativo (Rust) con `ls`, `cat`, `head`, `tail`, `find`, `grep`/`egrep`/`fgrep`, `stat`, `sha256sum`, `xxd`, `tar`, `zstd`/`unzstd`/`zstdcat` y `base64`. Funciona en todas las pestañas (local y root), sin root y sin la APK de extensión.
+- Las herramientas del sistema (toybox) tienen prioridad: om-box completa lo que falta, como `zstd`, o `xxd` en Android antiguos. `om-box <herramienta>` usa siempre la versión de om-box, por ejemplo `om-box tar --zstd -cf copia.tar.zst carpeta`.
+- `tar` crea, lista y extrae `.tar`, `.tar.gz`/`.tgz` y `.tar.zst`, y reconoce el formato por su contenido. Al extraer rechaza rutas con `..` y enlaces que salgan de la carpeta de destino.
+
+### 🧪 Pruebas
+- E2E nuevos: túneles -L y -R de verdad contra el servidor SSH de pruebas (los dos devuelven el banner SSH), reconexión automática tras un fallo de red inyectado (vuelve a la misma pestaña con sus túneles), indicador «● Conectado» y «Abrir archivos por SFTP» reutilizando la sesión, y om-box en una pestaña local (zstd de ida y vuelta, `tar --zstd` y PATH).
+- Pruebas unitarias del analizador de túneles, de las llaves RSA (sshj las lee) y de cada herramienta de om-box (`cargo test`).
+
 # OpenManager v3.4.0: pestañas en la terminal
 
 ### 🖥️ Terminal

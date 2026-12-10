@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 199
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.4.0'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 200
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.4.1'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -286,12 +286,63 @@ tasks.register('buildOmVault') {
         }
     }
 }
+// om-box (native/om-box, Rust): a multi-call binary with the tools toybox lacks or does poorly
+// (tar with zstd, zstd, xxd, grep with colours...). Packaged as lib/<abi>/libom_box.so so Android
+// installs it executable; the terminal links each tool name to it in a folder at the end of PATH.
+def omBoxOut = layout.buildDirectory.dir('generated/omBox/jniLibs')
+android.sourceSets.main.jniLibs.srcDirs += omBoxOut
+tasks.register('buildOmBox') {
+    def crateDir = rootProject.file('native/om-box')
+    inputs.dir(new File(crateDir, 'src'))
+    inputs.file(new File(crateDir, 'Cargo.toml'))
+    inputs.file(new File(crateDir, 'Cargo.lock'))
+    outputs.dir(omBoxOut)
+    doLast {
+        def abis = [
+                'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],
+                'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
+                'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
+                'x86'        : ['i686-linux-android', 'i686-linux-android'],
+        ]
+        def home = System.getProperty('user.home')
+        def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
+        def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
+        def ndk = omSentinelNdk.get().asFile
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
+        def api = android.defaultConfig.minSdk
+        omSentinelServices.execOps.exec {
+            commandLine([rustup, 'target', 'add'] + abis.values().collect { it[0] })
+        }
+        abis.each { abi, t ->
+            def triple = t[0]
+            def envName = triple.toUpperCase().replace('-', '_')
+            omSentinelServices.execOps.exec {
+                workingDir crateDir
+                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
+                environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
+                environment "CC_${triple.replace('-', '_')}", new File(bin, "${t[1]}${api}-clang").path
+                environment "AR_${triple.replace('-', '_')}", new File(bin, 'llvm-ar').path
+                environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
+                commandLine cargo, 'build', '--release', '--locked', '--target', triple
+            }
+            def outDir = omBoxOut.get().dir(abi).asFile
+            outDir.mkdirs()
+            omSentinelServices.fs.copy {
+                from new File(crateDir, "target/${triple}/release/om-box")
+                into outDir
+                rename { 'libom_box.so' }
+            }
+        }
+    }
+}
 // Only the APK needs them (unit tests do not): before the native libraries are merged.
 tasks.configureEach { task ->
     if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
         task.dependsOn 'buildOmSentinel'
         task.dependsOn 'buildOmExtract'
         task.dependsOn 'buildOmVault'
+        task.dependsOn 'buildOmBox'
     }
 }
 

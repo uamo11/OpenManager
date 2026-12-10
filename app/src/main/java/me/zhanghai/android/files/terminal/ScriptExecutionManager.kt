@@ -108,6 +108,8 @@ object ScriptExecutionManager {
         fun onOutputUpdated() {}
         fun onTitleChanged(title: String) {}
         fun onSessionFinished(exitCode: Int) {}
+        /** Any session ended (each one, not only the last), on the main thread. */
+        fun onEntryFinished(session: TerminalSession) {}
     }
 
     private val listeners = CopyOnWriteArrayList<SessionListener>()
@@ -151,7 +153,9 @@ object ScriptExecutionManager {
         path: String? = null,
         command: String? = null,
         root: Boolean = false,
-        termex: Boolean = false
+        termex: Boolean = false,
+        /** A finished tab this session takes the place of (a reconnect keeps the tab's spot). */
+        replacing: Entry? = null
     ) {
         val entry = Entry(
             session = session,
@@ -163,7 +167,8 @@ object ScriptExecutionManager {
             startTimeMillis = System.currentTimeMillis()
         )
         entry.pid = session.pid
-        entries.add(entry)
+        val index = replacing?.takeIf { !it.isRunning }?.let { entries.indexOf(it) } ?: -1
+        if (index >= 0) entries[index] = entry else entries.add(entry)
         focus(entry)
         lastExitCode = null
         isTerminatedByUser = false
@@ -238,6 +243,7 @@ object ScriptExecutionManager {
     fun onSessionFinished(session: TerminalSession, exitCode: Int, context: Context?) {
         val entry = entryFor(session)
         entry?.exitCode = exitCode
+        for (listener in listeners) listener.onEntryFinished(session)
         if (entry === focused) {
             runCatching { me.zhanghai.android.files.terminal.tracer.SyscallReaderMonitor.stopMonitoring() }
         }

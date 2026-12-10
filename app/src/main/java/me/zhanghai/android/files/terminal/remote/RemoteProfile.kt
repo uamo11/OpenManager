@@ -62,6 +62,8 @@ data class RemoteProfile(
     val startupCommands: String = "",
     val shortcuts: List<RemoteShortcut> = emptyList(),
     val keepAliveSeconds: Int = DEFAULT_KEEP_ALIVE_SECONDS,
+    /** SSH only: tunnels opened with the session, one [PortForward] per line. */
+    val portForwards: String = "",
     /** Telnet only: the user accepted that this profile travels unencrypted. */
     val telnetRiskAccepted: Boolean = false,
     val lastUsedMillis: Long = 0L
@@ -99,6 +101,7 @@ data class RemoteProfile(
         put("startupCommands", startupCommands)
         put("shortcuts", JSONArray().apply { shortcuts.forEach { put(it.toJson()) } })
         put("keepAliveSeconds", keepAliveSeconds)
+        put("portForwards", portForwards)
         put("telnetRiskAccepted", telnetRiskAccepted)
         put("lastUsedMillis", lastUsedMillis)
     }
@@ -138,6 +141,7 @@ data class RemoteProfile(
                 shortcuts = shortcuts,
                 keepAliveSeconds = json.optInt("keepAliveSeconds", DEFAULT_KEEP_ALIVE_SECONDS)
                     .coerceIn(0, 600),
+                portForwards = json.optString("portForwards"),
                 telnetRiskAccepted = json.optBoolean("telnetRiskAccepted", false),
                 lastUsedMillis = json.optLong("lastUsedMillis", 0L)
             )

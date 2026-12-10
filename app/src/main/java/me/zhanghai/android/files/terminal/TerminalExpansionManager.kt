@@ -264,6 +264,44 @@ object TerminalExpansionManager {
         return binDir
     }
 
+    /** The tools of libom_box.so (native/om-box): each name is a link to it, it runs by argv[0]. */
+    private val OM_BOX_TOOLS = listOf(
+        "om-box", "base64", "cat", "egrep", "fgrep", "find", "grep", "head", "ls", "sha256sum",
+        "stat", "tail", "tar", "unzstd", "xxd", "zstd", "zstdcat"
+    )
+
+    /**
+     * Links every om-box tool name to nativeLibraryDir/libom_box.so in files/om-box/bin. The links
+     * live in app data but point at the installed library, so SELinux lets them run (a copy would
+     * not). The folder goes at the end of PATH: toybox keeps its tools, om-box adds what is missing
+     * (zstd, xxd on old releases...) and `om-box <tool>` always reaches its own version.
+     * The library moves with every update (/data/app/~~random/), so stale links are replaced.
+     */
+    fun ensureOmBox(context: Context): File? {
+        val lib = File(context.applicationInfo?.nativeLibraryDir ?: return null, "libom_box.so")
+        if (!lib.isFile) return null
+        val dir = File(context.filesDir, "om-box/bin")
+        if (!dir.isDirectory && !dir.mkdirs()) return null
+        var linked = 0
+        for (tool in OM_BOX_TOOLS) {
+            val link = File(dir, tool)
+            try {
+                val current = try { android.system.Os.readlink(link.path) } catch (_: Throwable) { null }
+                if (current != lib.path) {
+                    link.delete()
+                    android.system.Os.symlink(lib.path, link.path)
+                }
+                linked++
+            } catch (e: Throwable) {
+                android.util.Log.w("OMBox", "Could not link $tool: $e")
+            }
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d("OMBox", "Linked $linked tools in ${dir.path} -> ${lib.path}")
+        }
+        return if (linked > 0) dir else null
+    }
+
     private fun ensureShellInitScript(context: Context): File {
         val initFile = File(context.filesDir, "om_shell_rc.sh")
         try {
@@ -550,6 +588,7 @@ object TerminalExpansionManager {
         val escapedCwd = validCwd.replace("'", "'\\''")
         val histFile = File(context.filesDir, ".om_shell_history").absolutePath
         val binDir = ensureBinTools(context)
+        val omBoxPath = ensureOmBox(context)?.let { ":${it.absolutePath}" } ?: ""
 
         val shellCmd = if (initialCommand != null) {
             "$guardExports. '${initScript.absolutePath}' 2>/dev/null; cd '$escapedCwd' && ($initialCommand); _mt_status=\$?; exit \$_mt_status"
@@ -564,7 +603,7 @@ object TerminalExpansionManager {
                 "TMPDIR=${context.cacheDir.absolutePath}",
                 "HISTFILE=$histFile",
                 "ENV=${initScript.absolutePath}",
-                "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}"
+                "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$omBoxPath"
             ) + tracerEnv
             val args = if (shellCmd != null) {
                 arrayOf("su", "-c", shellCmd)
@@ -613,7 +652,7 @@ object TerminalExpansionManager {
                         "PREFIX=${termexDir.absolutePath}",
                         "LD_LIBRARY_PATH=$nativeLibDir:${libDir.absolutePath}",
                         "OM_TERMEX_NATIVE_DIR=$nativeLibDir",
-                        "PATH=$nativeLibDir:$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}",
+                        "PATH=$nativeLibDir:$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$omBoxPath",
                         "SHELL=${bashBin.absolutePath}",
                         "TERM=xterm-256color",
                         "COLORTERM=truecolor",
@@ -645,7 +684,7 @@ object TerminalExpansionManager {
 
         // Standard Android shell fallback (mksh / sh)
         val env = arrayOf(
-            "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}",
+            "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$omBoxPath",
             "TERM=xterm-256color",
             "COLORTERM=truecolor",
             "LANG=en_US.UTF-8",

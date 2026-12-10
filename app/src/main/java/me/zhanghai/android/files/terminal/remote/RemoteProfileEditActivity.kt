@@ -24,6 +24,8 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import androidx.core.widget.doAfterTextChanged
 import me.zhanghai.android.files.R
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import me.zhanghai.android.files.app.AppActivity
 
 /** Creates or edits a [RemoteProfile]. */
@@ -48,6 +50,9 @@ class RemoteProfileEditActivity : AppActivity() {
     private lateinit var privateKeyEdit: TextInputEditText
     private lateinit var passphraseEdit: TextInputEditText
     private lateinit var startupEdit: TextInputEditText
+    private lateinit var forwardsEdit: TextInputEditText
+    private lateinit var forwardsLayout: TextInputLayout
+    private lateinit var forwardsSection: View
     private lateinit var shortcutsEdit: TextInputEditText
     private lateinit var keepAliveEdit: TextInputEditText
 
@@ -82,6 +87,9 @@ class RemoteProfileEditActivity : AppActivity() {
         privateKeyEdit = findViewById(R.id.privateKeyEdit)
         passphraseEdit = findViewById(R.id.passphraseEdit)
         startupEdit = findViewById(R.id.startupEdit)
+        forwardsEdit = findViewById(R.id.forwardsEdit)
+        forwardsLayout = findViewById(R.id.forwardsLayout)
+        forwardsSection = findViewById(R.id.forwardsSection)
         shortcutsEdit = findViewById(R.id.shortcutsEdit)
         keepAliveEdit = findViewById(R.id.keepAliveEdit)
 
@@ -98,6 +106,13 @@ class RemoteProfileEditActivity : AppActivity() {
                 lines.size == 1 -> lines[0]
                 else -> getString(R.string.om_remote_section_commands_summary, lines[0], lines.size - 1)
             }
+        }
+        setupExpandableSection(
+            R.id.forwardsHeader, R.id.forwardsBody, R.id.forwardsChevron, R.id.forwardsSummary, forwardsEdit
+        ) { text ->
+            val forwards = PortForward.parseAll(text)
+            if (forwards.isEmpty()) getString(R.string.om_remote_section_none)
+            else forwards.joinToString("  ·  ") { it.label }
         }
         setupExpandableSection(
             R.id.shortcutsHeader, R.id.shortcutsBody, R.id.shortcutsChevron, R.id.shortcutsSummary, shortcutsEdit
@@ -147,6 +162,7 @@ class RemoteProfileEditActivity : AppActivity() {
         privateKeyEdit.setText(profile.privateKey.orEmpty())
         passphraseEdit.setText(profile.keyPassphrase.orEmpty())
         startupEdit.setText(profile.startupCommands)
+        forwardsEdit.setText(profile.portForwards)
         shortcutsEdit.setText(RemoteProfile.formatShortcuts(profile.shortcuts))
         keepAliveEdit.setText(profile.keepAliveSeconds.toString())
     }
@@ -192,6 +208,7 @@ class RemoteProfileEditActivity : AppActivity() {
         telnetWarning.visibility = if (isSsh) View.GONE else View.VISIBLE
         authSection.visibility = if (isSsh) View.VISIBLE else View.GONE
         keySection.visibility = if (isKey) View.VISIBLE else View.GONE
+        forwardsSection.visibility = if (isSsh) View.VISIBLE else View.GONE
         passwordLayout.hint = getString(
             if (isKey) R.string.om_remote_field_password_fallback else R.string.om_remote_field_password
         )
@@ -222,21 +239,43 @@ class RemoteProfileEditActivity : AppActivity() {
     private fun keyComment(): String =
         SshKeys.sanitizeComment("openmanager@" + android.os.Build.MODEL.lowercase())
 
-    /** New Ed25519 key, kept encrypted with the profile like any imported key. */
+    /**
+     * New key (Ed25519, or RSA for servers that lack it), kept encrypted with the profile like any
+     * imported key.
+     */
     private fun generateKey() {
-        val doGenerate = {
-            val pair = SshKeys.generateEd25519(keyComment())
-            privateKeyEdit.setText(pair.privateKeyOpenSsh.trim())
-            passphraseEdit.setText("")
-            privateKeyLayout.error = null
-            showPublicKeyDialog(pair.publicKeyLine)
+        val doGenerate = { rsa: Boolean ->
+            val comment = keyComment()
+            lifecycleScope.launch {
+                val pair = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    if (rsa) SshKeys.generateRsa(comment) else SshKeys.generateEd25519(comment)
+                }
+                if (isFinishing || isDestroyed) return@launch
+                privateKeyEdit.setText(pair.privateKeyOpenSsh.trim())
+                passphraseEdit.setText("")
+                privateKeyLayout.error = null
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.i("OMKeys", "Generated ${pair.publicKeyLine.substringBefore(' ')}")
+                }
+                showPublicKeyDialog(pair.publicKeyLine)
+            }
+            Unit
+        }
+        val chooseType = {
+            val types = arrayOf(getString(R.string.om_key_type_ed25519), getString(R.string.om_key_type_rsa, SshKeys.RSA_BITS))
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.om_key_generate)
+                .setItems(types) { _, which -> doGenerate(which == 1) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            Unit
         }
         if (privateKeyEdit.text.isNullOrBlank()) {
-            doGenerate()
+            chooseType()
         } else {
             MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.om_key_replace_confirm)
-                .setPositiveButton(R.string.om_key_generate) { _, _ -> doGenerate() }
+                .setPositiveButton(R.string.om_key_generate) { _, _ -> chooseType() }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
@@ -309,6 +348,7 @@ class RemoteProfileEditActivity : AppActivity() {
             privateKey = privateKeyEdit.text?.toString()?.trim()?.takeIf { it.isNotEmpty() },
             keyPassphrase = passphraseEdit.text?.toString()?.takeIf { it.isNotEmpty() },
             startupCommands = startupEdit.text?.toString()?.trim().orEmpty(),
+            portForwards = forwardsEdit.text?.toString()?.trim().orEmpty(),
             shortcuts = RemoteProfile.parseShortcuts(shortcutsEdit.text?.toString().orEmpty()),
             keepAliveSeconds = keepAliveEdit.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 600)
                 ?: RemoteProfile.DEFAULT_KEEP_ALIVE_SECONDS,
@@ -319,6 +359,15 @@ class RemoteProfileEditActivity : AppActivity() {
         portLayout.error = null
         usernameLayout.error = null
         privateKeyLayout.error = null
+        forwardsLayout.error = null
+        if (protocol == RemoteProtocol.SSH) {
+            val bad = PortForward.invalidLines(profile.portForwards)
+            if (bad.isNotEmpty()) {
+                forwardsLayout.error = getString(R.string.om_remote_error_forward, bad.first())
+                findViewById<View>(R.id.forwardsBody).visibility = View.VISIBLE
+                return null
+            }
+        }
         when (profile.validationError()) {
             RemoteProfile.ValidationError.HOST -> hostLayout.error = getString(R.string.om_remote_error_host)
             RemoteProfile.ValidationError.PORT -> portLayout.error = getString(R.string.om_remote_error_port)
@@ -381,6 +430,7 @@ class RemoteProfileEditActivity : AppActivity() {
         hostEdit.text.toString().trim(), portEdit.text.toString().trim(), usernameEdit.text.toString().trim(),
         passwordEdit.text.toString(), privateKeyEdit.text.toString().trim(), passphraseEdit.text.toString(),
         startupEdit.text.toString().trim(),
+        forwardsEdit.text.toString().trim(),
         RemoteProfile.formatShortcuts(RemoteProfile.parseShortcuts(shortcutsEdit.text.toString())),
         keepAliveEdit.text.toString().trim()
     )
@@ -388,7 +438,7 @@ class RemoteProfileEditActivity : AppActivity() {
     private fun snapshotOf(profile: RemoteProfile): List<String> = listOf(
         profile.protocol.name, profile.name, profile.host, profile.port.toString(), profile.username,
         profile.password.orEmpty(), profile.privateKey.orEmpty(), profile.keyPassphrase.orEmpty(),
-        profile.startupCommands, RemoteProfile.formatShortcuts(profile.shortcuts),
+        profile.startupCommands, profile.portForwards, RemoteProfile.formatShortcuts(profile.shortcuts),
         profile.keepAliveSeconds.toString()
     )
 

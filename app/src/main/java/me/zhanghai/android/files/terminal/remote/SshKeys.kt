@@ -63,6 +63,24 @@ object SshKeys {
         )
     }
 
+    /**
+     * New RSA key (for old servers and appliances without Ed25519), as an unencrypted PKCS#8 PEM
+     * that sshj, OpenSSH and PuTTYgen all read. Takes a second or two: call it off the main thread.
+     */
+    fun generateRsa(comment: String, bits: Int = RSA_BITS, random: SecureRandom = SecureRandom()): KeyPair {
+        val generator = java.security.KeyPairGenerator.getInstance("RSA")
+        generator.initialize(bits, random)
+        val pair = generator.generateKeyPair()
+        val armored = String(Base64.encode(pair.private.encoded)).chunked(64).joinToString("\n")
+        val blob = Buffer.PlainBuffer().putPublicKey(pair.public).compactData
+        return KeyPair(
+            privateKeyOpenSsh = "-----BEGIN PRIVATE KEY-----\n$armored\n-----END PRIVATE KEY-----\n",
+            publicKeyLine = "ssh-rsa ${String(Base64.encode(blob))} $comment"
+        )
+    }
+
+    const val RSA_BITS = 3072
+
     /** `ssh-xxx AAAA... comment` for any private key sshj can read (OpenSSH, PEM, PuTTY). */
     fun publicKeyLine(privateKey: String, passphrase: String?, comment: String): String {
         SecurityProviderHelper.ensureInitialized()

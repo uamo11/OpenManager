@@ -832,6 +832,83 @@ adb logcat -d > "$OUT/logcat_ssh_lost.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_ssh_lost.txt"; then fail "crash after the SSH session died in the background"; fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== SSH: tunnels -L and -R open with the session ==="
+adb logcat -c
+demo remote_tunnel; sleep 12
+shot 09f_ssh_tunnels
+adb logcat -d -s OMForward > "$OUT/tunnels.txt" 2>/dev/null || true
+sed 's/^/      /' "$OUT/tunnels.txt" | tail -5
+if grep -q "Tunnels open: L 18080:127.0.0.1:2222, R 19022:127.0.0.1:18080" "$OUT/tunnels.txt"; then
+    pass "the profile's -L and -R tunnels open with the SSH session"
+else
+    fail "the tunnels did not open (see tunnels.txt)"
+fi
+adb forward tcp:28080 tcp:18080 >/dev/null 2>&1
+banner_l=$(timeout 10 bash -c 'exec 3<>/dev/tcp/127.0.0.1/28080; head -c 7 <&3' 2>/dev/null | tr -d '\0')
+adb forward --remove tcp:28080 >/dev/null 2>&1 || true
+log "      -L banner: '$banner_l'"
+if [ "$banner_l" = "SSH-2.0" ]; then
+    pass "-L: port 18080 on the phone reaches the server's sshd through the tunnel"
+else
+    fail "-L: no SSH banner through the phone's port 18080"
+fi
+banner_r=$(timeout 10 bash -c 'exec 3<>/dev/tcp/127.0.0.1/19022; head -c 7 <&3' 2>/dev/null | tr -d '\0')
+log "      -R banner: '$banner_r'"
+if [ "$banner_r" = "SSH-2.0" ]; then
+    pass "-R: port 19022 on the server reaches the phone (and back through -L)"
+else
+    fail "-R: nothing answered on the server's port 19022"
+fi
+
+log "=== SSH: the link dies with the network and the tab reconnects by itself ==="
+adb logcat -c
+adb shell run-as $PKG touch files/om_debug_fail_next_ssh_write
+adb shell input text "x" >/dev/null 2>&1; sleep 12
+shot 09g_ssh_reconnected
+adb logcat -d -s OMReconnect OMForward OMNetFault > "$OUT/reconnect.txt" 2>/dev/null || true
+sed 's/^/      /' "$OUT/reconnect.txt" | tail -8
+if grep -q "Injected network failure" "$OUT/reconnect.txt" && grep -q "Reconnecting" "$OUT/reconnect.txt" &&
+    grep -q "Tunnels open: L 18080" "$OUT/reconnect.txt"; then
+    pass "after the link died with the network, the tab reconnected by itself (tunnels too)"
+else
+    fail "the tab did not reconnect after the simulated network drop (see reconnect.txt)"
+fi
+if find_text "Connection lost" "Conexión perdida" >/dev/null; then
+    fail "a network drop showed 'Connection lost' instead of reconnecting"
+fi
+
+log "=== Connections: live dot on a connected profile, SFTP from its card ==="
+adb logcat -c
+demo remote_profiles; sleep 5
+shot 09h_connections_live
+if find_text_prefix "● Connected" >/dev/null || find_text_prefix "● Conectado" >/dev/null; then
+    pass "a profile with an open tab shows '● Connected' on its card"
+else
+    fail "no live '● Connected' mark on the card of the open profile"
+fi
+if pos=$(find_text "CI Tunnel"); then
+    adb shell input swipe $pos $pos 900; sleep 2
+    if item=$(find_text "Open files over SFTP" "Abrir archivos por SFTP"); then
+        adb shell input tap $item
+        sleep 10
+        shot 09i_sftp_from_card
+        adb logcat -d -s OMRemoteFiles > "$OUT/sftp_card.txt" 2>/dev/null || true
+        sed 's/^/      /' "$OUT/sftp_card.txt" | tail -3
+        if grep -q "SFTP from card CI Tunnel shared=true" "$OUT/sftp_card.txt"; then
+            pass "Open files over SFTP from the card reuses the open tab's connection"
+        else
+            fail "Open files over SFTP from the card did not open (see sftp_card.txt)"
+        fi
+    else
+        fail "the SSH card menu has no 'Open files over SFTP'"
+    fi
+else
+    fail "no CI Tunnel card"
+fi
+adb logcat -d > "$OUT/logcat_tunnels.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_tunnels.txt"; then fail "crash in the tunnels / reconnect / SFTP-from-card checks"; fi
+adb shell am force-stop $PKG; sleep 1
+
 log "=== SSH: a changed host key must be blocked ==="
 sudo pkill -f "sshd -f /tmp/sshd_om/sshd_config" || true
 sudo rm -f /tmp/sshd_om/ssh_host_ed25519_key /tmp/sshd_om/ssh_host_ed25519_key.pub
@@ -1074,6 +1151,19 @@ if pos=$(find_text "New tab" "Nueva pestaña"); then
         pass "the + chip opens a third tab"
     else
         fail "the + chip did not open a new tab"
+    fi
+    # om-box (libom_box.so): its tools are on PATH in a plain local tab, no extra APK.
+    adb shell run-as $PKG rm -f cache/ombox_probe cache/ombox.tzst 2>/dev/null || true
+    adb shell "input text 'echo%sOMBOX_RT%s|%szstd%s|%szstdcat%s>%s\$TMPDIR/ombox_probe;%som-box%star%s--zstd%s-cf%s\$TMPDIR/ombox.tzst%s-C%s\$TMPDIR%sombox_probe%s&&%som-box%star%stf%s\$TMPDIR/ombox.tzst%s>>%s\$TMPDIR/ombox_probe;%scommand%s-v%szstd%s>>%s\$TMPDIR/ombox_probe'"
+    adb shell input keyevent KEYCODE_ENTER; sleep 4
+    ombox=$(adb shell run-as $PKG cat cache/ombox_probe 2>/dev/null | tr -d '\r')
+    log "      om-box probe: $(echo "$ombox" | tr '\n' '|')"
+    adb logcat -d -s OMBox | tail -3 > "$OUT/ombox.txt"
+    shot 14e2_ombox
+    if echo "$ombox" | grep -qx "OMBOX_RT" && echo "$ombox" | grep -qx "ombox_probe" && echo "$ombox" | grep -q "om-box/bin/zstd"; then
+        pass "om-box tools run in a local tab (zstd round trip, tar --zstd, on PATH)"
+    else
+        fail "om-box tools missing or broken in a local tab (see ombox.txt)"
     fi
 else
     fail "no + (New tab) chip"
