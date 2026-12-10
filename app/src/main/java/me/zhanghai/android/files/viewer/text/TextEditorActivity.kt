@@ -156,14 +156,19 @@ class TextEditorActivity : AppActivity() {
         val open = live?.get() ?: return false
         if (open === this || open.isFinishing || open.isDestroyed || !open.minimized) return false
         if (open.taskId != taskId || openedFromOtherApp) return false
+        // Already forwarded once and still a new window: open here, never bounce again.
+        if (intent.getBooleanExtra(EXTRA_FORWARDED, false)) return false
         val forward = Intent(intent).apply {
             component = android.content.ComponentName(this@TextEditorActivity, TextEditorActivity::class.java)
             flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            putExtra(EXTRA_FORWARDED, true)
         }
-        // Finished first, so the system brings the open window forward and not this one.
+        // Finished first, so the system brings the open window forward and not this one. The open
+        // window starts it: some Android versions launch from a finishing activity in a new task
+        // as a new instance, which then forwarded again, in a loop.
         finish()
         overridePendingTransition(0, 0)
-        startActivity(forward)
+        open.startActivity(forward)
         return true
     }
 
@@ -378,6 +383,7 @@ class TextEditorActivity : AppActivity() {
 
         private const val STATE_TAGS = "open_documents"
         private const val STATE_CURRENT = "current_document"
+        private const val EXTRA_FORWARDED = "om.text_editor.forwarded"
         private const val STATE_NEXT_TAG = "next_document_tag"
 
         private const val DRAFT_DIR = "editor_drafts"
