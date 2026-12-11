@@ -18,7 +18,7 @@ class SqliteWorkingCopyTest {
         "SQLite format 3\u0000".toByteArray().copyInto(bytes)
         bytes[18] = writeVersion.toByte()
         bytes[19] = readVersion.toByte()
-        return File.createTempFile("om", ".db").apply {
+        return File.createTempFile("om_sqlite", ".db").apply {
             deleteOnExit()
             writeBytes(bytes)
         }
@@ -40,7 +40,7 @@ class SqliteWorkingCopyTest {
         SqliteWorkingCopy.writeJournalHeader(copy, byteArrayOf(7, 7))
         assertArrayEquals(byteArrayOf(2, 2), SqliteWorkingCopy.readJournalHeader(copy))
 
-        val tiny = File.createTempFile("om", ".db").apply { deleteOnExit(); writeBytes(ByteArray(10)) }
+        val tiny = File.createTempFile("om_sqlite", ".db").apply { deleteOnExit(); writeBytes(ByteArray(10)) }
         assertNull(SqliteWorkingCopy.readJournalHeader(tiny))
     }
 
