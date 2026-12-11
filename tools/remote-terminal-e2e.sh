@@ -2117,8 +2117,9 @@ else
 fi
 shot 45b_sqlite_wal_row
 if at=$(find_text alice); then
-    adb shell input tap $at; sleep 2
-    adb shell input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 1 8)); adb shell input text om_edited; sleep 1
+    # The dialog opens with the old value selected: typing replaces it.
+    adb shell input tap $at; sleep 3
+    adb shell input text om_edited; sleep 1
     shot 45c_sqlite_edit_cell
     if ok=$(find_text OK); then adb shell input tap $ok; fi
     if wait_text 15 om_edited >/dev/null; then

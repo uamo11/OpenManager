@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -521,12 +522,13 @@ class SqliteViewerActivity : AppActivity() {
         }
         val editText = EditText(this).apply {
             setText(if (cell.type == Cursor.FIELD_TYPE_NULL) "" else cell.text)
-            setSelection(text.length)
+            // Like MT: the old value is selected, so typing replaces it.
+            selectAll()
             setPadding(40, 30, 40, 30)
             textSize = 14f
             if (palette.isDark) setTextColor(Color.WHITE) else setTextColor(palette.textPrimary)
         }
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.om_sqlite_edit_cell_title, column, rowId))
             .setView(editText)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -534,7 +536,10 @@ class SqliteViewerActivity : AppActivity() {
             }
             .setNeutralButton(R.string.om_sqlite_set_null) { _, _ -> updateCell(table, column, rowId, null) }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        editText.requestFocus()
     }
 
     private fun showCellValue(column: String, cell: Cell) {
