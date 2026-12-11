@@ -92,7 +92,7 @@ h3 { font-size: 1.08rem; }
 .tag { display: inline-block; margin: 0 0 14px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .88rem; }
 .tag #ver { color: var(--accent); font-weight: 700; }
 .lead { color: var(--muted); font-size: 1.1rem; max-width: 60ch; }
-.facts { display: flex; flex-wrap: wrap; gap: 10px 26px; padding: 0; margin: 8px 0 0; list-style: none; color: var(--muted); font-size: .95rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); gap: 10px 20px; padding: 0; margin: 8px 0 0; list-style: none; color: var(--muted); font-size: .95rem; }
 .facts b { color: var(--text); }
 
 /* Phone frame (pure CSS) */
@@ -109,6 +109,7 @@ h3 { font-size: 1.08rem; }
 .sub { color: var(--muted); max-width: 70ch; margin: 0 0 28px; }
 .two { display: grid; grid-template-columns: 1fr 340px; gap: 48px; align-items: center; }
 .two.flip { grid-template-columns: 340px 1fr; }
+.two > *, .hero-in > * { min-width: 0; }
 
 /* Feature cards: the app's own 3D icon and the title on one line, the text below. */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 12px; }
