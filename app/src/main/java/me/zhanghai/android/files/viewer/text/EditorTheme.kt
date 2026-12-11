@@ -32,6 +32,65 @@ class EditorTheme(
     val attributeColor: Int,
     val operatorColor: Int
 ) {
+    /** The colors a user can set over any theme (MT Manager's editor colors). */
+    enum class ColorRole(val key: String) {
+        BACKGROUND("background"),
+        TEXT("text"),
+        GUTTER("gutter"),
+        LINE_NUMBERS("line_numbers"),
+        CURRENT_LINE("current_line"),
+        CURSOR("cursor"),
+        KEYWORD("keyword"),
+        TYPE("type"),
+        STRING("string"),
+        NUMBER("number"),
+        COMMENT("comment");
+
+        /** This role's color in [theme], opaque (the current line is shown translucent). */
+        fun colorIn(theme: EditorTheme): Int = when (this) {
+            BACKGROUND -> theme.backgroundColor
+            TEXT -> theme.textColor
+            GUTTER -> theme.gutterColor
+            LINE_NUMBERS -> theme.gutterTextColor
+            CURRENT_LINE -> EditorTheme.opaque(theme.currentLineColor, theme.backgroundColor)
+            CURSOR -> theme.gutterCurrentLineColor
+            KEYWORD -> theme.keywordColor
+            TYPE -> theme.typeColor
+            STRING -> theme.stringColor
+            NUMBER -> theme.numberColor
+            COMMENT -> theme.commentColor
+        }
+    }
+
+    /** This theme with [overrides] (by [ColorRole.key]) put over it; the same id. */
+    fun withOverrides(overrides: Map<String, Int>): EditorTheme {
+        if (overrides.isEmpty()) return this
+        fun get(role: ColorRole, current: Int): Int =
+            overrides[role.key]?.let { it or 0xFF000000.toInt() } ?: current
+        return EditorTheme(
+            id,
+            displayName,
+            backgroundColor = get(ColorRole.BACKGROUND, backgroundColor),
+            gutterColor = get(ColorRole.GUTTER, gutterColor),
+            gutterTextColor = get(ColorRole.LINE_NUMBERS, gutterTextColor),
+            gutterCurrentLineColor = get(ColorRole.CURSOR, gutterCurrentLineColor),
+            gutterDividerColor = gutterDividerColor,
+            // Translucent, so the text and the selection still show through it.
+            currentLineColor = overrides[ColorRole.CURRENT_LINE.key]
+                ?.let { (it and 0x00FFFFFF) or 0x33000000 } ?: currentLineColor,
+            textColor = get(ColorRole.TEXT, textColor),
+            keywordColor = get(ColorRole.KEYWORD, keywordColor),
+            typeColor = get(ColorRole.TYPE, typeColor),
+            stringColor = get(ColorRole.STRING, stringColor),
+            numberColor = get(ColorRole.NUMBER, numberColor),
+            commentColor = get(ColorRole.COMMENT, commentColor),
+            annotationColor = annotationColor,
+            tagColor = tagColor,
+            attributeColor = attributeColor,
+            operatorColor = operatorColor
+        )
+    }
+
     override fun equals(other: Any?): Boolean = other is EditorTheme && other.id == id
     override fun hashCode(): Int = id.hashCode()
     override fun toString(): String = id

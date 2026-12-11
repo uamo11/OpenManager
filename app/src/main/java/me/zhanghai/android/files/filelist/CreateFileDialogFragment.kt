@@ -16,7 +16,7 @@ import androidx.fragment.app.Fragment
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.util.show
 
-class CreateFileDialogFragment : FileNameDialogFragment() {
+open class CreateFileDialogFragment : FileNameDialogFragment() {
     override val listener: Listener
         get() = super.listener as Listener
 
@@ -41,11 +41,6 @@ class CreateFileDialogFragment : FileNameDialogFragment() {
         scroll.visibility = View.VISIBLE
         layout.removeAllViews()
 
-        val extensions = listOf(
-            ".txt", ".json", ".xml", ".java", ".kt",
-            ".smali", ".sh", ".md", ".html", ".c",
-            ".cpp", ".py", ".log", ".bin", ".apk"
-        )
         val density = resources.displayMetrics.density
         val marginEnd = (6 * density).toInt()
 
@@ -70,6 +65,12 @@ class CreateFileDialogFragment : FileNameDialogFragment() {
             layout.addView(chip)
         }
     }
+
+    protected open val extensions = listOf(
+        ".txt", ".json", ".xml", ".java", ".kt",
+        ".smali", ".sh", ".md", ".html", ".c",
+        ".cpp", ".py", ".log", ".bin", ".apk"
+    )
 
     private fun applyExtension(ext: String) {
         val edit = binding.nameEdit

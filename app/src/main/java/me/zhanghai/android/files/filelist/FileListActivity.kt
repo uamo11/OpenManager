@@ -3479,19 +3479,8 @@ class FileListActivity : AppActivity() {
     }
 
     private fun showCreateDialog() {
-        val currentPathStr = try {
-            activeFragment.currentPath.toFile().absolutePath
-        } catch (e: Exception) {
-            activeFragment.currentPath.toString()
-        }
-        CreateChoiceBottomSheetDialogFragment.show(
-            supportFragmentManager,
-            currentPath = currentPathStr,
-            onFolder = { activeFragment.showCreateDirectoryDialog() },
-            onFile = { activeFragment.showCreateFileDialog() },
-            onZip = { activeFragment.showCreateArchiveDialog(fileItemSetOf()) },
-            onKeystore = { activeFragment.showKeystoreGeneratorDialog() }
-        )
+        // One name field: the name says whether it is a folder, a file or a keystore.
+        activeFragment.showCreateItemDialog()
     }
 
     val isQuickFilterOpen: Boolean

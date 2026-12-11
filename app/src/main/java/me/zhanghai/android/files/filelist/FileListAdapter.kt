@@ -614,7 +614,12 @@ class FileListAdapter(
                     false
                 } else {
                     val bound = boundFile ?: return@setOnLongClickListener false
-                    owner.listener.showMtMenu(bound)
+                    if (owner.pickOptions?.allowMultiple == true && owner.isFileSelectable(bound)) {
+                        // Picking several files: a long press marks one, then taps add more.
+                        owner.selectFile(bound)
+                    } else {
+                        owner.listener.showMtMenu(bound)
+                    }
                     true
                 }
             }
@@ -634,9 +639,7 @@ class FileListAdapter(
             iconLayout.setOnLongClickListener {
                 val owner = bindingAdapter as? FileListAdapter ?: return@setOnLongClickListener false
                 if (isParentItem) return@setOnLongClickListener false
-                val bound = boundFile ?: return@setOnLongClickListener false
-                owner.listener.showMtMenu(bound)
-                true
+                itemLayout.performLongClick()
             }
             menuButton.setOnClickListener {
                 val owner = bindingAdapter as? FileListAdapter ?: return@setOnClickListener

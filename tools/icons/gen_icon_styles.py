@@ -211,6 +211,11 @@ def glyph(kind, c):
     if kind == "page":
         return [fill("M8.0,5.8 H13.6 L17.0,9.2 V17.0 A1.2,1.2 0 0 1 15.8,18.2 H8.0 A1.2,1.2 0 0 1 6.8,17.0 "
                      "V7.0 A1.2,1.2 0 0 1 8.0,5.8 Z", c)]
+    if kind == "cylinder":
+        # A database: three stacked discs.
+        return [stroke(ellipse(12, 7.6, 5.4, 1.9), c, 1.4),
+                stroke("M6.6,7.6 V16.4 A5.4,1.9 0 0 0 17.4,16.4 V7.6", c, 1.4),
+                stroke("M6.6,12 A5.4,1.9 0 0 0 17.4,12", c, 1.4)]
     if kind == "gear":
         out = []
         for k in range(8):
@@ -239,6 +244,7 @@ TYPES = {
     "certificate":      ("#FFE48A", "#C99400", "#C99400", "seal", None, None),
     "code":             ("#A9B6FF", "#4152DE", "#5262E8", "braces", None, None),
     "contact":          ("#8FE3F2", "#0E95B5", "#1AA3C2", "person", None, None),
+    "database":         ("#8AD7F0", "#0B7FA6", "#1390B8", "cylinder", None, None),
     "dex":              ("#CFA8FF", "#6D33E0", "#8148F0", "gear", "DEX", "DEX"),
     "document":         ("#9CC3FF", "#2A64D8", "#3672E0", "lines", "DOC", None),
     "ebook":            ("#E8BE96", "#9A5A2C", "#A8653A", "book", None, None),

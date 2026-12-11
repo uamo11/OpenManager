@@ -73,4 +73,10 @@
     <string name="om_vault_biometric_weak">Android no considera fuerte (Clase 3) la huella o el desbloqueo facial de este móvil, así que no puede proteger la clave de la Bóveda. Usa una contraseña.</string>
     <string name="om_vault_skip_reencode">Saltar</string>
     <string name="om_vault_time_left">quedan unos %1$s</string>
+    <string name="om_vault_import_channel">Importaciones a la bóveda</string>
+    <string name="om_vault_import_notification_title">Importando a la bóveda</string>
+    <string name="om_vault_import_queued">Añadidos a la importación: %1$d</string>
+    <string name="om_vault_view_grid">Miniaturas</string>
+    <string name="om_vault_view_list">Lista</string>
+    <string name="om_pick_multiple_hint">Mantén pulsado un archivo para elegir varios</string>
 </resources>

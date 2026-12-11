@@ -7,6 +7,7 @@ package me.zhanghai.android.files.viewer.sqlite
 
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
 import android.graphics.Typeface
@@ -19,6 +20,7 @@ import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.Spinner
@@ -26,9 +28,11 @@ import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +43,6 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.provider.archive.isArchivePath
-import me.zhanghai.android.files.provider.common.newInputStream
-import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
@@ -61,7 +63,14 @@ class SqliteViewerActivity : AppActivity() {
     private lateinit var palette: OpenManagerPalette
 
     private var db: SQLiteDatabase? = null
-    private var tempFile: File? = null
+    /** Our own folder holding the copy of the database and its -wal/-shm/-journal. */
+    private var workDir: File? = null
+    private var workFile: File? = null
+    /** Where the database came from, when it can be written back (not inside an archive). */
+    private var sourcePath: Path? = null
+    private var journalHeader: ByteArray? = null
+    private var isModified = false
+    private var isSaving = false
     private var currentTable: String = ""
     private var currentPage: Int = 1
     private var totalRows: Int = 0
@@ -69,9 +78,13 @@ class SqliteViewerActivity : AppActivity() {
     private var initJob: Job? = null
     private var loadJob: Job? = null
 
+    private class Cell(val text: String, val type: Int)
+
     private data class TablePageData(
         val columnNames: List<String>,
-        val rows: List<List<String>>,
+        val rows: List<List<Cell>>,
+        /** Each row's rowid; null when the table has none (WITHOUT ROWID), so it is only shown. */
+        val rowIds: List<Long>?,
         val totalRows: Int,
         val page: Int,
         val totalPages: Int
@@ -95,7 +108,12 @@ class SqliteViewerActivity : AppActivity() {
         findViewById<View>(R.id.layoutPagination).applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
         applyPaletteTheme()
 
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { handleBack() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleBack()
+            }
+        })
 
         val path = intent.extraPath
         val externalUri = intent.data
@@ -125,7 +143,45 @@ class SqliteViewerActivity : AppActivity() {
             }
         }
 
+        sourcePath = path?.takeIf { !it.isArchivePath }
+        if (sourcePath != null) {
+            toolbar.inflateMenu(R.menu.sqlite_viewer)
+            toolbar.menu.findItem(R.id.action_save)?.icon?.setTint(
+                if (palette.isDark && !palette.isAmoled) Color.WHITE else palette.iconTint
+            )
+            toolbar.setOnMenuItemClickListener { item ->
+                if (item.itemId == R.id.action_save) {
+                    saveDatabase(null)
+                    true
+                } else {
+                    false
+                }
+            }
+            updateSaveAction()
+        }
+
         initDatabaseAsync(path = path, externalUri = externalUri)
+    }
+
+    private fun updateSaveAction() {
+        toolbar.menu.findItem(R.id.action_save)?.let {
+            it.isEnabled = isModified && !isSaving
+            it.icon?.alpha = if (it.isEnabled) 255 else 90
+        }
+    }
+
+    private fun handleBack() {
+        if (!isModified) {
+            finish()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(toolbar.title)
+            .setMessage(R.string.om_sqlite_unsaved_changes)
+            .setPositiveButton(R.string.save) { _, _ -> saveDatabase { finish() } }
+            .setNegativeButton(R.string.discard) { _, _ -> finish() }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun applyPaletteTheme() {
@@ -162,34 +218,29 @@ class SqliteViewerActivity : AppActivity() {
         initJob?.cancel()
         initJob = lifecycleScope.launch(Dispatchers.IO) {
             try {
-                tempFile?.delete()
-                tempFile = null
-
-                val dbFile: File
-                if (path != null && !path.isArchivePath && path.isLinuxPath) {
-                    dbFile = path.toFile()
-                } else {
-                    val temp = File(cacheDir, "sqlite_${System.currentTimeMillis()}.db")
-                    val inStream = when {
-                        path != null -> path.newInputStream()
-                        externalUri != null -> contentResolver.openInputStream(externalUri)
-                            ?: throw IllegalStateException("Cannot open URI stream")
-                        else -> throw IllegalStateException("No database source")
-                    }
-                    inStream.use { input ->
-                        FileOutputStream(temp).use { output ->
-                            input.copyTo(output, bufferSize = 65536)
+                closeAndCleanupDb()
+                val dir = File(cacheDir, "sqlite/${System.currentTimeMillis()}")
+                workDir = dir
+                val dbFile: File = when {
+                    // With root an app's database in /data/data comes with its -wal and -shm.
+                    path != null -> SqliteWorkingCopy.copyIn(path, dir)
+                    externalUri != null -> {
+                        dir.mkdirs()
+                        File(dir, "database.db").also { file ->
+                            val input = contentResolver.openInputStream(externalUri)
+                                ?: throw IllegalStateException("Cannot open URI stream")
+                            input.use { FileOutputStream(file).use { output -> input.copyTo(output, 65536) } }
                         }
                     }
-                    tempFile = temp
-                    dbFile = temp
+                    else -> throw IllegalStateException("No database source")
                 }
+                workFile = dbFile
+                journalHeader = SqliteWorkingCopy.readJournalHeader(dbFile)
 
-                val openedDb = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+                val openedDb = openWorkingCopy(dbFile)
                 if (!isActive || isDestroyed || isFinishing) {
                     runCatching { openedDb.close() }
-                    tempFile?.delete()
-                    tempFile = null
+                    closeAndCleanupDb()
                     return@launch
                 }
                 db = openedDb
@@ -256,6 +307,19 @@ class SqliteViewerActivity : AppActivity() {
         }
     }
 
+    /**
+     * Read-write only when it can be saved back; never adds android_metadata to someone's
+     * database (NO_LOCALIZED_COLLATORS).
+     */
+    private fun openWorkingCopy(file: File): SQLiteDatabase {
+        val flags = if (sourcePath != null) {
+            SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        } else {
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        }
+        return SQLiteDatabase.openDatabase(file.absolutePath, null, flags)
+    }
+
     private fun queryTables(database: SQLiteDatabase): List<String> {
         val list = mutableListOf<String>()
         val cursor = database.rawQuery(
@@ -299,25 +363,43 @@ class SqliteViewerActivity : AppActivity() {
                 }
 
                 val offset = (pageToQuery - 1) * pageSize
-                val cursor = database.rawQuery(
-                    "SELECT * FROM $escapedTable LIMIT $pageSize OFFSET $offset",
-                    null
-                )
+                val limit = "LIMIT $pageSize OFFSET $offset"
+                // The rowid says which row a changed cell belongs to; WITHOUT ROWID tables have
+                // none and are only shown.
+                var withRowId = sourcePath != null
+                val cursor = if (withRowId) {
+                    try {
+                        database.rawQuery("SELECT rowid, * FROM $escapedTable $limit", null)
+                    } catch (e: android.database.sqlite.SQLiteException) {
+                        withRowId = false
+                        database.rawQuery("SELECT * FROM $escapedTable $limit", null)
+                    }
+                } else {
+                    database.rawQuery("SELECT * FROM $escapedTable $limit", null)
+                }
 
                 val colNames = mutableListOf<String>()
-                val rowsData = mutableListOf<List<String>>()
+                val rowsData = mutableListOf<List<Cell>>()
+                val rowIds = if (withRowId) mutableListOf<Long>() else null
+                val first = if (withRowId) 1 else 0
 
                 cursor.use { c ->
-                    colNames.addAll(c.columnNames)
+                    colNames.addAll(c.columnNames.drop(first))
                     while (isActive && c.moveToNext()) {
-                        val row = mutableListOf<String>()
-                        for (i in 0 until c.columnCount) {
-                            val value = try {
-                                c.getString(i) ?: "<null>"
-                            } catch (e: Exception) {
-                                "<blob>"
+                        rowIds?.add(c.getLong(0))
+                        val row = mutableListOf<Cell>()
+                        for (i in first until c.columnCount) {
+                            val type = runCatching { c.getType(i) }.getOrDefault(Cursor.FIELD_TYPE_STRING)
+                            val value = when (type) {
+                                Cursor.FIELD_TYPE_NULL -> "<null>"
+                                Cursor.FIELD_TYPE_BLOB -> "<blob ${runCatching { c.getBlob(i).size }.getOrDefault(0)} B>"
+                                else -> try {
+                                    c.getString(i) ?: "<null>"
+                                } catch (e: Exception) {
+                                    "<blob>"
+                                }
                             }
-                            row.add(value)
+                            row.add(Cell(value, type))
                         }
                         rowsData.add(row)
                     }
@@ -325,7 +407,7 @@ class SqliteViewerActivity : AppActivity() {
                 if (!isActive) return@launch
 
                 val totalPages = ((rowCount + pageSize - 1) / pageSize).coerceAtLeast(1)
-                val pageData = TablePageData(colNames, rowsData, rowCount, pageToQuery, totalPages)
+                val pageData = TablePageData(colNames, rowsData, rowIds, rowCount, pageToQuery, totalPages)
 
                 withContext(Dispatchers.Main) {
                     if (!isUiAlive) return@withContext
@@ -408,14 +490,21 @@ class SqliteViewerActivity : AppActivity() {
             val row = TableRow(this).apply {
                 setBackgroundColor(if (rowIndex % 2 == 0) evenBg else oddBg)
             }
-            for (value in rowData) {
+            val rowId = data.rowIds?.getOrNull(rowIndex)
+            for ((columnIndex, cell) in rowData.withIndex()) {
+                val isPlain = cell.type == Cursor.FIELD_TYPE_NULL || cell.type == Cursor.FIELD_TYPE_BLOB
                 val tv = TextView(this).apply {
-                    text = value
-                    setTextColor(if (value == "<null>") nullTextColor else cellTextColor)
+                    text = cell.text
+                    setTextColor(if (isPlain) nullTextColor else cellTextColor)
                     textSize = 12f
                     setPadding(padH, padV, padH, padV)
-                    setTextIsSelectable(true)
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxWidth = (280 * density).toInt()
+                    setOnClickListener {
+                        onCellClicked(data.columnNames[columnIndex], rowId, cell)
+                    }
                 }
                 row.addView(tv)
             }
@@ -423,12 +512,143 @@ class SqliteViewerActivity : AppActivity() {
         }
     }
 
+    /** MT Manager's table editor: a tap on a cell edits it (or makes it NULL). */
+    private fun onCellClicked(column: String, rowId: Long?, cell: Cell) {
+        val table = currentTable
+        if (sourcePath == null || rowId == null || cell.type == Cursor.FIELD_TYPE_BLOB) {
+            showCellValue(column, cell)
+            return
+        }
+        val editText = EditText(this).apply {
+            setText(if (cell.type == Cursor.FIELD_TYPE_NULL) "" else cell.text)
+            setSelection(text.length)
+            setPadding(40, 30, 40, 30)
+            textSize = 14f
+            if (palette.isDark) setTextColor(Color.WHITE) else setTextColor(palette.textPrimary)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.om_sqlite_edit_cell_title, column, rowId))
+            .setView(editText)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                updateCell(table, column, rowId, editText.text.toString())
+            }
+            .setNeutralButton(R.string.om_sqlite_set_null) { _, _ -> updateCell(table, column, rowId, null) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showCellValue(column: String, cell: Cell) {
+        val message = when {
+            sourcePath == null -> R.string.om_sqlite_read_only_source
+            cell.type == Cursor.FIELD_TYPE_BLOB -> R.string.om_sqlite_blob_read_only
+            else -> R.string.om_sqlite_table_read_only
+        }
+        val view = TextView(this).apply {
+            text = cell.text
+            setTextIsSelectable(true)
+            setPadding(60, 30, 60, 0)
+            textSize = 14f
+            if (palette.isDark) setTextColor(Color.WHITE) else setTextColor(palette.textPrimary)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(column)
+            .setView(view)
+            .setMessage(message)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    private fun updateCell(table: String, column: String, rowId: Long, value: String?) {
+        val database = db ?: return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val error = runCatching {
+                val sql = "UPDATE ${escapeSqlIdentifier(table)} SET ${escapeSqlIdentifier(column)} = ? WHERE rowid = ?"
+                // Bound as text: the column's affinity turns "42" back into an integer.
+                database.execSQL(sql, arrayOf<Any?>(value, rowId))
+            }.exceptionOrNull()
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                if (error != null) {
+                    if (error is CancellationException) throw error
+                    Toast.makeText(
+                        this@SqliteViewerActivity,
+                        getString(R.string.om_sqlite_update_error_format, error.message ?: ""),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@withContext
+                }
+                isModified = true
+                updateSaveAction()
+                loadTableData()
+            }
+        }
+    }
+
+    /**
+     * Writes the copy back over the database: its -wal merged in first, the journal mode it had,
+     * and then the owner, group, mode (660 when unknown) and SELinux context of the original, so
+     * the app it belongs to still opens it.
+     */
+    private fun saveDatabase(onSaved: (() -> Unit)?) {
+        val target = sourcePath ?: return
+        val file = workFile ?: return
+        if (isSaving) return
+        isSaving = true
+        updateSaveAction()
+        pbLoading.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            loadJob?.join()
+            val error = runCatching {
+                synchronized(this@SqliteViewerActivity) {
+                    db?.let { database ->
+                        runCatching {
+                            database.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+                        }
+                        database.close()
+                    }
+                    db = null
+                }
+                // Closing merged the -wal; one still holding pages would mean writes left behind.
+                val wal = File(file.path + "-wal")
+                check(!wal.exists() || wal.length() == 0L) { "-wal not merged" }
+                for (suffix in listOf("-wal", "-shm")) File(file.path + suffix).delete()
+                SqliteWorkingCopy.writeJournalHeader(file, journalHeader)
+                val ownership = SqliteWorkingCopy.readOwnership(target)
+                SqliteWorkingCopy.copyOut(file, target, ownership)
+            }.exceptionOrNull()
+            val reopened = runCatching { openWorkingCopy(file) }.getOrNull()
+            withContext(Dispatchers.Main) {
+                isSaving = false
+                if (!isUiAlive) {
+                    runCatching { reopened?.close() }
+                    return@withContext
+                }
+                db = reopened
+                pbLoading.visibility = View.GONE
+                if (error != null) {
+                    Toast.makeText(
+                        this@SqliteViewerActivity,
+                        getString(R.string.om_sqlite_save_error_format, error.message ?: error.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    updateSaveAction()
+                    return@withContext
+                }
+                isModified = false
+                updateSaveAction()
+                Toast.makeText(this@SqliteViewerActivity, R.string.om_sqlite_saved, Toast.LENGTH_SHORT).show()
+                if (onSaved != null) onSaved() else loadTableData()
+            }
+        }
+    }
+
     @Synchronized
     private fun closeAndCleanupDb() {
         runCatching { db?.close() }
         db = null
-        tempFile?.delete()
-        tempFile = null
+        workDir?.deleteRecursively()
+        workDir = null
+        workFile = null
     }
 
     override fun onDestroy() {

@@ -1,3 +1,29 @@
+# OpenManager v3.4.7: bases de datos editables, «+» de un solo campo y bóveda en segundo plano
+
+### 🗄️ Visor SQLite
+- **Las bases de datos se editan**: toca una celda para cambiar su valor o dejarla en NULL, y guarda con el botón de la barra. Si sales con cambios sin guardar, se te pregunta antes.
+- **Soporte de -wal y -shm**: la base de datos se abre siempre desde una copia en la caché junto con sus archivos `-wal`, `-shm` y `-journal`. Así se ven también las últimas filas que la app todavía no había pasado al `.db` (por ejemplo, las bases de `/data/data/<app>/databases/` abiertas con root).
+- **Al guardar se respeta la app dueña**: primero se fusiona el `-wal` en el `.db` y se borran los `-wal`/`-shm` antiguos. Después se devuelven el mismo dueño y grupo (UID:GID), los permisos originales (660 si no se conocen), el contexto SELinux y el modo de diario (WAL o clásico), para que la app no falle al abrirla.
+- Las bases que vienen de un archivo comprimido o de otra app se abren en solo lectura. Las tablas sin `rowid` y los datos binarios (BLOB) se pueden ver, pero no editar.
+- **Icono propio de base de datos** (`.db`, `.sqlite`, `.sqlite3`, `.db3`) en los seis estilos de iconos.
+
+### ➕ Crear
+- **El botón + pide solo el nombre**, sin elegir antes el tipo: `carpeta` crea una carpeta, `nota.txt` crea un archivo, `x.zip` crea un zip vacío y `clave.jks` o `clave.bks` abre directamente el generador de keystores con ese nombre y formato.
+
+### 🔐 Bóveda
+- **Importar en segundo plano**: la importación sigue con una notificación aunque salgas de la bóveda, y los vídeos que añadas mientras tanto se suman a la misma cola.
+- **Varios vídeos a la vez** desde el explorador (mantén pulsado un archivo para elegir varios).
+- **Vista en miniaturas**: un botón en la barra cambia entre lista y cuadrícula (dos columnas en el teléfono, más en pantallas anchas).
+
+### 📝 Editor de texto
+- **El cursor ya no «vuela» al arrastrarlo**: el cursor y su tirador se quedan sobre el texto, en el sitio exacto donde caerá («h|ola»), en vez de flotar bajo el dedo entre dos líneas.
+- **Fuente y colores como en MT Manager** (Preferencias): OpenManager Mono, monoespaciada del sistema, sans, serif o tu propio archivo `.ttf`/`.otf`, además del interlineado. Puedes cambiar cada color (fondo, texto, números de línea, línea actual, cursor, palabras clave, tipos, cadenas, números y comentarios) y restablecerlos todos.
+- **Menú ⋮ más ligero**: ajuste de línea, números de línea, caracteres invisibles, solo lectura y tema pasan a Preferencias, junto con la configuración del menú de selección.
+
+### 🧩 Editor ARSC
+- **Recursos útiles**, como en MT Manager: cada recurso muestra su tipo, su ID (`0x7f…`) y su valor en cada configuración (idioma, densidad, noche…). Las cadenas se editan desde ahí y la búsqueda también encuentra los ID y los valores.
+- **Guardar ya no pierde los estilos de texto** (negritas, cursivas y demás etiquetas de las cadenas con estilo).
+
 # OpenManager v3.4.6: la bóveda elige los vídeos en el explorador de OpenManager
 
 ### 🔒 Bóveda

@@ -290,9 +290,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     private fun setupEditor() {
         val ctx = requireContext()
-        editor.typefaceText = editorTypeface()
-        editor.typefaceLineNumber = editor.typefaceText
-        editor.setLineSpacing(2f, 1.1f)
+        applyFont(ctx)
+        // The cursor and its handle stay on the text while dragged, at the place the cursor will
+        // land ("h|ola"), instead of floating under the finger between lines (user report).
+        editor.isStickyTextSelection = true
         editor.setHighlightBracketPair(true)
         editor.isCursorAnimationEnabled = !PerformanceModeManager.isEnabled
         editor.isBlockLineEnabled = !PerformanceModeManager.isEnabled
@@ -311,7 +312,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.isScalable = TextEditorSettings.isPinchToZoom(ctx)
         // Android decides about the on-screen keyboard (some phones wrongly report a hardware one).
         editor.setDisableSoftKbdIfHardKbdAvailable(false)
-        // MT Manager's floating menu: Delete, Share, Translate, Comment, Open link, Customize.
+        // MT Manager's floating menu: Delete, Share, Translate, Comment, Open link (chosen in Preferences).
         runCatching {
             editor.replaceComponent(
                 io.github.rosemoe.sora.widget.component.EditorTextActionWindow::class.java,
@@ -379,16 +380,35 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (this::binding.isInitialized) scheduleHideZoomIndicator()
     }
 
-    private fun editorTypeface(): Typeface =
-        if (!PerformanceModeManager.currentBudget.editorUseCustomFont) {
-            Typeface.MONOSPACE
-        } else {
-            try {
-                Typeface.createFromAsset(requireContext().assets, "Mono.ttf")
+    /** The font and line spacing chosen in Preferences. */
+    private fun applyFont(ctx: Context) {
+        editor.typefaceText = editorTypeface()
+        editor.typefaceLineNumber = editor.typefaceText
+        editor.setLineSpacing(2f, TextEditorSettings.getLineSpacing(ctx))
+    }
+
+    private fun editorTypeface(): Typeface {
+        val ctx = requireContext()
+        return when (TextEditorSettings.getFont(ctx)) {
+            TextEditorSettings.FONT_SYSTEM_MONO -> Typeface.MONOSPACE
+            TextEditorSettings.FONT_SANS -> Typeface.SANS_SERIF
+            TextEditorSettings.FONT_SERIF -> Typeface.SERIF
+            TextEditorSettings.FONT_CUSTOM -> try {
+                Typeface.createFromFile(TextEditorSettings.customFontFile(ctx))
             } catch (e: Exception) {
                 Typeface.MONOSPACE
             }
+            else -> if (!PerformanceModeManager.currentBudget.editorUseCustomFont) {
+                Typeface.MONOSPACE
+            } else {
+                try {
+                    Typeface.createFromAsset(ctx.assets, "Mono.ttf")
+                } catch (e: Exception) {
+                    Typeface.MONOSPACE
+                }
+            }
         }
+    }
 
     private fun spToPx(sp: Float): Float = android.util.TypedValue.applyDimension(
         android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics
@@ -566,6 +586,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
         currentFontSizeSp = TextEditorSettings.getFontSize(ctx)
         setFontSize(currentFontSizeSp, showIndicator = false)
+        applyFont(ctx)
 
         applyEditingPreferences(ctx)
         binding.symbolBar.visibility = if (TextEditorSettings.isShowSymbolBar(ctx) && !isReadOnly) View.VISIBLE else View.GONE
@@ -1314,7 +1335,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             .setSingleChoiceItems(names, selectedIndex) { dialog, which ->
                 val chosen = themes[which]
                 TextEditorSettings.setTheme(requireContext(), chosen)
-                applyTheme(chosen)
+                applyTheme(TextEditorSettings.getTheme(requireContext()))
                 showToast(getString(R.string.text_editor_theme_changed, chosen.displayName))
                 dialog.dismiss()
             }
@@ -2302,7 +2323,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         }
 
-        override fun customize() = OmTextActionWindow.showCustomizeDialog(requireContext())
     }
 
     private fun startTextIntent(intent: Intent) {

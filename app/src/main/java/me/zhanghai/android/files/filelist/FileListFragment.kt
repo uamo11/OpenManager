@@ -203,7 +203,7 @@ import me.zhanghai.android.files.viewer.image.ImageViewerActivity
 class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
     ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener, SplitApkDialogFragment.Listener,
     ConfirmDeleteFilesDialogFragment.Listener, CreateArchiveDialogFragment.Listener,
-    RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener,
+    RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener, CreateItemDialogFragment.Listener,
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
     NavigationFragment.Listener, ShowRequestAllFilesAccessRationaleDialogFragment.Listener,
     ShowRequestNotificationPermissionRationaleDialogFragment.Listener,
@@ -873,6 +873,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     android.util.Log.d("OMPick", "mode=${pickOptions.mode} multiple=${pickOptions.allowMultiple} types=${pickOptions.mimeTypes.joinToString { it.value }}")
                 }
                 viewModel.pickOptions = pickOptions
+                if (pickOptions.allowMultiple && pickOptions.mode == PickOptions.Mode.OPEN_FILE) {
+                    showToast(R.string.om_pick_multiple_hint)
+                }
             }
         }
         viewModel.currentPathLiveData.observe(viewLifecycleOwner) { onCurrentPathChanged(it) }
@@ -3061,7 +3064,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             return
         }
-        if (file.mimeType.isSqlite || fileName.endsWith(".db", true) || fileName.endsWith(".sqlite", true) || fileName.endsWith(".sqlite3", true)) {
+        if (file.mimeType.isSqlite || fileName.endsWith(".db", true) || fileName.endsWith(".sqlite", true) || fileName.endsWith(".sqlite3", true) || fileName.endsWith(".db3", true)) {
             SqliteViewerActivity.start(requireContext(), file.path)
             return
         }
@@ -3550,14 +3553,44 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         FileJobService.create(path, true, requireContext())
     }
 
-    fun showKeystoreGeneratorDialog() {
+    fun showKeystoreGeneratorDialog(fileName: String? = null, format: String? = null) {
         val destDir = try {
             currentPath.toFile().absolutePath
         } catch (_: Exception) {
             "/storage/emulated/0/Download"
         }
-        KeystoreGeneratorDialogFragment.show(this, destDir) {
+        KeystoreGeneratorDialogFragment.show(this, destDir, fileName, format) {
             viewModel.reload()
+        }
+    }
+
+    fun showCreateItemDialog() {
+        CreateItemDialogFragment.show(this)
+    }
+
+    /** One name for everything, like MT Manager: "g" a folder, "g.txt" a file, "g.jks" a keystore. */
+    override fun createItem(name: String) {
+        when (val kind = CreateItemDialogFragment.kindOf(name)) {
+            CreateItemDialogFragment.Kind.DIRECTORY -> createDirectory(name)
+            CreateItemDialogFragment.Kind.FILE -> createFile(name)
+            CreateItemDialogFragment.Kind.EMPTY_ZIP -> {
+                if (!canWriteTo(currentPath)) {
+                    showToast(R.string.om_err_perm_denied_create_file_ro)
+                    return
+                }
+                FileJobService.write(
+                    currentPath.resolve(name), CreateItemDialogFragment.EMPTY_ZIP, requireContext(), null
+                )
+            }
+            CreateItemDialogFragment.Kind.JKS, CreateItemDialogFragment.Kind.BKS ->
+                showKeystoreGeneratorDialog(
+                    name.substringBeforeLast('.').ifEmpty { "release" },
+                    if (kind == CreateItemDialogFragment.Kind.BKS) {
+                        KeystoreGeneratorDialogFragment.FORMAT_BKS
+                    } else {
+                        KeystoreGeneratorDialogFragment.FORMAT_JKS
+                    }
+                )
         }
     }
 

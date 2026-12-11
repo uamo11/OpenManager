@@ -52,6 +52,7 @@ private val extensionToMimeTypeOverrideMap = mapOf(
     "db" to "application/x-sqlite3",
     "sqlite" to "application/x-sqlite3",
     "sqlite3" to "application/x-sqlite3",
+    "db3" to "application/x-sqlite3",
     // Audio
     "mp3" to "audio/mpeg",
     "wav" to "audio/wav",

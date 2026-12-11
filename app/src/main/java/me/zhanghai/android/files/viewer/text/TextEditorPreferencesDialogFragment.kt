@@ -6,8 +6,20 @@
 package me.zhanghai.android.files.viewer.text
 
 import android.app.Dialog
+import android.content.Context
+import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import java8.nio.file.Path
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.provider.common.newInputStream
 import androidx.appcompat.widget.SwitchCompat
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -22,6 +34,11 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
 
     private var _binding: TextEditorPreferencesDialogBinding? = null
     private val binding get() = _binding!!
+
+    // A font file from OpenManager's own file list (root and every storage included).
+    private val pickFont = registerForActivityResult(FileListActivity.OpenFileContract()) { path ->
+        path?.let(::importFont)
+    }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
@@ -70,10 +87,66 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
                 .show()
         }
 
+        // Font: the bundled mono, the system's, or a .ttf/.otf of the user's (MT Manager)
+        updateFontValue(context)
+        binding.layoutFont.setOnClickListener {
+            val fonts = TextEditorSettings.FONTS
+            val names = fonts.map { fontName(context, it) }.toTypedArray()
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.om_editor_font)
+                .setSingleChoiceItems(names, fonts.indexOf(TextEditorSettings.getFont(context))) { d, which ->
+                    d.dismiss()
+                    if (fonts[which] == TextEditorSettings.FONT_CUSTOM) {
+                        pickFont.launch(listOf(MimeType.ANY))
+                    } else {
+                        TextEditorSettings.setFont(context, fonts[which])
+                        updateFontValue(context)
+                        notifyChanged()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        // Line spacing
+        fun spacingLabel(value: Float) = String.format(java.util.Locale.US, "%.2f×", value)
+        binding.textLineSpacingValue.text = spacingLabel(TextEditorSettings.getLineSpacing(context))
+        binding.layoutLineSpacing.setOnClickListener {
+            val spacings = TextEditorSettings.LINE_SPACINGS
+            val current = TextEditorSettings.getLineSpacing(context)
+            val nearest = spacings.indices.minByOrNull { kotlin.math.abs(spacings[it] - current) } ?: 1
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.om_editor_line_spacing)
+                .setSingleChoiceItems(spacings.map(::spacingLabel).toTypedArray(), nearest) { d, which ->
+                    TextEditorSettings.setLineSpacing(context, spacings[which])
+                    binding.textLineSpacingValue.text = spacingLabel(spacings[which])
+                    notifyChanged()
+                    d.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        // Colors over the theme
+        binding.textColorsValue.text = EditorColorsDialog.summary(context)
+        binding.layoutColors.setOnClickListener {
+            EditorColorsDialog.show(context) {
+                _binding?.textColorsValue?.text = EditorColorsDialog.summary(context)
+                notifyChanged()
+            }
+        }
+
         // 3. Line Numbers
         binding.switchLineNumbers.isChecked = TextEditorSettings.isShowLineNumbers(context)
         binding.switchLineNumbers.setOnCheckedChangeListener { _, isChecked ->
             TextEditorSettings.setShowLineNumbers(context, isChecked)
+            notifyChanged()
+        }
+
+        // Spaces and tabs (was in the ⋮ menu)
+        binding.switchShowInvisibles.isChecked = TextEditorSettings.isShowInvisibles(context)
+        binding.switchShowInvisibles.setOnCheckedChangeListener { _, isChecked ->
+            TextEditorSettings.setShowInvisibles(context, isChecked)
             notifyChanged()
         }
 
@@ -162,6 +235,69 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
             .create()
     }
 
+    private fun fontName(context: Context, font: String): String = context.getString(
+        when (font) {
+            TextEditorSettings.FONT_SYSTEM_MONO -> R.string.om_editor_font_system_mono
+            TextEditorSettings.FONT_SANS -> R.string.om_editor_font_sans
+            TextEditorSettings.FONT_SERIF -> R.string.om_editor_font_serif
+            TextEditorSettings.FONT_CUSTOM -> R.string.om_editor_font_custom
+            else -> R.string.om_editor_font_mono
+        }
+    )
+
+    private fun updateFontValue(context: Context) {
+        val font = TextEditorSettings.getFont(context)
+        _binding?.textFontValue?.text = if (font == TextEditorSettings.FONT_CUSTOM) {
+            context.getString(R.string.om_editor_font_custom_name)
+        } else {
+            fontName(context, font)
+        }
+    }
+
+    /** Copies [path] into the app's files once it reads as a font. */
+    private fun importFont(path: Path) {
+        val context = requireContext().applicationContext
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val target = TextEditorSettings.customFontFile(context)
+                val temp = java.io.File(target.parentFile, target.name + ".tmp")
+                try {
+                    path.newInputStream().use { input ->
+                        temp.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                total += read
+                                // No font is this big; a wrong pick must not fill the storage.
+                                if (total > MAX_FONT_BYTES) return@withContext false
+                                output.write(buffer, 0, read)
+                            }
+                        }
+                    }
+                    val valid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Typeface.Builder(temp).build() != null
+                    } else {
+                        runCatching { Typeface.createFromFile(temp) }.isSuccess
+                    }
+                    valid && temp.renameTo(target)
+                } catch (e: Exception) {
+                    false
+                } finally {
+                    temp.delete()
+                }
+            }
+            if (ok) {
+                TextEditorSettings.setFont(context, TextEditorSettings.FONT_CUSTOM)
+                updateFontValue(context)
+                notifyChanged()
+            } else {
+                Toast.makeText(context, R.string.om_editor_font_invalid, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun notifyChanged() {
         (targetFragment as? Listener)?.onPreferencesChanged()
             ?: (parentFragment as? Listener)?.onPreferencesChanged()
@@ -174,6 +310,8 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
     }
 
     companion object {
+        private const val MAX_FONT_BYTES = 32L * 1024 * 1024
+
         fun show(fragment: androidx.fragment.app.Fragment) {
             val dialog = TextEditorPreferencesDialogFragment()
             dialog.setTargetFragment(fragment, 0)

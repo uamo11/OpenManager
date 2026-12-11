@@ -94,8 +94,15 @@ object VaultSession {
     private var runningJobs = 0
     private var lockWhenIdle = false
 
+    /**
+     * Every vault screen was left while an import or export kept running: the key stays for that
+     * work, but the screens are locked and ask for the password (or fingerprint) again.
+     */
+    private var hiddenFromScreens = false
+
+    /** Open to the vault's screens. Background work goes on as long as the key is held. */
     val isUnlocked: Boolean
-        @Synchronized get() = session?.isOpen == true
+        @Synchronized get() = session?.isOpen == true && !hiddenFromScreens
 
     private fun cfg(context: Context) = VaultConfig.cfgFile(context).path
 
@@ -105,6 +112,7 @@ object VaultSession {
         session?.close()
         session = NativeRef(handle) { OmVaultNative.nativeClose(it) }
         lockWhenIdle = false
+        hiddenFromScreens = false
         return OmVaultNative.Code.OK
     }
 
@@ -175,6 +183,7 @@ object VaultSession {
     fun lock() {
         val old = synchronized(this) {
             lockWhenIdle = false
+            hiddenFromScreens = false
             session.also { session = null }
         }
         openFiles.forEach { it.closeOnLock() }
@@ -182,6 +191,20 @@ object VaultSession {
         old?.close()
         if (me.zhanghai.android.files.BuildConfig.DEBUG && old != null) android.util.Log.i("OMVault", "locked")
         mainHandler.post { lockListeners.forEach { it() } }
+    }
+
+    /** The Lock button: now, or for the screens only while an import still needs the key. */
+    fun lockScreens() {
+        val lockNow = synchronized(this) {
+            if (runningJobs > 0) {
+                lockWhenIdle = true
+                hiddenFromScreens = true
+                false
+            } else {
+                true
+            }
+        }
+        if (lockNow) lock() else mainHandler.post { lockListeners.forEach { it() } }
     }
 
     @Synchronized
@@ -197,6 +220,7 @@ object VaultSession {
             if (startedScreens > 0 || changingConfigurations) return
             if (runningJobs > 0) {
                 lockWhenIdle = true
+                hiddenFromScreens = true
                 false
             } else {
                 true

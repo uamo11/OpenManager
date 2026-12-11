@@ -13,10 +13,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.os.Environment
 import android.provider.MediaStore
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
@@ -32,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.widget.Toolbar
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -63,15 +62,11 @@ class VaultActivity : VaultBaseActivity() {
     private lateinit var progressText: TextView
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var skipButton: View
-    /** When the current re-encode step started, for the time left. */
-    private var stepKey = ""
-    private var stepStartMs = 0L
 
     private val items = mutableListOf<Item>()
     private val adapter = Adapter()
     private var authorizing = false
     private var pendingImport: List<Uri>? = null
-    private var importer: VaultImporter? = null
     private val loadGeneration = AtomicInteger()
 
     private val onLocked: () -> Unit = { clearItems() }
@@ -96,18 +91,20 @@ class VaultActivity : VaultBaseActivity() {
         progressBar = findViewById(R.id.progressBar)
         skipButton = findViewById(R.id.skipButton)
         skipButton.setOnClickListener {
-            importer?.skipCurrent?.set(true)
+            VaultImports.skipCurrent()
             skipButton.isEnabled = false
         }
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        recyclerView.adapter = adapter
+        applyViewMode()
         fab.setOnClickListener {
-            if (importer == null) pickVideos.launch(Unit)
+            // More videos may join an import that is running (it goes on in the background).
+            pickVideos.launch(Unit)
         }
         VaultSession.addLockListener(onLocked)
+        VaultImports.addListener(importListener)
     }
 
     override fun onDestroy() {
+        VaultImports.removeListener(importListener)
         VaultSession.removeLockListener(onLocked)
         super.onDestroy()
     }
@@ -140,7 +137,22 @@ class VaultActivity : VaultBaseActivity() {
         }
     }
 
+    /** List, or a grid of thumbnails (2 columns on a phone, more on wider screens). */
+    private fun applyViewMode() {
+        recyclerView.layoutManager = if (VaultConfig.gridView(this)) {
+            val widthDp = resources.configuration.screenWidthDp
+            GridLayoutManager(this, (widthDp / 180).coerceIn(2, 6))
+        } else {
+            LinearLayoutManager(this)
+        }
+        recyclerView.adapter = adapter
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        val grid = VaultConfig.gridView(this)
+        menu.add(Menu.NONE, MENU_VIEW, Menu.NONE, if (grid) R.string.om_vault_view_list else R.string.om_vault_view_grid)
+            .setIcon(if (grid) R.drawable.ic_vault_list_24dp else R.drawable.ic_vault_grid_24dp)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         menu.add(Menu.NONE, MENU_LOCK, Menu.NONE, R.string.om_vault_lock)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, R.string.om_vault_settings_title)
@@ -153,8 +165,14 @@ class VaultActivity : VaultBaseActivity() {
             finish()
             true
         }
+        MENU_VIEW -> {
+            VaultConfig.setGridView(this, !VaultConfig.gridView(this))
+            applyViewMode()
+            invalidateOptionsMenu()
+            true
+        }
         MENU_LOCK -> {
-            VaultSession.lock()
+            VaultSession.lockScreens()
             finish()
             true
         }
@@ -227,69 +245,36 @@ class VaultActivity : VaultBaseActivity() {
     }
 
     private fun startImport(uris: List<Uri>, deleteOriginals: Boolean) {
-        val job = VaultImporter(applicationContext)
-        importer = job
-        progressView.visibility = View.VISIBLE
-        progressBar.isIndeterminate = true
-        progressText.text = getString(R.string.om_vault_importing, 1, uris.size)
-        VaultSession.jobStarted()
-        Thread({
-            val result = try {
-                job.importAll(uris, deleteOriginals) { index, step ->
-                    runOnUiThread { showStep(index, uris.size, step) }
-                }
-            } finally {
-                VaultSession.jobEnded()
-            }
-            runOnUiThread {
-                importer = null
-                if (isDestroyed) return@runOnUiThread
-                progressView.visibility = View.GONE
-                skipButton.visibility = View.GONE
-                val message = StringBuilder(
-                    getString(
-                        R.string.om_vault_import_done, result.imported, result.failed,
-                        Formatter.formatShortFileSize(this, result.savedBytes)
-                    )
-                )
-                if (result.originalsNotDeleted > 0) {
-                    message.append('\n').append(getString(R.string.om_vault_originals_not_deleted, result.originalsNotDeleted))
-                }
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                if (VaultSession.isUnlocked) load()
-            }
-        }, "om-vault-import").start()
+        VaultImportService.cancelDone(this)
+        if (VaultImports.enqueue(this, uris, deleteOriginals)) {
+            Toast.makeText(this, getString(R.string.om_vault_import_queued, uris.size), Toast.LENGTH_SHORT).show()
+        }
     }
 
-    private fun showStep(index: Int, total: Int, step: VaultImporter.Step) {
-        if (isDestroyed) return
-        val head = getString(R.string.om_vault_importing, index + 1, total)
-        val (line, percent) = when (step) {
-            is VaultImporter.Step.Compressing -> getString(R.string.om_vault_compressing, step.percent) to step.percent
-            is VaultImporter.Step.Smoothing -> getString(R.string.om_vault_smoothing, step.percent) to step.percent
-            is VaultImporter.Step.Encrypting -> getString(R.string.om_vault_encrypting, step.percent) to step.percent
+    private val importListener = object : VaultImports.Listener {
+        override fun onProgress(progress: VaultImports.Progress) {
+            if (isDestroyed) return
+            progressView.visibility = View.VISIBLE
+            val percent = VaultImports.percent(progress)
+            progressText.text = VaultImports.describe(this@VaultActivity, progress)
+            // Re-encoding a long video takes minutes: say how long, and offer to store it as it is.
+            skipButton.visibility = if (progress.canSkip) View.VISIBLE else View.GONE
+            skipButton.isEnabled = progress.canSkip
+            if (percent < 0) {
+                progressBar.isIndeterminate = true
+            } else {
+                progressBar.isIndeterminate = false
+                progressBar.setProgressCompat(percent, true)
+            }
         }
-        val reencoding = step is VaultImporter.Step.Compressing || step is VaultImporter.Step.Smoothing
-        val key = "$index:${step.javaClass.simpleName}"
-        if (key != stepKey) {
-            stepKey = key
-            stepStartMs = SystemClock.elapsedRealtime()
-            skipButton.isEnabled = true
-        }
-        // Re-encoding a long video takes minutes: say how long, and offer to store it as it is.
-        skipButton.visibility = if (reencoding) View.VISIBLE else View.GONE
-        val left = if (reencoding) timeLeft(percent) else null
-        progressText.text = if (left != null) "$head · $line · $left" else "$head · $line"
-        progressBar.isIndeterminate = false
-        progressBar.setProgressCompat(percent, true)
-    }
 
-    private fun timeLeft(percent: Int): String? {
-        val elapsed = SystemClock.elapsedRealtime() - stepStartMs
-        if (percent < 2 || elapsed < 3_000) return null
-        val leftMs = elapsed * (100 - percent) / percent
-        val text = DateUtils.formatElapsedTime(leftMs / 1000)
-        return getString(R.string.om_vault_time_left, text)
+        override fun onFinished(result: VaultImporter.Result) {
+            if (isDestroyed) return
+            progressView.visibility = View.GONE
+            skipButton.visibility = View.GONE
+            Toast.makeText(this@VaultActivity, VaultImports.doneText(this@VaultActivity, result), Toast.LENGTH_LONG).show()
+            if (VaultSession.isUnlocked) load()
+        }
     }
 
     private fun play(item: Item) {
@@ -444,8 +429,13 @@ class VaultActivity : VaultBaseActivity() {
     private inner class Adapter : RecyclerView.Adapter<Holder>() {
         override fun getItemCount(): Int = items.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-            Holder(LayoutInflater.from(parent.context).inflate(R.layout.vault_item, parent, false))
+        override fun getItemViewType(position: Int): Int =
+            if (recyclerView.layoutManager is GridLayoutManager) VIEW_GRID else VIEW_LIST
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val layout = if (viewType == VIEW_GRID) R.layout.vault_grid_item else R.layout.vault_item
+            return Holder(LayoutInflater.from(parent.context).inflate(layout, parent, false))
+        }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
@@ -476,6 +466,9 @@ class VaultActivity : VaultBaseActivity() {
         private const val TAG = "OMVault"
         private const val MENU_LOCK = 1
         private const val MENU_SETTINGS = 2
+        private const val MENU_VIEW = 3
+        private const val VIEW_LIST = 0
+        private const val VIEW_GRID = 1
 
         fun formatDuration(ms: Long): String {
             val s = ms / 1000

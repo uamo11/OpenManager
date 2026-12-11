@@ -559,6 +559,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Vault imports go on with the vault closed (the vault itself asks for the password again). -->
+        <service
+            android:name="me.zhanghai.android.files.vault.VaultImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Music keeps playing when the player window is closed (notification, lock screen). -->
         <service
             android:name="me.zhanghai.android.files.viewer.audio.MusicService"
@@ -594,6 +600,7 @@
         <activity
             android:name="me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:label="Visor SQLite"
             android:theme="@style/Theme.MaterialFiles" />
 

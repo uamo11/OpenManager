@@ -76,7 +76,8 @@ object TextEditorSettings {
         val sp = PreferenceManager.getDefaultSharedPreferences(context)
         // The app's own theme unless one of the fixed themes was picked.
         val id = sp.getString(PREF_THEME, EditorTheme.APP_ID) ?: EditorTheme.APP_ID
-        return EditorTheme.fromId(context, id)
+        // With the colors the user set over it (MT's editor colors).
+        return EditorTheme.fromId(context, id).withOverrides(getColorOverrides(context))
     }
 
     fun setTheme(context: Context, theme: EditorTheme) = setThemeId(context, theme.id)
@@ -209,6 +210,66 @@ object TextEditorSettings {
     fun setHiddenBaseActions(context: Context, actions: Set<String>) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putStringSet(PREF_FLOATING_HIDDEN_BASE, actions.toSet())
+        }
+    }
+
+    // Font, line spacing and colors (MT Manager's editor appearance settings).
+
+    const val FONT_MONO = "mono"
+    const val FONT_SYSTEM_MONO = "system_mono"
+    const val FONT_SANS = "sans"
+    const val FONT_SERIF = "serif"
+    const val FONT_CUSTOM = "custom"
+    val FONTS = listOf(FONT_MONO, FONT_SYSTEM_MONO, FONT_SANS, FONT_SERIF, FONT_CUSTOM)
+
+    private const val PREF_FONT = "text_editor_font"
+    private const val PREF_LINE_SPACING = "text_editor_line_spacing"
+    private const val PREF_COLOR_PREFIX = "text_editor_color_"
+    private const val CUSTOM_FONT_FILE = "editor_font.ttf"
+
+    const val DEFAULT_LINE_SPACING = 1.1f
+    val LINE_SPACINGS = floatArrayOf(1.0f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f, 2.0f)
+
+    fun getFont(context: Context): String {
+        val font = PreferenceManager.getDefaultSharedPreferences(context).getString(PREF_FONT, FONT_MONO)
+        return if (font in FONTS && (font != FONT_CUSTOM || customFontFile(context).isFile)) font!! else FONT_MONO
+    }
+
+    fun setFont(context: Context, font: String) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit { putString(PREF_FONT, font) }
+    }
+
+    /** The .ttf/.otf the user picked, copied into the app's own files. */
+    fun customFontFile(context: Context): java.io.File = java.io.File(context.filesDir, CUSTOM_FONT_FILE)
+
+    fun getLineSpacing(context: Context): Float =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getFloat(PREF_LINE_SPACING, DEFAULT_LINE_SPACING).coerceIn(1.0f, 2.0f)
+
+    fun setLineSpacing(context: Context, spacing: Float) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putFloat(PREF_LINE_SPACING, spacing.coerceIn(1.0f, 2.0f))
+        }
+    }
+
+    /** Colors set over the theme, by [EditorTheme.ColorRole] key. */
+    fun getColorOverrides(context: Context): Map<String, Int> {
+        val sp = PreferenceManager.getDefaultSharedPreferences(context)
+        return EditorTheme.ColorRole.entries.mapNotNull { role ->
+            val key = PREF_COLOR_PREFIX + role.key
+            if (sp.contains(key)) role.key to sp.getInt(key, 0) else null
+        }.toMap()
+    }
+
+    fun setColorOverride(context: Context, role: EditorTheme.ColorRole, color: Int?) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            if (color == null) remove(PREF_COLOR_PREFIX + role.key) else putInt(PREF_COLOR_PREFIX + role.key, color)
+        }
+    }
+
+    fun clearColorOverrides(context: Context) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            EditorTheme.ColorRole.entries.forEach { remove(PREF_COLOR_PREFIX + it.key) }
         }
     }
 }

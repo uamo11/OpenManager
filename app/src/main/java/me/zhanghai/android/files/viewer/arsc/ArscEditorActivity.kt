@@ -120,7 +120,7 @@ class ArscEditorActivity : AppActivity() {
         binding.rvStrings.layoutManager = LinearLayoutManager(this)
         binding.rvStrings.adapter = stringsAdapter
 
-        resourcesAdapter = ResourcesAdapter(displayedResources)
+        resourcesAdapter = ResourcesAdapter(displayedResources) { item -> showResourceValues(item) }
         binding.rvResources.layoutManager = LinearLayoutManager(this)
         binding.rvResources.adapter = resourcesAdapter
 
@@ -226,7 +226,10 @@ class ArscEditorActivity : AppActivity() {
                     displayedResources.addAll(allResources)
                 } else {
                     for (item in allResources) {
-                        if (item.key.lowercase().contains(q) || item.type.lowercase().contains(q)) {
+                        if (item.key.lowercase().contains(q) || item.type.lowercase().contains(q) ||
+                            resourceId(item).contains(q) ||
+                            item.stringValues.any { allStrings.getOrNull(it.data)?.value?.lowercase()?.contains(q) == true }
+                        ) {
                             displayedResources.add(item)
                         }
                     }
@@ -251,6 +254,34 @@ class ArscEditorActivity : AppActivity() {
         }
     }
 
+    private fun resourceId(item: ArscResourceItem): String = String.format("0x%08x", item.id)
+
+    private fun formatValue(value: ArscValue): String =
+        if (value.dataType == ArscEngine.TYPE_STRING) {
+            allStrings.getOrNull(value.data)?.value ?: "#${value.data}"
+        } else {
+            ArscEngine.formatValue(value, emptyList())
+        }
+
+    /** MT Manager's resource view: every configuration's value; strings open their editor. */
+    private fun showResourceValues(item: ArscResourceItem) {
+        if (item.values.isEmpty()) return
+        val rows = item.values.map { "${it.config}: ${formatValue(it).replace('\n', ' ')}" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("@${item.type}/${item.key}  ${resourceId(item)}")
+            .setItems(rows) { _, which ->
+                val value = item.values[which]
+                val string = allStrings.getOrNull(value.data)
+                if (value.dataType == ArscEngine.TYPE_STRING && string != null) {
+                    showEditStringDialog(string)
+                } else {
+                    Toast.makeText(this, R.string.om_arsc_value_read_only, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
     private fun showEditStringDialog(item: ArscStringItem) {
         val context = this
         val editText = EditText(context).apply {
@@ -269,6 +300,7 @@ class ArscEditorActivity : AppActivity() {
                 if (newValue != item.value) {
                     item.value = newValue
                     stringsAdapter.notifyDataSetChanged()
+                    resourcesAdapter.notifyDataSetChanged()
                     invalidateOptionsMenu()
                     Snackbar.make(binding.root, getString(R.string.om_arsc_string_updated, item.index), Snackbar.LENGTH_SHORT).show()
                 }
@@ -412,7 +444,8 @@ class ArscEditorActivity : AppActivity() {
     }
 
     inner class ResourcesAdapter(
-        private val items: List<ArscResourceItem>
+        private val items: List<ArscResourceItem>,
+        private val onClick: (ArscResourceItem) -> Unit
     ) : RecyclerView.Adapter<ResourcesAdapter.ViewHolder>() {
 
         inner class ViewHolder(val binding: ItemArscResourceBinding) : RecyclerView.ViewHolder(binding.root)
@@ -425,9 +458,18 @@ class ArscEditorActivity : AppActivity() {
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = items[position]
             with(holder.binding) {
-                tvBadge.text = "R"
-                tvPrimary.text = item.key
-                tvSecondary.text = "@${item.type}/${item.key}"
+                tvBadge.text = item.type.take(1).uppercase().ifEmpty { "R" }
+                tvPrimary.text = "@${item.type}/${item.key}"
+                val first = item.values.firstOrNull()
+                tvSecondary.text = buildString {
+                    append(resourceId(item))
+                    if (first != null) {
+                        append("  ").append(first.config).append(": ")
+                        append(formatValue(first).replace('\n', ' '))
+                        if (item.values.size > 1) append("  (+").append(item.values.size - 1).append(')')
+                    }
+                }
+                root.setOnClickListener { onClick(item) }
             }
         }
 

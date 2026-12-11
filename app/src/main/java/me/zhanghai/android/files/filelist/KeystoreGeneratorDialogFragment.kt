@@ -97,6 +97,15 @@ class KeystoreGeneratorDialogFragment : AppCompatDialogFragment() {
 
         // Defaults
         editDir.setText(destDirStr)
+        // From the "+" dialog: "name.bks" picks BKS, "name.jks" JKS.
+        arguments?.getString(ARG_FILE_NAME)?.let { editFileName.setText(it) }
+        when (arguments?.getString(ARG_FORMAT)) {
+            FORMAT_BKS -> {
+                cbFormatJks.isChecked = false
+                cbFormatBks.isChecked = true
+            }
+            FORMAT_JKS -> cbFormatJks.isChecked = true
+        }
         try {
             val defaultCountry = Locale.getDefault().country
             if (!defaultCountry.isNullOrEmpty()) {
@@ -249,15 +258,23 @@ class KeystoreGeneratorDialogFragment : AppCompatDialogFragment() {
     companion object {
         private const val TAG = "KeystoreGeneratorDialogFragment"
         private const val ARG_DEST_DIR = "arg_dest_dir"
+        private const val ARG_FILE_NAME = "arg_file_name"
+        private const val ARG_FORMAT = "arg_format"
+        const val FORMAT_JKS = "jks"
+        const val FORMAT_BKS = "bks"
 
         fun show(
             fragment: Fragment,
             destDir: String,
+            fileName: String? = null,
+            format: String? = null,
             onKeyGenerated: ((KeystoreGeneratorHelper.Result) -> Unit)? = null
         ): KeystoreGeneratorDialogFragment {
             val dialog = KeystoreGeneratorDialogFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_DEST_DIR, destDir)
+                    putString(ARG_FILE_NAME, fileName)
+                    putString(ARG_FORMAT, format)
                 }
                 this.onKeyGeneratedListener = onKeyGenerated
             }

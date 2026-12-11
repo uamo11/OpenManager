@@ -73,4 +73,10 @@
     <string name="om_vault_biometric_weak">Android не считает отпечаток или разблокировку по лицу на этом телефоне надёжными (класс 3), поэтому они не могут защитить ключ хранилища. Используйте пароль.</string>
     <string name="om_vault_skip_reencode">Пропустить</string>
     <string name="om_vault_time_left">осталось около %1$s</string>
+    <string name="om_vault_import_channel">Импорт в сейф</string>
+    <string name="om_vault_import_notification_title">Идёт импорт в сейф</string>
+    <string name="om_vault_import_queued">Добавлено к импорту: %1$d</string>
+    <string name="om_vault_view_grid">Миниатюры</string>
+    <string name="om_vault_view_list">Список</string>
+    <string name="om_pick_multiple_hint">Удерживайте файл, чтобы выбрать несколько</string>
 </resources>

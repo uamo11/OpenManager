@@ -73,4 +73,10 @@
     <string name="om_vault_biometric_weak">Android tidak menilai sidik jari atau buka wajah ponsel ini sebagai kuat (Kelas 3), jadi tidak bisa melindungi kunci brankas. Gunakan kata sandi.</string>
     <string name="om_vault_skip_reencode">Lewati</string>
     <string name="om_vault_time_left">sekitar %1$s lagi</string>
+    <string name="om_vault_import_channel">Impor ke brankas</string>
+    <string name="om_vault_import_notification_title">Mengimpor ke brankas</string>
+    <string name="om_vault_import_queued">Ditambahkan ke impor: %1$d</string>
+    <string name="om_vault_view_grid">Gambar mini</string>
+    <string name="om_vault_view_list">Daftar</string>
+    <string name="om_pick_multiple_hint">Tekan lama file untuk memilih beberapa</string>
 </resources>

@@ -73,4 +73,10 @@
     <string name="om_vault_biometric_weak">Android không xếp vân tay hoặc mở khóa bằng khuôn mặt của điện thoại này là mạnh (Lớp 3), nên không thể bảo vệ khóa của kho. Hãy dùng mật khẩu.</string>
     <string name="om_vault_skip_reencode">Bỏ qua</string>
     <string name="om_vault_time_left">còn khoảng %1$s</string>
+    <string name="om_vault_import_channel">Nhập vào kho bảo mật</string>
+    <string name="om_vault_import_notification_title">Đang nhập vào kho bảo mật</string>
+    <string name="om_vault_import_queued">Đã thêm vào lượt nhập: %1$d</string>
+    <string name="om_vault_view_grid">Hình thu nhỏ</string>
+    <string name="om_vault_view_list">Danh sách</string>
+    <string name="om_pick_multiple_hint">Nhấn giữ một tệp để chọn nhiều tệp</string>
 </resources>

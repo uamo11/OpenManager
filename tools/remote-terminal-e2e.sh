@@ -671,13 +671,13 @@ if pos=$(wait_contains 60 "vpsroot@vps"); then
             shot 09a_vps_root_no_hint
             fail "the hidden-only home showed no hint"
         fi
-        # Create a folder and a file from the UI: the server must get them.
-        for spec in "folder:om_ui_folder:New folder:Nueva carpeta" "file:om_ui_file.txt:New file:Nuevo archivo"; do
+        # Create a folder and a file from the UI: the server must get them. The "+" asks only
+        # for a name (3.4.7, like MT Manager): no extension is a folder, "name.ext" a file.
+        for spec in "folder:om_ui_folder" "file:om_ui_file.txt"; do
             kind=$(echo "$spec" | cut -d: -f1); name=$(echo "$spec" | cut -d: -f2)
-            en=$(echo "$spec" | cut -d: -f3); es=$(echo "$spec" | cut -d: -f4)
             adb shell input tap $(node_center_by_id btnBottomAdd); sleep 2
-            if pos=$(find_text "$en" "$es"); then
-                adb shell input tap $pos; sleep 2
+            if node_center_by_id nameEdit >/dev/null; then
+                [ "$kind" = folder ] && shot 09b0_create_one_name_field
                 adb shell input text "$name"; sleep 1
                 pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos
                 if [ "$kind" = folder ]; then
@@ -688,16 +688,30 @@ if pos=$(wait_contains 60 "vpsroot@vps"); then
                 created=no
                 for _ in $(seq 1 20); do ok && { created=yes; break; }; sleep 1; done
                 if [ "$created" = yes ] && wait_contains 15 "$name" >/dev/null; then
-                    pass "creating a $kind on the VPS works and it appears in the list ($name)"
+                    pass "the + makes a $kind from its name alone on the VPS and it appears in the list ($name)"
                 else
                     shot "09b_vps_create_${kind}_failed"
-                    fail "creating a $kind on the VPS failed (on server: $created)"
+                    fail "creating a $kind on the VPS from its name failed (on server: $created)"
                 fi
             else
-                fail "no '$en' in the create menu"
+                shot "09b_vps_create_no_name_field"
+                fail "the + did not open the name field"
                 adb shell input keyevent KEYCODE_BACK; sleep 1
             fi
         done
+        # "name.bks" opens the keystore generator with that name and BKS chosen.
+        adb shell input tap $(node_center_by_id btnBottomAdd); sleep 2
+        adb shell input text "om_ui_key.bks"; sleep 1
+        pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+        if node_center_by_id editKeystoreFileName >/dev/null && find_contains "om_ui_key" >/dev/null &&
+            grep -o '<node[^>]*>' "$OUT/ui.xml" | grep 'id/cbFormatBks' | grep -q 'checked="true"'; then
+            shot 09b1_create_bks_keystore
+            pass "a .bks name opens the keystore generator with its name and BKS checked"
+        else
+            shot 09b1_create_bks_keystore_failed
+            fail "a .bks name did not open the keystore generator ready for it"
+        fi
+        pos=$(node_center_by_id btnCancelKeystore) && adb shell input tap $pos; sleep 1
         # Big folder over a 150 ms link (400 files + 200 symlinks, like /usr/bin) inside the folder
         # just created from the app: time until it is listed with every entry.
         sudo bash -c 'cd /home/vpsroot/om_ui_folder &&
@@ -2072,6 +2086,73 @@ adb shell am force-stop $PKG; sleep 1
 
 log "=== Start-up cost (debug OMStartup log) ==="
 grep -h "OMStartup" "$OUT"/logcat*.txt 2>/dev/null | sed -E 's/^.*OMStartup: //' | sort | uniq -c | sort -rn | head -20 >> "$REPORT" || true
+
+log "=== SQLite viewer: rows only in the -wal, edit a cell and save ==="
+# A database in WAL mode whose last row is only in its -wal, as an app leaves it while running.
+rm -rf "$OUT/om_sqlite"; mkdir -p "$OUT/om_sqlite"
+python3 - "$OUT/om_sqlite" <<'PY'
+import os, shutil, sqlite3, sys
+d = sys.argv[1]
+work = os.path.join(d, "work.db")
+c = sqlite3.connect(work, isolation_level=None)
+c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA wal_autocheckpoint=0")
+c.execute("CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT)")
+c.execute("INSERT INTO people VALUES (1, 'alice')")
+c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+c.execute("INSERT INTO people VALUES (2, 'walrow')")
+for suffix in ("", "-wal", "-shm"):
+    shutil.copy(work + suffix, os.path.join(d, "om_e2e.db" + suffix))
+c.close()
+PY
+adb shell rm -rf /sdcard/om_sqlite; adb shell mkdir -p /sdcard/om_sqlite
+for f in om_e2e.db om_e2e.db-wal om_e2e.db-shm; do adb push "$OUT/om_sqlite/$f" /sdcard/om_sqlite/$f >/dev/null; done
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_sqlite/om_e2e.db" >/dev/null 2>&1
+if wait_text 25 walrow >/dev/null; then
+    pass "the SQLite viewer shows a row that is only in the database's -wal"
+else
+    fail "the row in the -wal is missing from the SQLite viewer"
+fi
+shot 45b_sqlite_wal_row
+if at=$(find_text alice); then
+    adb shell input tap $at; sleep 2
+    adb shell input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 1 8)); adb shell input text om_edited; sleep 1
+    shot 45c_sqlite_edit_cell
+    if ok=$(find_text OK); then adb shell input tap $ok; fi
+    if wait_text 15 om_edited >/dev/null; then
+        pass "a tapped SQLite cell is edited in place"
+    else
+        fail "the edited SQLite cell does not show its new value"
+    fi
+    if at=$(node_center_by_id action_save); then adb shell input tap $at; fi
+    sleep 6
+    shot 45d_sqlite_saved
+    rm -f "$OUT/om_sqlite/saved.db"
+    adb pull /sdcard/om_sqlite/om_e2e.db "$OUT/om_sqlite/saved.db" >/dev/null 2>&1
+    left=$(adb shell "ls /sdcard/om_sqlite/" 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+    saved=$(python3 - "$OUT/om_sqlite/saved.db" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+rows = c.execute("SELECT id, name FROM people ORDER BY id").fetchall()
+mode = c.execute("PRAGMA journal_mode").fetchone()[0]
+print(rows, mode, c.execute("PRAGMA integrity_check").fetchone()[0])
+PY
+)
+    log "      saved database: $saved; files left: $left"
+    if [ "$saved" = "[(1, 'om_edited'), (2, 'walrow')] wal ok" ] && ! echo "$left" | grep -q "om_e2e.db-wal"; then
+        pass "saving writes the edit and the -wal rows into the .db, keeps WAL mode and drops the stale -wal"
+    else
+        fail "the saved SQLite database is wrong ($saved; files: $left)"
+    fi
+else
+    fail "no 'alice' cell to edit in the SQLite viewer"
+fi
+adb logcat -d > "$OUT/logcat_sqlite.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_sqlite.txt"; then fail "crash in the SQLite viewer"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_sqlite
 
 log "=== PDF received from another app ==="
 python3 - "$OUT/om_received.pdf" <<'PY'
@@ -6141,27 +6222,97 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_toast
 
 # a222/a223: spaces as dots and tabs as a line in the editor; the stats count them.
+# 3.4.7 (owner request): Show spaces and tabs, word wrap, line numbers, read-only and the theme left
+# the ⋮ menu for Preferences, which also gained MT's Font, Line spacing and Colors.
 adb shell mkdir -p /sdcard/om_editor_test
 printf '{\n    "a": 1,\n\t"b": 2,   \n  "c":  3\n}\n' > "$OUT/spaces.json"
 adb push "$OUT/spaces.json" /sdcard/om_editor_test/spaces.json >/dev/null
 adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
     --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/spaces.json" >/dev/null
 sleep 4
+# prefs_find <labels…>: a row of the editor's Preferences, scrolling the dialog down to it.
+prefs_find() {
+    local try at
+    for try in 1 2 3 4 5; do
+        at=$(find_text "$@") && { echo "$at"; return 0; }
+        adb shell input swipe 540 1400 540 900 300; sleep 1
+    done
+    return 1
+}
 if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 1
-    if spos=$(find_text "Show spaces and tabs" "Mostrar espacios y tabulaciones"); then
-        adb shell input tap $spos; sleep 2
-        adb shell input keyevent KEYCODE_ESCAPE; sleep 1
-        shot 88k_editor_spaces_tabs
-        pass "the editor menu has Show spaces and tabs (see 88k: dots and a tab line)"
+    menu_extra=""
+    for try in 1 2 3; do
+        for gone in "Show spaces and tabs" "Word wrap" "Color theme" "Line numbers"; do
+            find_text "$gone" >/dev/null && menu_extra="$menu_extra $gone;"
+        done
+        pos=$(find_text "Preferences" "Preferencias") && break
+        adb shell input swipe 800 1600 800 700 300; sleep 1
+    done
+    shot 88j_editor_menu_lighter
+    if [ -z "$menu_extra" ]; then
+        pass "the editor's ⋮ menu no longer lists spaces, word wrap, line numbers or the theme (in Preferences now)"
     else
-        adb shell input keyevent KEYCODE_BACK
-        fail "no Show spaces and tabs in the editor menu"
+        fail "the editor's ⋮ menu still lists:$menu_extra"
+    fi
+    if [ -n "$pos" ]; then
+        adb shell input tap $pos; sleep 2
+        shot 88j1_editor_prefs_top
+        if find_text "Font" "Tipo de letra" >/dev/null && find_text "Line spacing" "Interlineado" >/dev/null && \
+            find_text "Colors" "Colores" >/dev/null; then
+            pass "the editor's Preferences have Font, Line spacing and Colors (MT Manager)"
+        else
+            fail "no Font / Line spacing / Colors in the editor's Preferences (see 88j1)"
+        fi
+        # Colors > Background: a hex color of one's own.
+        if pos=$(find_text "Colors" "Colores"); then
+            adb shell input tap $pos; sleep 2
+            if pos=$(find_text "Background" "Fondo"); then
+                adb shell input tap $pos; sleep 2
+                if hpos=$(find_text_prefix "#"); then
+                    adb shell input tap $hpos; sleep 1
+                    adb shell input keyevent KEYCODE_MOVE_END
+                    for i in 1 2 3 4 5 6 7 8 9; do adb shell input keyevent KEYCODE_DEL; done
+                    adb shell input text 102030; sleep 1
+                    shot 88j2_editor_color_picker
+                    hide_keyboard
+                    pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+                fi
+                shot 88j3_editor_colors_list
+                pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+            fi
+        fi
+        if spos=$(prefs_find "Show spaces and tabs" "Mostrar espacios y tabulaciones"); then
+            spos=$(node_center_by_id switchShowInvisibles) && adb shell input tap $spos; sleep 1
+            pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+            adb shell input keyevent KEYCODE_ESCAPE; sleep 1
+            shot 88k_editor_spaces_tabs
+            if [ "$(pref_value text_editor_show_invisibles)" = true ]; then
+                pass "Preferences > Show spaces and tabs turns them on (see 88k: dots and a tab line)"
+            else
+                fail "Show spaces and tabs in Preferences did not turn them on"
+            fi
+        else
+            fail "no Show spaces and tabs in the editor's Preferences"
+        fi
+        bg=$(pref_value text_editor_color_background)
+        log "      background color pref: $bg (0xFF102030 = -15720400)"
+        if [ "$bg" = "-15720400" ]; then
+            pass "Preferences > Colors > Background takes a hex color (see 88k: dark blue background)"
+        else
+            fail "the background color typed in Preferences > Colors was not kept ($bg)"
+        fi
+    else
+        fail "no Preferences in the editor's ⋮ menu"
     fi
 else
     fail "no editor menu"
 fi
+adb logcat -d > "$OUT/logcat_editor_prefs.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_editor_prefs.txt"; then fail "crash in the editor's Preferences"; fi
 adb shell am force-stop $PKG; sleep 1
+# The rest of the run keeps the theme's colors.
+adb shell run-as $PKG sed -i '/text_editor_color_/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml 2>/dev/null || true
 # a223: ASCII control characters (SOH, BEL, ESC, DEL) are drawn as their names in the editor.
 printf 'soh:\001 bel:\007 esc:\033 del:\177 end\n' > "$OUT/controls.txt"
 adb push "$OUT/controls.txt" /sdcard/om_editor_test/controls.txt >/dev/null
@@ -8455,35 +8606,19 @@ if fm_select_all; then
     shot 69a_editor_floating_menu
     log "      floating menu: $(fm_line)"
     fm_have=""
-    for d in "Delete" "Share" "Translate" "Toggle comment" "Open link" "Customize menu"; do
+    for d in "Delete" "Share" "Translate" "Toggle comment" "Open link"; do
         fm_has "$d" && fm_have="$fm_have|$d"
     done
-    if [ "$fm_have" = "|Delete|Share|Translate|Toggle comment|Open link|Customize menu" ]; then
-        pass "the floating menu shows Delete, Share, Translate, Toggle comment, Open link and Customize (see 69a)"
+    if [ "$fm_have" = "|Delete|Share|Translate|Toggle comment|Open link" ]; then
+        pass "the floating menu shows Delete, Share, Translate, Toggle comment and Open link (see 69a)"
     else
         fail "floating menu buttons missing: got '$fm_have' (see 69a_editor_floating_menu)"
     fi
-    # Customize: hide Share.
-    if fm_tap "Customize menu"; then
-        sleep 2
-        shot 69b_editor_floating_menu_customize
-        if pos=$(find_text "Share"); then
-            adb shell input tap $pos; sleep 1
-            pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 1
-        fi
-        fm_pref=$(prefs_xml | tr -d '\r' | python3 -c '
-import re, sys
-m = re.search(r"<set name=\"text_editor_floating_actions\">(.*?)</set>", sys.stdin.read(), re.S)
-print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
-        log "      saved floating menu buttons: $fm_pref"
-        fm_select_all
-        if [ "$fm_pref" = "comment,delete,link,translate" ] && ! fm_has "Share"; then
-            pass "Customize hides a button (Share) and remembers it"
-        else
-            fail "Customize did not hide Share (pref=$fm_pref, menu $(fm_line))"
-        fi
+    # 3.4.7: Customize lives only in Preferences > Selection menu (owner request).
+    if fm_has "Customize menu"; then
+        fail "the floating menu still has a Customize button ($(fm_line))"
     else
-        fail "could not tap Customize menu in the floating menu ($(fm_line))"
+        pass "the floating menu has no Customize button (it is in the editor's Preferences)"
     fi
     # Preferences > Selection menu: the same choice from the editor's preferences, sora's own
     # buttons included (3.4.5: the translate button could only be hidden from the menu itself).
@@ -8502,10 +8637,16 @@ print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m
         done
         if [ -n "$pos" ]; then
             adb shell input tap $pos; sleep 2
-            if pos=$(find_text "Selection menu" "Menú de selección"); then
+            # Below Font, Line spacing and Colors since 3.4.7: scrolled to.
+            pos=""
+            for try in 1 2 3 4 5; do
+                pos=$(find_text "Selection menu" "Menú de selección") && break
+                adb shell input swipe 540 1400 540 900 300; sleep 1
+            done
+            if [ -n "$pos" ]; then
                 shot 69d_editor_prefs_selection_menu
                 adb shell input tap $pos; sleep 2
-                for d in "Translate" "Copy"; do
+                for d in "Share" "Translate" "Copy"; do
                     pos=$(find_text "$d") && adb shell input tap $pos; sleep 1
                 done
                 shot 69e_editor_prefs_selection_menu_dialog
@@ -8520,13 +8661,18 @@ print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m
 import re, sys
 m = re.search(r"<set name=\"text_editor_floating_hidden_base\">(.*?)</set>", sys.stdin.read(), re.S)
 print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
+        fm_pref=$(prefs_xml | tr -d '\r' | python3 -c '
+import re, sys
+m = re.search(r"<set name=\"text_editor_floating_actions\">(.*?)</set>", sys.stdin.read(), re.S)
+print(",".join(sorted(re.findall(r"<string>([^<]*)</string>", m.group(1)))) if m else print("none"))')
         fm_select_all
         log "      hidden sora buttons: $fm_hidden · menu: $(fm_line)"
         shot 69f_editor_floating_menu_after_prefs
-        if [ "$fm_hidden" = "copy" ] && ! fm_has "Translate" && ! fm_has "Copy" && fm_has "Delete"; then
-            pass "Preferences > Selection menu hides Translate and sora's Copy, the rest stays"
+        if [ "$fm_hidden" = "copy" ] && [ "$fm_pref" = "comment,delete,link" ] && ! fm_has "Share" && \
+            ! fm_has "Translate" && ! fm_has "Copy" && fm_has "Delete"; then
+            pass "Preferences > Selection menu hides Share, Translate and sora's Copy and remembers it, the rest stays"
         else
-            fail "Preferences > Selection menu did not hide Translate and Copy (hidden=$fm_hidden, menu $(fm_line))"
+            fail "Preferences > Selection menu did not hide Share, Translate and Copy (hidden=$fm_hidden, extra=$fm_pref, menu $(fm_line))"
         fi
     else
         fail "could not reach Preferences > Selection menu in the editor (see 69d)"

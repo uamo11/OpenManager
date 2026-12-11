@@ -38,6 +38,7 @@ object FileIconStyles {
         intArrayOf(R.drawable.file_certificate_icon, R.drawable.file3d_certificate_icon, R.drawable.filepaper_certificate_icon, R.drawable.filedesk_certificate_icon, R.drawable.filem3_certificate_icon, R.drawable.fileyou_certificate_icon),
         intArrayOf(R.drawable.file_code_icon, R.drawable.file3d_code_icon, R.drawable.filepaper_code_icon, R.drawable.filedesk_code_icon, R.drawable.filem3_code_icon, R.drawable.fileyou_code_icon),
         intArrayOf(R.drawable.file_contact_icon, R.drawable.file3d_contact_icon, R.drawable.filepaper_contact_icon, R.drawable.filedesk_contact_icon, R.drawable.filem3_contact_icon, R.drawable.fileyou_contact_icon),
+        intArrayOf(R.drawable.file_database_icon, R.drawable.file3d_database_icon, R.drawable.filepaper_database_icon, R.drawable.filedesk_database_icon, R.drawable.filem3_database_icon, R.drawable.fileyou_database_icon),
         intArrayOf(R.drawable.file_dex_icon, R.drawable.file3d_dex_icon, R.drawable.filepaper_dex_icon, R.drawable.filedesk_dex_icon, R.drawable.filem3_dex_icon, R.drawable.fileyou_dex_icon),
         intArrayOf(R.drawable.file_directory_icon, R.drawable.file3d_directory_icon, R.drawable.filepaper_directory_icon, R.drawable.filedesk_directory_icon, R.drawable.filem3_directory_icon, R.drawable.fileyou_directory_icon),
         intArrayOf(R.drawable.file_document_icon, R.drawable.file3d_document_icon, R.drawable.filepaper_document_icon, R.drawable.filedesk_document_icon, R.drawable.filem3_document_icon, R.drawable.fileyou_document_icon),

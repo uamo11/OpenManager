@@ -73,4 +73,10 @@
     <string name="om_vault_biometric_weak">Android 未将此手机的指纹或人脸解锁评为强（3 级），无法保护保险库的密钥。请使用密码。</string>
     <string name="om_vault_skip_reencode">跳过</string>
     <string name="om_vault_time_left">大约还剩 %1$s</string>
+    <string name="om_vault_import_channel">保险库导入</string>
+    <string name="om_vault_import_notification_title">正在导入保险库</string>
+    <string name="om_vault_import_queued">已加入导入：%1$d</string>
+    <string name="om_vault_view_grid">缩略图</string>
+    <string name="om_vault_view_list">列表</string>
+    <string name="om_pick_multiple_hint">长按文件可选择多个</string>
 </resources>

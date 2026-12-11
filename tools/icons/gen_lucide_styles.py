@@ -48,6 +48,7 @@ TYPES = {
     "certificate": ("#B08100", ["badge-check"], None),
     "code": ("#4152DE", ["braces"], None),
     "contact": ("#0E95B5", ["contact"], None),
+    "database": ("#0B7FA6", ["database"], None),
     "dex": ("#6D33E0", ["binary"], "DEX"),
     "document": ("#2A64D8", ["text-align-start", "align-left", "text"], None),
     "ebook": ("#9A5A2C", ["book-open"], None),

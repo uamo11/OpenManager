@@ -553,4 +553,43 @@
         <item>Tối đa</item>
         <item>Siêu cao</item>
     </string-array>
+    <string name="om_editor_font">Phông chữ</string>
+    <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_system_mono">Phông đơn cách hệ thống</string>
+    <string name="om_editor_font_sans">Sans serif</string>
+    <string name="om_editor_font_serif">Serif</string>
+    <string name="om_editor_font_custom">Tệp phông (.ttf, .otf)…</string>
+    <string name="om_editor_font_custom_name">Tệp phông</string>
+    <string name="om_editor_font_invalid">Tệp này không phải phông chữ</string>
+    <string name="om_editor_line_spacing">Giãn dòng</string>
+    <string name="om_editor_colors">Màu sắc</string>
+    <string name="om_editor_colors_from_theme">Theo chủ đề</string>
+    <string name="om_editor_colors_custom">Bạn đã đặt %1$d màu</string>
+    <string name="om_editor_colors_reset_all">Đặt lại tất cả</string>
+    <string name="om_editor_color_hex_hint">Màu (hex), vd. #61AFEF</string>
+    <string name="om_editor_color_invalid">Không phải màu</string>
+    <string name="om_editor_color_background">Nền</string>
+    <string name="om_editor_color_text">Văn bản</string>
+    <string name="om_editor_color_gutter">Bảng số dòng</string>
+    <string name="om_editor_color_line_numbers">Số dòng</string>
+    <string name="om_editor_color_current_line">Dòng hiện tại</string>
+    <string name="om_editor_color_cursor">Con trỏ và vùng chọn</string>
+    <string name="om_editor_color_keyword">Từ khóa</string>
+    <string name="om_editor_color_type">Kiểu và lớp</string>
+    <string name="om_editor_color_string">Chuỗi</string>
+    <string name="om_editor_color_number">Số</string>
+    <string name="om_editor_color_comment">Chú thích</string>
+    <string name="om_arsc_value_read_only">Chỉ có thể sửa giá trị chuỗi</string>
+    <string name="om_create_item_title">Tạo mới</string>
+    <string name="om_create_item_hint">Tên</string>
+    <string name="om_create_item_helper">Không có đuôi: thư mục · ten.txt: tệp · .jks/.bks: keystore</string>
+    <string name="om_sqlite_unsaved_changes">Cơ sở dữ liệu có thay đổi chưa lưu.</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_set_null">NULL</string>
+    <string name="om_sqlite_read_only_source">Chỉ đọc: cơ sở dữ liệu này nằm trong tệp nén hoặc được ứng dụng khác chia sẻ.</string>
+    <string name="om_sqlite_blob_read_only">Không thể sửa dữ liệu nhị phân (BLOB) tại đây.</string>
+    <string name="om_sqlite_table_read_only">Bảng này không có rowid nên chỉ có thể xem.</string>
+    <string name="om_sqlite_update_error_format">Không thể thay đổi giá trị: %1$s</string>
+    <string name="om_sqlite_save_error_format">Không thể lưu cơ sở dữ liệu: %1$s</string>
+    <string name="om_sqlite_saved">Đã lưu cơ sở dữ liệu cùng chủ sở hữu và quyền</string>
 </resources>

@@ -25,9 +25,9 @@ import me.zhanghai.android.files.R
 
 /**
  * The editor's floating menu with MT Manager's extra buttons (Valknut_77 request): Delete, Share,
- * Translate, Toggle comment, Open link and Customize, after sora's Select all, Copy, Paste, Long
- * select and Cut. Which buttons show, sora's too, is chosen in Customize or in the editor's
- * preferences ([showCustomizeDialog], [TextEditorSettings]).
+ * Translate, Toggle comment and Open link, after sora's Select all, Copy, Paste, Long select and
+ * Cut. Which buttons show, sora's too, is chosen in the editor's preferences (Selection menu,
+ * [showCustomizeDialog]); the menu itself no longer has a Customize button (owner request).
  */
 class OmTextActionWindow(
     private val codeEditor: CodeEditor,
@@ -42,7 +42,6 @@ class OmTextActionWindow(
         fun share(text: String)
         fun translate(text: String)
         fun openLink(url: String)
-        fun customize()
     }
 
     class Action(val key: String, @DrawableRes val icon: Int, @StringRes val label: Int)
@@ -130,7 +129,7 @@ class OmTextActionWindow(
                     LINK -> selected && linkIn(text) != null
                     else -> true
                 }
-                button.visibility = if (visible && (key == CUSTOMIZE || key in enabled)) View.VISIBLE else View.GONE
+                button.visibility = if (visible && key in enabled) View.VISIBLE else View.GONE
             }
         }
         // Each time from the first button (it kept the last scroll position).
@@ -187,7 +186,6 @@ class OmTextActionWindow(
             TRANSLATE -> host.translate(text)
             COMMENT -> host.toggleComment()
             LINK -> linkIn(text)?.let { host.openLink(it) }
-            CUSTOMIZE -> host.customize()
         }
         dismiss()
     }
@@ -198,7 +196,6 @@ class OmTextActionWindow(
         const val TRANSLATE = "translate"
         const val COMMENT = "comment"
         const val LINK = "link"
-        const val CUSTOMIZE = "customize"
 
         private const val MAX_WIDTH_DP = 320
 
@@ -207,12 +204,11 @@ class OmTextActionWindow(
             Action(SHARE, R.drawable.omedit_share, R.string.om_editor_action_share),
             Action(TRANSLATE, R.drawable.omedit_translate, R.string.om_editor_action_translate),
             Action(COMMENT, R.drawable.omedit_comment, R.string.om_editor_action_comment),
-            Action(LINK, R.drawable.omedit_link, R.string.om_editor_action_open_link),
-            Action(CUSTOMIZE, R.drawable.omedit_customize, R.string.om_editor_action_customize)
+            Action(LINK, R.drawable.omedit_link, R.string.om_editor_action_open_link)
         )
 
-        /** Extra buttons that Customize can hide (Customize itself always shows). */
-        val CUSTOMIZABLE = ACTIONS.filter { it.key != CUSTOMIZE }
+        /** Extra buttons that the preferences can hide. */
+        val CUSTOMIZABLE = ACTIONS
         val DEFAULT_ENABLED: Set<String> = CUSTOMIZABLE.mapTo(LinkedHashSet()) { it.key }
 
         /** sora's own buttons; shown unless turned off (stored apart, so old settings keep them). */
@@ -228,8 +224,8 @@ class OmTextActionWindow(
         )
 
         /**
-         * Which buttons the floating menu shows, like MT's "Edit floating menu": from the menu's
-         * Customize button and from the editor's preferences.
+         * Which buttons the floating menu shows, like MT's "Edit floating menu": from the
+         * editor's preferences.
          */
         fun showCustomizeDialog(context: Context, onSaved: () -> Unit = {}) {
             val enabled = TextEditorSettings.getFloatingActions(context)

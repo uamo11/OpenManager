@@ -43,6 +43,7 @@ object FileIconHelper {
             put(ext, R.drawable.file_code_icon)
         }
         put("pdf", R.drawable.file_pdf_icon)
+        for (ext in arrayOf("db", "sqlite", "sqlite3", "db3")) put(ext, R.drawable.file_database_icon)
         for (ext in arrayOf("cer", "crt", "pem", "der", "p12", "bks", "jks")) {
             put(ext, R.drawable.file_certificate_icon)
         }

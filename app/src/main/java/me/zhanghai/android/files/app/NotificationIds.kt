@@ -13,4 +13,6 @@ object NotificationIds {
     const val WEB_ACCESS = 5
     const val UPDATE_DOWNLOAD = 6
     const val UPDATE_READY = 7
+    const val VAULT_IMPORT = 8
+    const val VAULT_IMPORT_DONE = 9
 }
