@@ -972,6 +972,20 @@ class FileListActivity : AppActivity() {
                 when (action) {
                     "drawer" -> drawerLayout.openDrawer(GravityCompat.START)
                     "close_drawer" -> drawerLayout.closeDrawer(GravityCompat.START)
+                    // Five more bookmarks (om_bm_more_1…5), to check the side bar with many.
+                    "add_demo_bookmarks" -> for (i in 1..5) {
+                        val path = java8.nio.file.Paths.get("/storage/emulated/0/om_bm_more_$i")
+                        if (!me.zhanghai.android.files.navigation.BookmarkDirectories.contains(path)) {
+                            me.zhanghai.android.files.navigation.BookmarkDirectories.add(
+                                me.zhanghai.android.files.navigation.BookmarkDirectory(null, path)
+                            )
+                        }
+                    }
+                    "remove_demo_bookmarks" -> for (i in 1..5) {
+                        me.zhanghai.android.files.navigation.BookmarkDirectories.removeAt(
+                            java8.nio.file.Paths.get("/storage/emulated/0/om_bm_more_$i")
+                        )
+                    }
                     "more_menu" -> findViewById<View>(R.id.btnMainMore)?.performClick()
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
@@ -1453,6 +1467,14 @@ class FileListActivity : AppActivity() {
     }
 
     private fun setupDrawerControls() {
+        // Every option on screen whatever the bookmarks: fit again when the room changes
+        // (rotation, insets) or the rows do (storage bars arriving, a bookmark added).
+        val drawerScroll = findViewById<ViewGroup>(R.id.drawerScrollView)
+        val fitOnResize = View.OnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) v.post { fitDrawerContent() }
+        }
+        drawerScroll?.addOnLayoutChangeListener(fitOnResize)
+        drawerScroll?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {
             val dark = isDarkThemeShown
             setImageResource(if (dark) R.drawable.ic_light_mode_24dp else R.drawable.ic_night_mode_24dp)
@@ -1898,6 +1920,109 @@ class FileListActivity : AppActivity() {
         }
         refreshDrawerBookmarks()
         applyDrawerPalette(OpenManagerPalette.from(this))
+        fitDrawerContent()
+    }
+
+    /**
+     * The side bar shows all its options without scrolling, as MT Manager's does: when they do
+     * not fit, the rows get compact, and if that is still not enough the bookmarks keep only the
+     * room left (scrolling inside it), so Tools and the footer always show whole. Only a screen
+     * too short even for that (landscape) scrolls the whole list.
+     */
+    private fun fitDrawerContent() {
+        val scroll = findViewById<ViewGroup>(R.id.drawerScrollView) ?: return
+        val content = scroll.getChildAt(0) as? ViewGroup ?: return
+        val bookmarksBox = findViewById<View>(R.id.drawerBookmarksScroll) ?: return
+        val bookmarks = findViewById<ViewGroup>(R.id.layoutDrawerBookmarks) ?: return
+        val available = scroll.height - scroll.paddingTop - scroll.paddingBottom
+        val width = scroll.width - scroll.paddingLeft - scroll.paddingRight
+        if (available <= 0 || width <= 0) return
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        fun naturalHeight(): Int {
+            content.measure(widthSpec, heightSpec)
+            return content.measuredHeight
+        }
+        setBookmarksBoxHeight(bookmarksBox, ViewGroup.LayoutParams.WRAP_CONTENT)
+        setDrawerCompact(content, false)
+        var height = naturalHeight()
+        if (height > available) {
+            setDrawerCompact(content, true)
+            height = naturalHeight()
+        }
+        if (height > available && bookmarks.childCount > 0) {
+            val box = bookmarksBox.measuredHeight
+            // At least a row and a half, so it shows there is more below.
+            val minBox = minOf(box, bookmarks.getChildAt(0).measuredHeight * 3 / 2)
+            val target = maxOf(minBox, box - (height - available))
+            if (target < box) setBookmarksBoxHeight(bookmarksBox, target)
+        }
+    }
+
+    private fun setBookmarksBoxHeight(box: View, height: Int) {
+        val lp = box.layoutParams
+        if (lp.height != height) {
+            lp.height = height
+            box.layoutParams = lp
+        }
+    }
+
+    /** Compact (or normal) side bar rows: 40 dp instead of 48, smaller section headers. */
+    private fun setDrawerCompact(root: View, compact: Boolean) {
+        val density = resources.displayMetrics.density
+        fun px(dp: Int) = (dp * density + 0.5f).toInt()
+        val lp = root.layoutParams as? ViewGroup.MarginLayoutParams
+        if (lp != null && root.id != R.id.drawerBookmarksScroll) {
+            // Width, height, top margin, top and bottom padding as the layout made them.
+            val base = root.getTag(R.id.tag_drawer_base) as? IntArray
+                ?: intArrayOf(lp.width, lp.height, lp.topMargin, root.paddingTop, root.paddingBottom)
+                    .also { root.setTag(R.id.tag_drawer_base, it) }
+            var width = base[0]
+            var height = base[1]
+            var topMargin = base[2]
+            var padTop = base[3]
+            var padBottom = base[4]
+            if (compact) {
+                val isRow = root is LinearLayout && root.orientation == LinearLayout.HORIZONTAL
+                when {
+                    // Section headers.
+                    root is TextView && base[1] == px(32) -> {
+                        height = px(26)
+                        if (base[2] == px(12)) topMargin = px(4)
+                    }
+                    // One-line rows.
+                    isRow && base[1] == px(48) -> height = px(40)
+                    // Rows with a subtitle or a usage bar.
+                    isRow && base[1] == ViewGroup.LayoutParams.WRAP_CONTENT &&
+                        base[3] == px(8) && base[4] == px(8) -> {
+                        padTop = px(3)
+                        padBottom = px(3)
+                    }
+                    // Icon badges (32 dp still holds the full-color icon styles' 32 dp icons).
+                    root is FrameLayout && base[0] == px(36) && base[1] == px(36) -> {
+                        width = px(32)
+                        height = px(32)
+                    }
+                    // The list's own padding.
+                    (root.parent as? View)?.id == R.id.drawerScrollView -> {
+                        if (base[3] == px(8)) padTop = px(2)
+                        if (base[4] == px(16)) padBottom = px(4)
+                    }
+                }
+            }
+            if (lp.width != width || lp.height != height || lp.topMargin != topMargin) {
+                lp.width = width
+                lp.height = height
+                lp.topMargin = topMargin
+                root.layoutParams = lp
+            }
+            if (root.paddingTop != padTop || root.paddingBottom != padBottom) {
+                root.updatePadding(top = padTop, bottom = padBottom)
+            }
+        }
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) setDrawerCompact(root.getChildAt(i), compact)
+        }
     }
 
     /** Bookmarks in the side menu: tap opens in the active panel, long press shows its menu. */

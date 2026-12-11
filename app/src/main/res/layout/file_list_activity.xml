@@ -375,7 +375,7 @@
         </LinearLayout>
 
         <!-- Drawer Content -->
-        <ScrollView
+        <androidx.core.widget.NestedScrollView
             android:id="@+id/drawerScrollView"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -666,11 +666,24 @@
                     android:textStyle="bold"
                     android:visibility="gone" />
 
-                <LinearLayout
-                    android:id="@+id/layoutDrawerBookmarks"
+                <!-- When the side bar would need scrolling, the bookmarks keep only the room left
+                     and scroll in it, so Tools and the footer always show whole
+                     (FileListActivity.fitDrawerContent). -->
+                <androidx.core.widget.NestedScrollView
+                    android:id="@+id/drawerBookmarksScroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    android:fadeScrollbars="false"
+                    android:fadingEdgeLength="20dp"
+                    android:requiresFadingEdge="vertical"
+                    android:scrollbars="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/layoutDrawerBookmarks"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </androidx.core.widget.NestedScrollView>
 
                 <!-- Section: Tools, one row each. Settings is the gear in the header, and About and
                      Exit stay pinned at the bottom, so the list is shorter and Exit always shows. -->
@@ -910,7 +923,7 @@
                 </LinearLayout>
 
             </LinearLayout>
-        </ScrollView>
+        </androidx.core.widget.NestedScrollView>
 
         <!-- Always visible, whatever the drawer holds above. -->
         <View

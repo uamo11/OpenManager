@@ -54,7 +54,13 @@ object XmlCompiler {
     /** A resource table read from an APK's resources.arsc bytes (or none), for [compile]. */
     @Throws(IOException::class)
     fun loadTable(arscBytes: ByteArray?): TableBlock =
-        tableOf(if (arscBytes != null) TableBlock.load(arscBytes.inputStream()) else TableBlock.createEmpty())
+        tableOf(
+            if (arscBytes != null) {
+                TableBlock.load(ResChunkSanitizer.sanitize(arscBytes).inputStream())
+            } else {
+                TableBlock.createEmpty()
+            }
+        )
 
     private fun tableOf(table: TableBlock): TableBlock {
         // No resources (or a resources.arsc without a package, as aapt2 makes for an app with
@@ -80,7 +86,7 @@ object XmlCompiler {
     @Throws(IOException::class)
     fun decompile(bytes: ByteArray, table: TableBlock): String {
         val doc = ResXmlDocument()
-        doc.readBytes(bytes.inputStream())
+        doc.readBytes(ResChunkSanitizer.sanitize(bytes).inputStream())
         table.pickOne()?.let { doc.setPackageBlock(it) }
         return doc.serializeToXml()
     }

@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.filelist.ResChunkSanitizer
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.databinding.ActivityArscEditorBinding
 import me.zhanghai.android.files.databinding.ItemArscResourceBinding
@@ -163,11 +164,12 @@ class ArscEditorActivity : AppActivity() {
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val bytes = path.newInputStream().use { input ->
+                // A protected table (string offsets past their data) reads as Android reads it.
+                val bytes = ResChunkSanitizer.sanitize(path.newInputStream().use { input ->
                     val bos = ByteArrayOutputStream()
                     input.copyTo(bos)
                     bos.toByteArray()
-                }
+                })
                 originalBytes = bytes
 
                 val model = ArscEngine.parse(bytes)

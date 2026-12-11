@@ -1,3 +1,13 @@
+# OpenManager v3.5.0: APKs protegidos en la edición rápida y el editor ARSC, y menú lateral completo con marcadores
+
+### 🛡️ APKs con protección de NP Manager
+- **La edición rápida ya abre los APKs con el manifiesto protegido.** Antes se detenía con «Error al analizar el manifiesto del APK: Offset 7077893 is out of range 11556». Esa protección declara en el AndroidManifest.xml (o en resources.arsc) más textos de los que caben en su tabla, y la tabla acaba invadiendo los propios textos. Android lo instala igual porque solo lee los textos que usa. Ahora OpenManager lee el archivo igual que Android: recorta la tabla a lo que de verdad cabe y corrige cualquier posición que se salga de los datos.
+- Pasa lo mismo en el **editor ARSC**, en **ver AndroidManifest.xml**, en la descompilación y compilación de XML, en **eliminar la información de depuración del DEX** y en **inyectar un aviso o diálogo**.
+- Los APKs normales no cambian: si el archivo está bien, se usa tal cual.
+
+### ☰ Menú lateral
+- **Con marcadores, el menú lateral sigue mostrando todas las opciones sin desplazarte.** Antes, al añadir marcadores, había que bajar para llegar a Herramientas. Ahora, si no cabe todo, el menú se compacta (filas de 40 dp y cabeceras más bajas). Si siguen siendo demasiados marcadores, su lista se desplaza por sí sola en el espacio que queda, y el resto de opciones se ve siempre.
+
 # OpenManager v3.4.9: archivos de texto enormes por partes, menú ⋮ completo y botones de selección en Ajustes
 
 ### 📝 Editor de texto: archivos de más de 20 MB

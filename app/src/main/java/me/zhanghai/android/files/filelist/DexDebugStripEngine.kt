@@ -14,7 +14,6 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
 import com.android.tools.smali.dexlib2.writer.pool.DexPool
-import com.reandroid.apk.ApkModule
 import com.reandroid.archive.FileInputSource
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.util.localizedText
@@ -109,7 +108,7 @@ object DexDebugStripEngine {
             checkCancelled()
             onProgress?.invoke(localizedText(R.string.om_prog_signing_aligning, "Signing and aligning APK…"))
             val unsigned = File(workDir, "unsigned.apk")
-            ApkModule.loadApkFile(inputApk).use { module ->
+            ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 for ((entry, file) in stripped) module.add(FileInputSource(file, entry))
                 module.writeApk(unsigned)
             }

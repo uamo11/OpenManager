@@ -49,7 +49,8 @@ object AxmlDecoder {
         }
 
         return try {
-            decodeInternal(bytes)
+            // Protected manifests (string offsets past their data) read as Android reads them.
+            decodeInternal(me.zhanghai.android.files.filelist.ResChunkSanitizer.sanitize(bytes))
         } catch (e: Throwable) {
             String(bytes, StandardCharsets.UTF_8)
         }

@@ -2973,6 +2973,46 @@ if wait_text 20 "bm_marker.txt" >/dev/null; then
             fail "the side menu does not list the bookmark"
         fi
         demo close_drawer; sleep 1
+        # Many bookmarks (user report): every option stays on screen without scrolling, Tools
+        # whole above the footer; the bookmarks scroll in the room left.
+        demo add_demo_bookmarks; sleep 2
+        demo drawer; sleep 2
+        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+        timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_drawer_many.xml" 2>/dev/null
+        density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
+        many=$(python3 - "$OUT/ui_drawer_many.xml" "${density:-420}" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+d = int(sys.argv[2]) / 160
+def bounds(rid):
+    out = []
+    for n in re.findall(r"<node [^>]*>", xml):
+        if re.search(r'resource-id="[^"]*:id/%s"' % rid, n):
+            out.append(tuple(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())))
+    return out
+tools = ["drawerItemApktool", "drawerItemInstalledApps", "drawerItemRunningApps",
+         "drawerItemTextEditor", "drawerItemTerminal", "drawerItemConnections"]
+missing = [t for t in tools if not bounds(t) or (bounds(t)[0][3] - bounds(t)[0][1]) < 36 * d]
+scroll = bounds("drawerScrollView")
+ex = bounds("drawerItemExit")
+screen_h = max(int(m) for m in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"', xml))
+# Exit sits in the fixed footer, below the scrolling list, whole on screen.
+exit_ok = bool(ex and scroll and ex[0][1] >= scroll[0][3] - 2 and ex[0][3] <= screen_h
+               and ex[0][3] - ex[0][1] >= 36 * d)
+box = bounds("drawerBookmarksScroll")
+rows = len(bounds("tvStorageTitle"))
+print("ok" if not missing and exit_ok and box else "bad", rows, ",".join(missing) or "-", "exit" if exit_ok else "no-exit")
+PY2
+)
+        log "      side bar with 7 bookmarks: $many"
+        shot 41c_drawer_many_bookmarks
+        if [ "${many%% *}" = ok ]; then
+            pass "with many bookmarks the side bar still shows every tool and Exit without scrolling"
+        else
+            fail "with many bookmarks the side bar hides options ($many)"
+        fi
+        demo close_drawer; sleep 1
+        demo remove_demo_bookmarks; sleep 1
         # ">" goes back down to the folder the panel came up from.
         adb shell input tap $(node_center_by_id btnBottomBack); sleep 3
         if ! find_text "bm_marker.txt" >/dev/null; then

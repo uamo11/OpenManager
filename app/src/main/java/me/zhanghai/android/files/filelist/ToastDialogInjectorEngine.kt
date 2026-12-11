@@ -12,7 +12,6 @@ import com.android.tools.smali.dexlib2.DexFileFactory
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.reandroid.apk.ApkModule
 import com.reandroid.archive.FileInputSource
 import me.zhanghai.android.files.viewer.dex.DexEngine
 import java.io.File
@@ -78,7 +77,7 @@ object ToastDialogInjectorEngine {
         var mainActivity: String? = null
 
         try {
-            ApkModule.loadApkFile(apkFile).use { module ->
+            ResChunkSanitizer.loadApkModule(apkFile).use { module ->
                 val manifest = module.androidManifest
                 if (manifest != null) {
                     mainActivity = manifest.mainActivityClassName
@@ -210,7 +209,7 @@ object ToastDialogInjectorEngine {
 
             onProgress?.invoke(localizedText(R.string.om_prog_packaging, "Packaging APK…"))
             val unsignedTemp = File(workDir, "unsigned.apk")
-            ApkModule.loadApkFile(inputApk).use { module ->
+            ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 module.add(FileInputSource(targetDexFile, targetDexEntry))
                 module.writeApk(unsignedTemp)
             }
@@ -332,7 +331,7 @@ $negativeBlock
 
             onProgress?.invoke(localizedText(R.string.om_prog_packaging, "Packaging APK…"))
             val unsignedTemp = File(workDir, "unsigned.apk")
-            ApkModule.loadApkFile(inputApk).use { module ->
+            ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 module.add(FileInputSource(targetDexFile, targetDexEntry))
                 module.writeApk(unsignedTemp)
             }
@@ -523,7 +522,7 @@ $invokeInstruction
 
             onProgress?.invoke(localizedText(R.string.om_prog_packaging_clean, "Packaging the clean APK…"))
             val unsignedTemp = File(workDir, "unsigned.apk")
-            ApkModule.loadApkFile(inputApk).use { module ->
+            ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 for ((entryName, dexFile) in modifiedDexEntries) {
                     module.add(FileInputSource(dexFile, entryName))
                 }

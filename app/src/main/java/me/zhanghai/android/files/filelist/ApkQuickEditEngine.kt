@@ -76,7 +76,7 @@ object ApkQuickEditEngine {
     }
 
     fun loadQuickEditInfo(apkFile: File): QuickEditInfo {
-        ApkModule.loadApkFile(apkFile).use { module ->
+        ResChunkSanitizer.loadApkModule(apkFile).use { module ->
             val manifest = module.androidManifest
                 ?: throw IllegalStateException("Could not load AndroidManifest.xml from APK")
 
@@ -137,7 +137,7 @@ object ApkQuickEditEngine {
         }
 
         try {
-            ApkModule.loadApkFile(inputApk).use { module ->
+            ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 val manifest = module.androidManifest
                     ?: throw IllegalStateException("AndroidManifest.xml no encontrado en el APK")
                 // Before any edit: new attributes get their ids after a clean map (a347).
