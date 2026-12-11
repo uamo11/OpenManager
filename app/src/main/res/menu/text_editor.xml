@@ -28,6 +28,7 @@
     <item
         android:id="@+id/action_open_files"
         android:orderInCategory="12"
+        android:icon="@drawable/ic_editor_open_files_24dp"
         android:title="@string/om_text_editor_open_files"
         app:showAsAction="never" />
 
