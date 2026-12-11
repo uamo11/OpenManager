@@ -3160,4 +3160,7 @@
     <string name="om_text_editor_close_all">Đóng tất cả</string>
     <string name="om_text_editor_minimize">Thu nhỏ</string>
     <string name="om_text_editor_close_file">Đóng %1$s</string>
+    <string name="om_prun_library">Đây là thư viện (.so) do ứng dụng tải, không phải chương trình: không thể tự chạy</string>
+    <string name="om_prun_green_failed_title">An toàn, nhưng bị lỗi</string>
+    <string name="om_prun_crashed">Bị lỗi và dừng (tín hiệu %1$d, mã thoát %2$d)</string>
 </resources>

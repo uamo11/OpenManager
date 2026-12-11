@@ -60,6 +60,7 @@ object ProtectedRunUi {
         val elf = runCatching { ElfInspector.inspect(path) }.getOrNull()
         // "x86_64 (64-bit)" -> "x86_64": the subtitle puts it in parentheses itself.
         val arch = elf?.machineArch?.substringBefore(" (")
+        val library = elf != null && isSharedLibrary(elf, name)
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(activity.dp(24), activity.dp(4), activity.dp(24), 0)
@@ -68,10 +69,11 @@ object ProtectedRunUi {
             text = when {
                 elf == null -> activity.getString(R.string.om_prun_subtitle_unknown)
                 !elf.isAbiCompatible -> activity.getString(R.string.om_prun_incompatible, arch)
+                library -> activity.getString(R.string.om_prun_library)
                 else -> activity.getString(R.string.om_prun_subtitle, arch)
             }
-            if (elf != null && !elf.isAbiCompatible) setTextColor(RED)
-            alpha = if (elf?.isAbiCompatible == false) 1f else 0.75f
+            if (elf != null && !elf.isAbiCompatible) setTextColor(RED) else if (library) setTextColor(YELLOW)
+            alpha = if (elf?.isAbiCompatible == false || library) 1f else 0.75f
             textSize = 13f
         })
         val switch = SwitchMaterial(activity).apply {
@@ -83,6 +85,8 @@ object ProtectedRunUi {
             setText(R.string.om_prun_run)
             textSize = 16f
             setIconResource(R.drawable.ic_play_arrow_24dp)
+            // A library has no entry point: the linker would only abort with "Could not find a PHDR".
+            isEnabled = !library
             minHeight = activity.dp(56)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = activity.dp(16) }
@@ -126,8 +130,18 @@ object ProtectedRunUi {
             .setNeutralButton(R.string.om_prun_more) { _, _ -> moreOptions() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
-        if (BuildConfig.DEBUG) Log.i(TAG, "Launcher shown for $name arch=${elf?.machineArch} blockNet=${switch.isChecked}")
+        if (BuildConfig.DEBUG) Log.i(TAG, "Launcher shown for $name arch=${elf?.machineArch} library=$library blockNet=${switch.isChecked}")
     }
+
+    /**
+     * A shared library (.so): ET_DYN with no program interpreter. Android executables are ET_DYN
+     * too (PIE), but they always name /system/bin/linker64 as PT_INTERP.
+     */
+    private fun isSharedLibrary(elf: me.zhanghai.android.files.filelist.ElfAuditReport, name: String): Boolean =
+        elf.isPie && elf.interpreter == null && (name.endsWith(".so") || ".so." in name)
+
+    /** The signal that ended it, from a shell exit code (128 + signal), or null. */
+    private fun signalOf(code: Int?): Int? = code?.takeIf { it in 129..192 }?.minus(128)
 
     /** Copies the binary to its run folder and runs it protected in the terminal. */
     fun launch(activity: Activity, path: Path, blockNet: Boolean, args: String = "") {
@@ -205,7 +219,7 @@ object ProtectedRunUi {
         val light = ProtectedRun.light(report)
         val lines = ProtectedRun.humanLines(activity, report)
         if (BuildConfig.DEBUG) {
-            Log.i(TAG, "Report ${run.name} light=$light finished=${report.finished} exit=${report.exitCode} " +
+            Log.i(TAG, "Report ${run.name} light=$light signal=${signalOf(report.exitCode)} finished=${report.finished} exit=${report.exitCode} " +
                 "kinds=${report.findings.map { it.kind }.distinct()} lines=${lines.map { it.second }}")
         }
         // The card: a big colored dot, a two-word title and what it means.
@@ -231,7 +245,8 @@ object ProtectedRunUi {
             addView(TextView(activity).apply {
                 setText(
                     when (light) {
-                        ProtectedRun.Light.GREEN -> R.string.om_prun_green_title
+                        ProtectedRun.Light.GREEN ->
+                            if (signalOf(report.exitCode) != null) R.string.om_prun_green_failed_title else R.string.om_prun_green_title
                         ProtectedRun.Light.YELLOW -> R.string.om_prun_yellow_title
                         ProtectedRun.Light.RED -> R.string.om_prun_red_title
                     }
@@ -273,7 +288,8 @@ object ProtectedRunUi {
             text = when (val code = report.exitCode) {
                 null -> activity.getString(R.string.om_prun_running)
                 126, 127 -> activity.getString(R.string.om_prun_not_started, code)
-                else -> activity.getString(R.string.om_prun_exit, code)
+                else -> signalOf(code)?.let { activity.getString(R.string.om_prun_crashed, it, code) }
+                    ?: activity.getString(R.string.om_prun_exit, code)
             }
             textSize = 12f
             alpha = 0.7f
@@ -324,7 +340,9 @@ object ProtectedRunUi {
                 (if (elf.isStripped) " · stripped" else "") + (if (elf.isPacked) " · packed" else "") +
                 (if (elf.hasRwxSegment) " · RWX" else ""))
             elf.interpreter?.let { appendLine("interp: $it") }
-            if (elf.neededLibraries.isNotEmpty()) appendLine("needed: ${elf.neededLibraries.joinToString(", ")}")
+            // The strings scan also finds the library's own SONAME: that is not a dependency.
+            val needed = elf.neededLibraries - File(run.source).name
+            if (needed.isNotEmpty()) appendLine("needed: ${needed.joinToString(", ")}")
             if (elf.directSyscallsCount > 0) appendLine("svc/syscall: ${elf.directSyscallsCount}")
             elf.findings.forEach { appendLine("${it.symbol} — ${it.description}") }
         }

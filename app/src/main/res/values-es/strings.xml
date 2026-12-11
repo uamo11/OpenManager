@@ -3930,4 +3930,7 @@
     <string name="about_base_project_note">Basado en Material Files de Hai Zhang (GPL-3.0)</string>
     <string name="om_text_editor_backup_on_save">Copia de seguridad al guardar</string>
     <string name="om_text_editor_backup_on_save_summary">Guarda la versión anterior como nombre.bak junto al archivo</string>
+    <string name="om_prun_library">Es una biblioteca (.so) que cargan las apps, no un programa: no se puede ejecutar sola</string>
+    <string name="om_prun_green_failed_title">Seguro, pero falló</string>
+    <string name="om_prun_crashed">Se cerró con un error (señal %1$d, código de salida %2$d)</string>
 </resources>

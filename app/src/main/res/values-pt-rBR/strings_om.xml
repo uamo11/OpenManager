@@ -3074,4 +3074,7 @@
     <string name="om_text_editor_close_all">Fechar todos</string>
     <string name="om_text_editor_minimize">Minimizar</string>
     <string name="om_text_editor_close_file">Fechar %1$s</string>
+    <string name="om_prun_library">É uma biblioteca (.so) carregada por apps, não um programa: não pode ser executada sozinha</string>
+    <string name="om_prun_green_failed_title">Seguro, mas falhou</string>
+    <string name="om_prun_crashed">Fechou com erro (sinal %1$d, código de saída %2$d)</string>
 </resources>

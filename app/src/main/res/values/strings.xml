@@ -4034,4 +4034,7 @@
     <string name="about_base_project_note">Based on Material Files by Hai Zhang (GPL-3.0)</string>
     <string name="om_text_editor_backup_on_save">Backup on save</string>
     <string name="om_text_editor_backup_on_save_summary">Keep the previous version as name.bak next to the file</string>
+    <string name="om_prun_library">A library (.so) that apps load, not a program: it cannot run by itself</string>
+    <string name="om_prun_green_failed_title">Safe, but it failed</string>
+    <string name="om_prun_crashed">It crashed (signal %1$d, exit code %2$d)</string>
 </resources>

@@ -137,21 +137,38 @@ class VaultActivity : VaultBaseActivity() {
         }
     }
 
-    /** List, or a grid of thumbnails (2 columns on a phone, more on wider screens). */
+    /**
+     * List, a grid of thumbnails (2 columns on a phone, more on wider screens), or large thumbnails
+     * (1 column on a phone) with nothing but the picture and its quality badge.
+     */
     private fun applyViewMode() {
-        recyclerView.layoutManager = if (VaultConfig.gridView(this)) {
-            val widthDp = resources.configuration.screenWidthDp
-            GridLayoutManager(this, (widthDp / 180).coerceIn(2, 6))
-        } else {
-            LinearLayoutManager(this)
+        val widthDp = resources.configuration.screenWidthDp
+        viewMode = VaultConfig.viewMode(this)
+        recyclerView.layoutManager = when (viewMode) {
+            VaultConfig.VIEW_GRID -> GridLayoutManager(this, (widthDp / 180).coerceIn(2, 6))
+            VaultConfig.VIEW_LARGE -> GridLayoutManager(this, (widthDp / 400).coerceIn(1, 4))
+            else -> LinearLayoutManager(this)
         }
         recyclerView.adapter = adapter
+        if (BuildConfig.DEBUG) Log.i(TAG, "view mode=${viewName(viewMode)}")
+    }
+
+    private var viewMode = VaultConfig.VIEW_LIST
+
+    private fun viewName(mode: Int) = when (mode) {
+        VaultConfig.VIEW_GRID -> "grid"
+        VaultConfig.VIEW_LARGE -> "large"
+        else -> "list"
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val grid = VaultConfig.gridView(this)
-        menu.add(Menu.NONE, MENU_VIEW, Menu.NONE, if (grid) R.string.om_vault_view_list else R.string.om_vault_view_grid)
-            .setIcon(if (grid) R.drawable.ic_vault_list_24dp else R.drawable.ic_vault_grid_24dp)
+        // The button shows the mode it switches to.
+        val (title, icon) = when (VaultConfig.nextViewMode(VaultConfig.viewMode(this))) {
+            VaultConfig.VIEW_GRID -> R.string.om_vault_view_grid to R.drawable.ic_vault_grid_24dp
+            VaultConfig.VIEW_LARGE -> R.string.om_vault_view_large to R.drawable.ic_vault_large_24dp
+            else -> R.string.om_vault_view_list to R.drawable.ic_vault_list_24dp
+        }
+        menu.add(Menu.NONE, MENU_VIEW, Menu.NONE, title).setIcon(icon)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         menu.add(Menu.NONE, MENU_LOCK, Menu.NONE, R.string.om_vault_lock)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
@@ -166,7 +183,7 @@ class VaultActivity : VaultBaseActivity() {
             true
         }
         MENU_VIEW -> {
-            VaultConfig.setGridView(this, !VaultConfig.gridView(this))
+            VaultConfig.setViewMode(this, VaultConfig.nextViewMode(VaultConfig.viewMode(this)))
             applyViewMode()
             invalidateOptionsMenu()
             true
@@ -429,23 +446,35 @@ class VaultActivity : VaultBaseActivity() {
     private inner class Adapter : RecyclerView.Adapter<Holder>() {
         override fun getItemCount(): Int = items.size
 
-        override fun getItemViewType(position: Int): Int =
-            if (recyclerView.layoutManager is GridLayoutManager) VIEW_GRID else VIEW_LIST
+        override fun getItemViewType(position: Int): Int = viewMode
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val layout = if (viewType == VIEW_GRID) R.layout.vault_grid_item else R.layout.vault_item
+            val layout = when (viewType) {
+                VaultConfig.VIEW_GRID -> R.layout.vault_grid_item
+                VaultConfig.VIEW_LARGE -> R.layout.vault_large_item
+                else -> R.layout.vault_item
+            }
             return Holder(LayoutInflater.from(parent.context).inflate(layout, parent, false))
         }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
-            holder.name.text = item.meta.name
-            val parts = mutableListOf(Formatter.formatShortFileSize(this@VaultActivity, item.meta.size))
-            if (item.meta.width > 0 && item.meta.height > 0) parts += "${item.meta.width}×${item.meta.height}"
-            if (item.meta.codec.isNotEmpty()) parts += item.meta.codec.uppercase()
-            holder.details.text = parts.joinToString(" · ")
-            holder.duration.text = formatDuration(item.meta.durationMs)
-            holder.duration.visibility = if (item.meta.durationMs > 0) View.VISIBLE else View.GONE
+            holder.name?.text = item.meta.name
+            holder.details?.let { details ->
+                val parts = mutableListOf(Formatter.formatShortFileSize(this@VaultActivity, item.meta.size))
+                if (item.meta.width > 0 && item.meta.height > 0) parts += "${item.meta.width}×${item.meta.height}"
+                if (item.meta.codec.isNotEmpty()) parts += item.meta.codec.uppercase()
+                details.text = parts.joinToString(" · ")
+            }
+            holder.duration?.text = formatDuration(item.meta.durationMs)
+            holder.duration?.visibility = if (item.meta.durationMs > 0) View.VISIBLE else View.GONE
+            holder.quality?.let { badge ->
+                val label = VaultConfig.qualityLabel(item.meta.width, item.meta.height)
+                badge.text = label
+                badge.visibility = if (label != null) View.VISIBLE else View.GONE
+            }
+            // Large thumbnails show no name: TalkBack still reads it.
+            if (holder.name == null) holder.itemView.contentDescription = item.meta.name
             holder.thumbnail.setImageBitmap(item.thumb)
             holder.itemView.setOnClickListener { play(item) }
             holder.itemView.setOnLongClickListener {
@@ -457,9 +486,10 @@ class VaultActivity : VaultBaseActivity() {
 
     private class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val thumbnail: ImageView = view.findViewById(R.id.thumbnail)
-        val name: TextView = view.findViewById(R.id.name)
-        val details: TextView = view.findViewById(R.id.details)
-        val duration: TextView = view.findViewById(R.id.duration)
+        val name: TextView? = view.findViewById(R.id.name)
+        val details: TextView? = view.findViewById(R.id.details)
+        val duration: TextView? = view.findViewById(R.id.duration)
+        val quality: TextView? = view.findViewById(R.id.quality)
     }
 
     companion object {
@@ -467,8 +497,6 @@ class VaultActivity : VaultBaseActivity() {
         private const val MENU_LOCK = 1
         private const val MENU_SETTINGS = 2
         private const val MENU_VIEW = 3
-        private const val VIEW_LIST = 0
-        private const val VIEW_GRID = 1
 
         fun formatDuration(ms: Long): String {
             val s = ms / 1000

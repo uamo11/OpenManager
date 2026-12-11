@@ -1288,6 +1288,31 @@ left=$(adb shell run-as $PKG ls cache 2>/dev/null | tr -d '\r' | grep -c '^om_ru
 [ "$left" = 0 ] && pass "the private run folders are removed when the program ends" || fail "$left run folders left in the cache"
 adb shell rm -f /sdcard/om_guard_test/om_probe
 
+log "=== Protected run of a library (.so): not offered, and a crash is not 'All good' ==="
+adb shell am force-stop $PKG; sleep 1; adb logcat -c
+demo prun_library; sleep 4
+shot 14b6_prun_library
+if adb logcat -d -s OMProtectedRun | grep -q "Launcher shown for libom_test.so .*library=true" &&
+    find_text "A library (.so) that apps load, not a program: it cannot run by itself" >/dev/null &&
+    grep -q 'text="Run protected"[^>]*enabled="false"' "$OUT/ui.xml"; then
+    pass "a .so opens the launcher saying it is a library, with Run protected disabled"
+else
+    fail "the launcher did not recognise the .so as a library (see 14b6)"
+fi
+adb shell am force-stop $PKG; sleep 1; adb logcat -c
+demo prun_library_run; sleep 8
+shot 14b7_prun_library_crash
+crash=$(adb logcat -d -s OMProtectedRun | grep "Report libom_test.so" | grep "finished=true" | tail -n 1)
+log "      $crash"
+# The linker aborts (134) on a phone; run as root the kernel may kill it another way: any signal.
+if echo "$crash" | grep -qE "signal=[0-9]+ .*exit=1[3-9][0-9]" && find_text "Safe, but it failed" >/dev/null &&
+    grep -qE 'text="It crashed \(signal [0-9]+, exit code 1[3-9][0-9]\)"' "$OUT/ui.xml"; then
+    pass "a run killed by a signal says Safe, but it failed and It crashed (signal, exit code)"
+else
+    fail "a crashed run is not shown as failed (see 14b7)"
+fi
+adb shell rm -f /sdcard/om_guard_test/libom_test.so
+
 log "=== Two scripts at the same time ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f /sdcard/om_guard_test/multi_a.log /sdcard/om_guard_test/multi_b.log
@@ -8360,6 +8385,30 @@ if printf '%s' "$vlist" | grep -qE "items=[1-3]( |$)" && npos=$(wait_text 5 "om_
     pass "the list shows the video by its real name (decrypted from the header)"
 else
     fail "vault list: '$vlist'"
+fi
+
+# The view button cycles list -> thumbnails -> large thumbnails (only the picture and its
+# quality badge, owner 3.4.8) -> list.
+if vpos=$(find_text "Thumbnails"); then
+    adb logcat -c
+    adb shell input tap $vpos; sleep 2
+    if lpos=$(find_text "Large thumbnails"); then
+        adb shell input tap $lpos; sleep 3
+        shot 99_vault_large_thumbnails
+        find_text "List" >/dev/null
+        if adb logcat -d -s OMVault | grep -q "view mode=large" &&
+            grep -qE 'text="(SD|HD|FHD|2K|4K|8K)"' "$OUT/ui.xml" && ! grep -q 'text="om_vault_clip.mp4"' "$OUT/ui.xml"; then
+            pass "large thumbnails show only the picture and its quality badge ($(grep -oE 'text="(SD|HD|FHD|2K|4K|8K)"' "$OUT/ui.xml" | head -1))"
+        else
+            fail "large thumbnails: no quality badge, or the name still shows (see 99_vault_large_thumbnails)"
+        fi
+        if bpos=$(find_text "List"); then adb shell input tap $bpos; sleep 2; fi
+    else
+        fail "the vault's view button did not offer Large thumbnails after Thumbnails"
+    fi
+    npos=$(wait_text 5 "om_vault_clip.mp4") || fail "the vault did not come back to the list"
+else
+    fail "no Thumbnails button in the vault's toolbar"
 fi
 
 # + picks the videos in OpenManager's own file list, like MT (all of the storage, the original

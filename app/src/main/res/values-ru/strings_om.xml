@@ -3091,4 +3091,7 @@
     <string name="om_text_editor_close_all">Закрыть все</string>
     <string name="om_text_editor_minimize">Свернуть</string>
     <string name="om_text_editor_close_file">Закрыть %1$s</string>
+    <string name="om_prun_library">Это библиотека (.so), которую загружают приложения, а не программа: сама по себе она не запускается</string>
+    <string name="om_prun_green_failed_title">Безопасно, но с ошибкой</string>
+    <string name="om_prun_crashed">Аварийно завершилась (сигнал %1$d, код выхода %2$d)</string>
 </resources>

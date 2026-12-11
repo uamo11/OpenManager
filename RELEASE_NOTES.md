@@ -6,6 +6,15 @@
 ### 📂 Android/data con Shizuku
 - **Con Shizuku ya se entra en Android/data sin el aviso de «dar permiso a la carpeta»**, igual que con root y que en MT Manager. Al tocar la carpeta solo se contaba con el root, así que con Shizuku (incluido el modo adb) salía siempre el selector de carpetas del sistema aunque Shizuku pudiera leerla. ([#5](https://github.com/uamo11/OpenManager/issues/5))
 
+### 🔐 Bóveda
+- **«Borrar los originales tras importar» viene activado**: importar a la bóveda pasa a ser como mover el vídeo. Si quieres conservar el original, desmárcalo en el diálogo de importar o en los ajustes de la bóveda.
+- **Miniaturas sin pantalla negra**: la miniatura se toma a los 30 segundos del vídeo (a los 15 en los vídeos cortos). Si ese fotograma sigue casi negro, se prueba un momento posterior. Vale para los vídeos que importes a partir de ahora.
+- **Tercer tamaño, «Miniaturas grandes»**: el botón de vista pasa por lista, miniaturas y miniaturas grandes. Las grandes ocupan todo el ancho y solo muestran la imagen con su calidad (8K, 4K, 2K, FHD, HD o SD).
+
+### 🛡️ Ejecución protegida
+- **Una biblioteca `.so` ya no se ofrece como programa**: al tocarla se explica que es una biblioteca que cargan las apps y que no se puede ejecutar sola. Antes se lanzaba, el sistema la rechazaba («Could not find a PHDR», código 134) y aun así la tarjeta decía «Todo en orden».
+- **Un programa que se cierra por un fallo ya no sale como «Todo en orden»**: el título pasa a «Seguro, pero falló» y se indica la señal y el código («Se cerró con un error (señal 6, código de salida 134)»). En los detalles técnicos, «needed» ya no incluye la propia biblioteca.
+
 ### 📝 Editor de texto
 - **Copia de seguridad al guardar**, como en MT Manager (Preferencias del editor, desactivada por defecto): antes de sobrescribir un archivo se guarda su versión anterior junto a él como `nombre.bak`.
 

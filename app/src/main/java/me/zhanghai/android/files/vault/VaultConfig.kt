@@ -33,6 +33,7 @@ object VaultConfig {
     const val KEY_SMOOTH = "smooth_hd"
     const val KEY_DELETE_ORIGINALS = "delete_originals"
     private const val KEY_GRID_VIEW = "grid_view"
+    private const val KEY_VIEW_MODE = "view_mode"
     const val KEY_CODE_HASH = "code_hash"
     const val KEY_CODE_SALT = "code_salt"
     const val KEY_BIO_IV = "bio_iv"
@@ -172,15 +173,44 @@ object VaultConfig {
 
     fun smoothHd(context: Context): Boolean = prefs(context).getBoolean(KEY_SMOOTH, true)
 
-    /** The vault shows its videos as a thumbnail grid instead of a list. */
-    fun gridView(context: Context): Boolean = prefs(context).getBoolean(KEY_GRID_VIEW, false)
+    const val VIEW_LIST = 0
+    const val VIEW_GRID = 1
+    const val VIEW_LARGE = 2
 
-    fun setGridView(context: Context, grid: Boolean) {
-        prefs(context).edit().putBoolean(KEY_GRID_VIEW, grid).apply()
+    /**
+     * How the vault shows its videos: a list, a grid of thumbnails, or large thumbnails with only
+     * the quality badge (4K, FHD, HD...). 3.4.7 kept only list or grid in grid_view.
+     */
+    fun viewMode(context: Context): Int {
+        val prefs = prefs(context)
+        return if (prefs.contains(KEY_VIEW_MODE)) {
+            prefs.getInt(KEY_VIEW_MODE, VIEW_LIST).coerceIn(VIEW_LIST, VIEW_LARGE)
+        } else if (prefs.getBoolean(KEY_GRID_VIEW, false)) VIEW_GRID else VIEW_LIST
+    }
+
+    fun setViewMode(context: Context, mode: Int) {
+        prefs(context).edit().putInt(KEY_VIEW_MODE, mode).remove(KEY_GRID_VIEW).apply()
+    }
+
+    /** The next mode of the toolbar button: list, thumbnails, large thumbnails, list. */
+    fun nextViewMode(mode: Int): Int = (mode + 1) % 3
+
+    /** The badge of the large thumbnails, from the short side of the picture. */
+    fun qualityLabel(width: Int, height: Int): String? {
+        val side = minOf(width, height)
+        return when {
+            side <= 0 -> null
+            side >= 4320 -> "8K"
+            side >= 2160 -> "4K"
+            side >= 1440 -> "2K"
+            side >= 1080 -> "FHD"
+            side >= 720 -> "HD"
+            else -> "SD"
+        }
     }
 
     fun deleteOriginals(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_DELETE_ORIGINALS, false)
+        prefs(context).getBoolean(KEY_DELETE_ORIGINALS, true)
 
     fun hasCode(context: Context): Boolean = prefs(context).getString(KEY_CODE_HASH, null) != null
 

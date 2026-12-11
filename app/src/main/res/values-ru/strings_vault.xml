@@ -77,6 +77,7 @@
     <string name="om_vault_import_notification_title">Идёт импорт в сейф</string>
     <string name="om_vault_import_queued">Добавлено к импорту: %1$d</string>
     <string name="om_vault_view_grid">Миниатюры</string>
+    <string name="om_vault_view_large">Крупные миниатюры</string>
     <string name="om_vault_view_list">Список</string>
     <string name="om_pick_multiple_hint">Удерживайте файл, чтобы выбрать несколько</string>
 </resources>

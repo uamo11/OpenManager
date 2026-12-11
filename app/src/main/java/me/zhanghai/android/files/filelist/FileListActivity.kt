@@ -800,6 +800,19 @@ class FileListActivity : AppActivity() {
                     else -> me.zhanghai.android.files.terminal.ProtectedRunUi.launch(this, path, true, "--probe-connect 192.0.2.5:443")
                 }
             }
+            "prun_library", "prun_library_run" -> {
+                // A shared library (.so) is not a program: the launcher says so and does not run
+                // it; run anyway, the linker aborts (134) and the card must not say "All good".
+                val lib = listOf("/system/lib64/liblog.so", "/system/lib/liblog.so").map { java.io.File(it) }.first { it.exists() }
+                val copy = java.io.File(dir, "libom_test.so")
+                lib.copyTo(copy, overwrite = true)
+                val path = java8.nio.file.Paths.get(copy.absolutePath)
+                if (action == "prun_library") {
+                    ScriptRunnerHelper.showScriptActionDialog(this, path)
+                } else {
+                    me.zhanghai.android.files.terminal.ProtectedRunUi.launch(this, path, false)
+                }
+            }
             "multi_sessions" -> {
                 // Two scripts started one after the other must both keep running.
                 fun launch(name: String) {
@@ -1134,7 +1147,7 @@ class FileListActivity : AppActivity() {
                         }
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
-                    "multi_sessions", "prun_launcher", "prun_kworker", "prun_net" -> handleGuardDemo(action)
+                    "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
                         me.zhanghai.android.files.terminal.Terminal.open(

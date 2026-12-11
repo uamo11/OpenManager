@@ -145,9 +145,21 @@ class VaultImporter(private val context: Context) {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            val at = (durationMs / 3).coerceAtMost(1_000L) * 1000
-            val frame = retriever.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?: return null
+            // Not the first second, usually a black fade-in or a logo: 30 s in (15 s in a short
+            // clip), and a later moment if that frame is still almost black.
+            var frame: Bitmap? = null
+            for (atMs in thumbnailTimesMs(durationMs)) {
+                val candidate = retriever.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: continue
+                if (frame == null || !isAlmostBlack(candidate)) {
+                    frame?.recycle()
+                    frame = candidate
+                    if (!isAlmostBlack(candidate)) break
+                } else {
+                    candidate.recycle()
+                }
+            }
+            if (frame == null) return null
             val scale = THUMB_WIDTH.toFloat() / frame.width.coerceAtLeast(1)
             val small = if (scale < 1f) {
                 Bitmap.createScaledBitmap(frame, THUMB_WIDTH, (frame.height * scale).toInt().coerceAtLeast(1), true)
@@ -405,6 +417,34 @@ class VaultImporter(private val context: Context) {
     companion object {
         private const val TAG = "OMVault"
         private const val THUMB_WIDTH = 320
+
+        /** When to take the thumbnail, best first: 30 s in, 15 s in short clips, then later. */
+        fun thumbnailTimesMs(durationMs: Long): List<Long> {
+            if (durationMs <= 0) return listOf(30_000L, 15_000L, 0L)
+            val times = when {
+                durationMs >= 60_000L -> listOf(30_000L, 60_000L, durationMs / 3, 15_000L)
+                durationMs >= 20_000L -> listOf(15_000L, durationMs / 2, durationMs / 3)
+                else -> listOf(durationMs / 3, durationMs / 2)
+            }
+            return times.filter { it < durationMs }.distinct()
+        }
+
+        /** A frame whose sampled pixels are nearly all dark (a fade, a black title card). */
+        fun isAlmostBlack(bitmap: Bitmap): Boolean {
+            val stepX = (bitmap.width / 16).coerceAtLeast(1)
+            val stepY = (bitmap.height / 16).coerceAtLeast(1)
+            var bright = 0
+            var total = 0
+            for (y in 0 until bitmap.height step stepY) {
+                for (x in 0 until bitmap.width step stepX) {
+                    val c = bitmap.getPixel(x, y)
+                    val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+                    if (luma > 32) bright++
+                    total++
+                }
+            }
+            return total > 0 && bright * 20 < total
+        }
         private const val MIN_BITRATE = 3_000_000L
         private const val MIN_SIZE = 30L * 1024 * 1024
         private const val MIN_TARGET_BITRATE = 800_000L
