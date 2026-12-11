@@ -22,7 +22,7 @@ class DrawerLayoutTest {
     @Test
     fun toolsAreFullRowsInTheScrollingList() {
         assertFalse("no grid of tiles", layout.contains("<GridLayout"))
-        val scroll = layout.substringAfter("@+id/drawerScrollView").substringBefore("</ScrollView>")
+        val scroll = layout.substringAfter("@+id/drawerScrollView").substringBefore("@+id/drawerFooter\"")
         for (id in listOf(
             "drawerItemApktool", "drawerItemInstalledApps", "drawerItemRunningApps",
             "drawerItemTextEditor", "drawerItemTerminal", "drawerItemConnections",
@@ -35,7 +35,7 @@ class DrawerLayoutTest {
 
     @Test
     fun aboutAndExitArePinnedBelowTheScrollingList() {
-        val scroll = layout.substringAfter("@+id/drawerScrollView").substringBefore("</ScrollView>")
+        val scroll = layout.substringAfter("@+id/drawerScrollView").substringBefore("@+id/drawerFooter\"")
         val footer = layout.substringAfter("@+id/drawerFooter\"")
         for (id in listOf("drawerItemAbout", "drawerItemExit")) {
             assertFalse("$id no longer scrolls away", scroll.contains("@+id/$id\""))
