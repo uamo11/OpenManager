@@ -4951,6 +4951,39 @@ if app_crashed "$OUT/logcat_fast_edit.txt"; then fail "crash while typing fast a
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f /sdcard/om_editor_test/om_fast_edit.txt
 
+log "=== Text editor: backup on save keeps the old file as name.bak (MT) ==="
+adb shell "printf 'first version\nsecond line\n' > /sdcard/om_editor_test/om_bak.txt"
+adb shell rm -f /sdcard/om_editor_test/om_bak.txt.bak
+PREFS_FILE=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+adb shell "run-as $PKG sed -i -e '/text_editor_backup_on_save/d' -e 's#</map>#<boolean name=\"text_editor_backup_on_save\" value=\"true\" /></map>#' $PREFS_FILE"
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_bak.txt" >/dev/null
+sleep 4
+bk_box=$(timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /data/local/tmp/ui.xml | tr '>' '\n' \
+    | grep 'resource-id="[^"]*:id/codeEditor"' | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+bk_save=$(node_center_by_id action_save || true)
+if [ -n "$bk_box" ] && [ -n "$bk_save" ]; then
+    set -- $bk_box
+    adb shell input tap $(( $3 - 40 )) $(( $2 + 30 )); sleep 1
+    adb shell input keyevent KEYCODE_MOVE_END
+    adb shell input text "_edited"; sleep 1
+    adb shell input tap $bk_save; sleep 4
+    shot 62c_editor_backup_on_save
+    bk_new=$(adb shell head -n 1 /sdcard/om_editor_test/om_bak.txt 2>/dev/null | tr -d '\r')
+    bk_old=$(adb shell cat /sdcard/om_editor_test/om_bak.txt.bak 2>/dev/null | tr -d '\r' | tr '\n' '|')
+    log "      saved: '$bk_new' · .bak: '$bk_old'"
+    if [ "$bk_new" = "first version_edited" ] && [ "$bk_old" = "first version|second line|" ]; then
+        pass "with Backup on save the old file stays as om_bak.txt.bak and the edit is saved"
+    else
+        fail "Backup on save: expected the edit in the file and the old text in .bak"
+    fi
+else
+    fail "backup-on-save test: editor or Save button not found"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i '/text_editor_backup_on_save/d' $PREFS_FILE"
+adb shell rm -f /sdcard/om_editor_test/om_bak.txt /sdcard/om_editor_test/om_bak.txt.bak
+
 log "=== File names: 2 lines by default, size never cut, marquee on 1 line (user report) ==="
 long_name="youmo-0.6.3-voice-assistant-release-build-arm64-v8a-signed-final.apk"
 adb shell rm -rf /sdcard/om_names; adb shell mkdir -p /sdcard/om_names

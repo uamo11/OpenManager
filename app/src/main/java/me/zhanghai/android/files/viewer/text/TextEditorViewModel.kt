@@ -26,8 +26,10 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.file.AbxXml
 import me.zhanghai.android.files.file.AxmlDecoder
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.provider.common.getLastModifiedTime
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.common.readAllBytes
 import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -281,6 +283,17 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         (_bytesState.value as? DataState.Success)?.data?.bytes = null
     }
 
+    /** Copies [path] to name.bak (replacing an older one); a failed copy does not stop the save. */
+    private fun backUpBeforeSave(path: Path) {
+        runCatching {
+            if (!path.exists()) return
+            val backup = path.resolveSibling(path.fileName.toString() + ".bak")
+            path.newInputStream().use { input ->
+                backup.newOutputStream().use { output -> input.copyTo(output, 65536) }
+            }
+        }.onFailure { me.zhanghai.android.files.app.CrashHandler.logHandledException(it, "EditorBackup") }
+    }
+
     fun writeFile(path: Path, text: String, context: Context) {
         // Only part of the file is loaded: writing it would cut the file.
         if (isPartial.value && path == _file.value) return
@@ -372,6 +385,10 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 return@launch
             }
 
+            // MT's "Backup on save": the file as it was stays next to it as name.bak.
+            if (TextEditorSettings.isBackupOnSave(context)) {
+                withContext(Dispatchers.IO) { backUpBeforeSave(path) }
+            }
             FileJobService.write(path, bytes, context) { successful ->
                 if (successful) {
                     loadJob?.cancel()?.also { loadJob = null }

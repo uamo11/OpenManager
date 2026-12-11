@@ -1,3 +1,11 @@
+# OpenManager v3.4.8: OpenManager en todos los idiomas y copia .bak al guardar
+
+### 🏷️ El nombre de la app
+- **OpenManager se llama OpenManager en todos los idiomas.** Las traducciones heredadas de Material Files seguían poniendo su nombre (Material Files, 质感文件, Material Filer…) bajo el icono del lanzador y en Acerca de. Les pasaba a quien tiene el teléfono en ruso, chino, portugués, vietnamita, indonesio y más de 25 idiomas, que veían dos nombres distintos para la misma app.
+
+### 📝 Editor de texto
+- **Copia de seguridad al guardar**, como en MT Manager (Preferencias del editor, desactivada por defecto): antes de sobrescribir un archivo se guarda su versión anterior junto a él como `nombre.bak`.
+
 # OpenManager v3.4.7: bases de datos editables, «+» de un solo campo y bóveda en segundo plano
 
 ### 🗄️ Visor SQLite

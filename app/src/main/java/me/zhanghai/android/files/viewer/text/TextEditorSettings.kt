@@ -24,6 +24,7 @@ object TextEditorSettings {
     private const val PREF_PINCH_TO_ZOOM = "text_editor_pinch_to_zoom"
     private const val PREF_READ_ONLY_DEFAULT = "text_editor_read_only_default"
     private const val PREF_CONFIRM_ON_EXIT = "text_editor_confirm_on_exit"
+    private const val PREF_BACKUP_ON_SAVE = "text_editor_backup_on_save"
 
     const val DEFAULT_FONT_SIZE = 14f
     const val MIN_FONT_SIZE = 8f
@@ -184,6 +185,16 @@ object TextEditorSettings {
     fun setConfirmOnExit(context: Context, confirm: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_CONFIRM_ON_EXIT, confirm)
+        }
+    }
+
+    /** MT's "Backup on save": the file as it was is kept next to it as name.bak. Off by default. */
+    fun isBackupOnSave(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_BACKUP_ON_SAVE, false)
+
+    fun setBackupOnSave(context: Context, backup: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_BACKUP_ON_SAVE, backup)
         }
     }
 

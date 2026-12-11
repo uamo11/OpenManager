@@ -7,7 +7,7 @@
 
 <resources>
 
-    <string name="app_name">OpenManager</string>
+    <string name="app_name" translatable="false">OpenManager</string>
 
     <string name="close">Close</string>
     <string name="clear">Clear</string>
@@ -4032,4 +4032,6 @@
     <string name="om_sqlite_save_error_format">Couldn\'t save the database: %1$s</string>
     <string name="om_sqlite_saved">Database saved with its owner and permissions</string>
     <string name="about_base_project_note">Based on Material Files by Hai Zhang (GPL-3.0)</string>
+    <string name="om_text_editor_backup_on_save">Backup on save</string>
+    <string name="om_text_editor_backup_on_save_summary">Keep the previous version as name.bak next to the file</string>
 </resources>

@@ -7,7 +7,6 @@
 
 <resources>
 
-    <string name="app_name">质感文件</string>
 
     <string name="close">关闭</string>
     <string name="copy">复制</string>
@@ -691,4 +690,6 @@
     <string name="om_sqlite_save_error_format">无法保存数据库：%1$s</string>
     <string name="om_sqlite_saved">数据库已保存，所有者和权限已恢复</string>
     <string name="about_base_project_note">基于 Hai Zhang 的 Material Files（GPL-3.0）</string>
+    <string name="om_text_editor_backup_on_save">保存时备份</string>
+    <string name="om_text_editor_backup_on_save_summary">在文件旁将上一版本保存为 文件名.bak</string>
 </resources>

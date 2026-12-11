@@ -9,7 +9,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="ImpliedQuantity">
 
-    <string name="app_name">Material Files</string>
 
     <string name="close">Закрыть</string>
     <string name="copy">Копировать</string>
@@ -785,4 +784,6 @@
     <string name="om_sqlite_save_error_format">Не удалось сохранить базу данных: %1$s</string>
     <string name="om_sqlite_saved">База данных сохранена с прежним владельцем и правами</string>
     <string name="about_base_project_note">Основано на Material Files от Hai Zhang (GPL-3.0)</string>
+    <string name="om_text_editor_backup_on_save">Резервная копия при сохранении</string>
+    <string name="om_text_editor_backup_on_save_summary">Сохранять прежнюю версию рядом с файлом как имя.bak</string>
 </resources>

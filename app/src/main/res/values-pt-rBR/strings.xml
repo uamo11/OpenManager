@@ -9,7 +9,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="ImpliedQuantity">
 
-    <string name="app_name">Material Files</string>
 
     <string name="close">Fechar</string>
     <string name="copy">Copiar</string>
@@ -754,4 +753,6 @@
     <string name="om_sqlite_save_error_format">Não foi possível salvar o banco de dados: %1$s</string>
     <string name="om_sqlite_saved">Banco de dados salvo com o dono e as permissões</string>
     <string name="about_base_project_note">Baseado no Material Files de Hai Zhang (GPL-3.0)</string>
+    <string name="om_text_editor_backup_on_save">Backup ao salvar</string>
+    <string name="om_text_editor_backup_on_save_summary">Mantém a versão anterior como nome.bak ao lado do arquivo</string>
 </resources>

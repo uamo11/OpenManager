@@ -228,6 +228,12 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
             notifyChanged()
         }
 
+        // 14. Backup on save (MT): the old file is kept as name.bak
+        binding.switchBackupOnSave.isChecked = TextEditorSettings.isBackupOnSave(context)
+        binding.switchBackupOnSave.setOnCheckedChangeListener { _, isChecked ->
+            TextEditorSettings.setBackupOnSave(context, isChecked)
+        }
+
         return MaterialAlertDialogBuilder(context)
             .setTitle(R.string.text_editor_preferences)
             .setView(binding.root)

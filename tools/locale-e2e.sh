@@ -166,6 +166,18 @@ else
     fail "the side menu is not in Chinese"
 fi
 
+# Material Files' translations still called the app "Material Files" (质感文件 in Chinese, Russian
+# users saw it in About and under the launcher icon): its name is OpenManager in every language.
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.about.AboutActivity" >/dev/null 2>&1 \
+    || adb shell am start -n "$PKG/me.zhanghai.android.files.about.AboutActivity" >/dev/null 2>&1
+sleep 4
+shot 04b_about_app_name
+if find_contains "OpenManager" >/dev/null && ! find_contains "质感文件" "Material Files" >/dev/null; then
+    pass "in Chinese About still names the app OpenManager, not 质感文件 (see 04b)"
+else
+    fail "in Chinese About does not name the app OpenManager (see 04b)"
+fi
+
 log "=== No theme chosen: OpenManager follows the system's light/dark mode (owner report, like MT) ==="
 # Android 10's emulator ignores "cmd uimode night", so both halves are checked here (Android 12).
 toolbar_lum() {

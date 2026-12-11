@@ -7,7 +7,6 @@
 
 <resources>
 
-    <string name="app_name">Material Files</string>
 
     <string name="close">Tutup</string>
     <string name="copy">Salin</string>
@@ -688,4 +687,6 @@
     <string name="om_sqlite_save_error_format">Tidak dapat menyimpan database: %1$s</string>
     <string name="om_sqlite_saved">Database disimpan dengan pemilik dan izinnya</string>
     <string name="about_base_project_note">Berbasis Material Files karya Hai Zhang (GPL-3.0)</string>
+    <string name="om_text_editor_backup_on_save">Cadangkan saat menyimpan</string>
+    <string name="om_text_editor_backup_on_save_summary">Simpan versi sebelumnya sebagai nama.bak di samping file</string>
 </resources>

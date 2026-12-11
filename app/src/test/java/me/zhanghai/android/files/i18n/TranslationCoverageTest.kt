@@ -90,4 +90,17 @@ class TranslationCoverageTest {
             }
             name.takeIf { bad }
         }
+
+    /**
+     * Material Files' translations named the app "Material Files" (or 质感文件, Файлы…): users
+     * downloaded OpenManager and saw the old name in About and under the launcher icon. The name
+     * is OpenManager in every language.
+     */
+    @Test
+    fun theAppIsCalledOpenManagerInEveryLanguage() {
+        val renamed = res.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }.orEmpty()
+            .filter { dir -> dir.listFiles { f -> f.name.endsWith(".xml") }.orEmpty().any { "name=\"app_name\"" in it.readText() } }
+            .map { it.name }.sorted()
+        assertTrue("app_name is renamed in $renamed", renamed.isEmpty())
+    }
 }
