@@ -4640,7 +4640,14 @@ adb shell rm -f $BIG
 
 log "=== Settings: Text editor > Buttons when selecting text ==="
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
-at=$(find_text "Editor") && adb shell input tap $at
+# The Editor chip is the fifth one, past the screen edge: swipe the chip row as a user would.
+if ! at=$(find_text "Editor"); then
+    row=$(node_center_by_id layoutQuickJumpChips || true)
+    ry=${row##* }; ry=${ry:-386}
+    adb shell input swipe 900 $ry 200 $ry 400; sleep 1
+    at=$(find_text "Editor") || true
+fi
+[ -n "$at" ] && adb shell input tap $at || log "      Editor chip not found"
 sleep 2
 shot 63j_settings_text_editor
 at=$(find_text "Buttons when selecting text")
