@@ -18,7 +18,7 @@ log() { echo "$*" | tee -a "$REPORT"; }
 pass() { log "PASS  $*"; }
 fail() { log "FAIL  $*"; FAILED=1; }
 # The emulators sometimes show "System UI / Pixel Launcher isn't responding" over the app, which
-# eats the next taps: close it with "Wait" (nothing of OpenManager's) before tapping or capturing.
+# eats the next taps: close it (nothing of OpenManager's) before tapping or capturing.
 dismiss_anr() {
     adb shell uiautomator dump /data/local/tmp/anr.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/anr.xml > "$OUT/anr.xml" 2>/dev/null
@@ -30,16 +30,21 @@ if "t responding" not in xml:
     sys.exit(1)
 # Which app (stderr, for the report): an ANR of OpenManager itself must not pass as the emulator's.
 title = re.search(r' text="([^"]*t responding[^"]*)"', xml)
-print(title.group(1) if title else "?", file=sys.stderr)
-for node in re.findall(r"<node [^>]*>", xml):
-    if re.search(r' text="(Wait|WAIT|Esperar)"', node):
-        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        sys.exit(0)
+title = title.group(1) if title else "?"
+print(title, file=sys.stderr)
+# Another app (Pixel Launcher, System UI): "Close app" restarts it; with "Wait" it stays hung and
+# the dialog comes back over the next tap. OpenManager itself: "Wait", so the test sees the ANR.
+button = "Wait|WAIT|Esperar" if "OpenManager" in title else "Close app|CLOSE APP|Cerrar app|Cerrar aplicación"
+for wanted in (button, "Wait|WAIT|Esperar"):
+    for node in re.findall(r"<node [^>]*>", xml):
+        if re.search(r' text="(%s)"' % wanted, node):
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
 sys.exit(1)
 PY
 2>"$OUT/anr_title.txt") || return 0
-    echo "      (an \"isn't responding\" dialog was closed with Wait: $(cat "$OUT/anr_title.txt" 2>/dev/null))" | tee -a "$REPORT"
+    echo "      (an \"isn't responding\" dialog was closed: $(cat "$OUT/anr_title.txt" 2>/dev/null))" | tee -a "$REPORT"
     if grep -q "OpenManager" "$OUT/anr_title.txt" 2>/dev/null; then
         cp "$OUT/anr.xml" "$OUT/anr_openmanager_$(date +%s).xml" 2>/dev/null || true
         adb shell "cat /data/anr/traces.txt 2>/dev/null; ls -t /data/anr/ 2>/dev/null | head -1 | xargs -I{} cat /data/anr/{}" > "$OUT/anr_openmanager_traces.txt" 2>/dev/null || true
