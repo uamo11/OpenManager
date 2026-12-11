@@ -6432,8 +6432,8 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_toast
 
 # a222/a223: spaces as dots and tabs as a line in the editor; the stats count them.
-# 3.4.7 (owner request): Show spaces and tabs, word wrap, line numbers, read-only and the theme left
-# the ⋮ menu for Preferences, which also gained MT's Font, Line spacing and Colors.
+# 3.4.7 put MT's Font, Line spacing and Colors in Preferences; 3.4.9 (owner request) brought Show
+# spaces and tabs, word wrap, line numbers and the theme back to the ⋮ menu as well.
 adb shell mkdir -p /sdcard/om_editor_test
 printf '{\n    "a": 1,\n\t"b": 2,   \n  "c":  3\n}\n' > "$OUT/spaces.json"
 adb push "$OUT/spaces.json" /sdcard/om_editor_test/spaces.json >/dev/null
@@ -6451,19 +6451,19 @@ prefs_find() {
 }
 if pos=$(find_text "More options" "Más opciones"); then
     adb shell input tap $pos; sleep 1
-    menu_extra=""
+    menu_seen=""
     for try in 1 2 3; do
-        for gone in "Show spaces and tabs" "Word wrap" "Color theme" "Line numbers"; do
-            find_text "$gone" >/dev/null && menu_extra="$menu_extra $gone;"
+        for item in "Show spaces and tabs" "Word wrap" "Color theme" "Line numbers"; do
+            case "$menu_seen" in *"$item;"*) ;; *) find_text "$item" >/dev/null && menu_seen="$menu_seen $item;";; esac
         done
         pos=$(find_text "Preferences" "Preferencias") && break
         adb shell input swipe 800 1600 800 700 300; sleep 1
     done
-    shot 88j_editor_menu_lighter
-    if [ -z "$menu_extra" ]; then
-        pass "the editor's ⋮ menu no longer lists spaces, word wrap, line numbers or the theme (in Preferences now)"
+    shot 88j_editor_menu
+    if [ "$(printf '%s' "$menu_seen" | tr -cd ';' | wc -c)" -eq 4 ]; then
+        pass "the editor's ⋮ menu lists spaces and tabs, word wrap, line numbers and the theme again"
     else
-        fail "the editor's ⋮ menu still lists:$menu_extra"
+        fail "the editor's ⋮ menu only lists:${menu_seen:- nothing}"
     fi
     if [ -n "$pos" ]; then
         adb shell input tap $pos; sleep 2

@@ -1,3 +1,20 @@
+# OpenManager v3.4.9: archivos de texto enormes por partes, menú ⋮ completo y botones de selección en Ajustes
+
+### 📝 Editor de texto: archivos de más de 20 MB
+- **Los archivos de texto grandes se abren al instante, por partes, como en MT Manager.** Antes, un .txt o un log de más de 20 MB solo se podía abrir en HEX o en solo lectura. Ahora se abre por partes de 1 MB, que puedes cambiar a 512 KB o 2 MB. Solo la parte que ves está en memoria, así que un archivo de 25 MB o de varios GB no satura la memoria ni bloquea la app.
+- Cada parte termina en un salto de línea, así que no se corta ninguna línea ni ningún carácter (acentos, ñ, emojis, chino…). Una línea gigantesca sin saltos se corta en el límite de un carácter.
+- **Barra de partes**: anterior, «Parte N / M» con su rango de bytes y siguiente. Al tocar la etiqueta se abre **Ir a la parte** y el **tamaño de parte**. Si cambias de parte con cambios sin guardar, te pregunta si quieres guardarlos.
+- **Guardar edita solo esa parte**: sus bytes nuevos sustituyen a los antiguos dentro del archivo, sin cargarlo entero. El archivo se escribe a un temporal y luego se renombra, así que un fallo lo deja como estaba. La copia .bak sigue funcionando si la tienes activada.
+- Los archivos binarios grandes siguen ofreciendo el editor HEX.
+
+### ⋮ Menú del editor
+- **Vuelven al menú ⋮ Ajuste de línea, Números de línea, Mostrar espacios y tabulaciones, y Tema de color**, que se habían quitado por error.
+- Posición anterior y siguiente pasan a ser teclas de la barra inferior, junto a las flechas del cursor.
+- Deshacer, Rehacer y Buscar ya no se repiten en el menú cuando están en la barra inferior. Si la barra está oculta, siguen en el menú.
+
+### ⚙️ Ajustes
+- **Nueva sección «Editor de texto»** con **Botones al seleccionar texto**, la misma configuración que el menú flotante del editor, y el **tamaño de parte** para archivos grandes. También tiene su acceso rápido arriba, «Editor».
+
 # OpenManager v3.4.8: OpenManager en todos los idiomas y copia .bak al guardar
 
 ### 🏷️ El nombre de la app
