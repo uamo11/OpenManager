@@ -140,6 +140,7 @@
 
     <item
         android:id="@+id/action_show_invisibles"
+        android:icon="@drawable/ic_editor_space_bar_24dp"
         android:orderInCategory="81"
         android:checkable="true"
         android:checked="false"
