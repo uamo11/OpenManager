@@ -515,181 +515,19 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Card 3: Acknowledgements & Base Project (Hai Zhang / Material Files) -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardAcknowledgements"
+                <!-- Material Files, the project OpenManager started from: one discreet line (its full
+                     notice is in Licenses). -->
+                <TextView
+                    android:id="@+id/baseProjectNote"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:cardPreventCornerOverlap="false">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:paddingTop="@dimen/list_vertical_padding"
-                        android:paddingBottom="@dimen/list_vertical_padding">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="?listPreferredItemHeightSmall"
-                            android:paddingStart="?android:listPreferredItemPaddingStart"
-                            android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:ellipsize="end"
-                                android:maxLines="1"
-                                android:text="@string/about_acknowledgements_card_title"
-                                android:textAppearance="@style/TextAppearance.AppCompat.Body2"
-                                android:textColor="?android:textColorSecondary" />
-                        </LinearLayout>
-
-                        <me.zhanghai.android.foregroundcompat.ForegroundLinearLayout
-                            android:id="@+id/baseProjectLayout"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingStart="?android:listPreferredItemPaddingStart"
-                            android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:paddingTop="8dp"
-                            android:paddingBottom="8dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="?selectableItemBackground"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:layout_width="@dimen/icon_size"
-                                android:layout_height="@dimen/icon_size"
-                                android:scaleType="centerCrop"
-                                android:src="@drawable/information_icon_white_24dp"
-                                app:tint="?colorControlNormal" />
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/about_base_project_title"
-                                    android:textAppearance="?textAppearanceListItem" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:text="@string/about_base_project_summary"
-                                    android:textAppearance="@style/TextAppearance.AppCompat.Caption" />
-                            </LinearLayout>
-                        </me.zhanghai.android.foregroundcompat.ForegroundLinearLayout>
-
-                        <me.zhanghai.android.foregroundcompat.ForegroundLinearLayout
-                            android:id="@+id/baseAuthorLayout"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingStart="?android:listPreferredItemPaddingStart"
-                            android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:paddingTop="8dp"
-                            android:paddingBottom="8dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="?selectableItemBackground"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:layout_width="@dimen/icon_size"
-                                android:layout_height="@dimen/icon_size"
-                                android:scaleType="centerCrop"
-                                android:src="@drawable/person_icon_white_24dp"
-                                app:tint="?colorControlNormal" />
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/about_base_author_title"
-                                    android:textAppearance="?textAppearanceListItem" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/about_base_author_summary"
-                                    android:textAppearance="@style/TextAppearance.AppCompat.Caption" />
-                            </LinearLayout>
-                        </me.zhanghai.android.foregroundcompat.ForegroundLinearLayout>
-
-                        <me.zhanghai.android.foregroundcompat.ForegroundLinearLayout
-                            android:id="@+id/baseGitHubLayout"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingStart="?android:listPreferredItemPaddingStart"
-                            android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:paddingTop="8dp"
-                            android:paddingBottom="8dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="?selectableItemBackground"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:layout_width="@dimen/icon_size"
-                                android:layout_height="@dimen/icon_size"
-                                android:scaleType="centerCrop"
-                                android:src="@drawable/github_icon_white_24dp"
-                                app:tint="?colorControlNormal" />
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/about_base_github_title"
-                                    android:textAppearance="?textAppearanceListItem" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/content_start_from_screen_edge_margin_minus_24dp"
-                                    android:ellipsize="end"
-                                    android:maxLines="1"
-                                    android:text="@string/about_base_github_summary"
-                                    android:textAppearance="@style/TextAppearance.AppCompat.Caption" />
-                            </LinearLayout>
-                        </me.zhanghai.android.foregroundcompat.ForegroundLinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                    android:background="?selectableItemBackground"
+                    android:gravity="center"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/about_base_project_note"
+                    android:textAppearance="@style/TextAppearance.AppCompat.Caption"
+                    android:textColor="?android:textColorTertiary" />
 
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>

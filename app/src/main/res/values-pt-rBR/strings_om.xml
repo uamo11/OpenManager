@@ -150,11 +150,6 @@
     <string name="root_permission_required_message">É necessário root (superusuário) ou permissões elevadas para acessar esta pasta.\n\nToque para tentar novamente após conceder as permissões no gerenciador root.</string>
     <string name="about_author_subtitle">Autor e desenvolvedor único do OpenManager</string>
     <string name="about_author_website_title">Site</string>
-    <string name="about_acknowledgements_card_title">Agradecimentos e projeto base</string>
-    <string name="about_base_project_title">Baseado no Material Files</string>
-    <string name="about_base_project_summary">O OpenManager é baseado no Material Files de Hai Zhang (Shangai). Agradecimentos especiais a Hai Zhang e à comunidade de código aberto.</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_github_title">Repositório do Material Files</string>
     <string name="settings_category_superuser_title">Privilégios e status do root</string>
     <string name="settings_category_dead_man_title">Dead Man</string>
     <string name="settings_category_dead_man_summary">Proteções root contra bootloops, bricks e scripts maliciosos de limpeza (exclusivo para root)</string>

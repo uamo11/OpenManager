@@ -962,13 +962,6 @@
     <string name="about_author_website_summary" translatable="false">uam.lol</string>
     <string name="about_author_github_title">Developer GitHub</string>
     <string name="about_author_github_summary" translatable="false">github.com/uamo11</string>
-    <string name="about_acknowledgements_card_title">Acknowledgements &amp; Base Project</string>
-    <string name="about_base_project_title">Based on Material Files</string>
-    <string name="about_base_project_summary">OpenManager is based on Material Files by Hai Zhang (Shangai). Special thanks to Hai Zhang and the open source community.</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_author_summary" translatable="false">Author of Material Files (github.com/zhanghai)</string>
-    <string name="about_base_github_title">Material Files Repository</string>
-    <string name="about_base_github_summary" translatable="false">github.com/zhanghai/MaterialFiles</string>
 
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>
@@ -4038,4 +4031,5 @@
     <string name="om_sqlite_update_error_format">Couldn\'t change the value: %1$s</string>
     <string name="om_sqlite_save_error_format">Couldn\'t save the database: %1$s</string>
     <string name="om_sqlite_saved">Database saved with its owner and permissions</string>
+    <string name="about_base_project_note">Based on Material Files by Hai Zhang (GPL-3.0)</string>
 </resources>

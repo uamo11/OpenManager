@@ -150,11 +150,6 @@
     <string name="root_permission_required_message">Perlu root (superuser) atau izin lebih tinggi untuk mengakses folder ini.\n\nKetuk untuk mencoba lagi setelah memberi izin di pengelola root.</string>
     <string name="about_author_subtitle">Satu-satunya penulis dan pengembang OpenManager</string>
     <string name="about_author_website_title">Situs web</string>
-    <string name="about_acknowledgements_card_title">Ucapan terima kasih &amp; proyek dasar</string>
-    <string name="about_base_project_title">Berbasis Material Files</string>
-    <string name="about_base_project_summary">OpenManager berbasis Material Files karya Hai Zhang (Shangai). Terima kasih khusus untuk Hai Zhang dan komunitas open source.</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_github_title">Repositori Material Files</string>
     <string name="settings_category_superuser_title">Hak akses &amp; status root</string>
     <string name="settings_category_dead_man_title">Dead Man</string>
     <string name="settings_category_dead_man_summary">Pelindung root dari bootloop, brick, dan skrip penghapus berbahaya (khusus root)</string>

@@ -592,4 +592,5 @@
     <string name="om_sqlite_update_error_format">Không thể thay đổi giá trị: %1$s</string>
     <string name="om_sqlite_save_error_format">Không thể lưu cơ sở dữ liệu: %1$s</string>
     <string name="om_sqlite_saved">Đã lưu cơ sở dữ liệu cùng chủ sở hữu và quyền</string>
+    <string name="about_base_project_note">Dựa trên Material Files của Hai Zhang (GPL-3.0)</string>
 </resources>

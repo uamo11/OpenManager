@@ -150,11 +150,6 @@
     <string name="root_permission_required_message">Cần quyền root (siêu người dùng) hoặc quyền nâng cao để truy cập thư mục này.\n\nChạm để thử lại sau khi cấp quyền trong trình quản lý root.</string>
     <string name="about_author_subtitle">Tác giả và nhà phát triển duy nhất của OpenManager</string>
     <string name="about_author_website_title">Trang web</string>
-    <string name="about_acknowledgements_card_title">Lời cảm ơn &amp; dự án gốc</string>
-    <string name="about_base_project_title">Dựa trên Material Files</string>
-    <string name="about_base_project_summary">OpenManager dựa trên Material Files của Hai Zhang (Shangai). Xin đặc biệt cảm ơn Hai Zhang và cộng đồng mã nguồn mở.</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_github_title">Kho mã Material Files</string>
     <string name="settings_category_superuser_title">Quyền &amp; trạng thái root</string>
     <string name="settings_category_dead_man_title">Dead Man</string>
     <string name="settings_category_dead_man_summary">Bảo vệ root chống bootloop, brick và script xóa độc hại (chỉ root)</string>

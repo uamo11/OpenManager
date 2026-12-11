@@ -20,6 +20,9 @@
 - **Fuente y colores como en MT Manager** (Preferencias): OpenManager Mono, monoespaciada del sistema, sans, serif o tu propio archivo `.ttf`/`.otf`, además del interlineado. Puedes cambiar cada color (fondo, texto, números de línea, línea actual, cursor, palabras clave, tipos, cadenas, números y comentarios) y restablecerlos todos.
 - **Menú ⋮ más ligero**: ajuste de línea, números de línea, caracteres invisibles, solo lectura y tema pasan a Preferencias, junto con la configuración del menú de selección.
 
+### ℹ️ Acerca de
+- La tarjeta «Agradecimientos y Proyecto Base», con tres filas, pasa a ser **una sola línea discreta** al final: «Basado en Material Files de Hai Zhang (GPL-3.0)», que abre su repositorio. El aviso completo de su licencia sigue en Licencias. En Ajustes, «Agradecimientos» abre ahora la lista de todos los proyectos de código abierto que usa OpenManager.
+
 ### 🧩 Editor ARSC
 - **Recursos útiles**, como en MT Manager: cada recurso muestra su tipo, su ID (`0x7f…`) y su valor en cada configuración (idioma, densidad, noche…). Las cadenas se editan desde ahí y la búsqueda también encuentra los ID y los valores.
 - **Guardar ya no pierde los estilos de texto** (negritas, cursivas y demás etiquetas de las cadenas con estilo).

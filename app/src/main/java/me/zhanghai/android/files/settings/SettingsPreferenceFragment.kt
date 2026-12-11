@@ -124,10 +124,9 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             }
         }
 
+        // Every open source project OpenManager uses, Material Files among them.
         findPreference<Preference>(getString(R.string.pref_key_acknowledgement))?.setOnPreferenceClickListener {
-            val intent = me.zhanghai.android.files.about.AboutActivity::class.createIntent()
-                .putExtra(me.zhanghai.android.files.about.AboutActivity.EXTRA_SCROLL_TO_ACKNOWLEDGEMENTS, true)
-            requireContext().startActivitySafe(intent)
+            me.zhanghai.android.files.ui.LicensesDialogFragment.show(this)
             true
         }
 

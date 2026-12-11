@@ -62,14 +62,8 @@ class AboutFragment : Fragment() {
             startActivitySafe(AUTHOR_GITHUB_URI.createViewIntent())
         }
 
-        // Card 3: Base Project & Acknowledgements (Hai Zhang / Material Files)
-        binding.baseProjectLayout.setOnClickListener {
-            startActivitySafe(BASE_PROJECT_GITHUB_URI.createViewIntent())
-        }
-        binding.baseAuthorLayout.setOnClickListener {
-            startActivitySafe(BASE_AUTHOR_GITHUB_URI.createViewIntent())
-        }
-        binding.baseGitHubLayout.setOnClickListener {
+        // Material Files, the project OpenManager started from: one line at the bottom.
+        binding.baseProjectNote.setOnClickListener {
             startActivitySafe(BASE_PROJECT_GITHUB_URI.createViewIntent())
         }
 
@@ -79,7 +73,7 @@ class AboutFragment : Fragment() {
         )
         if (scrollToAcknowledgements) {
             binding.scrollView.post {
-                binding.scrollView.smoothScrollTo(0, binding.cardAcknowledgements.top)
+                binding.scrollView.smoothScrollTo(0, binding.baseProjectNote.top)
             }
         }
     }
@@ -92,6 +86,5 @@ class AboutFragment : Fragment() {
         private val AUTHOR_WEB_URI = Uri.parse("https://uam.lol")
         private val AUTHOR_GITHUB_URI = Uri.parse("https://github.com/uamo11")
         private val BASE_PROJECT_GITHUB_URI = Uri.parse("https://github.com/zhanghai/MaterialFiles")
-        private val BASE_AUTHOR_GITHUB_URI = Uri.parse("https://github.com/zhanghai")
     }
 }

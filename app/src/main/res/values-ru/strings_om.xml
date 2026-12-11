@@ -150,11 +150,6 @@
     <string name="root_permission_required_message">Для доступа к этой папке нужны права root (суперпользователя) или повышенные права.\n\nНажмите, чтобы повторить после выдачи прав в root-менеджере.</string>
     <string name="about_author_subtitle">Единственный автор и разработчик OpenManager</string>
     <string name="about_author_website_title">Сайт</string>
-    <string name="about_acknowledgements_card_title">Благодарности и базовый проект</string>
-    <string name="about_base_project_title">Основано на Material Files</string>
-    <string name="about_base_project_summary">OpenManager основан на Material Files от Hai Zhang (Shangai). Особая благодарность Hai Zhang и сообществу открытого ПО.</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_github_title">Репозиторий Material Files</string>
     <string name="settings_category_superuser_title">Права и статус root</string>
     <string name="settings_category_dead_man_title">Dead Man</string>
     <string name="settings_category_dead_man_summary">Защита root от бутлупов, окирпичивания и вредоносных скриптов очистки (только root)</string>

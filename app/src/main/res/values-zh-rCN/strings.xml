@@ -690,4 +690,5 @@
     <string name="om_sqlite_update_error_format">无法修改该值：%1$s</string>
     <string name="om_sqlite_save_error_format">无法保存数据库：%1$s</string>
     <string name="om_sqlite_saved">数据库已保存，所有者和权限已恢复</string>
+    <string name="about_base_project_note">基于 Hai Zhang 的 Material Files（GPL-3.0）</string>
 </resources>

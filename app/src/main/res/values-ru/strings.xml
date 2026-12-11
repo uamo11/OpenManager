@@ -784,4 +784,5 @@
     <string name="om_sqlite_update_error_format">Не удалось изменить значение: %1$s</string>
     <string name="om_sqlite_save_error_format">Не удалось сохранить базу данных: %1$s</string>
     <string name="om_sqlite_saved">База данных сохранена с прежним владельцем и правами</string>
+    <string name="about_base_project_note">Основано на Material Files от Hai Zhang (GPL-3.0)</string>
 </resources>

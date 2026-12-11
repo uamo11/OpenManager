@@ -753,4 +753,5 @@
     <string name="om_sqlite_update_error_format">Não foi possível alterar o valor: %1$s</string>
     <string name="om_sqlite_save_error_format">Não foi possível salvar o banco de dados: %1$s</string>
     <string name="om_sqlite_saved">Banco de dados salvo com o dono e as permissões</string>
+    <string name="about_base_project_note">Baseado no Material Files de Hai Zhang (GPL-3.0)</string>
 </resources>

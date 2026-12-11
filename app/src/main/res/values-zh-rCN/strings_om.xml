@@ -151,11 +151,6 @@
     <string name="root_permission_required_message">访问此目录需要 root（超级用户）或提升的权限。\n\n在 root 管理器中授权后点按重试。</string>
     <string name="about_author_subtitle">OpenManager 的唯一作者和开发者</string>
     <string name="about_author_website_title">网站</string>
-    <string name="about_acknowledgements_card_title">致谢与基础项目</string>
-    <string name="about_base_project_title">基于 Material Files</string>
-    <string name="about_base_project_summary">OpenManager 基于 Hai Zhang (Shangai) 的 Material Files。特别感谢 Hai Zhang 和开源社区。</string>
-    <string name="about_base_author_title">Hai Zhang (Shangai)</string>
-    <string name="about_base_github_title">Material Files 代码仓库</string>
     <string name="settings_category_superuser_title">权限与 Root 状态</string>
     <string name="settings_category_dead_man_title">Dead Man</string>
     <string name="settings_category_dead_man_summary">Root 防护：防止无限重启、变砖和恶意清除脚本（仅限 Root）</string>
