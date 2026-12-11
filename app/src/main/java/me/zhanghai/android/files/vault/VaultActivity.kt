@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.vault
 
 import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -28,7 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.widget.Toolbar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -39,6 +41,11 @@ import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.vault.VaultAuth.secure
 import java.io.File
+import me.zhanghai.android.files.file.fileProviderUri
+import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.util.createIntent
+import me.zhanghai.android.files.util.extraPathList
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -69,7 +76,7 @@ class VaultActivity : VaultBaseActivity() {
 
     private val onLocked: () -> Unit = { clearItems() }
 
-    private val pickVideos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    private val pickVideos = registerForActivityResult(PickVideosContract()) { uris ->
         if (uris.isNullOrEmpty()) return@registerForActivityResult
         pendingImport = uris
         if (VaultSession.isUnlocked) confirmImport()
@@ -95,7 +102,7 @@ class VaultActivity : VaultBaseActivity() {
         recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
         fab.setOnClickListener {
-            if (importer == null) pickVideos.launch(arrayOf("video/*"))
+            if (importer == null) pickVideos.launch(Unit)
         }
         VaultSession.addLockListener(onLocked)
     }
@@ -478,5 +485,34 @@ class VaultActivity : VaultBaseActivity() {
                 "%d:%02d".format(s / 60, s % 60)
             }
         }
+    }
+}
+
+/**
+ * The videos to import, picked in OpenManager's own file list like MT does (all of the storage,
+ * the original can be deleted), not in the system picker. Local files come back as file:// so
+ * the importer reads and deletes them directly; the rest through OpenManager's provider.
+ */
+private class PickVideosContract : ActivityResultContract<Unit, List<Uri>>() {
+    override fun createIntent(context: Context, input: Unit): Intent =
+        FileListActivity::class.createIntent()
+            .setAction(Intent.ACTION_OPEN_DOCUMENT)
+            .setType("video/*")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> {
+        if (resultCode != android.app.Activity.RESULT_OK || intent == null) return emptyList()
+        val paths = intent.extraPathList
+        if (paths.isNotEmpty()) {
+            return paths.map { path ->
+                if (path.isLinuxPath) Uri.fromFile(File(path.toString())) else path.fileProviderUri
+            }
+        }
+        // Nothing but URIs (an older picker result): keep what it gave.
+        val uris = ArrayList<Uri>()
+        intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add) }
+        if (uris.isEmpty()) intent.data?.let(uris::add)
+        return uris
     }
 }

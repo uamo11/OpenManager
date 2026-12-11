@@ -277,7 +277,12 @@ class VaultImporter(private val context: Context) {
 
     private fun deleteOriginal(uri: Uri): Boolean = try {
         when {
-            uri.scheme == ContentResolver.SCHEME_FILE -> File(uri.path!!).delete()
+            // Picked in OpenManager's own list: also drop it from the gallery's index.
+            uri.scheme == ContentResolver.SCHEME_FILE -> File(uri.path!!).delete().also { deleted ->
+                if (deleted) {
+                    android.media.MediaScannerConnection.scanFile(context, arrayOf(uri.path!!), null, null)
+                }
+            }
             DocumentsContract.isDocumentUri(context, uri) ->
                 DocumentsContract.deleteDocument(context.contentResolver, uri)
             else -> context.contentResolver.delete(uri, null, null) > 0

@@ -1,3 +1,8 @@
+# OpenManager v3.4.6: la bóveda elige los vídeos en el explorador de OpenManager
+
+### 🔒 Bóveda
+- **El botón + abre el explorador de OpenManager** para elegir los vídeos, como en MT Manager, en lugar del selector de archivos de Android. Ves todo el almacenamiento con las mismas carpetas y vistas de siempre, puedes marcar varios vídeos a la vez, y la opción «Borrar los originales» borra directamente los archivos elegidos.
+
 # OpenManager v3.4.5: menú de selección configurable y panel del editor sin gestos
 
 ### 📝 Editor de texto

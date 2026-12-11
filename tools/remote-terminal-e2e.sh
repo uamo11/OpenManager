@@ -8164,6 +8164,35 @@ else
     fail "vault list: '$vlist'"
 fi
 
+# + picks the videos in OpenManager's own file list, like MT (all of the storage, the original
+# can be deleted), not in the system picker that took over the phone (owner, 3.4.6).
+if fpos=$(node_center_by_id fab); then
+    adb shell input tap $fpos; sleep 3
+    top_pick=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r')
+    log "      vault +: $top_pick"
+    if printf '%s' "$top_pick" | grep -q "$PKG/.*FileListActivity"; then
+        pass "the vault's + opens OpenManager's own file list to pick videos"
+    else
+        shot 99_vault_pick
+        fail "the vault's + did not open OpenManager's file list ($top_pick)"
+    fi
+    for _ in 1 2 3 4 5 6; do
+        adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -q "FileListActivity" || break
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    done
+    # Leaving the vault for the picker locks it: unlock again for the steps below.
+    adb logcat -c
+    if vault_unlock_wait 10; then
+        vault_type_password $VPASS
+        for _ in $(seq 1 20); do
+            adb logcat -d -s OMVault | grep -q "list items=" && break; sleep 1
+        done
+    fi
+    npos=$(wait_text 5 "om_vault_clip.mp4") || npos=""
+else
+    fail "no + button in the vault"
+fi
+
 # Tap: played from the encrypted chunks; a seek to 3/4 decrypts only where it lands.
 if [ -n "$npos" ]; then
     adb logcat -c
