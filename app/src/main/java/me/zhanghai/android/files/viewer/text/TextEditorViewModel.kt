@@ -96,6 +96,19 @@ class TextEditorViewModel(file: Path) : ViewModel() {
      */
     val isPartial = MutableStateFlow(false)
 
+    /**
+     * A local file over the limit, opened in parts (MT Manager): which part is on screen. Null for
+     * a file read whole. Only that part is in memory; saving splices it into the file.
+     */
+    val page = MutableStateFlow<Page?>(null)
+
+    data class Page(val index: Int, val count: Int, val start: Long, val end: Long, val fileSize: Long, val isWritable: Boolean)
+
+    private var partStarts: LongArray? = null
+    private var partStartsKey: Triple<Long, Long, Long>? = null
+    private var requestedPart = 0
+    private var requestedOffset: Long? = null
+
     /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
     val isAbx = MutableStateFlow(false)
 
@@ -138,21 +151,63 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         reload()
     }
 
+    /** Shows part [index] (clamped) of a file opened in parts. */
+    fun loadPart(index: Int) {
+        requestedPart = index
+        reload()
+    }
+
+    /** Cuts the file again (a new part size) and shows the part holding what is on screen now. */
+    fun reloadAtSameOffset() {
+        requestedOffset = page.value?.start
+        reload()
+    }
+
+    /** Opens a file in parts if it is local, readable and over the limit; null otherwise. */
+    private fun readPageIfLarge(file: Path, size: Long, modTime: Long): ByteArray? {
+        if (size <= maxFileSize || !file.isLinuxPath) return null
+        val local = file.toFile()
+        if (!local.isFile || !local.canRead()) return null
+        // A big binary file (NUL bytes at the start) keeps the HEX editor offer instead.
+        if (TextFilePages.looksBinary(local)) return null
+        val partSize = TextEditorSettings.getPartSize(me.zhanghai.android.files.app.application)
+        val key = Triple(size, modTime, partSize)
+        val starts = partStarts?.takeIf { partStartsKey == key } ?: TextFilePages.partStarts(local, partSize).also {
+            partStarts = it
+            partStartsKey = key
+        }
+        requestedOffset?.let { offset ->
+            requestedPart = starts.indexOfLast { it <= offset }.coerceAtLeast(0)
+            requestedOffset = null
+        }
+        val index = requestedPart.coerceIn(0, starts.size - 1)
+        requestedPart = index
+        val start = starts[index]
+        val end = TextFilePages.partEnd(starts, index, size)
+        val writable = local.canWrite() && local.parentFile?.canWrite() == true
+        page.value = Page(index, starts.size, start, end, size, writable)
+        return TextFilePages.readPart(local, start, end)
+    }
+
     private suspend fun mapFileToBytesState(file: Path) {
         _bytesState.value = _bytesState.value.toLoading()
         try {
             val partial = isPartial.value
             val (bytes, size, modTime) = runInterruptible(Dispatchers.IO) {
                 val size = file.size()
-                if (size > maxFileSize && !partial) {
-                    throw FileTooLargeException(size, maxFileSize)
-                }
                 val modTime = try {
                     if (file.isLinuxPath) file.toFile().lastModified() else file.getLastModifiedTime().toMillis()
                 } catch (_: Throwable) {
                     0L
                 }
-                val bytes = if (partial && size > maxFileSize) readHead(file) else file.readAllBytes()
+                // A local file over the limit opens at once, one part at a time.
+                val pageBytes = readPageIfLarge(file, size, modTime)
+                if (pageBytes == null) page.value = null
+                if (pageBytes == null && size > maxFileSize && !partial) {
+                    throw FileTooLargeException(size, maxFileSize)
+                }
+                val bytes = pageBytes
+                    ?: if (partial && size > maxFileSize) readHead(file) else file.readAllBytes()
                 Triple(bytes, size, modTime)
             }
             fileSize.value = size
@@ -299,6 +354,11 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         if (isPartial.value && path == _file.value) return
         // A second tap on Save while the first save runs used to fail check() and close the app.
         if (!_writeFileState.value.isReady) return
+        val page = page.value
+        if (page != null && path == _file.value) {
+            writePart(path, page, text, context)
+            return
+        }
         savingGeneration = textGeneration
         viewModelScope.launch {
             val argument = path to text
@@ -414,6 +474,56 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                     ActionState.Error(argument, Throwable())
                 }
             }
+        }
+    }
+
+    /** Saves the part on screen: its new bytes replace its old ones in the file. */
+    private fun writePart(path: Path, page: Page, text: String, context: Context) {
+        savingGeneration = textGeneration
+        viewModelScope.launch {
+            val argument = path to text
+            _writeFileState.value = ActionState.Running(argument)
+            isSelfSaving = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val textToSave = if (isCrlf.value) {
+                        text.replace("\r\n", "\n").replace("\n", "\r\n")
+                    } else {
+                        text.replace("\r\n", "\n")
+                    }
+                    val bytes = textToSave.toByteArray(encoding.value)
+                    if (TextEditorSettings.isBackupOnSave(context)) backUpBeforeSave(path)
+                    val file = path.toFile()
+                    TextFilePages.splice(file, page.start, page.end, bytes)
+                    val delta = bytes.size - (page.end - page.start)
+                    val starts = TextFilePages.shiftAfter(partStarts ?: longArrayOf(0L), page.index, delta)
+                    val size = file.length()
+                    val modTime = file.lastModified()
+                    partStarts = starts
+                    partStartsKey = Triple(size, modTime, partStartsKey?.third ?: TextFilePages.DEFAULT_PART_SIZE)
+                    lastLoadedModifiedTime = modTime
+                    lastLoadedFileSize = size
+                    page.copy(end = page.end + delta, fileSize = size)
+                }
+            }
+            result.onSuccess {
+                this@TextEditorViewModel.page.value = it
+                fileSize.value = it.fileSize
+                releaseSavedBytes()
+            }.onFailure {
+                me.zhanghai.android.files.app.CrashHandler.logHandledException(it, "EditorPartSave")
+            }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.d(
+                    "OMEditorPart",
+                    "saved part=${page.index + 1}/${page.count} ok=${result.isSuccess} size=${result.getOrNull()?.fileSize}"
+                )
+            }
+            isSelfSaving = false
+            _writeFileState.value = result.fold(
+                { ActionState.Success(argument, Unit) },
+                { ActionState.Error(argument, it) }
+            )
         }
     }
 

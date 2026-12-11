@@ -4521,6 +4521,144 @@ log "      ANR: ${anr:-none} · crash: $(app_crashed "$OUT/logcat_big_json.txt" 
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f /sdcard/om_editor_test/om_big_oneline.json
 
+log "=== Text editor: a 25 MB text file opens at once in parts, edits and saves one part ==="
+# Fixed-length UTF-8 lines (multi-byte characters), so the line in part 20 is known here.
+python3 - "$OUT/om_big_25mb.txt" "$OUT/om_big_25mb_expected.txt" > "$OUT/om_big_25mb.meta" <<'PY'
+import sys
+line = lambda i: "L%08d ñandú 漢字 🙂 lorem ipsum dolor sit amet, consectetur adipiscing elit %d\n" % (i, i % 10)
+size = len(line(0).encode())
+count = 25 * 1024 * 1024 // size + 1
+data = "".join(line(i) for i in range(count)).encode()
+open(sys.argv[1], "wb").write(data)
+target = int(19.5 * 1024 * 1024) // size
+old, new = "L%08d " % target, "L%08d EDITED_ " % target
+expected = data.replace(old.encode(), new.encode(), 1)
+open(sys.argv[2], "wb").write(expected)
+import hashlib
+print(old, new, len(data), len(expected), hashlib.md5(expected).hexdigest())
+PY
+read -r part_from_id part_to_id part_to_word part_orig_size part_new_size part_md5 < "$OUT/om_big_25mb.meta"
+part_from="$part_from_id "; part_to="$part_to_id $part_to_word "
+log "      generated: $part_orig_size bytes; part 20 edit: '$part_from' -> '$part_to'"
+BIG=/storage/emulated/0/om_editor_test/om_big_25mb.txt
+timeout 180 adb push "$OUT/om_big_25mb.txt" $BIG >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+t0=$(date +%s%N)
+adb shell am start -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file://$BIG" >/dev/null
+part_line=""
+for _ in $(seq 1 60); do
+    part_line=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=1/" | tail -1)
+    [ -n "$part_line" ] && break
+    sleep 0.25
+done
+open_ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+for _ in $(seq 1 20); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "layout lines=" && break; sleep 0.5; done
+shown_ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+log "      ${part_line#*OMEditorPart: } · part indexed in ${open_ms} ms, text on screen in ${shown_ms} ms"
+shot 63d_editor_25mb_part1
+parts=$(printf '%s' "$part_line" | sed -n 's/.*part=1\/\([0-9]*\).*/\1/p')
+if [ "${parts:-0}" -ge 20 ] && [ "$shown_ms" -lt 10000 ]; then
+    pass "a 25 MB text file opens in $parts parts, the first one on screen in ${shown_ms} ms (it used to be refused as too large)"
+else
+    fail "the 25 MB file did not open in parts quickly (parts=${parts:-none}, ${shown_ms} ms)"
+fi
+# Next part from the bar.
+at=$(node_center_by_id partNextButton) && adb shell input tap $at
+p2=""
+for _ in $(seq 1 30); do p2=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=2/" | tail -1); [ -n "$p2" ] && break; sleep 0.5; done
+sleep 1
+shot 63e_editor_25mb_part2
+# Go to part 12 through the dialog of the part label.
+at=$(node_center_by_id partLabel) && adb shell input tap $at; sleep 2
+shot 63f_editor_25mb_goto
+adb shell input keyevent KEYCODE_MOVE_END
+for _ in 1 2 3 4; do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text 12; sleep 0.5
+at=$(find_text "OK") && adb shell input tap $at
+p12=""
+for _ in $(seq 1 30); do p12=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=12/" | tail -1); [ -n "$p12" ] && break; sleep 0.5; done
+sleep 1
+shot 63g_editor_25mb_part12
+if [ -n "$p2" ] && [ -n "$p12" ]; then
+    pass "next part and Go to part work (${p12#*OMEditorPart: })"
+else
+    fail "moving between parts failed (part 2: ${p2:-none}; part 12: ${p12:-none})"
+fi
+adb shell am force-stop $PKG; sleep 1
+# Edit part 20 and save: only that part changes, the rest of the file stays byte for byte.
+adb logcat -c
+adb shell am start -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file://$BIG" --ei DEMO_PART 20 \
+    --es DEMO_REPLACE_FROM "'$part_from'" --es DEMO_REPLACE_TO "'$part_to'" >/dev/null
+for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "demo replace" && break; sleep 0.5; done
+log "      $(adb logcat -d -s OMEditor 2>/dev/null | grep "demo replace" | tail -1 | sed 's/.*OMEditor *: //') · $(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=20/" | tail -1 | sed 's/.*OMEditorPart: //')"
+sleep 1
+at=$(find_text "Save" "Guardar") && adb shell input tap $at
+saved=""
+for _ in $(seq 1 40); do saved=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "saved part=" | tail -1); [ -n "$saved" ] && break; sleep 0.5; done
+sleep 1
+shot 63h_editor_25mb_saved
+dev_size=$(adb shell stat -c %s $BIG 2>/dev/null | tr -d '\r')
+dev_md5=$(adb shell md5sum $BIG 2>/dev/null | awk '{print $1}')
+log "      ${saved#*OMEditorPart: } · size $dev_size (expected $part_new_size) · md5 ${dev_md5:-?}"
+if printf '%s' "$saved" | grep -q "ok=true" && [ "$dev_md5" = "$part_md5" ]; then
+    pass "the edit in part 20 is saved into the 25 MB file and every other byte is unchanged (md5 matches)"
+else
+    fail "saving a part did not give the expected file (see 63h)"
+fi
+adb logcat -d > "$OUT/logcat_big_25mb.txt" 2>/dev/null
+grep "OMEditorPart" "$OUT/logcat_big_25mb.txt" | grep -o "heapMb=[0-9]*" | tail -1 | sed 's/^/      Java heap in use: /' | tee -a "$REPORT"
+anr=$(grep -E "ANR in $PKG|Application Not Responding" "$OUT/logcat_big_25mb.txt" | head -2)
+if [ -z "$anr" ] && ! app_crashed "$OUT/logcat_big_25mb.txt"; then
+    pass "no ANR and no crash with the 25 MB file"
+else
+    fail "ANR or crash with the 25 MB file: ${anr:-crash}"
+fi
+
+log "=== Text editor: the ⋮ menu has word wrap, line numbers, invisibles and theme again ==="
+adb logcat -c
+at=$(find_text "More options" "Más opciones") && adb shell input tap $at
+sleep 2
+shot 63i_editor_menu
+menu_line=$(adb logcat -d -s OMEditorMenu 2>/dev/null | grep "items=" | tail -1 | sed 's/.*OMEditorMenu: //')
+log "      $menu_line"
+if printf '%s' "$menu_line" | grep -q "Word wrap" && printf '%s' "$menu_line" | grep -q "Line numbers" &&
+    printf '%s' "$menu_line" | grep -q "Show spaces and tabs" && printf '%s' "$menu_line" | grep -q "Color theme" &&
+    ! printf '%s' "$menu_line" | grep -q "Previous position" &&
+    { ! printf '%s' "$menu_line" | grep -q "bar=true" || ! printf '%s' "$menu_line" | grep -qE "\|Undo\||\|Redo\|"; }; then
+    pass "the ⋮ menu shows Word wrap, Line numbers, Show spaces and tabs and Color theme; Previous position and the bottom bar's Undo/Redo are not repeated in it"
+else
+    fail "the ⋮ menu is not as expected: $menu_line"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+at=$(find_text "Previous position") && log "      Previous position is a key of the bottom bar at $at" ||
+    log "      Previous position key not found in the bottom bar"
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f $BIG
+
+log "=== Settings: Text editor > Buttons when selecting text ==="
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
+at=$(find_text "Editor") && adb shell input tap $at
+sleep 2
+shot 63j_settings_text_editor
+at=$(find_text "Buttons when selecting text")
+if [ -n "$at" ]; then
+    adb shell input tap $at; sleep 2
+    shot 63k_settings_selection_menu
+    if find_text "Floating menu buttons" >/dev/null; then
+        pass "Settings has Text editor > Buttons when selecting text, which opens the floating menu's buttons"
+    else
+        fail "Buttons when selecting text did not open its dialog (see 63k)"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+else
+    fail "no Buttons when selecting text in Settings (see 63j)"
+fi
+find_text_prefix "Files over" >/dev/null && log "      part size setting shown" || log "      part size setting not on screen"
+adb shell am force-stop $PKG; sleep 1
+
 # raw_stats <raw screencap> <x1> <y1> <x2> <y2>: "saturated dark light" pixel counts in a box.
 raw_stats() {
     python3 - "$@" <<'PY'

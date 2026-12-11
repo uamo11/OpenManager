@@ -3094,4 +3094,19 @@
     <string name="om_prun_library">Это библиотека (.so), которую загружают приложения, а не программа: сама по себе она не запускается</string>
     <string name="om_prun_green_failed_title">Безопасно, но с ошибкой</string>
     <string name="om_prun_crashed">Аварийно завершилась (сигнал %1$d, код выхода %2$d)</string>
+    <string name="om_text_editor_part_previous">Предыдущая часть</string>
+    <string name="om_text_editor_part_next">Следующая часть</string>
+    <string name="om_text_editor_part_status">Часть %1$d / %2$d · %3$s – %4$s из %5$s</string>
+    <string name="om_text_editor_part_short">часть %1$d/%2$d из %3$s</string>
+    <string name="om_text_editor_part_go_to">Перейти к части</string>
+    <string name="om_text_editor_part_go_to_hint">Часть (1–%1$d)</string>
+    <string name="om_text_editor_part_unsaved">В этой части есть несохранённые изменения. Сохранить перед открытием другой части?</string>
+    <string name="om_text_editor_part_size">Размер части для больших файлов</string>
+    <string name="om_text_editor_part_size_summary">Файлы больше %1$s открываются частями по %2$s, без загрузки всего файла</string>
+    <string name="om_text_editor_part_save_as">«Сохранить как» недоступно для файла, открытого частями: «Сохранить» записывает эту часть в файл</string>
+    <string name="om_text_editor_part_read_only">Этот файл нельзя записать здесь, поэтому его части доступны только для чтения.</string>
+    <string name="settings_category_text_editor_title">Текстовый редактор</string>
+    <string name="settings_category_text_editor_summary">Меню выделения и большие файлы</string>
+    <string name="settings_editor_selection_menu_title">Кнопки при выделении текста</string>
+    <string name="settings_jump_editor">Редактор</string>
 </resources>

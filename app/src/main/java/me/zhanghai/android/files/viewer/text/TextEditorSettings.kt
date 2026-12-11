@@ -198,6 +198,21 @@ object TextEditorSettings {
         }
     }
 
+    private const val PREF_PART_SIZE = "text_editor_part_size"
+
+    /** Size of one part of a file too big to open whole (see [TextFilePages]). */
+    fun getPartSize(context: Context): Long {
+        val size = PreferenceManager.getDefaultSharedPreferences(context)
+            .getLong(PREF_PART_SIZE, TextFilePages.DEFAULT_PART_SIZE)
+        return if (size in TextFilePages.PART_SIZES) size else TextFilePages.DEFAULT_PART_SIZE
+    }
+
+    fun setPartSize(context: Context, size: Long) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putLong(PREF_PART_SIZE, size)
+        }
+    }
+
     private const val PREF_FLOATING_ACTIONS = "text_editor_floating_actions"
 
     /** Extra buttons of the floating selection menu (see [OmTextActionWindow]); all by default. */

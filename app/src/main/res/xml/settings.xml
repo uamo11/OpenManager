@@ -389,6 +389,25 @@
             app:iconSpaceReserved="true" />
     </PreferenceCategory>
 
+    <!-- TEXT EDITOR / EDITOR DE TEXTO -->
+    <PreferenceCategory
+        android:key="key_category_text_editor"
+        android:title="@string/settings_category_text_editor_title"
+        android:summary="@string/settings_category_text_editor_summary"
+        app:layout="@layout/preference_category_mp"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="@string/pref_key_editor_selection_menu"
+            android:title="@string/settings_editor_selection_menu_title"
+            app:iconSpaceReserved="true" />
+
+        <Preference
+            android:key="@string/pref_key_editor_part_size"
+            android:title="@string/om_text_editor_part_size"
+            app:iconSpaceReserved="true" />
+    </PreferenceCategory>
+
     <!-- VIBRATION / VIBRACIÓN -->
     <PreferenceCategory
         android:key="key_category_vibration"

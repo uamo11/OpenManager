@@ -3163,4 +3163,19 @@
     <string name="om_prun_library">Đây là thư viện (.so) do ứng dụng tải, không phải chương trình: không thể tự chạy</string>
     <string name="om_prun_green_failed_title">An toàn, nhưng bị lỗi</string>
     <string name="om_prun_crashed">Bị lỗi và dừng (tín hiệu %1$d, mã thoát %2$d)</string>
+    <string name="om_text_editor_part_previous">Phần trước</string>
+    <string name="om_text_editor_part_next">Phần tiếp theo</string>
+    <string name="om_text_editor_part_status">Phần %1$d / %2$d · %3$s – %4$s / %5$s</string>
+    <string name="om_text_editor_part_short">phần %1$d/%2$d / %3$s</string>
+    <string name="om_text_editor_part_go_to">Đi tới phần</string>
+    <string name="om_text_editor_part_go_to_hint">Phần (1–%1$d)</string>
+    <string name="om_text_editor_part_unsaved">Phần này có thay đổi chưa lưu. Lưu trước khi mở phần khác?</string>
+    <string name="om_text_editor_part_size">Kích thước phần cho tệp lớn</string>
+    <string name="om_text_editor_part_size_summary">Tệp lớn hơn %1$s được mở theo từng phần %2$s, không tải toàn bộ tệp</string>
+    <string name="om_text_editor_part_save_as">Không thể Lưu thành với tệp mở theo phần: Lưu sẽ ghi phần này vào tệp</string>
+    <string name="om_text_editor_part_read_only">Không thể ghi tệp này ở đây, nên các phần của nó chỉ đọc.</string>
+    <string name="settings_category_text_editor_title">Trình soạn thảo văn bản</string>
+    <string name="settings_category_text_editor_summary">Menu chọn và tệp lớn</string>
+    <string name="settings_editor_selection_menu_title">Nút khi chọn văn bản</string>
+    <string name="settings_jump_editor">Trình sửa</string>
 </resources>

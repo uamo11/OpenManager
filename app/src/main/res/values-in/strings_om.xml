@@ -3069,4 +3069,19 @@
     <string name="om_prun_library">Ini pustaka (.so) yang dimuat aplikasi, bukan program: tidak bisa dijalankan sendiri</string>
     <string name="om_prun_green_failed_title">Aman, tetapi gagal</string>
     <string name="om_prun_crashed">Berhenti karena galat (sinyal %1$d, kode keluar %2$d)</string>
+    <string name="om_text_editor_part_previous">Bagian sebelumnya</string>
+    <string name="om_text_editor_part_next">Bagian berikutnya</string>
+    <string name="om_text_editor_part_status">Bagian %1$d / %2$d · %3$s – %4$s dari %5$s</string>
+    <string name="om_text_editor_part_short">bagian %1$d/%2$d dari %3$s</string>
+    <string name="om_text_editor_part_go_to">Buka bagian</string>
+    <string name="om_text_editor_part_go_to_hint">Bagian (1–%1$d)</string>
+    <string name="om_text_editor_part_unsaved">Bagian ini memiliki perubahan yang belum disimpan. Simpan sebelum membuka bagian lain?</string>
+    <string name="om_text_editor_part_size">Ukuran bagian untuk file besar</string>
+    <string name="om_text_editor_part_size_summary">File di atas %1$s dibuka per bagian %2$s, tanpa memuat seluruh file</string>
+    <string name="om_text_editor_part_save_as">Simpan sebagai tidak tersedia untuk file yang dibuka per bagian: Simpan menulis bagian ini ke file</string>
+    <string name="om_text_editor_part_read_only">File ini tidak dapat ditulis di sini, jadi bagiannya hanya-baca.</string>
+    <string name="settings_category_text_editor_title">Editor teks</string>
+    <string name="settings_category_text_editor_summary">Menu pilihan dan file besar</string>
+    <string name="settings_editor_selection_menu_title">Tombol saat memilih teks</string>
+    <string name="settings_jump_editor">Editor</string>
 </resources>

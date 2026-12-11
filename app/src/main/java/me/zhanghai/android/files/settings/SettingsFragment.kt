@@ -57,6 +57,7 @@ class SettingsFragment : Fragment() {
         QuickJumpChip("key_category_appearance", R.string.settings_jump_appearance, R.drawable.ic_palette_swatch_24dp, 0xFFEC4899.toInt()),
         QuickJumpChip("key_category_startup", R.string.settings_jump_root, R.drawable.shield_icon_white_24dp, 0xFF3B82F6.toInt()),
         QuickJumpChip("key_category_general", R.string.settings_jump_files, R.drawable.directory_icon_white_24dp, 0xFFF59E0B.toInt()),
+        QuickJumpChip("key_category_text_editor", R.string.settings_jump_editor, R.drawable.ic_code_24dp, 0xFFE5C07B.toInt()),
         QuickJumpChip("key_category_installation", R.string.settings_jump_apk, R.drawable.ic_open_as_apk, 0xFF10B981.toInt(), preserveOriginalColors = true),
         QuickJumpChip("key_category_external_storage", R.string.settings_jump_network, R.drawable.sd_card_icon_white_24dp, 0xFF06B6D4.toInt()),
         QuickJumpChip("key_category_other", R.string.settings_jump_system, R.drawable.information_icon_white_24dp, 0xFF8B5CF6.toInt())

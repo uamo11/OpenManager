@@ -3077,4 +3077,19 @@
     <string name="om_prun_library">É uma biblioteca (.so) carregada por apps, não um programa: não pode ser executada sozinha</string>
     <string name="om_prun_green_failed_title">Seguro, mas falhou</string>
     <string name="om_prun_crashed">Fechou com erro (sinal %1$d, código de saída %2$d)</string>
+    <string name="om_text_editor_part_previous">Parte anterior</string>
+    <string name="om_text_editor_part_next">Próxima parte</string>
+    <string name="om_text_editor_part_status">Parte %1$d / %2$d · %3$s – %4$s de %5$s</string>
+    <string name="om_text_editor_part_short">parte %1$d/%2$d de %3$s</string>
+    <string name="om_text_editor_part_go_to">Ir para a parte</string>
+    <string name="om_text_editor_part_go_to_hint">Parte (1–%1$d)</string>
+    <string name="om_text_editor_part_unsaved">Esta parte tem alterações não salvas. Salvar antes de abrir outra parte?</string>
+    <string name="om_text_editor_part_size">Tamanho da parte em arquivos grandes</string>
+    <string name="om_text_editor_part_size_summary">Arquivos acima de %1$s abrem em partes de %2$s, sem carregar o arquivo inteiro</string>
+    <string name="om_text_editor_part_save_as">Salvar como não está disponível em um arquivo aberto em partes: Salvar grava esta parte no arquivo</string>
+    <string name="om_text_editor_part_read_only">Este arquivo não pode ser gravado aqui, então suas partes são somente leitura.</string>
+    <string name="settings_category_text_editor_title">Editor de texto</string>
+    <string name="settings_category_text_editor_summary">Menu de seleção e arquivos grandes</string>
+    <string name="settings_editor_selection_menu_title">Botões ao selecionar texto</string>
+    <string name="settings_jump_editor">Editor</string>
 </resources>

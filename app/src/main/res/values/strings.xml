@@ -4037,4 +4037,19 @@
     <string name="om_prun_library">A library (.so) that apps load, not a program: it cannot run by itself</string>
     <string name="om_prun_green_failed_title">Safe, but it failed</string>
     <string name="om_prun_crashed">It crashed (signal %1$d, exit code %2$d)</string>
+    <string name="om_text_editor_part_previous">Previous part</string>
+    <string name="om_text_editor_part_next">Next part</string>
+    <string name="om_text_editor_part_status">Part %1$d / %2$d · %3$s – %4$s of %5$s</string>
+    <string name="om_text_editor_part_short">part %1$d/%2$d of %3$s</string>
+    <string name="om_text_editor_part_go_to">Go to part</string>
+    <string name="om_text_editor_part_go_to_hint">Part (1–%1$d)</string>
+    <string name="om_text_editor_part_unsaved">This part has unsaved changes. Save it before opening another part?</string>
+    <string name="om_text_editor_part_size">Part size for large files</string>
+    <string name="om_text_editor_part_size_summary">Files over %1$s open in parts of %2$s, without loading the whole file</string>
+    <string name="om_text_editor_part_save_as">Save as is not available for a file opened in parts: Save writes this part into the file</string>
+    <string name="om_text_editor_part_read_only">This file cannot be written here, so its parts are read-only.</string>
+    <string name="settings_category_text_editor_title">Text editor</string>
+    <string name="settings_category_text_editor_summary">Selection menu and large files</string>
+    <string name="settings_editor_selection_menu_title">Buttons when selecting text</string>
+    <string name="settings_jump_editor">Editor</string>
 </resources>

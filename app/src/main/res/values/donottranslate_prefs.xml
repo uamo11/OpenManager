@@ -202,6 +202,8 @@
     <string name="pref_key_enable_input_box_favorites">key_enable_input_box_favorites</string>
     <bool name="pref_default_value_enable_input_box_favorites">false</bool>
     <string name="pref_key_sort_file_menu">key_sort_file_menu</string>
+    <string name="pref_key_editor_selection_menu">key_editor_selection_menu</string>
+    <string name="pref_key_editor_part_size">key_editor_part_size</string>
     <string name="pref_key_custom_openmanager_dir">key_custom_openmanager_dir</string>
     <string name="pref_default_value_custom_openmanager_dir">/storage/emulated/0/OM2</string>
 

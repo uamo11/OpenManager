@@ -187,6 +187,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             launch { viewModel.isTextChanged.collect { onIsTextChangedChanged(it) } }
             launch { viewModel.writeFileState.collect { onWriteFileStateChanged(it) } }
             launch { viewModel.isCrlf.collect { updateSubtitle() } }
+            launch { viewModel.page.collect { updatePartBar(it) } }
         }
     }
 
@@ -237,6 +238,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         setupStatusStrip()
         setupSearchPanel()
         setupSymbolBar()
+        setupPartBar()
 
         // Load saved preferences
         val ctx = requireContext()
@@ -591,6 +593,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         applyEditingPreferences(ctx)
         binding.symbolBar.visibility = if (TextEditorSettings.isShowSymbolBar(ctx) && !isReadOnly) View.VISIBLE else View.GONE
         applyBottomBarInsets()
+        activity?.invalidateOptionsMenu()
     }
 
     private fun applyTheme(theme: EditorTheme) {
@@ -700,7 +703,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val fileName = displayName()
         val changed = viewModel.isTextChanged.value
         val fileSize = viewModel.fileSize.value
+        val page = viewModel.page.value
         val formattedSize = when {
+            page != null -> " (" + getString(
+                R.string.om_text_editor_part_short,
+                page.index + 1,
+                page.count,
+                Formatter.formatShortFileSize(requireContext(), page.fileSize)
+            ) + ")"
             viewModel.isPartial.value && fileSize > TextEditorViewModel.maxFileSize -> " (" + getString(
                 R.string.om_text_editor_partial_status,
                 Formatter.formatShortFileSize(requireContext(), TextEditorViewModel.maxFileSize),
@@ -748,6 +758,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         addIconKey(R.drawable.ic_key_right_24dp, R.string.om_editor_key_right) { editor.moveSelection(SelectionMovement.RIGHT) }
         addIconKey(R.drawable.ic_key_up_24dp, R.string.om_editor_key_up) { editor.moveSelection(SelectionMovement.UP) }
         addIconKey(R.drawable.ic_key_down_24dp, R.string.om_editor_key_down) { editor.moveSelection(SelectionMovement.DOWN) }
+        // Previous / next position (MT Manager), here instead of the ⋮ menu.
+        navBackKey = addIconKey(R.drawable.arrow_back_chevron_white_24dp, R.string.text_editor_nav_back) {
+            navigateToPreviousCursorPosition()
+        }
+        navForwardKey = addIconKey(R.drawable.arrow_forward_chevron_white_24dp, R.string.text_editor_nav_forward) {
+            navigateToNextCursorPosition()
+        }
+        updateNavigationHistoryMenuItems()
         addKeyDivider()
         // Editing
         addIconKey(R.drawable.ic_editor_goto_line_24dp, R.string.om_editor_key_tab) {
@@ -1050,7 +1068,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         )
     }
 
-    private fun addIconKey(resId: Int, contentDescriptionRes: Int, onClick: () -> Unit) {
+    private var navBackKey: View? = null
+    private var navForwardKey: View? = null
+
+    private fun addIconKey(resId: Int, contentDescriptionRes: Int, onClick: () -> Unit): ImageButton {
         val density = resources.displayMetrics.density
         val key = ImageButton(requireContext()).apply {
             setImageResource(resId)
@@ -1066,6 +1087,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         binding.symbolContainer.addView(
             key, LinearLayout.LayoutParams((44 * density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT)
         )
+        return key
     }
 
     /** A thin separator between groups of keys. */
@@ -1297,9 +1319,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun updateNavigationHistoryMenuItems() {
-        if (!this::menuBinding.isInitialized) return
-        menuBinding.navBackItem.isEnabled = cursorBackStack.isNotEmpty()
-        menuBinding.navForwardItem.isEnabled = cursorForwardStack.isNotEmpty()
+        for ((key, enabled) in listOf(
+            navBackKey to cursorBackStack.isNotEmpty(),
+            navForwardKey to cursorForwardStack.isNotEmpty()
+        )) {
+            key ?: continue
+            key.isEnabled = enabled
+            key.alpha = if (enabled) 1f else 0.35f
+        }
     }
 
     private fun showSyntaxLanguageDialog() {
@@ -1480,6 +1507,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         binding.symbolBar.visibility = if (readOnly || !TextEditorSettings.isShowSymbolBar(requireContext())) View.GONE else View.VISIBLE
         applyBottomBarInsets()
         updateEditModeIcon()
+        activity?.invalidateOptionsMenu()
     }
 
     private fun updateEditModeIcon() {
@@ -1557,6 +1585,19 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.lineNumbersItem.isChecked = showLineNumbers
         menuBinding.showInvisiblesItem.isChecked = showInvisibles
         menuBinding.readOnlyItem.isChecked = isReadOnly
+        // Undo, redo and search are keys of the bottom bar: in the menu only while it is hidden
+        // (read-only, or turned off in the preferences).
+        val barShown = this::binding.isInitialized && binding.symbolBar.visibility == View.VISIBLE
+        menuBinding.undoItem.isVisible = !barShown
+        menuBinding.redoItem.isVisible = !barShown
+        menuBinding.searchItem.isVisible = !barShown
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            // E2E: what the ⋮ menu offers (its popup is not in uiautomator's dump).
+            val shown = (0 until menu.size()).map { menu.getItem(it) }
+                .filter { it.isVisible }
+                .joinToString("|") { it.title.toString() }
+            android.util.Log.d("OMEditorMenu", "items=$shown bar=$barShown")
+        }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -1566,7 +1607,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 true
             }
             R.id.action_save_as -> {
-                if (!refusePartialSave()) showSaveAsDialog()
+                if (viewModel.page.value != null) {
+                    showToast(R.string.om_text_editor_part_save_as)
+                } else if (!refusePartialSave()) {
+                    showSaveAsDialog()
+                }
                 true
             }
             R.id.action_open_files -> {
@@ -1591,14 +1636,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_toggle_edit -> {
                 toggleReadOnly()
-                true
-            }
-            R.id.action_nav_back -> {
-                navigateToPreviousCursorPosition()
-                true
-            }
-            R.id.action_nav_forward -> {
-                navigateToNextCursorPosition()
                 true
             }
             R.id.action_syntax -> {
@@ -1824,6 +1861,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 binding.editorContainer.visibility = View.VISIBLE
                 binding.codeEditor.fadeInUnsafe()
                 if (viewModel.isPartial.value && !isReadOnly) setReadOnly(true)
+                if (viewModel.page.value?.isWritable == false && !isReadOnly) setReadOnly(true)
                 if (viewModel.isAbx.value) {
                     if (!isReadOnly) setReadOnly(true)
                     if (currentLanguage != SyntaxLanguage.XML) {
@@ -1865,6 +1903,16 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
                     }
                     setText(newText)
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        // E2E: a file opened in parts goes to the given part (1-based) first; the
+                        // edit below is then made in that part.
+                        val demoPart = args.intent.getIntExtra("DEMO_PART", 0)
+                        if (demoPart > 0 && viewModel.page.value != null) {
+                            args.intent.removeExtra("DEMO_PART")
+                            openPart(demoPart - 1)
+                            return
+                        }
+                    }
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         // E2E: an edit made in the loaded text, saved by tapping Save.
                         val intent = args.intent
@@ -1960,9 +2008,136 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             showToast(R.string.om_text_editor_abx_read_only)
             return true
         }
+        if (viewModel.page.value?.isWritable == false) {
+            showToast(R.string.om_text_editor_part_read_only)
+            return true
+        }
         if (!viewModel.isPartial.value) return false
         showToast(R.string.om_text_editor_partial_read_only)
         return true
+    }
+
+    /** Part to open once the running save of this part has finished. */
+    private var pendingPartAfterSave: Int? = null
+
+    private fun setupPartBar() {
+        binding.partPrevButton.setOnClickListener { viewModel.page.value?.let { goToPart(it.index - 1) } }
+        binding.partNextButton.setOnClickListener { viewModel.page.value?.let { goToPart(it.index + 1) } }
+        binding.partLabel.setOnClickListener { showGoToPartDialog() }
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            binding.partPrevButton, binding.partPrevButton.contentDescription
+        )
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(
+            binding.partNextButton, binding.partNextButton.contentDescription
+        )
+    }
+
+    private fun updatePartBar(page: TextEditorViewModel.Page?) {
+        if (!this::binding.isInitialized) return
+        binding.partBar.visibility = if (page != null) View.VISIBLE else View.GONE
+        updateSubtitle()
+        if (page == null) return
+        val ctx = requireContext()
+        binding.partLabel.text = getString(
+            R.string.om_text_editor_part_status,
+            page.index + 1,
+            page.count,
+            Formatter.formatShortFileSize(ctx, page.start),
+            Formatter.formatShortFileSize(ctx, page.end),
+            Formatter.formatShortFileSize(ctx, page.fileSize)
+        )
+        val palette = me.zhanghai.android.files.theme.custom.OpenManagerPalette.from(ctx)
+        binding.partBar.setBackgroundColor(palette.bottomBarBg)
+        binding.partLabel.setTextColor(palette.iconTint)
+        val tint = android.content.res.ColorStateList.valueOf(palette.iconTint)
+        for ((button, enabled) in listOf(
+            binding.partPrevButton to (page.index > 0),
+            binding.partNextButton to (page.index < page.count - 1)
+        )) {
+            androidx.core.widget.ImageViewCompat.setImageTintList(button, tint)
+            button.isEnabled = enabled
+            button.alpha = if (enabled) 1f else 0.35f
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "OMEditorPart",
+                "part=${page.index + 1}/${page.count} start=${page.start} end=${page.end} size=${page.fileSize} " +
+                    "writable=${page.isWritable} heapMb=${Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) shr 20 }}"
+            )
+        }
+    }
+
+    /** Opens part [index], asking first when this part has unsaved edits (MT Manager). */
+    private fun goToPart(index: Int) {
+        val page = viewModel.page.value ?: return
+        if (index !in 0 until page.count || index == page.index) return
+        if (!viewModel.isTextChanged.value) {
+            openPart(index)
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setMessage(R.string.om_text_editor_part_unsaved)
+            .setPositiveButton(R.string.save) { _, _ ->
+                pendingPartAfterSave = index
+                save()
+                if (viewModel.writeFileState.value !is ActionState.Running) pendingPartAfterSave = null
+            }
+            .setNegativeButton(R.string.discard) { _, _ -> openPart(index) }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openPart(index: Int) {
+        viewModel.isTextChanged.value = false
+        pendingRestore = null
+        viewModel.loadPart(index)
+    }
+
+    private fun showGoToPartDialog() {
+        val page = viewModel.page.value ?: return
+        val ctx = requireContext()
+        val input = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = getString(R.string.om_text_editor_part_go_to_hint, page.count)
+            setText((page.index + 1).toString())
+            selectAll()
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.FrameLayout(ctx).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.om_text_editor_part_go_to)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                input.text.toString().toIntOrNull()?.let { goToPart((it - 1).coerceIn(0, page.count - 1)) }
+            }
+            .setNeutralButton(R.string.om_text_editor_part_size) { _, _ -> showPartSizeDialog() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+    }
+
+    private fun showPartSizeDialog() {
+        val ctx = requireContext()
+        val sizes = TextFilePages.PART_SIZES
+        val current = sizes.indexOf(TextEditorSettings.getPartSize(ctx))
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.om_text_editor_part_size)
+            .setSingleChoiceItems(sizes.map { Formatter.formatShortFileSize(ctx, it) }.toTypedArray(), current) { dialog, which ->
+                dialog.dismiss()
+                if (which == current) return@setSingleChoiceItems
+                if (viewModel.isTextChanged.value) {
+                    // Cut again, the unsaved edits of this part would be lost.
+                    showToast(R.string.om_text_editor_part_unsaved)
+                    return@setSingleChoiceItems
+                }
+                TextEditorSettings.setPartSize(ctx, sizes[which])
+                viewModel.reloadAtSameOffset()
+            }
+            .show()
     }
 
     private fun describeLoadError(throwable: Throwable): String {
@@ -2189,6 +2364,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 // Typed while it was being written: those edits are not in the file yet.
                 if (viewModel.isSavedTextCurrent) viewModel.isTextChanged.value = false
                 updateSubtitle()
+                pendingPartAfterSave?.let { part ->
+                    pendingPartAfterSave = null
+                    if (!viewModel.isTextChanged.value) openPart(part)
+                }
                 val written = viewModel.lastArchiveWrite.value
                 if (written != null && written.isApk) {
                     viewModel.lastArchiveWrite.value = null
@@ -2202,6 +2381,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             is ActionState.Error -> {
                 closeAfterSave = false
+                pendingPartAfterSave = null
                 val compile = state.throwable as? me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException
                 if (compile != null) {
                     viewModel.finishWritingFile()
@@ -2458,8 +2638,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val redoItem: MenuItem,
         val searchItem: MenuItem,
         val toggleEditItem: MenuItem,
-        val navBackItem: MenuItem,
-        val navForwardItem: MenuItem,
         val syntaxItem: MenuItem,
         val toggleCommentItem: MenuItem,
         val formatCodeItem: MenuItem,
@@ -2485,8 +2663,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     redoItem = menu.findItem(R.id.action_redo),
                     searchItem = menu.findItem(R.id.action_search),
                     toggleEditItem = menu.findItem(R.id.action_toggle_edit),
-                    navBackItem = menu.findItem(R.id.action_nav_back),
-                    navForwardItem = menu.findItem(R.id.action_nav_forward),
                     syntaxItem = menu.findItem(R.id.action_syntax),
                     toggleCommentItem = menu.findItem(R.id.action_toggle_comment),
                     formatCodeItem = menu.findItem(R.id.action_format_code),

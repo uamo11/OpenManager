@@ -83,6 +83,38 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             true
         }
 
+        // Text editor: the same settings as the editor's own preferences dialog.
+        findPreference<Preference>(getString(R.string.pref_key_editor_selection_menu))?.let { pref ->
+            pref.summary = me.zhanghai.android.files.viewer.text.OmTextActionWindow.summary(requireContext())
+            pref.setOnPreferenceClickListener {
+                me.zhanghai.android.files.viewer.text.OmTextActionWindow.showCustomizeDialog(requireContext()) {
+                    pref.summary = me.zhanghai.android.files.viewer.text.OmTextActionWindow.summary(requireContext())
+                }
+                true
+            }
+        }
+        findPreference<Preference>(getString(R.string.pref_key_editor_part_size))?.let { pref ->
+            refreshEditorPartSizeSummary(pref)
+            pref.setOnPreferenceClickListener {
+                val ctx = requireContext()
+                val sizes = me.zhanghai.android.files.viewer.text.TextFilePages.PART_SIZES
+                val current = sizes.indexOf(me.zhanghai.android.files.viewer.text.TextEditorSettings.getPartSize(ctx))
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    .setTitle(R.string.om_text_editor_part_size)
+                    .setSingleChoiceItems(
+                        sizes.map { android.text.format.Formatter.formatShortFileSize(ctx, it) }.toTypedArray(),
+                        current
+                    ) { dialog, which ->
+                        me.zhanghai.android.files.viewer.text.TextEditorSettings.setPartSize(ctx, sizes[which])
+                        refreshEditorPartSizeSummary(pref)
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                true
+            }
+        }
+
         findPreference<Preference>(getString(R.string.pref_key_install_shizuku))?.setOnPreferenceClickListener {
             me.zhanghai.android.files.provider.root.ShizukuManager.openShizukuApp(requireContext())
             true
@@ -635,5 +667,14 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             localePreference.notifyChanged()
         }
+    }
+
+    private fun refreshEditorPartSizeSummary(pref: Preference) {
+        val ctx = context ?: return
+        pref.summary = getString(
+            R.string.om_text_editor_part_size_summary,
+            android.text.format.Formatter.formatShortFileSize(ctx, me.zhanghai.android.files.viewer.text.TextEditorViewModel.maxFileSize),
+            android.text.format.Formatter.formatShortFileSize(ctx, me.zhanghai.android.files.viewer.text.TextEditorSettings.getPartSize(ctx))
+        )
     }
 }

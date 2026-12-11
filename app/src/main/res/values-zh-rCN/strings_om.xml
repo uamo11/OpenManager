@@ -3068,4 +3068,19 @@
     <string name="om_prun_library">这是供应用加载的库（.so），不是程序：无法单独运行</string>
     <string name="om_prun_green_failed_title">安全，但运行失败</string>
     <string name="om_prun_crashed">程序崩溃（信号 %1$d，退出码 %2$d）</string>
+    <string name="om_text_editor_part_previous">上一部分</string>
+    <string name="om_text_editor_part_next">下一部分</string>
+    <string name="om_text_editor_part_status">第 %1$d / %2$d 部分 · %3$s – %4$s，共 %5$s</string>
+    <string name="om_text_editor_part_short">第 %1$d/%2$d 部分，共 %3$s</string>
+    <string name="om_text_editor_part_go_to">转到部分</string>
+    <string name="om_text_editor_part_go_to_hint">部分（1–%1$d）</string>
+    <string name="om_text_editor_part_unsaved">此部分有未保存的更改。打开其他部分前要保存吗？</string>
+    <string name="om_text_editor_part_size">大文件分段大小</string>
+    <string name="om_text_editor_part_size_summary">超过 %1$s 的文件按 %2$s 分段打开，不加载整个文件</string>
+    <string name="om_text_editor_part_save_as">分段打开的文件不能“另存为”：“保存”会把此部分写回文件</string>
+    <string name="om_text_editor_part_read_only">此处无法写入该文件，因此其各部分为只读。</string>
+    <string name="settings_category_text_editor_title">文本编辑器</string>
+    <string name="settings_category_text_editor_summary">选择菜单和大文件</string>
+    <string name="settings_editor_selection_menu_title">选择文本时的按钮</string>
+    <string name="settings_jump_editor">编辑器</string>
 </resources>

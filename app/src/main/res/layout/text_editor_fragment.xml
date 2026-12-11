@@ -434,6 +434,47 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- A file too big to open whole: which part is shown, previous / next / go to part -->
+            <LinearLayout
+                android:id="@+id/partBar"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="#181A1F"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <ImageButton
+                    android:id="@+id/partPrevButton"
+                    android:layout_width="48dp"
+                    android:layout_height="match_parent"
+                    android:background="?selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/om_text_editor_part_previous"
+                    android:src="@drawable/arrow_back_chevron_white_24dp" />
+
+                <TextView
+                    android:id="@+id/partLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:background="?selectableItemBackground"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textSize="13sp"
+                    android:textColor="#ABB2BF"
+                    tools:text="Part 1 / 25 · 0 – 1 MB of 25 MB" />
+
+                <ImageButton
+                    android:id="@+id/partNextButton"
+                    android:layout_width="48dp"
+                    android:layout_height="match_parent"
+                    android:background="?selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/om_text_editor_part_next"
+                    android:src="@drawable/arrow_forward_chevron_white_24dp" />
+            </LinearLayout>
+
             <!-- Bottom Symbol & Navigation Bar -->
             <HorizontalScrollView
                 android:id="@+id/symbolBar"
