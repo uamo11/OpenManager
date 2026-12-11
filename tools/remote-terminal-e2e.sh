@@ -2154,6 +2154,19 @@ if app_crashed "$OUT/logcat_sqlite.txt"; then fail "crash in the SQLite viewer";
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_sqlite
 
+log "=== About: Material Files credited in one line ==="
+adb shell am force-stop $PKG; sleep 1
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.about.AboutActivity \
+    --ez me.zhanghai.android.files.about.extra.SCROLL_TO_ACKNOWLEDGEMENTS true" >/dev/null 2>&1
+sleep 4
+if node_center_by_id baseProjectNote >/dev/null && ! grep -q 'id/cardAcknowledgements\|id/baseAuthorLayout' "$OUT/ui.xml"; then
+    pass "About credits Material Files in one discreet line, without the three-row card"
+else
+    fail "About still shows the acknowledgements card or lost the Material Files line"
+fi
+shot 45e_about_base_project_line
+adb shell am force-stop $PKG; sleep 1
+
 log "=== PDF received from another app ==="
 python3 - "$OUT/om_received.pdf" <<'PY'
 import sys
