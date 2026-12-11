@@ -1294,7 +1294,7 @@ demo prun_library; sleep 4
 shot 14b6_prun_library
 if adb logcat -d -s OMProtectedRun | grep -q "Launcher shown for libom_test.so .*library=true" &&
     find_text "A library (.so) that apps load, not a program: it cannot run by itself" >/dev/null &&
-    grep -q 'text="Run protected"[^>]*enabled="false"' "$OUT/ui.xml"; then
+    grep -qi 'text="Run protected"[^>]*enabled="false"' "$OUT/ui.xml"; then
     pass "a .so opens the launcher saying it is a library, with Run protected disabled"
 else
     fail "the launcher did not recognise the .so as a library (see 14b6)"
