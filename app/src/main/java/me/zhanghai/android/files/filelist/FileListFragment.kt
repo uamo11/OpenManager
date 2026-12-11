@@ -2964,7 +2964,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     navigateTo(match.first)
                     return
                 }
-                if (!LibSuFileServiceLauncher.isSuAvailable()) {
+                // Root or Shizuku (even in adb mode, uid 2000) read Android/data directly, as MT:
+                // only without both is the folder grant (SAF) needed.
+                if (LibSuFileServiceLauncher.isSuAvailable() || ShizukuManager.ready()) {
+                    if (Settings.ROOT_STRATEGY.valueCompat != RootStrategy.ALWAYS) {
+                        Settings.ROOT_STRATEGY.putValue(RootStrategy.AUTOMATIC)
+                    }
+                } else {
                     showSafPermissionPromptDialog(file.path)
                     return
                 }

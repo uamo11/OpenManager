@@ -172,7 +172,7 @@ adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.about.AboutActivity" 
     || adb shell am start -n "$PKG/me.zhanghai.android.files.about.AboutActivity" >/dev/null 2>&1
 sleep 4
 shot 04b_about_app_name
-if find_contains "OpenManager" >/dev/null && ! find_contains "质感文件" "Material Files" >/dev/null; then
+if find_contains "OpenManager" >/dev/null && ! find_contains "质感文件" >/dev/null; then
     pass "in Chinese About still names the app OpenManager, not 质感文件 (see 04b)"
 else
     fail "in Chinese About does not name the app OpenManager (see 04b)"

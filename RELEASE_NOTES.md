@@ -3,6 +3,9 @@
 ### 🏷️ El nombre de la app
 - **OpenManager se llama OpenManager en todos los idiomas.** Las traducciones heredadas de Material Files seguían poniendo su nombre (Material Files, 质感文件, Material Filer…) bajo el icono del lanzador y en Acerca de. Les pasaba a quien tiene el teléfono en ruso, chino, portugués, vietnamita, indonesio y más de 25 idiomas, que veían dos nombres distintos para la misma app.
 
+### 📂 Android/data con Shizuku
+- **Con Shizuku ya se entra en Android/data sin el aviso de «dar permiso a la carpeta»**, igual que con root y que en MT Manager. Al tocar la carpeta solo se contaba con el root, así que con Shizuku (incluido el modo adb) salía siempre el selector de carpetas del sistema aunque Shizuku pudiera leerla. ([#5](https://github.com/uamo11/OpenManager/issues/5))
+
 ### 📝 Editor de texto
 - **Copia de seguridad al guardar**, como en MT Manager (Preferencias del editor, desactivada por defecto): antes de sobrescribir un archivo se guarda su versión anterior junto a él como `nombre.bak`.
 
