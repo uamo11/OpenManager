@@ -37,6 +37,24 @@ sys.exit(1)
 PY
 }
 
+# find_desc <content description>: center of the first node whose content-desc is exactly that
+# (toolbar actions carry their title there, not in text).
+find_desc() {
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys, html
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    t = re.search(r' content-desc="([^"]*)"', node)
+    if t and html.unescape(t.group(1)).lower() == sys.argv[2].lower():
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
 # node_id <resource-id suffix>: center of the first node with that id.
 node_id() {
     adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
@@ -261,11 +279,12 @@ for spec in "IMG_20261102_181544:3840:2160:Sunset hike" "IMG_20261112_131902:192
     ffmpeg -loglevel error -loop 1 -i "$OUT/fixtures/$img.jpg" -t 4 -r 24 -vf "scale=$w:$h:force_original_aspect_ratio=increase,crop=$w:$h" \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$OUT/fixtures/$title.mp4"
     adb push "$OUT/fixtures/$title.mp4" "/sdcard/Download/$title.mp4" >/dev/null
-    adb logcat -c
+    # logcat -c does not always clear on the emulator: wait for one more import line.
+    before=$(adb logcat -d -s OMVaultE2E | grep -c "import ")
     adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_import --es VAULT_PASSWORD $VPASS \
-        --es DEMO_FILE "/sdcard/Download/$title.mp4" >/dev/null 2>&1
-    for _ in $(seq 1 120); do adb logcat -d -s OMVaultE2E | grep -q "import " && break; sleep 1; done
-    log "vault: $(adb logcat -d -s OMVaultE2E | grep -m1 "import " | sed 's/.*: //')"
+        --es DEMO_FILE "'/sdcard/Download/$title.mp4'" >/dev/null 2>&1
+    for _ in $(seq 1 120); do [ "$(adb logcat -d -s OMVaultE2E | grep -c "import ")" -gt "$before" ] && break; sleep 1; done
+    log "vault: $(adb logcat -d -s OMVaultE2E | grep "import " | tail -1 | sed 's/.*: //')"
 done
 stop_app
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
@@ -273,17 +292,23 @@ if pos=$(node_id btnBottomAdd); then adb shell input swipe $pos $pos 3300; sleep
 adb shell input text "$VPASS"; sleep 1
 pos=$(node_id button1) && adb shell input tap $pos
 sleep 6
-if pos=$(find_text "Thumbnails"); then adb shell input tap $pos; sleep 2; fi
-if pos=$(find_text "Large thumbnails"); then adb shell input tap $pos; sleep 3; fi
+for view in "Thumbnails" "Large thumbnails"; do
+    if pos=$(find_desc "$view"); then adb shell input tap $pos; sleep 3; else log "vault: no $view button"; fi
+done
 shot 30_vault_large 4
-if pos=$(find_text "List"); then adb shell input tap $pos; sleep 2; fi
+if pos=$(find_desc "List"); then adb shell input tap $pos; sleep 2; fi
 stop_app
 adb shell run-as $PKG rm -f files/om_debug_vault_screens
 
 # Protected run: a program that disguises itself as a kernel thread is stopped, shown red.
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+# The terminal raises the keyboard: switch the IME off so the dialog shows whole.
+IMES=$(adb shell ime list -s | tr -d '\r')
+for ime in $IMES; do adb shell ime disable "$ime" >/dev/null 2>&1; done
 demo prun_kworker; sleep 12
 shot 31_prun_red 2
+for ime in $IMES; do adb shell ime enable "$ime" >/dev/null 2>&1; done
+[ -n "$IMES" ] && adb shell ime set "$(echo "$IMES" | head -1)" >/dev/null 2>&1
 stop_app
 
 # Applications: the bloatware tab.

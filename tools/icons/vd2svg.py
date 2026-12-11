@@ -3,6 +3,7 @@
 them) into SVG <symbol>s for the website, so the site shows the real 3D icons of OpenManager.
 
 Usage: vd2svg.py out.svg id=drawable_name [id=drawable_name ...]
+The website's sprite: tools/icons/web-icons.sh
 """
 import re
 import sys
@@ -83,7 +84,9 @@ def main():
         lines.append('<symbol id="%s" viewBox="0 0 %s %s">' % (sid, fmt(vw), fmt(vh)))
         convert(root, lines, " ")
         lines.append("</symbol>")
-    open(out_path, "w").write("\n".join(lines) + "\n")
+    # A standalone sprite: the page uses it as <use href="icons/features.svg#id">.
+    doc = ['<svg xmlns="http://www.w3.org/2000/svg">'] + lines + ["</svg>"]
+    open(out_path, "w").write("\n".join(doc) + "\n")
 
 
 if __name__ == "__main__":
