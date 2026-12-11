@@ -7,7 +7,9 @@ package me.zhanghai.android.files.vault
 
 import android.os.Bundle
 import android.view.WindowManager
+import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.app.AppActivity
+import java.io.File
 
 /**
  * A vault screen: kept out of screenshots, screen recording and the recents preview
@@ -15,7 +17,10 @@ import me.zhanghai.android.files.app.AppActivity
  */
 abstract class VaultBaseActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Debug builds only: the website's screenshots (tools/web-screenshots.sh) need the list.
+        if (!(BuildConfig.DEBUG && File(filesDir, "om_debug_vault_screens").exists())) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        }
         super.onCreate(savedInstanceState)
     }
 

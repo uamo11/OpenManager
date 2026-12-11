@@ -228,8 +228,93 @@ stop_app
 settings_appearance; shot 18_settings 2
 stop_app
 
+log "=== Icon styles: every file type in each style, with the matching app icons ==="
+# A folder with one file of each type; the bottom bar and side bar follow the app icon style.
+adb shell "rm -rf /sdcard/Icons; mkdir -p /sdcard/Icons/Folder; cd /sdcard/Icons; for e in apk zip mp3 png mp4 pdf docx xlsx pptx txt sh kt xml dex so ttf epub db; do echo x > sample.\$e; done"
+# file style:app style:shot (Classic, 3D, Paper, Desktop, Material, Material You).
+for spec in "0:0:40_icons_classic" "1:1:41_icons_3d" "2:2:42_icons_paper" "3:3:43_icons_desktop" "4:4:44_icons_material" "5:4:45_icons_you"; do
+    IFS=: read -r fs us name <<< "$spec"
+    stop_app
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+    demo "icon_style_$fs"; sleep 1; demo "ui_style_$us"; sleep 2
+    stop_app
+    panels "Icons" "Documents"; shot "$name" 3
+done
+stop_app; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+demo icon_style_1; sleep 1; demo ui_style_1; sleep 1
+demo drawer; shot 46_drawer_3d 3
+demo icon_style_0; sleep 1; demo ui_style_0; sleep 1
+stop_app
+
+log "=== Recent features ==="
+# Vault (3.2.0, large thumbnails 3.4.8): three clips made from the demo photos, 4K, FHD and HD.
+VPASS=webVault42
+adb shell run-as $PKG touch files/om_debug_vault_screens
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+adb logcat -c
+adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS --es VAULT_CODE 4242 >/dev/null 2>&1
+for _ in $(seq 1 60); do adb logcat -d -s OMVaultE2E | grep -q "setup code=" && break; sleep 1; done
+log "vault: $(adb logcat -d -s OMVaultE2E | grep -m1 "setup" | sed 's/.*: //')"
+i=0
+for spec in "IMG_20261102_181544:3840:2160:Sunset hike" "IMG_20261112_131902:1920:1080:City lights" "IMG_20261120_172740:1280:720:Beach day" "IMG_20261104_074210:3840:2160:Mountain lake"; do
+    IFS=: read -r img w h title <<< "$spec"
+    ffmpeg -loglevel error -loop 1 -i "$OUT/fixtures/$img.jpg" -t 4 -r 24 -vf "scale=$w:$h:force_original_aspect_ratio=increase,crop=$w:$h" \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$OUT/fixtures/$title.mp4"
+    adb push "$OUT/fixtures/$title.mp4" "/sdcard/Download/$title.mp4" >/dev/null
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_import --es VAULT_PASSWORD $VPASS \
+        --es DEMO_FILE "/sdcard/Download/$title.mp4" >/dev/null 2>&1
+    for _ in $(seq 1 120); do adb logcat -d -s OMVaultE2E | grep -q "import " && break; sleep 1; done
+    log "vault: $(adb logcat -d -s OMVaultE2E | grep -m1 "import " | sed 's/.*: //')"
+done
+stop_app
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
+if pos=$(node_id btnBottomAdd); then adb shell input swipe $pos $pos 3300; sleep 3; fi
+adb shell input text "$VPASS"; sleep 1
+pos=$(node_id button1) && adb shell input tap $pos
+sleep 6
+if pos=$(find_text "Thumbnails"); then adb shell input tap $pos; sleep 2; fi
+if pos=$(find_text "Large thumbnails"); then adb shell input tap $pos; sleep 3; fi
+shot 30_vault_large 4
+if pos=$(find_text "List"); then adb shell input tap $pos; sleep 2; fi
+stop_app
+adb shell run-as $PKG rm -f files/om_debug_vault_screens
+
+# Protected run: a program that disguises itself as a kernel thread is stopped, shown red.
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+demo prun_kworker; sleep 12
+shot 31_prun_red 2
+stop_app
+
+# Applications: the bloatware tab.
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --ez show_bloatware true" >/dev/null 2>&1
+sleep 12
+shot 32_apps_bloatware 2
+stop_app
+
+# SQLite viewer on a small contacts database.
+python3 - "$OUT/fixtures/contacts.db" <<'PY'
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("create table contacts (id integer primary key, name text, phone text, city text, starred integer)")
+rows = [("Ana García", "+52 55 1234 5678", "CDMX", 1), ("Bruno Silva", "+55 11 98765 4321", "São Paulo", 0),
+        ("Chen Wei", "+86 10 6552 9988", "Beijing", 1), ("Dmitri Ivanov", "+7 495 123 45 67", "Moscow", 0),
+        ("Eka Putri", "+62 21 555 0199", "Jakarta", 1), ("Linh Nguyen", "+84 24 3826 1234", "Hanoi", 0),
+        ("Lucas Martin", "+33 1 42 68 53 00", "Paris", 0), ("María López", "+34 91 123 45 67", "Madrid", 1),
+        ("Sofía Torres", "+57 1 345 6789", "Bogotá", 0), ("Tom Baker", "+1 415 555 0142", "San Francisco", 1)]
+db.executemany("insert into contacts (name, phone, city, starred) values (?,?,?,?)", rows)
+db.execute("create table notes (id integer primary key, title text, body text)")
+db.commit()
+PY
+adb push "$OUT/fixtures/contacts.db" /sdcard/Documents/contacts.db >/dev/null
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity --es $PKG.extra.PATH_URI file:///storage/emulated/0/Documents/contacts.db" >/dev/null 2>&1
+sleep 5
+if pos=$(find_text "contacts"); then adb shell input tap $pos; sleep 3; fi
+shot 33_sqlite 2
+stop_app
+
 log "=== Languages ==="
-for spec in "zh-CN:20_lang_zh" "ru:21_lang_ru" "pt-BR:22_lang_pt" "es:23_lang_es"; do
+for spec in "zh-CN:20_lang_zh" "ru:21_lang_ru" "pt-BR:22_lang_pt" "es:23_lang_es" "en:24_lang_en" "in:25_lang_in" "vi:26_lang_vi"; do
     loc=${spec%%:*}; name=${spec#*:}
     stop_app
     settings_with --es DEMO_LOCALE "$loc"; sleep 5; stop_app
