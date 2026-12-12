@@ -678,7 +678,7 @@
     <string name="om_create_item_hint">Nama</string>
     <string name="om_create_item_helper">Tanpa ekstensi: folder · nama.txt: file · .jks/.bks: keystore</string>
     <string name="om_sqlite_unsaved_changes">Database memiliki perubahan yang belum disimpan.</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">Hanya baca: database ini ada di dalam arsip atau dibagikan oleh aplikasi lain.</string>
     <string name="om_sqlite_blob_read_only">Data biner (BLOB) tidak dapat diedit di sini.</string>

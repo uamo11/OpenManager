@@ -583,7 +583,7 @@
     <string name="om_create_item_hint">Tên</string>
     <string name="om_create_item_helper">Không có đuôi: thư mục · ten.txt: tệp · .jks/.bks: keystore</string>
     <string name="om_sqlite_unsaved_changes">Cơ sở dữ liệu có thay đổi chưa lưu.</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">Chỉ đọc: cơ sở dữ liệu này nằm trong tệp nén hoặc được ứng dụng khác chia sẻ.</string>
     <string name="om_sqlite_blob_read_only">Không thể sửa dữ liệu nhị phân (BLOB) tại đây.</string>

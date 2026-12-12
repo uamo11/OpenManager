@@ -3921,7 +3921,7 @@
     <string name="om_create_item_hint">Nombre</string>
     <string name="om_create_item_helper">Sin extensión: carpeta · nombre.txt: archivo · .jks/.bks: keystore</string>
     <string name="om_sqlite_unsaved_changes">La base de datos tiene cambios sin guardar.</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">Solo lectura: esta base de datos está dentro de un archivo comprimido o la compartió otra app.</string>
     <string name="om_sqlite_blob_read_only">Los datos binarios (BLOB) no se pueden editar aquí.</string>

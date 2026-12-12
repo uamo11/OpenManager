@@ -2206,6 +2206,64 @@ if app_crashed "$OUT/logcat_sqlite.txt"; then fail "crash in the SQLite viewer";
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_sqlite
 
+log "=== SQLite viewer: a WITHOUT ROWID table is edited by its primary key (Telegram a584) ==="
+# Such a table has no rowid: it was shown read-only ("This table has no rowid").
+rm -rf "$OUT/om_sqlite_pk"; mkdir -p "$OUT/om_sqlite_pk"
+python3 - "$OUT/om_sqlite_pk/om_pk.db" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1], isolation_level=None)
+c.execute("CREATE TABLE videos(vod_id TEXT PRIMARY KEY, title TEXT, n INTEGER) WITHOUT ROWID")
+c.executemany("INSERT INTO videos VALUES (?, ?, ?)",
+              [("003t28-262", "pkalpha", 1), ("003t28-276", "可愛いメイド", 2), ("003t28-343", "pkgamma", 3)])
+c.close()
+PY
+adb shell rm -rf /sdcard/om_sqlite_pk; adb shell mkdir -p /sdcard/om_sqlite_pk
+adb push "$OUT/om_sqlite_pk/om_pk.db" /sdcard/om_sqlite_pk/om_pk.db >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_sqlite_pk/om_pk.db" >/dev/null 2>&1
+if wait_text 25 pkgamma >/dev/null && at=$(find_text pkgamma); then
+    adb shell input tap $at; sleep 3
+    shot 45e_sqlite_without_rowid_edit
+    # The edit dialog has OK; the read-only one only Close.
+    if ! ok=$(find_text OK); then
+        fail "a WITHOUT ROWID table is still read-only in the SQLite viewer"
+    else
+        adb shell input text pkedited; sleep 1
+        if ok=$(find_text OK); then adb shell input tap $ok; fi
+        if wait_text 15 pkedited >/dev/null; then
+            pass "a cell of a WITHOUT ROWID table is edited in place (by its primary key)"
+        else
+            fail "the edited cell of a WITHOUT ROWID table does not show its new value"
+        fi
+        if at=$(node_center_by_id action_save); then adb shell input tap $at; fi
+        sleep 6
+        shot 45f_sqlite_without_rowid_saved
+        rm -f "$OUT/om_sqlite_pk/saved.db"
+        adb pull /sdcard/om_sqlite_pk/om_pk.db "$OUT/om_sqlite_pk/saved.db" >/dev/null 2>&1
+        saved=$(python3 - "$OUT/om_sqlite_pk/saved.db" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+print(c.execute("SELECT vod_id, title FROM videos ORDER BY vod_id").fetchall(),
+      c.execute("PRAGMA integrity_check").fetchone()[0])
+PY
+)
+        log "      saved database: $saved"
+        if [ "$saved" = "[('003t28-262', 'pkalpha'), ('003t28-276', '可愛いメイド'), ('003t28-343', 'pkedited')] ok" ]; then
+            pass "saving a WITHOUT ROWID table changes only the edited row"
+        else
+            fail "the saved WITHOUT ROWID table is wrong ($saved)"
+        fi
+    fi
+else
+    fail "the WITHOUT ROWID table does not show its rows in the SQLite viewer"
+fi
+adb logcat -d > "$OUT/logcat_sqlite_pk.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_sqlite_pk.txt"; then fail "crash in the SQLite viewer (WITHOUT ROWID)"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_sqlite_pk
+
 log "=== About: Material Files credited in one line ==="
 adb shell am force-stop $PKG; sleep 1
 adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.about.AboutActivity \

@@ -1,3 +1,13 @@
+# OpenManager v3.5.3: editar tablas SQLite sin rowid y WebDAV por http en la red local
+
+### 🗄️ Editor SQLite
+- **Arreglado: las tablas `WITHOUT ROWID` solo se podían ver** («Esta tabla no tiene rowid, así que solo se puede ver»). Ahora, como en MT Manager, cada fila se identifica por su clave primaria (de texto, numérica o compuesta), así que puedes tocar una celda, editarla o ponerla a NULL, y guardar. Solo cambia la fila editada.
+- El título del diálogo de edición dice qué fila editas: `rowid 5` o `vod_id = 003t28-276`.
+- Las vistas (que no tienen ni rowid ni clave primaria) siguen siendo de solo lectura.
+
+### 🌐 WebDAV
+- **Arreglado: no se podía conectar a un servidor WebDAV por `http://` en una IP de la red local** (por ejemplo `http://192.168.1.100:8080`). Fallaba con «CLEARTEXT communication … not permitted» (issue #6). La configuración de seguridad de red solo permitía http a nombres como `localhost` o `.lan`, y Android no deja autorizar rangos de IP. Ahora se permite http a los servidores que añades tú. Los certificados de usuario siguen aceptándose solo en las compilaciones de depuración.
+
 # OpenManager v3.5.2: colores de sintaxis en cualquier tamaño, menú lateral legible y permisos normales con AppOp
 
 ### 🎨 Editor de texto: los colores ya no desaparecen

@@ -775,7 +775,7 @@
     <string name="om_create_item_hint">Имя</string>
     <string name="om_create_item_helper">Без расширения: папка · имя.txt: файл · .jks/.bks: хранилище ключей</string>
     <string name="om_sqlite_unsaved_changes">В базе данных есть несохранённые изменения.</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">Только чтение: база данных находится в архиве или открыта из другого приложения.</string>
     <string name="om_sqlite_blob_read_only">Двоичные данные (BLOB) здесь нельзя изменить.</string>

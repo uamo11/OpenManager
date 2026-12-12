@@ -81,11 +81,18 @@ class SqliteViewerActivity : AppActivity() {
 
     private class Cell(val text: String, val type: Int)
 
+    /**
+     * Which row a changed cell belongs to: its rowid, or for a WITHOUT ROWID table (none) its
+     * primary key, as MT Manager edits them. [columns] are SQL expressions ("rowid" or quoted
+     * names); [values] are bound as read, so a text key is matched as text.
+     */
+    private class RowKey(val columns: List<String>, val values: Array<Any?>, val label: String)
+
     private data class TablePageData(
         val columnNames: List<String>,
         val rows: List<List<Cell>>,
-        /** Each row's rowid; null when the table has none (WITHOUT ROWID), so it is only shown. */
-        val rowIds: List<Long>?,
+        /** Each row's key; null when the table has neither rowid nor primary key (a view). */
+        val rowKeys: List<RowKey>?,
         val totalRows: Int,
         val page: Int,
         val totalPages: Int
@@ -211,6 +218,29 @@ class SqliteViewerActivity : AppActivity() {
     }
 
     private fun escapeSqlIdentifier(name: String): String = "`" + name.replace("`", "``") + "`"
+
+    /** The primary key's columns, in key order; none for a view. */
+    private fun primaryKeyColumns(database: SQLiteDatabase, table: String): List<String> =
+        runCatching {
+            database.rawQuery("PRAGMA table_info(${escapeSqlIdentifier(table)})", null).use { c ->
+                val name = c.getColumnIndexOrThrow("name")
+                val pk = c.getColumnIndexOrThrow("pk")
+                val keys = mutableListOf<Pair<Int, String>>()
+                while (c.moveToNext()) {
+                    if (c.getInt(pk) > 0) keys.add(c.getInt(pk) to c.getString(name))
+                }
+                keys.sortedBy { it.first }.map { it.second }
+            }
+        }.getOrDefault(emptyList())
+
+    /** A key cell as it is stored, to match it exactly in a WHERE. */
+    private fun keyValue(c: Cursor, i: Int): Any? = when (c.getType(i)) {
+        Cursor.FIELD_TYPE_NULL -> null
+        Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+        Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
+        Cursor.FIELD_TYPE_BLOB -> c.getBlob(i)
+        else -> c.getString(i)
+    }
 
     private fun initDatabaseAsync(path: Path?, externalUri: Uri?) {
         pbLoading.visibility = View.VISIBLE
@@ -365,15 +395,19 @@ class SqliteViewerActivity : AppActivity() {
 
                 val offset = (pageToQuery - 1) * pageSize
                 val limit = "LIMIT $pageSize OFFSET $offset"
-                // The rowid says which row a changed cell belongs to; WITHOUT ROWID tables have
-                // none and are only shown.
-                var withRowId = sourcePath != null
-                val cursor = if (withRowId) {
+                // The rowid says which row a changed cell belongs to. A WITHOUT ROWID table has
+                // none: its primary key says it (Telegram a584: such a table could only be
+                // viewed). A view has neither and is only shown.
+                var keyNames: List<String> = if (sourcePath != null) listOf("rowid") else emptyList()
+                var keyColumns: List<String> = keyNames
+                val cursor = if (keyColumns.isNotEmpty()) {
                     try {
                         database.rawQuery("SELECT rowid, * FROM $escapedTable $limit", null)
                     } catch (e: android.database.sqlite.SQLiteException) {
-                        withRowId = false
-                        database.rawQuery("SELECT * FROM $escapedTable $limit", null)
+                        keyNames = primaryKeyColumns(database, tableToQuery)
+                        keyColumns = keyNames.map { escapeSqlIdentifier(it) }
+                        val keys = keyColumns.joinToString("") { "$it, " }
+                        database.rawQuery("SELECT $keys* FROM $escapedTable $limit", null)
                     }
                 } else {
                     database.rawQuery("SELECT * FROM $escapedTable $limit", null)
@@ -381,13 +415,21 @@ class SqliteViewerActivity : AppActivity() {
 
                 val colNames = mutableListOf<String>()
                 val rowsData = mutableListOf<List<Cell>>()
-                val rowIds = if (withRowId) mutableListOf<Long>() else null
-                val first = if (withRowId) 1 else 0
+                val rowKeys = if (keyColumns.isNotEmpty()) mutableListOf<RowKey>() else null
+                val first = keyColumns.size
 
                 cursor.use { c ->
                     colNames.addAll(c.columnNames.drop(first))
                     while (isActive && c.moveToNext()) {
-                        rowIds?.add(c.getLong(0))
+                        if (rowKeys != null) {
+                            val values = Array(first) { keyValue(c, it) }
+                            val label = keyNames.indices.joinToString(", ") { i ->
+                                val v = values[i]
+                                val text = if (v is ByteArray) "<blob>" else v.toString()
+                                if (keyNames[i] == "rowid") "rowid $text" else "${keyNames[i]} = ${text.take(40)}"
+                            }
+                            rowKeys.add(RowKey(keyColumns, values, label))
+                        }
                         val row = mutableListOf<Cell>()
                         for (i in first until c.columnCount) {
                             val type = runCatching { c.getType(i) }.getOrDefault(Cursor.FIELD_TYPE_STRING)
@@ -408,7 +450,7 @@ class SqliteViewerActivity : AppActivity() {
                 if (!isActive) return@launch
 
                 val totalPages = ((rowCount + pageSize - 1) / pageSize).coerceAtLeast(1)
-                val pageData = TablePageData(colNames, rowsData, rowIds, rowCount, pageToQuery, totalPages)
+                val pageData = TablePageData(colNames, rowsData, rowKeys, rowCount, pageToQuery, totalPages)
 
                 withContext(Dispatchers.Main) {
                     if (!isUiAlive) return@withContext
@@ -491,7 +533,7 @@ class SqliteViewerActivity : AppActivity() {
             val row = TableRow(this).apply {
                 setBackgroundColor(if (rowIndex % 2 == 0) evenBg else oddBg)
             }
-            val rowId = data.rowIds?.getOrNull(rowIndex)
+            val rowId = data.rowKeys?.getOrNull(rowIndex)
             for ((columnIndex, cell) in rowData.withIndex()) {
                 val isPlain = cell.type == Cursor.FIELD_TYPE_NULL || cell.type == Cursor.FIELD_TYPE_BLOB
                 val tv = TextView(this).apply {
@@ -514,7 +556,7 @@ class SqliteViewerActivity : AppActivity() {
     }
 
     /** MT Manager's table editor: a tap on a cell edits it (or makes it NULL). */
-    private fun onCellClicked(column: String, rowId: Long?, cell: Cell) {
+    private fun onCellClicked(column: String, rowId: RowKey?, cell: Cell) {
         val table = currentTable
         if (sourcePath == null || rowId == null || cell.type == Cursor.FIELD_TYPE_BLOB) {
             showCellValue(column, cell)
@@ -529,7 +571,7 @@ class SqliteViewerActivity : AppActivity() {
             if (palette.isDark) setTextColor(Color.WHITE) else setTextColor(palette.textPrimary)
         }
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.om_sqlite_edit_cell_title, column, rowId))
+            .setTitle(getString(R.string.om_sqlite_edit_cell_title, column, rowId.label))
             .setView(editText)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 updateCell(table, column, rowId, editText.text.toString())
@@ -563,13 +605,14 @@ class SqliteViewerActivity : AppActivity() {
             .show()
     }
 
-    private fun updateCell(table: String, column: String, rowId: Long, value: String?) {
+    private fun updateCell(table: String, column: String, rowId: RowKey, value: String?) {
         val database = db ?: return
         lifecycleScope.launch(Dispatchers.IO) {
             val error = runCatching {
-                val sql = "UPDATE ${escapeSqlIdentifier(table)} SET ${escapeSqlIdentifier(column)} = ? WHERE rowid = ?"
+                val where = rowId.columns.joinToString(" AND ") { "$it = ?" }
+                val sql = "UPDATE ${escapeSqlIdentifier(table)} SET ${escapeSqlIdentifier(column)} = ? WHERE $where"
                 // Bound as text: the column's affinity turns "42" back into an integer.
-                database.execSQL(sql, arrayOf<Any?>(value, rowId))
+                database.execSQL(sql, arrayOf<Any?>(value, *rowId.values))
             }.exceptionOrNull()
             withContext(Dispatchers.Main) {
                 if (!isUiAlive) return@withContext

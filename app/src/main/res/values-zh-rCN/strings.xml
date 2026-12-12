@@ -681,7 +681,7 @@
     <string name="om_create_item_hint">名称</string>
     <string name="om_create_item_helper">无扩展名：文件夹 · 名称.txt：文件 · .jks/.bks：密钥库</string>
     <string name="om_sqlite_unsaved_changes">数据库有未保存的更改。</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">只读：此数据库位于压缩包内或由其他应用共享。</string>
     <string name="om_sqlite_blob_read_only">二进制数据（BLOB）无法在此编辑。</string>

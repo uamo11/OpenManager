@@ -744,7 +744,7 @@
     <string name="om_create_item_hint">Nome</string>
     <string name="om_create_item_helper">Sem extensão: pasta · nome.txt: arquivo · .jks/.bks: keystore</string>
     <string name="om_sqlite_unsaved_changes">O banco de dados tem alterações não salvas.</string>
-    <string name="om_sqlite_edit_cell_title">%1$s · rowid %2$d</string>
+    <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
     <string name="om_sqlite_read_only_source">Somente leitura: este banco de dados está dentro de um arquivo compactado ou foi compartilhado por outro app.</string>
     <string name="om_sqlite_blob_read_only">Dados binários (BLOB) não podem ser editados aqui.</string>
