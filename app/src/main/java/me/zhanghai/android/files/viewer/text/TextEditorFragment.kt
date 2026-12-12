@@ -2197,7 +2197,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.setText(text ?: "")
         isSettingText = false
         context?.let {
-            notifyIfTooBigToColor(it, text?.length ?: 0)
             logColors(it, text?.length ?: 0)
         }
         viewModel.isTextChanged.value = false
