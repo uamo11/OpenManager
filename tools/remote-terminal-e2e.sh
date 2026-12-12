@@ -2972,7 +2972,6 @@ if wait_text 20 "bm_marker.txt" >/dev/null; then
             shot 41_bookmarks_drawer_missing
             fail "the side menu does not list the bookmark"
         fi
-        demo close_drawer; sleep 1
         # Many bookmarks: rows and text keep a readable size (the owner: never smaller icons or
         # text), About and Exit right below the list or pinned when it scrolls, and folding the
         # Bookmarks section brings every tool back on screen.
@@ -2991,10 +2990,13 @@ def bounds(rid):
     return out
 tools = ["drawerItemApktool", "drawerItemInstalledApps", "drawerItemRunningApps",
          "drawerItemTextEditor", "drawerItemTerminal", "drawerItemConnections"]
-shown = [t for t in tools if bounds(t)]
+scroll = bounds("drawerScrollView")
+# Only rows wholly inside the list count: the one cut by its bottom edge is not "small".
+def inside(b):
+    return bool(scroll) and b[1] >= scroll[0][1] and b[3] <= scroll[0][3]
+shown = [t for t in tools if bounds(t) and inside(bounds(t)[0])]
 small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 44 * d]
 rows = [b for b in bounds("tvStorageTitle")]
-scroll = bounds("drawerScrollView")
 ex = bounds("drawerItemExit")
 screen_h = max(int(m) for m in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"', xml))
 exit_ok = bool(ex and scroll and ex[0][1] >= scroll[0][3] - 2 and ex[0][3] <= screen_h
@@ -4828,7 +4830,8 @@ syntax_colors() {
     shot "$name"
     timeout 30 adb exec-out screencap > "$OUT/$name.raw" 2>/dev/null
     line=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1 | sed 's/.*OMEditorColors: //')
-    pixels=$(python3 tools/screen-colors.py "$OUT/$name.raw" 0.18 0.80 2>&1)
+    # From just under the file's info bar: a short script has all its lines near the top.
+    pixels=$(python3 tools/screen-colors.py "$OUT/$name.raw" 0.11 0.80 2>&1)
     rm -f "$OUT/$name.raw"
     log "      $file ($theme): $line · $pixels"
     local hues
