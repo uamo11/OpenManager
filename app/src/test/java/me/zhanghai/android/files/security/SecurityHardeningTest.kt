@@ -177,9 +177,10 @@ class SecurityHardeningTest {
         assertTrue("network_security_config.xml must exist at corrected path", xmlFile.exists())
         val xmlContent = xmlFile.readText()
 
-        // Verify base-config disallows global cleartext
-        assertTrue("base-config must disallow cleartext traffic by default",
-            xmlContent.contains("<base-config cleartextTrafficPermitted=\"false\">"))
+        // WebDAV over plain http on a private IP (http://192.168.1.100:8080) must connect: the
+        // address is the user's, and a domain-config cannot list IP ranges (GitHub issue #6).
+        assertTrue("base-config must allow cleartext to the servers the user adds",
+            xmlContent.contains("<base-config cleartextTrafficPermitted=\"true\">"))
 
         // Verify base-config only trusts system certificates (not user certificates in production)
         val baseConfigSection = xmlContent.substringAfter("<base-config").substringBefore("</base-config>")

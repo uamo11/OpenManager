@@ -183,6 +183,41 @@ class InstalledAppsActivity : AppActivity() {
                 finish()
                 return
             }
+            // E2E (GitHub issue #6): connect to a plain HTTP WebDAV server on a private IP, as
+            // "Connect and add" does, then show it in the file list.
+            intent.getStringExtra("DEMO_WEBDAV")?.let { address ->
+                val host = address.substringBefore(':')
+                val port = address.substringAfter(':', "80").toInt()
+                val server = me.zhanghai.android.files.storage.WebDavServer(
+                    null, null,
+                    me.zhanghai.android.files.provider.webdav.client.Authority(
+                        me.zhanghai.android.files.provider.webdav.client.Protocol.DAV, host, port, ""
+                    ),
+                    me.zhanghai.android.files.provider.webdav.client.NoneAuthentication, ""
+                )
+                Thread {
+                    me.zhanghai.android.files.storage.WebDavServerAuthenticator.addTransientServer(server)
+                    val result = try {
+                        val names = java8.nio.file.Files.newDirectoryStream(server.path).use { stream ->
+                            stream.map { it.fileName.toString() }.sorted()
+                        }
+                        "connected names=$names"
+                    } catch (e: Exception) {
+                        "failed: $e"
+                    } finally {
+                        me.zhanghai.android.files.storage.WebDavServerAuthenticator.removeTransientServer(server)
+                    }
+                    android.util.Log.i("OMWebDav", "http://$address $result")
+                    if (result.startsWith("connected")) {
+                        runOnUiThread {
+                            me.zhanghai.android.files.storage.Storages.addOrReplace(server)
+                            startActivity(
+                                me.zhanghai.android.files.filelist.FileListActivity.createViewIntent(server.path)
+                            )
+                        }
+                    }
+                }.start()
+            }
             // E2E: open a file inside an APK in the text editor, with a text change to make (the
             // test then taps Save: it must be written back into the APK).
             intent.getStringExtra("DEMO_ARCHIVE_EDIT")?.let { apk ->

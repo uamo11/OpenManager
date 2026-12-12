@@ -1084,6 +1084,32 @@ else
     fail "no test FTP server on the runner"
 fi
 
+log "=== WebDAV over plain http on a private IP (GitHub issue #6) ==="
+# rclone serves WebDAV on the runner (port 8088); the emulator reaches it at 10.0.2.2, an address
+# the old network security config refused: "CLEARTEXT communication to 10.0.2.2 not permitted".
+if ss -ltn 2>/dev/null | grep -q ':8088'; then
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_WEBDAV 10.0.2.2:8088" >/dev/null 2>&1
+    for _ in $(seq 1 30); do adb logcat -d -s OMWebDav | grep -q "http://" && break; sleep 1; done
+    sleep 4
+    shot 11c2_webdav_http_private_ip
+    dav=$(adb logcat -d -s OMWebDav | grep "http://" | tail -1 | sed 's/.*OMWebDav *: //' | tr -d '\r')
+    log "      $dav"
+    adb shell uiautomator dump /sdcard/dav_ui.xml >/dev/null 2>&1
+    listed=$(adb shell cat /sdcard/dav_ui.xml 2>/dev/null | grep -c "om_dav_marker.txt" || true)
+    adb shell rm -f /sdcard/dav_ui.xml
+    if printf '%s' "$dav" | grep -q "connected names=.*om_dav_marker.txt" && [ "${listed:-0}" -ge 1 ]; then
+        pass "a WebDAV server on http://10.0.2.2:8088 connects and its files are listed (no CLEARTEXT error)"
+    else
+        fail "WebDAV over http on a private IP did not connect: ${dav:-no result} (listed ${listed:-0})"
+        tail -5 /tmp/om_dav.log 2>/dev/null | sed 's/^/      dav: /' | tee -a "$REPORT"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+else
+    fail "no test WebDAV server on the runner"
+fi
+
 log "=== FTP server: temporary credentials and a QR code to connect ==="
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
