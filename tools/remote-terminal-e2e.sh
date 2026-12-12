@@ -6077,10 +6077,12 @@ runtime_row=$(grep -m1 "^android.permission.WRITE_EXTERNAL_STORAGE kind=RUNTIME"
 op_row=$(grep -m1 "^android.permission.REQUEST_INSTALL_PACKAGES kind=APP_OP op=android:request_install_packages" "$OUT/perm_rows.txt")
 fixed_row=$(grep -m1 "^android.permission.INTERNET kind=FIXED" "$OUT/perm_rows.txt")
 usage_row=$(grep -m1 "^android.permission.PACKAGE_USAGE_STATS kind=APP_OP op=android:get_usage_stats" "$OUT/perm_rows.txt")
-if [ -n "$runtime_row" ] && [ -n "$op_row" ] && [ -n "$fixed_row" ] && [ -n "$usage_row" ]; then
+# A normal permission with an op (as CHANGE_WIFI_STATE): permissionToOp does not map it.
+wake_row=$(grep -m1 "^android.permission.WAKE_LOCK kind=APP_OP op=android:wake_lock" "$OUT/perm_rows.txt")
+if [ -n "$runtime_row" ] && [ -n "$op_row" ] && [ -n "$fixed_row" ] && [ -n "$usage_row" ] && [ -n "$wake_row" ]; then
     pass "permissions are told apart: runtime (pm grant/revoke), app op (appops set) and install-time (INTERNET, no switch)"
 else
-    fail "permission kinds not as expected (see perm_rows.txt): runtime=${runtime_row:+ok} op=${op_row:+ok} fixed=${fixed_row:+ok} usage=${usage_row:+ok}"
+    fail "permission kinds not as expected (see perm_rows.txt): runtime=${runtime_row:+ok} op=${op_row:+ok} fixed=${fixed_row:+ok} usage=${usage_row:+ok} wake=${wake_row:+ok}"
 fi
 if switch_at=$(find_text "Grant or revoke" "Conceder o quitar"); then
     pass "the Permissions tab shows a switch per changeable permission"
@@ -6112,6 +6114,16 @@ if [ -n "$op_revoke" ] && printf '%s' "$op_off" | grep -q "REQUEST_INSTALL_PACKA
     pass "the app op commands take the permission away (ignore) and give it back (allow)"
 else
     fail "the app op commands did not change REQUEST_INSTALL_PACKAGES"
+fi
+wk_revoke=$(printf '%s' "$wake_row" | sed -n "s/.* revoke=\(appops set .*\) grant=.*/\1/p")
+adb shell "su 0 $wk_revoke" >/dev/null 2>&1
+wk_off=$(adb shell appops get $PKG WAKE_LOCK 2>/dev/null | tr -d '\r' | head -1)
+adb shell "su 0 appops set $PKG android:wake_lock default" >/dev/null 2>&1
+log "      [$wk_revoke] → $wk_off"
+if [ -n "$wk_revoke" ] && printf '%s' "$wk_off" | grep -q "WAKE_LOCK: ignore"; then
+    pass "a normal permission's op (WAKE_LOCK, like CHANGE_WIFI_STATE) is taken away with appops set"
+else
+    fail "the WAKE_LOCK op command did not take it away"
 fi
 rt_revoke=$(printf '%s' "$runtime_row" | sed -n "s/.* revoke=\(pm revoke .*\) grant=.*/\1/p")
 rt_grant=$(printf '%s' "$runtime_row" | sed -n "s/.* grant=\(pm grant .*\)$/\1/p")

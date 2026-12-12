@@ -1,3 +1,9 @@
+# OpenManager v3.5.2: quitar el control del Wi-Fi y otros permisos normales con AppOp
+
+### 🔐 Aplicaciones › Ver componentes › Permisos
+- **Ahora se puede quitar el permiso de cambiar el Wi-Fi (CHANGE_WIFI_STATE)**, como en App Manager. En la 3.5.1 aparecía como «De instalación, no se puede cambiar»: desde Android 10, el sistema solo dice qué AppOp tienen los permisos en tiempo de ejecución y los accesos especiales. OpenManager ya conoce también los AppOps de los permisos normales: **CHANGE_WIFI_STATE, WAKE_LOCK (mantener el dispositivo activo), VIBRATE, FOREGROUND_SERVICE, USE_FINGERPRINT, USE_BIOMETRIC, TURN_SCREEN_ON y USE_FULL_SCREEN_INTENT**. Cada uno tiene ahora su interruptor (con root o Shizuku).
+- **Acceso de uso (PACKAGE_USAGE_STATS)** y los demás accesos especiales (instalar apps, mostrar sobre otras apps, modificar ajustes del sistema, todos los archivos, alarmas exactas) se cambian y se leen por su AppOp, igual que en Ajustes de Android.
+
 # OpenManager v3.5.1: conceder y quitar permisos de otras apps, y vuelve el interruptor de colores del editor
 
 ### 🔐 Aplicaciones › Ver componentes › Permisos

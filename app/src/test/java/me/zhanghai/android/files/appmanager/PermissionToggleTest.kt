@@ -52,8 +52,11 @@ class PermissionToggleTest {
             "appops set 'com.example.app' 'android:get_usage_stats' allow",
             PermissionToggle.command("com.example.app", usage, grant = true)
         )
-        assertEquals("android:get_usage_stats", PermissionToggle.specialAccessOp(usage.permission))
-        assertNull(PermissionToggle.specialAccessOp(internet.permission))
+        assertEquals("android:get_usage_stats", PermissionToggle.knownOp(usage.permission))
+        // permissionToOp gives null for these on Android 10+, but they have an op to change.
+        assertEquals("android:change_wifi_state", PermissionToggle.knownOp(wifi.permission))
+        assertEquals("android:wake_lock", PermissionToggle.knownOp("android.permission.WAKE_LOCK"))
+        assertNull(PermissionToggle.knownOp(internet.permission))
         assertNull(PermissionToggle.command("com.example.app", internet, grant = false))
         assertEquals("appops get 'com.example.app'", PermissionToggle.readOpsCommand("com.example.app"))
     }

@@ -38,7 +38,7 @@ object PermissionToggle {
             AppOpsManager.permissionToOp(permission)
         } catch (_: Exception) {
             null
-        } ?: specialAccessOp(permission)
+        } ?: knownOp(permission)
         // Special access (PACKAGE_USAGE_STATS is also "development"): what the app gets is its op.
         if (op != null && protection != null && (protection and PermissionInfo.PROTECTION_FLAG_APPOP) != 0) {
             return Info(permission, Kind.APP_OP, op, specialAccess = true)
@@ -55,10 +55,19 @@ object PermissionToggle {
     }
 
     /**
-     * The op of a special access permission that [AppOpsManager.permissionToOp] does not give
-     * (it returns null for PACKAGE_USAGE_STATS on Android 10, among others).
+     * The op of a permission that [AppOpsManager.permissionToOp] does not give: since Android 10
+     * it maps only runtime and "appop" permissions, so CHANGE_WIFI_STATE, WAKE_LOCK or VIBRATE
+     * (and PACKAGE_USAGE_STATS on Android 10) come back null, yet App Manager changes their ops.
      */
-    fun specialAccessOp(permission: String): String? = when (permission) {
+    fun knownOp(permission: String): String? = when (permission) {
+        "android.permission.CHANGE_WIFI_STATE" -> "android:change_wifi_state"
+        "android.permission.WAKE_LOCK" -> "android:wake_lock"
+        "android.permission.VIBRATE" -> "android:vibrate"
+        "android.permission.FOREGROUND_SERVICE" -> "android:start_foreground"
+        "android.permission.USE_FINGERPRINT" -> "android:use_fingerprint"
+        "android.permission.USE_BIOMETRIC" -> "android:use_biometric"
+        "android.permission.TURN_SCREEN_ON" -> "android:turn_screen_on"
+        "android.permission.USE_FULL_SCREEN_INTENT" -> "android:use_full_screen_intent"
         "android.permission.PACKAGE_USAGE_STATS" -> "android:get_usage_stats"
         "android.permission.MANAGE_EXTERNAL_STORAGE" -> "android:manage_external_storage"
         "android.permission.SCHEDULE_EXACT_ALARM" -> "android:schedule_exact_alarm"
