@@ -4062,4 +4062,13 @@
     <string name="om_comp_perm_revoked_format">Revoked: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Could not change %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Grant or revoke</string>
+    <string name="om_drawer_more_tools">More tools</string>
+    <string name="om_drawer_manage_tools">Manage tools</string>
+    <string name="om_update_frequency_title">Look for updates</string>
+    <string name="om_update_frequency_every_open">Every time the app opens</string>
+    <string name="om_update_frequency_daily">Every day</string>
+    <string name="om_update_frequency_days_format">Every %1$d days</string>
+    <string name="om_update_frequency_weekly">Every week</string>
+    <string name="om_update_frequency_never">Never (off)</string>
+    <string name="om_update_frequency_summary">%1$s. Hold “Check for updates” to change how often.</string>
 </resources>

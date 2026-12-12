@@ -133,6 +133,12 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             }
             true
         }
+        // Hold: how often the app looks for updates by itself (every opening, every 2 days…).
+        findPreference<LongClickPreference>(getString(R.string.pref_key_check_for_update))?.onLongClick = {
+            me.zhanghai.android.files.update.UpdateChecker.showFrequencyDialog(requireActivity()) {
+                if (isAdded) refreshUpdateCheckSummary()
+            }
+        }
         refreshUpdateCheckSummary()
 
         findPreference<Preference>(getString(R.string.pref_key_view_error_logs))?.setOnPreferenceClickListener {
@@ -630,7 +636,17 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         me.zhanghai.android.files.update.UpdateChecker.ensureAutoUpdateDefaultMigrated(ctx)
         findPreference<SwitchPreferenceCompat>(
             getString(R.string.pref_key_auto_check_updates)
-        )?.isChecked = Settings.AUTO_CHECK_UPDATES.valueCompat
+        )?.apply {
+            isChecked = Settings.AUTO_CHECK_UPDATES.valueCompat
+            summary = if (isChecked) {
+                getString(
+                    R.string.om_update_frequency_summary,
+                    me.zhanghai.android.files.update.UpdateChecker.autoCheckFrequencyLabel(ctx)
+                )
+            } else {
+                getString(R.string.settings_auto_check_updates_summary)
+            }
+        }
 
         val checkPref = findPreference<Preference>(
             getString(R.string.pref_key_check_for_update)

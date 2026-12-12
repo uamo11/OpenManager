@@ -44,6 +44,14 @@ class AboutFragment : Fragment() {
         binding.checkUpdateLayout.setOnClickListener {
             me.zhanghai.android.files.update.UpdateChecker.checkUpdate(requireActivity(), isManual = true)
         }
+        // Hold: how often updates are looked for (owner request), as in Settings.
+        for (row in listOf(binding.versionLayout, binding.checkUpdateLayout)) {
+            row.setOnLongClickListener {
+                me.zhanghai.android.files.util.Haptics.longPress(it)
+                me.zhanghai.android.files.update.UpdateChecker.showFrequencyDialog(requireActivity())
+                true
+            }
+        }
         binding.gitHubLayout.setOnClickListener { startActivitySafe(GITHUB_URI.createViewIntent()) }
         binding.telegramLayout.setOnClickListener { startActivitySafe(TELEGRAM_URI.createViewIntent()) }
         binding.licensesLayout.setOnClickListener { LicensesDialogFragment.show(this) }

@@ -1,9 +1,16 @@
-# OpenManager v3.5.3: editar tablas SQLite sin rowid, miniaturas de la bóveda en el segundo 60 y WebDAV por http en la red local
+# OpenManager v3.5.3: editar tablas SQLite sin rowid, «Más herramientas» en el menú lateral, frecuencia de actualizaciones, miniaturas de la bóveda en el segundo 60 y WebDAV por http en la red local
 
 ### 🗄️ Editor SQLite
 - **Arreglado: las tablas `WITHOUT ROWID` solo se podían ver** («Esta tabla no tiene rowid, así que solo se puede ver»). Ahora, como en MT Manager, cada fila se identifica por su clave primaria (de texto, numérica o compuesta), así que puedes tocar una celda, editarla o ponerla a NULL, y guardar. Solo cambia la fila editada.
 - El título del diálogo de edición dice qué fila editas: `rowid 5` o `vod_id = 003t28-276`.
 - Las vistas (que no tienen ni rowid ni clave primaria) siguen siendo de solo lectura.
+
+### ☰ Menú lateral: «Más herramientas», como MT Manager
+- **Nueva fila «Más herramientas»** al final de Herramientas. **Manteniéndola pulsada** (o con el botón «Administrar») se abre «Administrar herramientas»: las herramientas marcadas se quedan en el menú y las desmarcadas pasan a «Más herramientas», que las muestra con su icono. Así el menú cabe aunque tengas muchos marcadores.
+- Las herramientas que se mueven ahí funcionan igual, incluida su pulsación larga (por ejemplo, Terminal).
+
+### 🔄 Actualizaciones: elige cada cuánto
+- **Mantén pulsado «Buscar actualizaciones»** (en Ajustes o en Acerca de) para elegir cada cuánto se buscan solas: cada vez que abres la app, cada día, **cada 2 días**, cada 3 días, cada semana o nunca. La frecuencia elegida se ve debajo del interruptor de actualización automática.
 
 ### 🔒 Bóveda: miniaturas
 - **La miniatura de cada vídeo es ahora el fotograma del segundo 60** (o el inicio, si el vídeo dura un minuto o menos). Antes se tomaba en el segundo 30 y, además, se usaba el fotograma clave más cercano, que en vídeos con pocos fotogramas clave era el primero, el negro. Ahora se toma el fotograma exacto.

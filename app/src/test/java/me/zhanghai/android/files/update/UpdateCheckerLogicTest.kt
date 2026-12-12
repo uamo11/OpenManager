@@ -362,4 +362,22 @@ class UpdateCheckerLogicTest {
         // The clock went backwards: check instead of waiting until it catches up.
         assertTrue(UpdateChecker.isAutoCheckDue(now + 60 * 60_000L, now))
     }
+
+    /** Holding "Check for updates" sets how often: every opening, or every 1, 2, 3 or 7 days. */
+    @Test
+    fun autoCheckWaitsTheChosenNumberOfDays() {
+        val now = 1_800_000_000_000L
+        val hour = 3_600_000L
+        val twoDays = UpdateChecker.autoCheckIntervalMs(48)
+        assertEquals(48 * hour, twoDays)
+        assertFalse(UpdateChecker.isAutoCheckDue(now - 47 * hour, now, twoDays))
+        assertTrue(UpdateChecker.isAutoCheckDue(now - 48 * hour, now, twoDays))
+        // "Every time the app opens" keeps the short pause between two openings.
+        assertEquals(UpdateChecker.AUTO_CHECK_COOLDOWN_MS, UpdateChecker.autoCheckIntervalMs(0))
+        assertTrue(UpdateChecker.isAutoCheckDue(now - 60 * 60_000L, now, UpdateChecker.autoCheckIntervalMs(0)))
+        // Never checked, or the clock went back: check now whatever the frequency.
+        assertTrue(UpdateChecker.isAutoCheckDue(0L, now, UpdateChecker.autoCheckIntervalMs(168)))
+        assertTrue(UpdateChecker.isAutoCheckDue(now + hour, now, UpdateChecker.autoCheckIntervalMs(168)))
+        assertTrue(UpdateChecker.AUTO_CHECK_INTERVAL_HOURS.contentEquals(intArrayOf(0, 24, 48, 72, 168)))
+    }
 }

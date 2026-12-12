@@ -926,6 +926,39 @@
                             android:textColor="#FFFFFF"
                             android:textSize="14.5sp" />
                     </LinearLayout>
+
+                    <!-- The tools unticked in "Manage tools" (MT Manager's "More tools"); holding it
+                         opens "Manage tools". -->
+                    <LinearLayout
+                        android:id="@+id/drawerItemMoreTools"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="?selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
+
+                        <FrameLayout
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:background="@drawable/drawer_icon_circle">
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_more_horiz_24dp"
+                                app:tint="#DCDCDC" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:text="@string/om_drawer_more_tools"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14.5sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>

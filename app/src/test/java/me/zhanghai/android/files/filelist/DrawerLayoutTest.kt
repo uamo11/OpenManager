@@ -97,4 +97,21 @@ class DrawerLayoutTest {
         assertTrue(layout.contains("@+id/btnDrawerSettings"))
         assertFalse(activity.contains("R.id.drawerItemSettings"))
     }
+
+    /**
+     * As MT Manager: "Manage tools" ticks the tools kept in the side bar, the others are under
+     * "More tools", the last row of Tools (holding it opens "Manage tools").
+     */
+    @Test
+    fun untickedToolsMoveToMoreTools() {
+        val tools = layout.substringAfter("@+id/drawerSectionTools\"").substringBefore("@+id/drawerFooter\"")
+        assertTrue("More tools is a row of Tools", tools.contains("@+id/drawerItemMoreTools\""))
+        assertTrue(
+            "More tools is the last row",
+            tools.indexOf("@+id/drawerItemMoreTools\"") > tools.indexOf("@+id/drawerItemRecycleBin\"")
+        )
+        assertTrue(activity.contains("private fun showManageDrawerTools()"))
+        assertTrue(activity.contains("private fun showMoreDrawerTools()"))
+        assertTrue(activity.contains("KEY_DRAWER_HIDDEN_TOOLS = \"drawer_hidden_tools\""))
+    }
 }

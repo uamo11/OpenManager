@@ -3094,4 +3094,13 @@
     <string name="om_comp_perm_revoked_format">Dicabut: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Tidak dapat mengubah %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Beri atau cabut</string>
+    <string name="om_drawer_more_tools">Alat lainnya</string>
+    <string name="om_drawer_manage_tools">Kelola alat</string>
+    <string name="om_update_frequency_title">Cari pembaruan</string>
+    <string name="om_update_frequency_every_open">Setiap kali aplikasi dibuka</string>
+    <string name="om_update_frequency_daily">Setiap hari</string>
+    <string name="om_update_frequency_days_format">Setiap %1$d hari</string>
+    <string name="om_update_frequency_weekly">Setiap minggu</string>
+    <string name="om_update_frequency_never">Tidak pernah (mati)</string>
+    <string name="om_update_frequency_summary">%1$s. Tahan “Periksa pembaruan” untuk mengubah frekuensinya.</string>
 </resources>

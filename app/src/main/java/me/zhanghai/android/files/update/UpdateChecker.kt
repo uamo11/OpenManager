@@ -114,9 +114,66 @@ object UpdateChecker {
     @Volatile
     private var unansweredRelease: ReleaseInfo? = null
 
-    /** True when an automatic check is due: never checked, or the last one is older than the pause. */
-    fun isAutoCheckDue(lastCheckMs: Long, nowMs: Long): Boolean =
-        lastCheckMs <= 0L || nowMs < lastCheckMs || nowMs - lastCheckMs >= AUTO_CHECK_COOLDOWN_MS
+    /**
+     * True when an automatic check is due: never checked, or the last one is older than
+     * [intervalMs] (the pause between two openings of the app, or the frequency the user chose).
+     */
+    fun isAutoCheckDue(lastCheckMs: Long, nowMs: Long, intervalMs: Long = AUTO_CHECK_COOLDOWN_MS): Boolean =
+        lastCheckMs <= 0L || nowMs < lastCheckMs || nowMs - lastCheckMs >= intervalMs.coerceAtLeast(AUTO_CHECK_COOLDOWN_MS)
+
+    /** Hours between automatic checks offered when "Check for updates" is held: 0 is every opening. */
+    val AUTO_CHECK_INTERVAL_HOURS = intArrayOf(0, 24, 48, 72, 168)
+    const val PREF_AUTO_CHECK_INTERVAL_HOURS = "pref_update_check_interval_hours"
+
+    fun autoCheckIntervalHours(context: Context): Int =
+        PreferenceManager.getDefaultSharedPreferences(context).getInt(PREF_AUTO_CHECK_INTERVAL_HOURS, 0)
+            .takeIf { it in AUTO_CHECK_INTERVAL_HOURS } ?: 0
+
+    /** The pause between automatic checks, for [isAutoCheckDue]. */
+    fun autoCheckIntervalMs(hours: Int): Long =
+        if (hours <= 0) AUTO_CHECK_COOLDOWN_MS else hours * 3_600_000L
+
+    /** "Every time the app opens", "Every 2 days"… or "Off" when automatic checks are off. */
+    fun autoCheckFrequencyLabel(context: Context): String {
+        if (!Settings.AUTO_CHECK_UPDATES.valueCompat) return context.getString(R.string.om_update_frequency_never)
+        return frequencyLabel(context, autoCheckIntervalHours(context))
+    }
+
+    private fun frequencyLabel(context: Context, hours: Int): String = when (hours) {
+        0 -> context.getString(R.string.om_update_frequency_every_open)
+        24 -> context.getString(R.string.om_update_frequency_daily)
+        168 -> context.getString(R.string.om_update_frequency_weekly)
+        else -> context.getString(R.string.om_update_frequency_days_format, hours / 24)
+    }
+
+    /**
+     * Holding "Check for updates" (owner request, 3.5.3): how often the app looks for a new
+     * version when it is opened, e.g. every 2 days, or never.
+     */
+    fun showFrequencyDialog(activity: FragmentActivity, onChanged: (() -> Unit)? = null) {
+        val labels = AUTO_CHECK_INTERVAL_HOURS.map { frequencyLabel(activity, it) } +
+            activity.getString(R.string.om_update_frequency_never)
+        val checked = if (!Settings.AUTO_CHECK_UPDATES.valueCompat) labels.size - 1
+        else AUTO_CHECK_INTERVAL_HOURS.indexOf(autoCheckIntervalHours(activity)).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.om_update_frequency_title)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                if (which >= AUTO_CHECK_INTERVAL_HOURS.size) {
+                    Settings.AUTO_CHECK_UPDATES.putValue(false)
+                } else {
+                    PreferenceManager.getDefaultSharedPreferences(activity).edit()
+                        .putInt(PREF_AUTO_CHECK_INTERVAL_HOURS, AUTO_CHECK_INTERVAL_HOURS[which]).apply()
+                    Settings.AUTO_CHECK_UPDATES.putValue(true)
+                }
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.i("OMUpdateFreq", "frequency=${autoCheckFrequencyLabel(activity)} hours=${autoCheckIntervalHours(activity)}")
+                }
+                dialog.dismiss()
+                onChanged?.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
 
     /**
      * Called every time the explorer comes to the foreground, not only on a cold start: Android
@@ -905,7 +962,10 @@ object UpdateChecker {
         val prefs = PreferenceManager.getDefaultSharedPreferences(activity)
         val now = System.currentTimeMillis()
 
-        if (!isManual && !isAutoCheckDue(prefs.getLong(PREF_LAST_CHECK_TIME, 0L), now)) {
+        if (!isManual && !isAutoCheckDue(
+                prefs.getLong(PREF_LAST_CHECK_TIME, 0L), now, autoCheckIntervalMs(autoCheckIntervalHours(activity))
+            )
+        ) {
             return
         }
 

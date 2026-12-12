@@ -197,6 +197,93 @@ else
     fail "OpenManager is not flagged LARGE_HEAP"
 fi
 
+log "=== Side bar: Manage tools / More tools, as MT Manager (owner, 3.5.3) ==="
+read -r tw th <<< "$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+# drawer_bottom: the side bar open and scrolled to its end, where More tools is.
+drawer_bottom() {
+    demo drawer; sleep 2
+    adb shell input swipe $((tw / 4)) $((th * 3 / 4)) $((tw / 4)) $((th / 5)) 300; sleep 1
+}
+drawer_bottom
+if pos=$(node_center_by_id drawerItemMoreTools); then
+    adb shell input tap $pos; sleep 2
+    # Nothing is hidden yet: More tools goes straight to Manage tools.
+    if wait_text 10 "Manage tools" "Administrar herramientas" >/dev/null && tpos=$(find_text "Terminal"); then
+        shot 00b_drawer_manage_tools
+        adb shell input tap $tpos; sleep 1
+        opos=$(find_text "OK" "Aceptar") && adb shell input tap $opos; sleep 2
+        drawer_bottom
+        if node_center_by_id drawerItemTerminal >/dev/null; then
+            fail "Terminal is still in the side bar after unticking it"
+        else
+            pass "a tool unticked in Manage tools leaves the side bar"
+        fi
+        pos=$(node_center_by_id drawerItemMoreTools) && adb shell input tap $pos; sleep 2
+        if wait_text 10 "More tools" "Más herramientas" >/dev/null && find_text "Terminal" >/dev/null; then
+            shot 00c_drawer_more_tools
+            pass "More tools lists the tool taken out of the side bar"
+            mpos=$(find_text "Manage tools" "Administrar herramientas") && adb shell input tap $mpos; sleep 2
+            tpos=$(find_text "Terminal") && adb shell input tap $tpos; sleep 1
+            opos=$(find_text "OK" "Aceptar") && adb shell input tap $opos; sleep 2
+        else
+            shot 00c_drawer_more_tools_missing
+            fail "More tools does not list the hidden tool"
+        fi
+        drawer_bottom
+        if node_center_by_id drawerItemTerminal >/dev/null; then
+            pass "ticking it again brings Terminal back to the side bar"
+        else
+            fail "Terminal did not come back to the side bar"
+            adb shell "run-as $PKG sed -i '/drawer_hidden_tools/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml" 2>/dev/null || true
+        fi
+    else
+        shot 00b_drawer_manage_tools_missing
+        fail "More tools did not open Manage tools"
+    fi
+else
+    shot 00b_drawer_no_more_tools
+    fail "no More tools row at the end of the side bar"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+
+log "=== Updates: hold Check for updates to choose how often (owner, 3.5.3) ==="
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
+cpos=""
+for _ in $(seq 1 25); do
+    cpos=$(find_text "Check for updates" "Buscar actualizaciones") && break
+    adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 4)) 250; sleep 1
+done
+if [ -n "$cpos" ]; then
+    # Choosing a frequency turns automatic checks on: the run goes on with the settings it had.
+    FPREFS=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+    adb shell "run-as $PKG cp $FPREFS $FPREFS.freq" 2>/dev/null || true
+    adb logcat -c
+    read -r cx cy <<< "$cpos"
+    adb shell input swipe $cx $cy $cx $cy 1200; sleep 2
+    if fpos=$(wait_text 10 "Every 2 days" "Cada 2 días"); then
+        shot 00d_update_frequency
+        adb shell input tap $fpos; sleep 2
+        freq=$(adb logcat -d -s OMUpdateFreq | grep -m1 "frequency=" | sed 's/.*OMUpdateFreq *: //' | tr -d '\r')
+        log "      $freq"
+        if printf '%s' "$freq" | grep -q "hours=48" && find_text "Every 2 days. Hold “Check for updates” to change how often." \
+            "Cada 2 días. Mantén pulsado «Buscar actualizaciones» para cambiar cada cuánto." >/dev/null; then
+            shot 00e_update_frequency_set
+            pass "holding Check for updates sets automatic checks to every 2 days, shown under the switch"
+        else
+            shot 00e_update_frequency_set
+            fail "the update frequency was not saved or not shown: '$freq'"
+        fi
+    else
+        shot 00d_update_frequency_missing
+        fail "holding Check for updates did not offer a frequency"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+    adb shell "run-as $PKG sh -c 'cp $FPREFS.freq $FPREFS && rm -f $FPREFS.freq'" 2>/dev/null || true
+else
+    fail "Check for updates is not in Settings"
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+fi
+
 log "=== Connections UI ==="
 demo drawer; sleep 2
 shot 00_drawer_connections

@@ -96,6 +96,7 @@ import me.zhanghai.android.files.storage.SecondaryStorageVolume
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.storage.StorageVolumeListLiveData
 import me.zhanghai.android.files.storage.Storages
+import me.zhanghai.android.files.util.getColorByAttr
 import me.zhanghai.android.files.util.Haptics
 import me.zhanghai.android.files.util.isMounted
 import me.zhanghai.android.files.util.createIntent
@@ -1605,12 +1606,18 @@ class FileListActivity : AppActivity() {
         }
 
         val drawerItemRecycleBin = findViewById<View>(R.id.drawerItemRecycleBin)
-        val updateRecycleBinVisibility = {
-            drawerItemRecycleBin?.isVisible = Settings.isRecycleBinActive
-        }
+        val updateRecycleBinVisibility = { applyDrawerToolVisibility() }
         updateRecycleBinVisibility()
         Settings.MOVE_TO_RECYCLE_BIN_ON_DELETE.observe(this) { updateRecycleBinVisibility() }
         Settings.ENABLE_RECYCLE_BIN.observe(this) { updateRecycleBinVisibility() }
+        findViewById<View>(R.id.drawerItemMoreTools)?.apply {
+            setOnClickListener { showMoreDrawerTools() }
+            setOnLongClickListener {
+                me.zhanghai.android.files.util.Haptics.longPress(it)
+                showManageDrawerTools()
+                true
+            }
+        }
 
         drawerItemRecycleBin?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.START)
@@ -1967,6 +1974,123 @@ class FileListActivity : AppActivity() {
         if (BuildConfig.DEBUG) {
             android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=$fits")
         }
+    }
+
+    /** Tools ticked off in "Manage tools", by their row's resource name (kept between launches). */
+    private fun hiddenDrawerTools(): Set<String> =
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            .getString(KEY_DRAWER_HIDDEN_TOOLS, null).orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+
+    /** The tools that can be put in "More tools"; the recycle bin only while it is turned on. */
+    private fun drawerToolRows(): List<Int> =
+        DRAWER_TOOL_ROWS.filter { it != R.id.drawerItemRecycleBin || Settings.isRecycleBinActive }
+
+    /**
+     * As MT Manager's "Manage tool group": the tools ticked stay in the side bar, the others move
+     * to "More tools" at its end, so a long side bar gets shorter without smaller rows.
+     */
+    private fun applyDrawerToolVisibility() {
+        val hidden = hiddenDrawerTools()
+        for (id in DRAWER_TOOL_ROWS) {
+            val row = findViewById<View>(id) ?: continue
+            row.isVisible = resources.getResourceEntryName(id) !in hidden &&
+                (id != R.id.drawerItemRecycleBin || Settings.isRecycleBinActive)
+        }
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("OMDrawerTools", "hidden=${hidden.sorted()}")
+        }
+    }
+
+    private fun drawerToolTitle(id: Int): String =
+        firstTextView(findViewById(id))?.text?.toString() ?: resources.getResourceEntryName(id)
+
+    /** "More tools": the tools taken out of the side bar, with their icons; "Manage" changes them. */
+    private fun showMoreDrawerTools() {
+        val hidden = hiddenDrawerTools()
+        val rows = drawerToolRows().filter { resources.getResourceEntryName(it) in hidden }
+        if (rows.isEmpty()) {
+            showManageDrawerTools()
+            return
+        }
+        val density = resources.displayMetrics.density
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (8 * density).toInt(), 0, 0)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_drawer_more_tools)
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setNeutralButton(R.string.om_drawer_manage_tools) { _, _ -> showManageDrawerTools() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        val ripple = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+        val textColor = getColorByAttr(android.R.attr.textColorPrimary)
+        for (id in rows) {
+            val source = (findViewById<ViewGroup>(id)?.getChildAt(0) as? FrameLayout)?.getChildAt(0) as? ImageView
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = (52 * density).toInt()
+                setPadding((24 * density).toInt(), 0, (24 * density).toInt(), 0)
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+            }
+            val icon = ImageView(this).apply {
+                setImageDrawable(source?.drawable?.constantState?.newDrawable()?.mutate())
+                // A grey glyph takes the dialog's text color (readable in the light theme); a
+                // colored one (Apktool) and the 3D icons keep theirs.
+                val tint = source?.let { ImageViewCompat.getImageTintList(it) }
+                if (tint != null) {
+                    val c = tint.defaultColor
+                    val r = (c shr 16) and 0xFF
+                    val g = (c shr 8) and 0xFF
+                    val b = c and 0xFF
+                    val grey = maxOf(r, g, b) - minOf(r, g, b) < 24
+                    ImageViewCompat.setImageTintList(this, if (grey) ColorStateList.valueOf(textColor) else tint)
+                }
+            }
+            row.addView(icon, LinearLayout.LayoutParams((24 * density).toInt(), (24 * density).toInt()))
+            row.addView(TextView(this).apply {
+                text = drawerToolTitle(id)
+                textSize = 16f
+                setTextColor(textColor)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = (20 * density).toInt()
+            })
+            row.setOnClickListener {
+                dialog.dismiss()
+                findViewById<View>(id)?.performClick()
+            }
+            // Holding it opens what holding the row in the side bar opens (rename, terminal choice).
+            row.setOnLongClickListener {
+                dialog.dismiss()
+                findViewById<View>(id)?.performLongClick() ?: false
+            }
+            list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dialog.show()
+    }
+
+    /** MT Manager's "Manage tool group": tick the tools shown in the side bar. */
+    private fun showManageDrawerTools() {
+        val rows = drawerToolRows()
+        val hidden = hiddenDrawerTools().toMutableSet()
+        val names = rows.map { resources.getResourceEntryName(it) }
+        val checked = BooleanArray(rows.size) { names[it] !in hidden }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_drawer_manage_tools)
+            .setMultiChoiceItems(rows.map { drawerToolTitle(it) }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                for (i in rows.indices) if (checked[i]) hidden.remove(names[i]) else hidden.add(names[i])
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
+                    .putString(KEY_DRAWER_HIDDEN_TOOLS, hidden.sorted().joinToString(",")).apply()
+                applyDrawerToolVisibility()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**
@@ -4210,6 +4334,13 @@ class FileListActivity : AppActivity() {
             Triple(R.id.tvDrawerToolsHeader, R.id.drawerSectionTools, "drawer_section_tools_folded")
         )
 
+        private const val KEY_DRAWER_HIDDEN_TOOLS = "drawer_hidden_tools"
+        /** The tools "Manage tools" can move to "More tools", in side bar order. */
+        private val DRAWER_TOOL_ROWS = listOf(
+            R.id.drawerItemApktool, R.id.drawerItemInstalledApps, R.id.drawerItemRunningApps,
+            R.id.drawerItemTextEditor, R.id.drawerItemTerminal, R.id.drawerItemConnections,
+            R.id.drawerItemRecycleBin
+        )
         /** Side bar rows whose icon sits in a badge (the app icon style restyles it). */
         /** tag_ui_icon_bg of a side bar badge in the Simple app icon style. */
         private const val TAG_SIMPLE_BADGE = "simple"

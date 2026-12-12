@@ -3188,4 +3188,13 @@
     <string name="om_comp_perm_revoked_format">Đã thu hồi: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Không thể thay đổi %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Cấp hoặc thu hồi</string>
+    <string name="om_drawer_more_tools">Công cụ khác</string>
+    <string name="om_drawer_manage_tools">Quản lý công cụ</string>
+    <string name="om_update_frequency_title">Tìm bản cập nhật</string>
+    <string name="om_update_frequency_every_open">Mỗi lần mở ứng dụng</string>
+    <string name="om_update_frequency_daily">Mỗi ngày</string>
+    <string name="om_update_frequency_days_format">Mỗi %1$d ngày</string>
+    <string name="om_update_frequency_weekly">Mỗi tuần</string>
+    <string name="om_update_frequency_never">Không bao giờ (tắt)</string>
+    <string name="om_update_frequency_summary">%1$s. Giữ “Kiểm tra cập nhật” để đổi tần suất.</string>
 </resources>

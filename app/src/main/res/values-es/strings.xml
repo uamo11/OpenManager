@@ -3958,4 +3958,13 @@
     <string name="om_comp_perm_revoked_format">Quitado: %1$s</string>
     <string name="om_comp_perm_change_failed_format">No se pudo cambiar %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Conceder o quitar</string>
+    <string name="om_drawer_more_tools">Más herramientas</string>
+    <string name="om_drawer_manage_tools">Administrar herramientas</string>
+    <string name="om_update_frequency_title">Buscar actualizaciones</string>
+    <string name="om_update_frequency_every_open">Cada vez que abres la app</string>
+    <string name="om_update_frequency_daily">Cada día</string>
+    <string name="om_update_frequency_days_format">Cada %1$d días</string>
+    <string name="om_update_frequency_weekly">Cada semana</string>
+    <string name="om_update_frequency_never">Nunca (desactivado)</string>
+    <string name="om_update_frequency_summary">%1$s. Mantén pulsado «Buscar actualizaciones» para cambiar cada cuánto.</string>
 </resources>

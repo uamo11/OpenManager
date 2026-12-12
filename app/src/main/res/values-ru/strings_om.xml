@@ -3119,4 +3119,13 @@
     <string name="om_comp_perm_revoked_format">Отозвано: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Не удалось изменить %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Выдать или отозвать</string>
+    <string name="om_drawer_more_tools">Другие инструменты</string>
+    <string name="om_drawer_manage_tools">Настроить инструменты</string>
+    <string name="om_update_frequency_title">Проверять обновления</string>
+    <string name="om_update_frequency_every_open">При каждом запуске</string>
+    <string name="om_update_frequency_daily">Каждый день</string>
+    <string name="om_update_frequency_days_format">Раз в %1$d дн.</string>
+    <string name="om_update_frequency_weekly">Каждую неделю</string>
+    <string name="om_update_frequency_never">Никогда (выкл.)</string>
+    <string name="om_update_frequency_summary">%1$s. Удерживайте «Проверить обновления», чтобы изменить частоту.</string>
 </resources>

@@ -3093,4 +3093,13 @@
     <string name="om_comp_perm_revoked_format">已撤销：%1$s</string>
     <string name="om_comp_perm_change_failed_format">无法更改 %1$s：%2$s</string>
     <string name="om_comp_perm_switch_description">授予或撤销</string>
+    <string name="om_drawer_more_tools">更多工具</string>
+    <string name="om_drawer_manage_tools">管理工具</string>
+    <string name="om_update_frequency_title">检查更新</string>
+    <string name="om_update_frequency_every_open">每次打开应用时</string>
+    <string name="om_update_frequency_daily">每天</string>
+    <string name="om_update_frequency_days_format">每 %1$d 天</string>
+    <string name="om_update_frequency_weekly">每周</string>
+    <string name="om_update_frequency_never">从不（关闭）</string>
+    <string name="om_update_frequency_summary">%1$s。长按“检查更新”可更改频率。</string>
 </resources>
