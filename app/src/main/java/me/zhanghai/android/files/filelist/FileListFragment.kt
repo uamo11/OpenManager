@@ -378,6 +378,32 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
+    /**
+     * Shizuku installed but its binder not received yet (just launched): opens [path] as soon as
+     * Shizuku is ready, or asks for the folder grant if it is not within two seconds.
+     */
+    private fun openAndroidDataWhenShizukuArrives(path: Path) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            var waited = 0
+            while (waited < 2000 && !ShizukuManager.isAvailable()) {
+                kotlinx.coroutines.delay(100)
+                waited += 100
+            }
+            if (!isAdded || view == null) return@launch
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.d("OMAndroidData", "waited ${waited}ms for Shizuku, ready=${ShizukuManager.ready()}")
+            }
+            if (ShizukuManager.ready()) {
+                if (Settings.ROOT_STRATEGY.valueCompat != RootStrategy.ALWAYS) {
+                    Settings.ROOT_STRATEGY.putValue(RootStrategy.AUTOMATIC)
+                }
+                navigateTo(path)
+            } else {
+                showSafPermissionPromptDialog(path)
+            }
+        }
+    }
+
     private fun showSafPermissionPromptDialog(path: Path) {
         val isObb = isAndroidObb(path)
         val builder = MaterialAlertDialogBuilder(requireContext())
@@ -2970,6 +2996,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     if (Settings.ROOT_STRATEGY.valueCompat != RootStrategy.ALWAYS) {
                         Settings.ROOT_STRATEGY.putValue(RootStrategy.AUTOMATIC)
                     }
+                } else if (ShizukuManager.isInstalled(requireContext()) && !ShizukuManager.isAvailable()) {
+                    // Just after launch Shizuku's binder may not have arrived yet (#5): wait for it
+                    // a moment instead of asking for the folder grant Shizuku makes unnecessary.
+                    openAndroidDataWhenShizukuArrives(file.path)
+                    return
                 } else {
                     showSafPermissionPromptDialog(file.path)
                     return
