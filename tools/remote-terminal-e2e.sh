@@ -6065,6 +6065,72 @@ fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_bk
 
+log "=== Applications: View components > Permissions grants and revokes (App Manager style) ==="
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_COMPONENTS $PKG --ei DEMO_COMPONENTS_TAB 4" >/dev/null 2>&1
+sleep 6
+shot 88p_components_permissions
+adb logcat -d -s OMPermRow 2>/dev/null | sed 's/.*OMPermRow: //' > "$OUT/perm_rows.txt"
+head -40 "$OUT/perm_rows.txt" | sed 's/^/      /' | tee -a "$REPORT"
+runtime_row=$(grep -m1 "^android.permission.WRITE_EXTERNAL_STORAGE kind=RUNTIME" "$OUT/perm_rows.txt")
+op_row=$(grep -m1 "^android.permission.REQUEST_INSTALL_PACKAGES kind=APP_OP op=android:request_install_packages" "$OUT/perm_rows.txt")
+fixed_row=$(grep -m1 "^android.permission.INTERNET kind=FIXED" "$OUT/perm_rows.txt")
+if [ -n "$runtime_row" ] && [ -n "$op_row" ] && [ -n "$fixed_row" ]; then
+    pass "permissions are told apart: runtime (pm grant/revoke), app op (appops set) and install-time (INTERNET, no switch)"
+else
+    fail "permission kinds not as expected (see perm_rows.txt): runtime=${runtime_row:+ok} op=${op_row:+ok} fixed=${fixed_row:+ok}"
+fi
+if switch_at=$(find_text "Grant or revoke" "Conceder o quitar"); then
+    pass "the Permissions tab shows a switch per changeable permission"
+    adb logcat -c
+    adb shell input tap $switch_at; sleep 2
+    shot 88q_components_permission_needs_root
+    no_priv=$(adb logcat -d -s OMPermToggle 2>/dev/null | grep "no root or Shizuku" | tail -1 | sed 's/.*OMPermToggle: //')
+    log "      $no_priv"
+    if printf '%s' "$no_priv" | grep -qE "command=(pm (grant|revoke)|appops set) '$PKG'"; then
+        pass "without root or Shizuku the switch says so and stays as it was (the app has no root on this emulator)"
+    else
+        fail "tapping a permission switch without root or Shizuku did nothing visible: ${no_priv:-no log}"
+    fi
+else
+    fail "no permission switch in the Permissions tab (see 88p)"
+fi
+adb shell am force-stop $PKG; sleep 1
+# The app's own commands, run as root (what the switch runs with root or Shizuku).
+op_revoke=$(printf '%s' "$op_row" | sed -n "s/.* revoke=\(appops set .*\) grant=.*/\1/p")
+op_grant=$(printf '%s' "$op_row" | sed -n "s/.* grant=\(appops set .*\)$/\1/p")
+op_before=$(adb shell appops get $PKG REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' | head -1)
+adb shell "su 0 $op_revoke" >/dev/null 2>&1
+op_off=$(adb shell appops get $PKG REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' | head -1)
+adb shell "su 0 $op_grant" >/dev/null 2>&1
+op_on=$(adb shell appops get $PKG REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' | head -1)
+log "      [$op_revoke] → $op_off · [$op_grant] → $op_on (before: ${op_before:-default})"
+if [ -n "$op_revoke" ] && printf '%s' "$op_off" | grep -q "REQUEST_INSTALL_PACKAGES: ignore" &&
+    printf '%s' "$op_on" | grep -q "REQUEST_INSTALL_PACKAGES: allow"; then
+    pass "the app op commands take the permission away (ignore) and give it back (allow)"
+else
+    fail "the app op commands did not change REQUEST_INSTALL_PACKAGES"
+fi
+rt_revoke=$(printf '%s' "$runtime_row" | sed -n "s/.* revoke=\(pm revoke .*\) grant=.*/\1/p")
+rt_grant=$(printf '%s' "$runtime_row" | sed -n "s/.* grant=\(pm grant .*\)$/\1/p")
+adb shell "su 0 $rt_revoke" >/dev/null 2>&1
+rt_off=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -m1 "WRITE_EXTERNAL_STORAGE: granted=")
+adb shell "su 0 $rt_grant" >/dev/null 2>&1
+rt_on=$(adb shell dumpsys package $PKG 2>/dev/null | tr -d '\r' | grep -m1 "WRITE_EXTERNAL_STORAGE: granted=")
+log "      [$rt_revoke] →$rt_off · [$rt_grant] →$rt_on"
+if [ -n "$rt_revoke" ] && printf '%s' "$rt_off" | grep -q "granted=false" && printf '%s' "$rt_on" | grep -q "granted=true"; then
+    pass "pm revoke / pm grant take a runtime permission away and give it back"
+else
+    fail "the runtime permission commands did not change WRITE_EXTERNAL_STORAGE"
+fi
+# Back as it was for the rest of the run.
+adb shell "su 0 pm grant $PKG android.permission.READ_EXTERNAL_STORAGE" >/dev/null 2>&1
+adb shell "su 0 pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE" >/dev/null 2>&1
+if printf '%s' "$op_before" | grep -q "allow"; then :; else
+    adb shell "su 0 appops set $PKG android:request_install_packages default" >/dev/null 2>&1
+fi
+
 log "=== Applications: how long the list and an app's details take (owner: the section feels slow) ==="
 apps_open() {
     adb logcat -c

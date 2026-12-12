@@ -68,4 +68,14 @@
         app:strokeColor="#00E676"
         android:visibility="gone"
         tools:visibility="visible" />
+
+    <!-- A permission of an installed app: granted or not, changed with root or Shizuku. -->
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/switchComponent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:minHeight="48dp"
+        android:contentDescription="@string/om_comp_perm_switch_description"
+        android:visibility="gone" />
 </LinearLayout>

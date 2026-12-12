@@ -3179,4 +3179,12 @@
     <string name="settings_editor_selection_menu_title">Nút khi chọn văn bản</string>
     <string name="settings_jump_editor">Trình sửa</string>
     <string name="om_text_editor_too_big_to_color">Không tô màu cú pháp: tệp quá lớn để tô màu (%1$s ký tự, giới hạn là %2$s).</string>
+    <string name="om_comp_perm_kind_runtime">Quyền khi chạy</string>
+    <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
+    <string name="om_comp_perm_kind_fixed">Cấp khi cài đặt, không thể thay đổi</string>
+    <string name="om_comp_perm_needs_privilege">Cấp hoặc thu hồi quyền cần root hoặc Shizuku</string>
+    <string name="om_comp_perm_granted_format">Đã cấp: %1$s</string>
+    <string name="om_comp_perm_revoked_format">Đã thu hồi: %1$s</string>
+    <string name="om_comp_perm_change_failed_format">Không thể thay đổi %1$s: %2$s</string>
+    <string name="om_comp_perm_switch_description">Cấp hoặc thu hồi</string>
 </resources>

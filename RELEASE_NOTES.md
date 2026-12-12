@@ -1,3 +1,16 @@
+# OpenManager v3.5.1: conceder y quitar permisos de otras apps, y vuelve el interruptor de colores del editor
+
+### 🔐 Aplicaciones › Ver componentes › Permisos
+- **Ahora puedes conceder y quitar los permisos de una app instalada, como en App Manager.** Cada permiso que se puede cambiar tiene su interruptor. Hace falta root o Shizuku; sin ellos, el interruptor te lo dice y se queda como estaba.
+- Los permisos en tiempo de ejecución (cámara, ubicación, almacenamiento…) se cambian con `pm grant` / `pm revoke`. Los permisos normales con AppOp, como **controlar el Wi-Fi (CHANGE_WIFI_STATE)**, mostrar sobre otras apps, modificar ajustes del sistema o instalar apps, se cambian con `appops set … allow|ignore`, igual que App Manager.
+- Cada permiso dice de qué tipo es: «Permiso en tiempo de ejecución», «AppOp CHANGE_WIFI_STATE» o «De instalación, no se puede cambiar» (como INTERNET, que Android no permite quitar sin desinstalar).
+- El estado que ves es el real de la app instalada: antes se leía del APK y podía mostrar como concedido un permiso que no lo estaba. Con root o Shizuku también se lee el modo real de cada AppOp.
+
+### 🎨 Editor de texto: colores de sintaxis
+- **Vuelve la opción de colorido o monocromo**: ⋮ › **Resaltado de sintaxis** activa o quita los colores, aparte del tema de color.
+- **En Ultra RAM, los manifiestos grandes vuelven a tener colores**: el límite sube a 200 000 caracteres (160 000 al editar).
+- Si un archivo es demasiado grande para colorearlo, el editor ahora te lo dice («Sin colores de sintaxis: el archivo es demasiado grande…») en vez de mostrarlo en monocromo sin explicación.
+
 # OpenManager v3.5.0: APKs protegidos en la edición rápida y el editor ARSC, y menú lateral completo con marcadores
 
 ### 🛡️ APKs con protección de NP Manager

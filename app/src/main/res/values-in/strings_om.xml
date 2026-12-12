@@ -3085,4 +3085,12 @@
     <string name="settings_editor_selection_menu_title">Tombol saat memilih teks</string>
     <string name="settings_jump_editor">Editor</string>
     <string name="om_text_editor_too_big_to_color">Tanpa warna sintaks: file terlalu besar untuk diwarnai (%1$s karakter, batasnya %2$s).</string>
+    <string name="om_comp_perm_kind_runtime">Izin runtime</string>
+    <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
+    <string name="om_comp_perm_kind_fixed">Saat pemasangan, tidak dapat diubah</string>
+    <string name="om_comp_perm_needs_privilege">Memberi atau mencabut izin memerlukan root atau Shizuku</string>
+    <string name="om_comp_perm_granted_format">Diberikan: %1$s</string>
+    <string name="om_comp_perm_revoked_format">Dicabut: %1$s</string>
+    <string name="om_comp_perm_change_failed_format">Tidak dapat mengubah %1$s: %2$s</string>
+    <string name="om_comp_perm_switch_description">Beri atau cabut</string>
 </resources>

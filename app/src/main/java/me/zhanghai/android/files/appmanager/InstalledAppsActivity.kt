@@ -214,6 +214,18 @@ class InstalledAppsActivity : AppActivity() {
                     }.onFailure { android.util.Log.e("OMSignKeys", "Sign failed: ${it.message}", it) }
                 }.start()
             }
+            // E2E: an installed app's components (Permissions tab with DEMO_COMPONENTS_TAB=4), as
+            // Apps > an app > View components opens them.
+            intent.getStringExtra("DEMO_COMPONENTS")?.let { pkg ->
+                window.decorView.post {
+                    runCatching {
+                        val info = packageManager.getApplicationInfo(pkg, 0)
+                        AppDetailsViewerHelper.showComponentsViewer(
+                            this, pkg, info.loadLabel(packageManager).toString(), File(info.sourceDir)
+                        )
+                    }.onFailure { android.util.Log.e("OMPermRow", "components of $pkg: ${it.message}", it) }
+                }
+            }
             // E2E: real ABX files of /data/system (copied by the test with su): read, shown as XML
             // next to them for the test to compare with abx2xml, and written back byte for byte.
             intent.getStringExtra("DEMO_ABX_FILES")?.split(',')?.forEach { path ->

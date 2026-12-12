@@ -3949,4 +3949,12 @@
     <string name="settings_editor_selection_menu_title">Botones al seleccionar texto</string>
     <string name="settings_jump_editor">Editor</string>
     <string name="om_text_editor_too_big_to_color">Sin colores de sintaxis: el archivo es demasiado grande para colorearlo (%1$s caracteres, el límite es %2$s).</string>
+    <string name="om_comp_perm_kind_runtime">Permiso en tiempo de ejecución</string>
+    <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
+    <string name="om_comp_perm_kind_fixed">De instalación, no se puede cambiar</string>
+    <string name="om_comp_perm_needs_privilege">Conceder o quitar un permiso necesita root o Shizuku</string>
+    <string name="om_comp_perm_granted_format">Concedido: %1$s</string>
+    <string name="om_comp_perm_revoked_format">Quitado: %1$s</string>
+    <string name="om_comp_perm_change_failed_format">No se pudo cambiar %1$s: %2$s</string>
+    <string name="om_comp_perm_switch_description">Conceder o quitar</string>
 </resources>

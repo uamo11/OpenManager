@@ -3084,4 +3084,12 @@
     <string name="settings_editor_selection_menu_title">选择文本时的按钮</string>
     <string name="settings_jump_editor">编辑器</string>
     <string name="om_text_editor_too_big_to_color">未显示语法颜色：文件太大，无法着色（%1$s 个字符，上限为 %2$s）。</string>
+    <string name="om_comp_perm_kind_runtime">运行时权限</string>
+    <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
+    <string name="om_comp_perm_kind_fixed">安装时权限，无法更改</string>
+    <string name="om_comp_perm_needs_privilege">授予或撤销权限需要 Root 或 Shizuku</string>
+    <string name="om_comp_perm_granted_format">已授予：%1$s</string>
+    <string name="om_comp_perm_revoked_format">已撤销：%1$s</string>
+    <string name="om_comp_perm_change_failed_format">无法更改 %1$s：%2$s</string>
+    <string name="om_comp_perm_switch_description">授予或撤销</string>
 </resources>

@@ -164,16 +164,16 @@ class PerformanceModeManagerTest {
 
     @Test
     fun testFastSyntaxScannerHonorsUltraHighlightCap() {
-        // Build a ~75,000 char Kotlin snippet (> 64,000 ultra cap, < 500,000 normal cap)
+        // Build a ~225,000 char Kotlin snippet (> 200,000 ultra cap, < 500,000 normal cap)
         val unit = "val count = 42\n"
-        val bigSnippet = unit.repeat(5_000)
+        val bigSnippet = unit.repeat(15_000)
         assertTrue(bigSnippet.length > PerformanceModeManager.ULTRA_BUDGET.editorMaxHighlightChars)
         assertTrue(bigSnippet.length < PerformanceModeManager.NORMAL_BUDGET.editorMaxHighlightChars)
 
         PerformanceModeManager.setEnabledForTesting(false)
         assertTrue(FastSyntaxScanner.isWithinHighlightLimit(bigSnippet.length, isLive = false))
         val normalTokens = FastSyntaxScanner.scan(bigSnippet, SyntaxLanguage.KOTLIN, EditorTheme.ONE_DARK)
-        assertTrue("Normal mode must highlight 75K snippet", normalTokens.isNotEmpty())
+        assertTrue("Normal mode must highlight 225K snippet", normalTokens.isNotEmpty())
 
         PerformanceModeManager.setEnabledForTesting(true)
         assertFalse(FastSyntaxScanner.isWithinHighlightLimit(bigSnippet.length, isLive = false))

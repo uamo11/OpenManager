@@ -4053,4 +4053,12 @@
     <string name="settings_editor_selection_menu_title">Buttons when selecting text</string>
     <string name="settings_jump_editor">Editor</string>
     <string name="om_text_editor_too_big_to_color">No syntax colors: this file is too large to color (%1$s characters, the limit is %2$s).</string>
+    <string name="om_comp_perm_kind_runtime">Runtime permission</string>
+    <string name="om_comp_perm_kind_app_op_format">App op %1$s</string>
+    <string name="om_comp_perm_kind_fixed">Install-time, cannot be changed</string>
+    <string name="om_comp_perm_needs_privilege">Granting or revoking a permission needs root or Shizuku</string>
+    <string name="om_comp_perm_granted_format">Granted: %1$s</string>
+    <string name="om_comp_perm_revoked_format">Revoked: %1$s</string>
+    <string name="om_comp_perm_change_failed_format">Could not change %1$s: %2$s</string>
+    <string name="om_comp_perm_switch_description">Grant or revoke</string>
 </resources>

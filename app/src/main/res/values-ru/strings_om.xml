@@ -3110,4 +3110,12 @@
     <string name="settings_editor_selection_menu_title">Кнопки при выделении текста</string>
     <string name="settings_jump_editor">Редактор</string>
     <string name="om_text_editor_too_big_to_color">Без подсветки синтаксиса: файл слишком большой для подсветки (%1$s символов, предел %2$s).</string>
+    <string name="om_comp_perm_kind_runtime">Разрешение времени выполнения</string>
+    <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
+    <string name="om_comp_perm_kind_fixed">Выдаётся при установке, изменить нельзя</string>
+    <string name="om_comp_perm_needs_privilege">Для выдачи или отзыва разрешения нужен root или Shizuku</string>
+    <string name="om_comp_perm_granted_format">Выдано: %1$s</string>
+    <string name="om_comp_perm_revoked_format">Отозвано: %1$s</string>
+    <string name="om_comp_perm_change_failed_format">Не удалось изменить %1$s: %2$s</string>
+    <string name="om_comp_perm_switch_description">Выдать или отозвать</string>
 </resources>

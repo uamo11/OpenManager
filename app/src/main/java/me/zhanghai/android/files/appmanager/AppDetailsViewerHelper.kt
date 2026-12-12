@@ -48,7 +48,9 @@ object AppDetailsViewerHelper {
         val subtitle: String,
         val type: ComponentType,
         val isExported: Boolean = false,
-        val isGranted: Boolean = false
+        val isGranted: Boolean = false,
+        /** How a permission of an installed app is granted or revoked (null for an APK file). */
+        val permission: PermissionToggle.Info? = null
     )
 
     /**
@@ -118,8 +120,18 @@ object AppDetailsViewerHelper {
             )
         } ?: emptyList()
 
-        val permFlags = pkgInfo.requestedPermissionsFlags
-        val permissionsList = pkgInfo.requestedPermissions?.mapIndexed { idx, perm ->
+        // An installed app (opened from Apps, or its own APK): its permissions as they are now,
+        // each one with a switch (App Manager). An APK file's archive info has no grant state.
+        val installedInfo = try {
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)?.takeIf { info ->
+                apkFile == null || info.applicationInfo?.sourceDir == apkFile.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        }
+        val permSource = installedInfo ?: pkgInfo
+        val permFlags = permSource.requestedPermissionsFlags
+        val permissionsList = permSource.requestedPermissions?.mapIndexed { idx, perm ->
             val granted = if (permFlags != null && idx < permFlags.size) {
                 (permFlags[idx] and PackageInfoCompat.REQUESTED_PERMISSION_GRANTED) != 0
             } else {
@@ -129,9 +141,14 @@ object AppDetailsViewerHelper {
                 name = perm,
                 subtitle = activity.getString(if (granted) R.string.om_app_perm_granted else R.string.om_app_perm_denied),
                 type = ComponentType.PERMISSION,
-                isGranted = granted
+                isGranted = granted,
+                permission = if (installedInfo != null) PermissionToggle.classify(pm, perm) else null
             )
         } ?: emptyList()
+        // The current state of each permission (app ops are read with root or Shizuku).
+        val permGranted = HashMap<String, Boolean>()
+        for (item in permissionsList) permGranted[item.name] = item.isGranted
+        val busyPermissions = HashSet<String>()
 
         val dialog = AppCompatDialog(activity)
         dialog.supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -202,6 +219,7 @@ object AppDetailsViewerHelper {
                 val tvName = v.findViewById<TextView>(R.id.tvComponentName)
                 val tvSub = v.findViewById<TextView>(R.id.tvComponentSubtitle)
                 val btnLaunch = v.findViewById<Button>(R.id.btnLaunchComponent)
+                val switch = v.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchComponent)
 
                 tvName.text = item.name
                 tvSub.text = item.subtitle
@@ -259,7 +277,10 @@ object AppDetailsViewerHelper {
                     }
                     ComponentType.PERMISSION -> {
                         ivIcon.setImageResource(R.drawable.shield_icon_white_24dp)
-                        if (item.isGranted) {
+                        val granted = permGranted[item.name] ?: item.isGranted
+                        val info = item.permission
+                        tvSub.text = permissionSubtitle(activity, granted, info)
+                        if (granted) {
                             ivIcon.setColorFilter(Color.parseColor("#00E676"))
                             tvSub.setTextColor(Color.parseColor("#00E676"))
                         } else {
@@ -267,7 +288,71 @@ object AppDetailsViewerHelper {
                             tvSub.setTextColor(Color.parseColor("#EF5350"))
                         }
                         btnLaunch.visibility = View.GONE
+                        if (info != null && info.kind != PermissionToggle.Kind.FIXED) {
+                            switch.visibility = View.VISIBLE
+                            switch.setOnCheckedChangeListener(null)
+                            switch.isChecked = granted
+                            switch.isEnabled = item.name !in busyPermissions
+                            switch.setOnCheckedChangeListener { button, checked ->
+                                if (PrivilegedCommand.available() == PrivilegedCommand.Via.NONE) {
+                                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                                        android.util.Log.d(
+                                            "OMPermToggle",
+                                            "no root or Shizuku command=${PermissionToggle.command(packageName, info, checked)}"
+                                        )
+                                    }
+                                    Toast.makeText(activity, R.string.om_comp_perm_needs_privilege, Toast.LENGTH_LONG).show()
+                                    // Bound again: the switch goes back to the real state.
+                                    notifyDataSetChanged()
+                                    return@setOnCheckedChangeListener
+                                }
+                                busyPermissions += item.name
+                                button.isEnabled = false
+                                val adapter = this
+                                Thread({
+                                    val command = PermissionToggle.command(packageName, info, checked)!!
+                                    val result = PrivilegedCommand.run(command)
+                                    val now = readPermissionState(pm, packageName, info)
+                                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                                        android.util.Log.d(
+                                            "OMPermToggle",
+                                            "command=$command ok=${result.isSuccess} via=${result.via} granted=$now"
+                                        )
+                                    }
+                                    activity.runOnUiThread {
+                                        busyPermissions -= item.name
+                                        if (now != null) permGranted[item.name] = now
+                                        val done = result.isSuccess && (now == null || now == checked)
+                                        val short = item.name.substringAfterLast('.')
+                                        Toast.makeText(
+                                            activity,
+                                            if (done) {
+                                                activity.getString(
+                                                    if (checked) R.string.om_comp_perm_granted_format else R.string.om_comp_perm_revoked_format,
+                                                    short
+                                                )
+                                            } else {
+                                                activity.getString(
+                                                    R.string.om_comp_perm_change_failed_format, short,
+                                                    result.output.lineSequence().map { it.trim() }
+                                                        .firstOrNull { it.isNotEmpty() } ?: result.via.name
+                                                )
+                                            },
+                                            if (done) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                                        ).show()
+                                        adapter.notifyDataSetChanged()
+                                    }
+                                }, "OMPermToggle").start()
+                            }
+                        } else {
+                            switch.setOnCheckedChangeListener(null)
+                            switch.visibility = View.GONE
+                        }
                     }
+                }
+                if (item.type != ComponentType.PERMISSION) {
+                    switch.setOnCheckedChangeListener(null)
+                    switch.visibility = View.GONE
                 }
 
                 v.setOnClickListener {
@@ -312,7 +397,70 @@ object AppDetailsViewerHelper {
 
         refreshList()
         dialog.show()
+
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            // E2E: open on a given tab, and how each permission can be changed.
+            activity.intent?.getIntExtra("DEMO_COMPONENTS_TAB", -1)?.takeIf { it in 0..4 }?.let {
+                tabLayout.getTabAt(it)?.select()
+            }
+            for (item in permissionsList) {
+                val info = item.permission
+                android.util.Log.d(
+                    "OMPermRow",
+                    "${item.name} kind=${info?.kind} op=${info?.op} granted=${item.isGranted} " +
+                        "revoke=${info?.let { PermissionToggle.command(packageName, it, false) }} " +
+                        "grant=${info?.let { PermissionToggle.command(packageName, it, true) }}"
+                )
+            }
+        }
+        // App ops (CHANGE_WIFI_STATE, WRITE_SETTINGS…): their mode is read with root or Shizuku.
+        if (permissionsList.any { it.permission?.kind == PermissionToggle.Kind.APP_OP }) {
+            Thread({
+                if (PrivilegedCommand.available() == PrivilegedCommand.Via.NONE) return@Thread
+                val result = PrivilegedCommand.run(PermissionToggle.readOpsCommand(packageName))
+                if (!result.isSuccess) return@Thread
+                val modes = PermissionToggle.parseOps(result.output)
+                activity.runOnUiThread {
+                    for (item in permissionsList) {
+                        val info = item.permission?.takeIf { it.kind == PermissionToggle.Kind.APP_OP } ?: continue
+                        val mode = modes[PermissionToggle.opName(info.op!!)]
+                        // Not granted at install stays not granted, whatever its op says.
+                        permGranted[item.name] = item.isGranted && PermissionToggle.isAllowed(mode, info)
+                    }
+                    if (dialog.isShowing) componentAdapter.notifyDataSetChanged()
+                }
+            }, "OMPermOps").start()
+        }
     }
+
+    private fun permissionSubtitle(context: Context, granted: Boolean, info: PermissionToggle.Info?): String {
+        val state = context.getString(if (granted) R.string.om_app_perm_granted else R.string.om_app_perm_denied)
+        val kind = when (info?.kind) {
+            PermissionToggle.Kind.RUNTIME -> context.getString(R.string.om_comp_perm_kind_runtime)
+            PermissionToggle.Kind.APP_OP -> context.getString(R.string.om_comp_perm_kind_app_op_format, PermissionToggle.opName(info!!.op!!))
+            PermissionToggle.Kind.FIXED -> context.getString(R.string.om_comp_perm_kind_fixed)
+            null -> return state
+        }
+        return "$state • $kind"
+    }
+
+    /** Blocking: whether [info] is granted to [packageName] now (null when it cannot be read). */
+    private fun readPermissionState(pm: PackageManager, packageName: String, info: PermissionToggle.Info): Boolean? =
+        when (info.kind) {
+            PermissionToggle.Kind.RUNTIME ->
+                pm.checkPermission(info.permission, packageName) == PackageManager.PERMISSION_GRANTED
+            PermissionToggle.Kind.APP_OP -> {
+                val result = PrivilegedCommand.run(PermissionToggle.readOpsCommand(packageName))
+                if (!result.isSuccess) {
+                    null
+                } else {
+                    val mode = PermissionToggle.parseOps(result.output)[PermissionToggle.opName(info.op!!)]
+                    pm.checkPermission(info.permission, packageName) == PackageManager.PERMISSION_GRANTED &&
+                        PermissionToggle.isAllowed(mode, info)
+                }
+            }
+            PermissionToggle.Kind.FIXED -> null
+        }
 
     /**
      * Decodes and displays AndroidManifest.xml from an APK or installed app in a dedicated viewer.
