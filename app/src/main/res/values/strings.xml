@@ -1852,6 +1852,8 @@
     <string name="om_nav_android_data_subtitle">App data (Android/data)</string>
     <string name="om_nav_add_storage">Add storage</string>
     <string name="om_nav_tools">Tools</string>
+    <string name="om_drawer_section_expanded">Expanded</string>
+    <string name="om_drawer_section_collapsed">Collapsed</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">Text Editor</string>
     <string name="om_nav_remote_ftp">Remote Manager (FTP)</string>
@@ -4052,7 +4054,6 @@
     <string name="settings_category_text_editor_summary">Selection menu and large files</string>
     <string name="settings_editor_selection_menu_title">Buttons when selecting text</string>
     <string name="settings_jump_editor">Editor</string>
-    <string name="om_text_editor_too_big_to_color">No syntax colors: this file is too large to color (%1$s characters, the limit is %2$s).</string>
     <string name="om_comp_perm_kind_runtime">Runtime permission</string>
     <string name="om_comp_perm_kind_app_op_format">App op %1$s</string>
     <string name="om_comp_perm_kind_fixed">Install-time, cannot be changed</string>

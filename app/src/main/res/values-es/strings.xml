@@ -1747,6 +1747,8 @@
     <string name="om_nav_android_data_subtitle">Datos de aplicaciones (Android/data)</string>
     <string name="om_nav_add_storage">Añadir almacenamiento</string>
     <string name="om_nav_tools">Herramientas</string>
+    <string name="om_drawer_section_expanded">Desplegada</string>
+    <string name="om_drawer_section_collapsed">Plegada</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">Editor de Texto</string>
     <string name="om_nav_remote_ftp">Administrador Remoto (FTP)</string>
@@ -3948,7 +3950,6 @@
     <string name="settings_category_text_editor_summary">Menú de selección y archivos grandes</string>
     <string name="settings_editor_selection_menu_title">Botones al seleccionar texto</string>
     <string name="settings_jump_editor">Editor</string>
-    <string name="om_text_editor_too_big_to_color">Sin colores de sintaxis: el archivo es demasiado grande para colorearlo (%1$s caracteres, el límite es %2$s).</string>
     <string name="om_comp_perm_kind_runtime">Permiso en tiempo de ejecución</string>
     <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
     <string name="om_comp_perm_kind_fixed">De instalación, no se puede cambiar</string>

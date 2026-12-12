@@ -45,6 +45,52 @@ class DrawerLayoutTest {
         assertTrue(activity.contains("R.id.drawerFooter)?.updatePadding("))
     }
 
+    /**
+     * The owner: never shrink the side bar's icons or text below a readable size. v3.5.0 made
+     * rows 40 dp, badges 32 dp and headers smaller when bookmarks did not fit; now the sections
+     * fold instead.
+     */
+    @Test
+    fun rowsAndTextKeepAReadableSize() {
+        val drawer = layout.substringAfter("@+id/navigationDrawerView")
+        val item = File(main, "res/layout/drawer_custom_storage_item.xml").readText()
+        for (text in listOf(drawer, item)) {
+            for (size in Regex("""android:textSize="([0-9.]+)sp"""").findAll(text).map { it.groupValues[1].toFloat() }) {
+                assertTrue("text of ${size}sp in the side bar", size >= 11.5f)
+            }
+            for (badge in Regex("""<FrameLayout\s+android:layout_width="(\d+)dp"""").findAll(text)) {
+                assertTrue("icon badge of ${badge.groupValues[1]}dp", badge.groupValues[1].toInt() >= 36)
+            }
+        }
+        // Titles (white in the layout) are 14.5 sp.
+        val titles = Regex("""android:textColor="#FFFFFF"\s+android:textSize="([0-9.]+)sp"""").findAll(drawer)
+            .map { it.groupValues[1].toFloat() }.toList()
+        assertTrue(titles.size >= 10)
+        for (size in titles.drop(1)) assertTrue("row title of ${size}sp", size >= 14f)
+        for (row in Regex("""android:layout_height="(\d+)dp"""").findAll(drawer.substringAfter("@+id/drawerScrollView"))) {
+            val dp = row.groupValues[1].toInt()
+            assertFalse("a 40 dp row", dp == 40)
+        }
+        assertFalse("no compact mode", activity.contains("setDrawerCompact"))
+        assertFalse("no bookmarks box squeezed", layout.contains("drawerBookmarksScroll"))
+    }
+
+    @Test
+    fun sectionsFoldUnderTheirHeaders() {
+        for ((header, content) in listOf(
+            "tvDrawerLocalHeader" to "drawerSectionLocal",
+            "tvDrawerBookmarksHeader" to "layoutDrawerBookmarks",
+            "tvDrawerToolsHeader" to "drawerSectionTools"
+        )) {
+            assertTrue(layout.contains("@+id/$header\""))
+            assertTrue(layout.contains("@+id/$content\""))
+            assertTrue(activity.contains("R.id.$header, R.id.$content"))
+        }
+        // The list keeps its own height when short, so the footer follows it (no gap above it).
+        assertTrue(layout.contains("@+id/drawerBottomSpace"))
+        assertFalse(layout.substringAfter("@+id/drawerScrollView").substringBefore(">").contains("fillViewport"))
+    }
+
     @Test
     fun settingsIsOnlyTheHeaderGear() {
         assertFalse(layout.contains("@+id/drawerItemSettings"))

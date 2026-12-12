@@ -41,6 +41,7 @@ import androidx.appcompat.view.menu.MenuPopupHelper
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.Toolbar
 import androidx.appcompat.widget.TooltipCompat
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -48,6 +49,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.ImageViewCompat
+import androidx.core.widget.TextViewCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.commit
 import androidx.lifecycle.lifecycleScope
@@ -1467,14 +1469,14 @@ class FileListActivity : AppActivity() {
     }
 
     private fun setupDrawerControls() {
-        // Every option on screen whatever the bookmarks: fit again when the room changes
-        // (rotation, insets) or the rows do (storage bars arriving, a bookmark added).
-        val drawerScroll = findViewById<ViewGroup>(R.id.drawerScrollView)
+        // Fit again when the room changes (rotation, insets) or the list does (storage bars
+        // arriving, a bookmark added, a section folded).
         val fitOnResize = View.OnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) v.post { fitDrawerContent() }
         }
-        drawerScroll?.addOnLayoutChangeListener(fitOnResize)
-        drawerScroll?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
+        findViewById<View>(R.id.navigationDrawerView)?.addOnLayoutChangeListener(fitOnResize)
+        findViewById<ViewGroup>(R.id.drawerScrollView)?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
+        setupDrawerSections()
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {
             val dark = isDarkThemeShown
             setImageResource(if (dark) R.drawable.ic_light_mode_24dp else R.drawable.ic_night_mode_24dp)
@@ -1924,104 +1926,77 @@ class FileListActivity : AppActivity() {
     }
 
     /**
-     * The side bar shows all its options without scrolling, as MT Manager's does: when they do
-     * not fit, the rows get compact, and if that is still not enough the bookmarks keep only the
-     * room left (scrolling inside it), so Tools and the footer always show whole. Only a screen
-     * too short even for that (landscape) scrolls the whole list.
+     * The side bar's list at its own height, with About and Exit right below it (no gap above
+     * them); a list taller than the room scrolls above the fixed footer. Rows and text keep
+     * their size (14.5 sp titles, 36 dp icon circles): with many bookmarks the sections fold
+     * under their headers ([setupDrawerSections]) instead of the rows shrinking.
      */
     private fun fitDrawerContent() {
-        val scroll = findViewById<ViewGroup>(R.id.drawerScrollView) ?: return
-        val content = scroll.getChildAt(0) as? ViewGroup ?: return
-        val bookmarksBox = findViewById<View>(R.id.drawerBookmarksScroll) ?: return
-        val bookmarks = findViewById<ViewGroup>(R.id.layoutDrawerBookmarks) ?: return
-        val available = scroll.height - scroll.paddingTop - scroll.paddingBottom
-        val width = scroll.width - scroll.paddingLeft - scroll.paddingRight
-        if (available <= 0 || width <= 0) return
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        fun naturalHeight(): Int {
-            content.measure(widthSpec, heightSpec)
-            return content.measuredHeight
+        val drawer = findViewById<LinearLayout>(R.id.navigationDrawerView) ?: return
+        val scroll = findViewById<View>(R.id.drawerScrollView) ?: return
+        val content = (scroll as? ViewGroup)?.getChildAt(0) ?: return
+        val space = findViewById<View>(R.id.drawerBottomSpace) ?: return
+        if (drawer.height <= 0) return
+        var others = drawer.paddingTop + drawer.paddingBottom
+        for (i in 0 until drawer.childCount) {
+            val child = drawer.getChildAt(i)
+            if (child === scroll || child === space || child.visibility == View.GONE) continue
+            val lp = child.layoutParams as ViewGroup.MarginLayoutParams
+            others += child.height + lp.topMargin + lp.bottomMargin
         }
-        setBookmarksBoxHeight(bookmarksBox, ViewGroup.LayoutParams.WRAP_CONTENT)
-        setDrawerCompact(content, false)
-        var height = naturalHeight()
-        if (height > available) {
-            setDrawerCompact(content, true)
-            height = naturalHeight()
-        }
-        if (height > available && bookmarks.childCount > 0) {
-            val box = bookmarksBox.measuredHeight
-            // At least a row and a half, so it shows there is more below.
-            val minBox = minOf(box, bookmarks.getChildAt(0).measuredHeight * 3 / 2)
-            val target = maxOf(minBox, box - (height - available))
-            if (target < box) setBookmarksBoxHeight(bookmarksBox, target)
-        }
-    }
-
-    private fun setBookmarksBoxHeight(box: View, height: Int) {
-        val lp = box.layoutParams
-        if (lp.height != height) {
+        val room = drawer.height - others
+        val list = content.height + scroll.paddingTop + scroll.paddingBottom
+        val fits = list in 1 until room
+        val lp = scroll.layoutParams as LinearLayout.LayoutParams
+        val height = if (fits) list else 0
+        val weight = if (fits) 0f else 1f
+        if (lp.height != height || lp.weight != weight) {
             lp.height = height
-            box.layoutParams = lp
+            lp.weight = weight
+            scroll.layoutParams = lp
+        }
+        val spaceLp = space.layoutParams as LinearLayout.LayoutParams
+        if (spaceLp.weight != 1f) {
+            spaceLp.weight = 1f
+            space.layoutParams = spaceLp
+        }
+        space.isVisible = fits
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=$fits")
         }
     }
 
-    /** Compact (or normal) side bar rows: 40 dp instead of 48, smaller section headers. */
-    private fun setDrawerCompact(root: View, compact: Boolean) {
-        val density = resources.displayMetrics.density
-        fun px(dp: Int) = (dp * density + 0.5f).toInt()
-        val lp = root.layoutParams as? ViewGroup.MarginLayoutParams
-        if (lp != null && root.id != R.id.drawerBookmarksScroll) {
-            // Width, height, top margin, top and bottom padding as the layout made them.
-            val base = root.getTag(R.id.tag_drawer_base) as? IntArray
-                ?: intArrayOf(lp.width, lp.height, lp.topMargin, root.paddingTop, root.paddingBottom)
-                    .also { root.setTag(R.id.tag_drawer_base, it) }
-            var width = base[0]
-            var height = base[1]
-            var topMargin = base[2]
-            var padTop = base[3]
-            var padBottom = base[4]
-            if (compact) {
-                val isRow = root is LinearLayout && root.orientation == LinearLayout.HORIZONTAL
-                when {
-                    // Section headers.
-                    root is TextView && base[1] == px(32) -> {
-                        height = px(26)
-                        if (base[2] == px(12)) topMargin = px(4)
-                    }
-                    // One-line rows.
-                    isRow && base[1] == px(48) -> height = px(40)
-                    // Rows with a subtitle or a usage bar.
-                    isRow && base[1] == ViewGroup.LayoutParams.WRAP_CONTENT &&
-                        base[3] == px(8) && base[4] == px(8) -> {
-                        padTop = px(3)
-                        padBottom = px(3)
-                    }
-                    // Icon badges (32 dp still holds the full-color icon styles' 32 dp icons).
-                    root is FrameLayout && base[0] == px(36) && base[1] == px(36) -> {
-                        width = px(32)
-                        height = px(32)
-                    }
-                    // The list's own padding.
-                    (root.parent as? View)?.id == R.id.drawerScrollView -> {
-                        if (base[3] == px(8)) padTop = px(2)
-                        if (base[4] == px(16)) padBottom = px(4)
-                    }
-                }
+    /**
+     * Local, Bookmarks and Tools fold under their headers with a discreet arrow, remembered
+     * between launches: with many bookmarks the side bar stays short without smaller rows.
+     */
+    private fun setupDrawerSections() {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        for ((headerId, contentId, key) in DRAWER_SECTIONS) {
+            val header = findViewById<TextView>(headerId) ?: continue
+            val content = findViewById<View>(contentId) ?: continue
+            fun show(open: Boolean) {
+                content.isVisible = open
+                val arrow = AppCompatResources.getDrawable(
+                    this, if (open) R.drawable.ic_expand_more else R.drawable.arrow_forward_chevron_white_24dp
+                )?.mutate()
+                val size = (18 * resources.displayMetrics.density).toInt()
+                arrow?.setBounds(0, 0, size, size)
+                header.setCompoundDrawablesRelative(null, null, arrow, null)
+                TextViewCompat.setCompoundDrawableTintList(header, ColorStateList.valueOf(header.currentTextColor))
+                ViewCompat.setStateDescription(
+                    header, getString(if (open) R.string.om_drawer_section_expanded else R.string.om_drawer_section_collapsed)
+                )
             }
-            if (lp.width != width || lp.height != height || lp.topMargin != topMargin) {
-                lp.width = width
-                lp.height = height
-                lp.topMargin = topMargin
-                root.layoutParams = lp
+            show(!prefs.getBoolean(key, false))
+            val ripple = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            header.setBackgroundResource(ripple.resourceId)
+            header.setOnClickListener {
+                val open = !content.isVisible
+                prefs.edit().putBoolean(key, !open).apply()
+                show(open)
             }
-            if (root.paddingTop != padTop || root.paddingBottom != padBottom) {
-                root.updatePadding(top = padTop, bottom = padBottom)
-            }
-        }
-        if (root is ViewGroup) {
-            for (i in 0 until root.childCount) setDrawerCompact(root.getChildAt(i), compact)
         }
     }
 
@@ -2036,6 +2011,10 @@ class FileListActivity : AppActivity() {
             emptyList()
         }
         header?.isVisible = bookmarks.isNotEmpty()
+        // Folded: the header's arrow says so and the rows stay hidden (setupDrawerSections).
+        val folded = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            .getBoolean(KEY_DRAWER_BOOKMARKS_FOLDED, false)
+        container.isVisible = bookmarks.isNotEmpty() && !folded
         for (bookmark in bookmarks) {
             val itemView = layoutInflater.inflate(R.layout.drawer_custom_storage_item, container, false)
             itemView.findViewById<ImageView>(R.id.ivStorageIcon).setImageResource(R.drawable.bookmark_icon_white_24dp)
@@ -3050,6 +3029,11 @@ class FileListActivity : AppActivity() {
             ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
         }
         applyPaletteToDrawerTree(drawerView, palette)
+        for ((headerId, _, _) in DRAWER_SECTIONS) {
+            findViewById<TextView>(headerId)?.let {
+                TextViewCompat.setCompoundDrawableTintList(it, ColorStateList.valueOf(it.currentTextColor))
+            }
+        }
     }
 
     private fun applyPaletteToDrawerTree(view: View, palette: OpenManagerPalette) {
@@ -4214,6 +4198,15 @@ class FileListActivity : AppActivity() {
     }
 
     companion object {
+        private const val KEY_DRAWER_BOOKMARKS_FOLDED = "drawer_section_bookmarks_folded"
+
+        /** Side bar sections that fold: header, content, preference saying it is folded. */
+        private val DRAWER_SECTIONS = listOf(
+            Triple(R.id.tvDrawerLocalHeader, R.id.drawerSectionLocal, "drawer_section_local_folded"),
+            Triple(R.id.tvDrawerBookmarksHeader, R.id.layoutDrawerBookmarks, KEY_DRAWER_BOOKMARKS_FOLDED),
+            Triple(R.id.tvDrawerToolsHeader, R.id.drawerSectionTools, "drawer_section_tools_folded")
+        )
+
         /** Side bar rows whose icon sits in a badge (the app icon style restyles it). */
         /** tag_ui_icon_bg of a side bar badge in the Simple app icon style. */
         private const val TAG_SIMPLE_BADGE = "simple"

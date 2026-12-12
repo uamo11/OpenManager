@@ -970,6 +970,8 @@
     <string name="om_nav_android_data_subtitle">Dữ liệu ứng dụng (Android/data)</string>
     <string name="om_nav_add_storage">Thêm bộ nhớ</string>
     <string name="om_nav_tools">Công cụ</string>
+    <string name="om_drawer_section_expanded">Đã mở rộng</string>
+    <string name="om_drawer_section_collapsed">Đã thu gọn</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">Trình soạn thảo văn bản</string>
     <string name="om_nav_remote_ftp">Quản lý từ xa (FTP)</string>
@@ -3178,7 +3180,6 @@
     <string name="settings_category_text_editor_summary">Menu chọn và tệp lớn</string>
     <string name="settings_editor_selection_menu_title">Nút khi chọn văn bản</string>
     <string name="settings_jump_editor">Trình sửa</string>
-    <string name="om_text_editor_too_big_to_color">Không tô màu cú pháp: tệp quá lớn để tô màu (%1$s ký tự, giới hạn là %2$s).</string>
     <string name="om_comp_perm_kind_runtime">Quyền khi chạy</string>
     <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
     <string name="om_comp_perm_kind_fixed">Cấp khi cài đặt, không thể thay đổi</string>

@@ -1,4 +1,19 @@
-# OpenManager v3.5.2: quitar el control del Wi-Fi y otros permisos normales con AppOp
+# OpenManager v3.5.2: colores de sintaxis en cualquier tamaño, menú lateral legible y permisos normales con AppOp
+
+### 🎨 Editor de texto: los colores ya no desaparecen
+- **Arreglado: el código se veía todo blanco (incluso C++).** Un archivo que pasaba el límite de coloreado se mostraba sin colores: los archivos de código grandes (más de 300 000 caracteres, o 160 000 en Ultra RAM) y **todas las partes de un archivo abierto por partes**. Ahora el editor colorea el texto por tramos, solo los que estás viendo, y la memoria no crece con el tamaño del archivo. Vale para todos los lenguajes (C/C++, Kotlin, Java, XML, JSON, Shell, Smali, Python, Rust…) y en todos los temas, claros y oscuros.
+- Los tramos se cortan solo entre líneas donde no hay un comentario, una cadena o una etiqueta XML a medias, así que se colorean exactamente igual que el archivo entero.
+- El tema «App» ya no deja las palabras clave del color del texto cuando el color de acento es casi blanco (o casi negro en tema claro).
+- Ya no aparece el aviso «Sin colores de sintaxis: el archivo es demasiado grande».
+
+### ☰ Menú lateral
+- **Vuelve el tamaño legible**: se deshace la compactación de la 3.5.0. Títulos a 14,5 sp, subtítulos a 11,5 sp, iconos de 36 dp y filas de unos 48 dp. Solo se ha recortado el espacio vertical entre secciones.
+- **Las secciones Local, Marcadores y Herramientas se pliegan** tocando su cabecera (flecha discreta), y se recuerda. Con muchos marcadores, pliega Marcadores y vuelven todas las herramientas a la vista. Si aun así no cabe, la lista se desplaza y Acerca de / Salir siguen fijos abajo.
+- **Sin hueco vacío encima de Acerca de / Salir**: cuando la lista es corta, quedan justo debajo de ella.
+
+### 📁 Android/data con Shizuku
+- Si Shizuku está instalado pero todavía se está conectando al tocar Android/data, OpenManager espera un momento a que llegue en vez de pedir el permiso de SAF.
+
 
 ### 🔐 Aplicaciones › Ver componentes › Permisos
 - **Ahora se puede quitar el permiso de cambiar el Wi-Fi (CHANGE_WIFI_STATE)**, como en App Manager. En la 3.5.1 aparecía como «De instalación, no se puede cambiar»: desde Android 10, el sistema solo dice qué AppOp tienen los permisos en tiempo de ejecución y los accesos especiales. OpenManager ya conoce también los AppOps de los permisos normales: **CHANGE_WIFI_STATE, WAKE_LOCK (mantener el dispositivo activo), VIBRATE, FOREGROUND_SERVICE, USE_FINGERPRINT, USE_BIOMETRIC, TURN_SCREEN_ON y USE_FULL_SCREEN_INTENT**. Cada uno tiene ahora su interruptor (con root o Shizuku).

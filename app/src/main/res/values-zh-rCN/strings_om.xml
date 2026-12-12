@@ -971,6 +971,8 @@
     <string name="om_nav_android_data_subtitle">应用数据 (Android/data)</string>
     <string name="om_nav_add_storage">添加存储</string>
     <string name="om_nav_tools">工具</string>
+    <string name="om_drawer_section_expanded">已展开</string>
+    <string name="om_drawer_section_collapsed">已收起</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">文本编辑器</string>
     <string name="om_nav_remote_ftp">远程管理 (FTP)</string>
@@ -3083,7 +3085,6 @@
     <string name="settings_category_text_editor_summary">选择菜单和大文件</string>
     <string name="settings_editor_selection_menu_title">选择文本时的按钮</string>
     <string name="settings_jump_editor">编辑器</string>
-    <string name="om_text_editor_too_big_to_color">未显示语法颜色：文件太大，无法着色（%1$s 个字符，上限为 %2$s）。</string>
     <string name="om_comp_perm_kind_runtime">运行时权限</string>
     <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
     <string name="om_comp_perm_kind_fixed">安装时权限，无法更改</string>

@@ -2973,14 +2973,13 @@ if wait_text 20 "bm_marker.txt" >/dev/null; then
             fail "the side menu does not list the bookmark"
         fi
         demo close_drawer; sleep 1
-        # Many bookmarks (user report): every option stays on screen without scrolling, Tools
-        # whole above the footer; the bookmarks scroll in the room left.
-        demo add_demo_bookmarks; sleep 2
-        demo drawer; sleep 2
-        timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-        timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_drawer_many.xml" 2>/dev/null
-        density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
-        many=$(python3 - "$OUT/ui_drawer_many.xml" "${density:-420}" <<'PY2'
+        # Many bookmarks: rows and text keep a readable size (the owner: never smaller icons or
+        # text), About and Exit right below the list or pinned when it scrolls, and folding the
+        # Bookmarks section brings every tool back on screen.
+        drawer_check() {
+            timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+            timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_drawer_$1.xml" 2>/dev/null
+            python3 - "$OUT/ui_drawer_$1.xml" "${density:-420}" <<'PY2'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 d = int(sys.argv[2]) / 160
@@ -2992,24 +2991,56 @@ def bounds(rid):
     return out
 tools = ["drawerItemApktool", "drawerItemInstalledApps", "drawerItemRunningApps",
          "drawerItemTextEditor", "drawerItemTerminal", "drawerItemConnections"]
-missing = [t for t in tools if not bounds(t) or (bounds(t)[0][3] - bounds(t)[0][1]) < 36 * d]
+shown = [t for t in tools if bounds(t)]
+small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 44 * d]
+rows = [b for b in bounds("tvStorageTitle")]
 scroll = bounds("drawerScrollView")
 ex = bounds("drawerItemExit")
 screen_h = max(int(m) for m in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"', xml))
-# Exit sits in the fixed footer, below the scrolling list, whole on screen.
 exit_ok = bool(ex and scroll and ex[0][1] >= scroll[0][3] - 2 and ex[0][3] <= screen_h
-               and ex[0][3] - ex[0][1] >= 36 * d)
-box = bounds("drawerBookmarksScroll")
-rows = len(bounds("tvStorageTitle"))
-print("ok" if not missing and exit_ok and box else "bad", rows, ",".join(missing) or "-", "exit" if exit_ok else "no-exit")
+               and ex[0][3] - ex[0][1] >= 44 * d)
+# The gap between the list's end and Exit: only the divider (2 dp) when the list is short.
+gap = round((ex[0][1] - scroll[0][3]) / d) if ex and scroll else -1
+print("tools=%d/%d small=%s bookmarks=%d exit=%s gap=%ddp" % (
+    len(shown), len(tools), ",".join(small) or "-", len(rows), "ok" if exit_ok else "bad", gap))
 PY2
-)
-        log "      side bar with 7 bookmarks: $many"
+        }
+        density=$(timeout 20 adb shell wm density | grep -o '[0-9]*' | tail -1)
+        few=$(drawer_check few)
+        log "      side bar with 1 bookmark: $few"
+        demo close_drawer; sleep 1
+        demo add_demo_bookmarks; sleep 2
+        demo drawer; sleep 2
+        many=$(drawer_check many)
+        log "      side bar with 6 bookmarks: $many"
         shot 41c_drawer_many_bookmarks
-        if [ "${many%% *}" = ok ]; then
-            pass "with many bookmarks the side bar still shows every tool and Exit without scrolling"
+        if printf '%s' "$many" | grep -q "small=- " && printf '%s' "$many" | grep -q "exit=ok" &&
+           printf '%s' "$few" | grep -q "small=- "; then
+            pass "with many bookmarks the side bar rows stay 44 dp or more and Exit stays on screen"
         else
-            fail "with many bookmarks the side bar hides options ($many)"
+            fail "the side bar shrank its rows or lost Exit (few: $few · many: $many)"
+        fi
+        # Fold Bookmarks: every tool on screen; unfold: the bookmarks are back.
+        adb shell input tap $(node_center_by_id tvDrawerBookmarksHeader); sleep 2
+        folded=$(drawer_check folded)
+        shot 41d_drawer_bookmarks_folded
+        adb shell input tap $(node_center_by_id tvDrawerBookmarksHeader); sleep 2
+        unfolded=$(drawer_check unfolded)
+        log "      folded: $folded · unfolded: $unfolded"
+        if printf '%s' "$folded" | grep -q "tools=6/6 small=- bookmarks=0" &&
+           ! printf '%s' "$unfolded" | grep -q "bookmarks=0"; then
+            pass "the Bookmarks section folds under its header and every tool shows (see 41d)"
+        else
+            fail "folding the Bookmarks section did not work (folded: $folded · unfolded: $unfolded)"
+        fi
+        fit_log=$(adb logcat -d -s OMDrawerFit 2>/dev/null | tail -1 | sed 's/.*OMDrawerFit: //')
+        log "      ${fit_log:-no fit log}"
+        if printf '%s' "$folded" | grep -qE "gap=[0-3]dp"; then
+            pass "a short list has About and Exit right below it, no gap ($folded)"
+        elif printf '%s' "$fit_log" | grep -q "fits=false"; then
+            pass "the folded list still needs the whole room on this screen ($fit_log)"
+        else
+            fail "there is a gap above About and Exit ($folded · $fit_log)"
         fi
         demo close_drawer; sleep 1
         demo remove_demo_bookmarks; sleep 1
@@ -4755,6 +4786,103 @@ adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE off >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_colors
+
+log "=== Text editor: syntax colors in C++, Kotlin, XML, JSON and Shell, small, big and in parts ==="
+# User report: "all the code is white, even C++". A text past the coloring limit (any part of a
+# file opened in parts, a big source file) was shown plain. Checked here on the screen itself:
+# tools/screen-colors.py counts the colored pixels of the code area by hue.
+adb shell rm -rf /sdcard/om_syntax; adb shell mkdir -p /sdcard/om_syntax
+python3 - "$OUT/om_syntax" <<'PY'
+import os, sys
+d = sys.argv[1]
+os.makedirs(d, exist_ok=True)
+files = {
+    "main.cpp": '#include <stdio.h>\n/* Block comment\n   over two lines */\nint main(void) {\n    const char* s = "hello"; // greeting\n    for (int i = 0; i < 10; i++) { s++; }\n    return 0x2A;\n}\n',
+    "Main.kt": 'package demo\n\n@Suppress("unused")\nclass Foo(val n: Int) {\n    override fun toString(): String = "n=$n" // comment\n    fun twice(): Int = n * 2 + 1\n}\n',
+    "small.xml": '<?xml version="1.0" encoding="utf-8"?>\n<!-- comment -->\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="com.example">\n    <application android:label="Demo" android:debuggable="true">\n        <activity android:name=".Main" android:exported="true" />\n    </application>\n</manifest>\n',
+    "data.json": '{\n  "name": "OpenManager",\n  "version": 212,\n  "ratio": 0.75,\n  "tags": ["a", "b"],\n  "ok": true,\n  "none": null\n}\n',
+    "run.sh": '#!/bin/sh\n# comment\nfor f in "$@"; do\n  if [ -n "$f" ]; then echo "file: $f"; fi\ndone\nexit 0\n',
+}
+for name, text in files.items():
+    open(os.path.join(d, name), "w").write(text)
+# Big: about 1.2 M characters, past every coloring limit, opened whole.
+unit = files["main.cpp"]
+open(os.path.join(d, "big.cpp"), "w").write(unit * (1200000 // len(unit) + 1))
+# Huge: 21 MB, past the editor's limit on any phone, opened in parts.
+open(os.path.join(d, "huge.cpp"), "w").write(unit * (21 * 1024 * 1024 // len(unit) + 1))
+PY
+for f in main.cpp Main.kt small.xml data.json run.sh big.cpp; do
+    adb push "$OUT/om_syntax/$f" /sdcard/om_syntax/$f >/dev/null 2>&1
+done
+timeout 180 adb push "$OUT/om_syntax/huge.cpp" /sdcard/om_syntax/huge.cpp >/dev/null 2>&1
+# syntax_colors <file> <theme> <shot>: opens the file in the theme; prints the colors log line
+# and the pixel count, and fails the check unless both say colors.
+syntax_colors() {
+    local file=$1 theme=$2 name=$3 line pixels
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
+        "file:///storage/emulated/0/om_syntax/$file" --es DEMO_EDITOR_THEME "$theme" >/dev/null; sleep 5
+    hide_keyboard
+    sleep 1
+    shot "$name"
+    timeout 30 adb exec-out screencap > "$OUT/$name.raw" 2>/dev/null
+    line=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1 | sed 's/.*OMEditorColors: //')
+    pixels=$(python3 tools/screen-colors.py "$OUT/$name.raw" 0.18 0.80 2>&1)
+    rm -f "$OUT/$name.raw"
+    log "      $file ($theme): $line · $pixels"
+    local hues
+    hues=$(printf '%s' "$pixels" | sed -n 's/.*hues=\([0-9]*\).*/\1/p')
+    if printf '%s' "$line" | grep -q "colored=true" && [ "${hues:-0}" -ge 2 ]; then
+        pass "$file opens in syntax colors in the $theme theme (see $name)"
+    else
+        fail "$file is not in syntax colors in the $theme theme: ${line:-no log} · $pixels (see $name)"
+    fi
+}
+for theme in app light; do
+    syntax_colors main.cpp $theme "63n_syntax_cpp_$theme"
+    syntax_colors Main.kt $theme "63n_syntax_kt_$theme"
+    syntax_colors small.xml $theme "63n_syntax_xml_$theme"
+    syntax_colors data.json $theme "63n_syntax_json_$theme"
+    syntax_colors run.sh $theme "63n_syntax_sh_$theme"
+done
+syntax_colors big.cpp app 63o_syntax_big_cpp
+big_line=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1)
+analyzed=$(adb logcat -d -s OMEditor 2>/dev/null | grep "analyzed lang=CPP" | tail -1 | sed 's/.*OMEditor *: //')
+log "      $analyzed"
+if printf '%s' "$big_line" | grep -q "byParts=true" && printf '%s' "$analyzed" | grep -q "parts="; then
+    pass "a 1.2 M character C++ file, past the coloring limit, is colored a part at a time"
+else
+    fail "the big C++ file was not colored by parts: ${big_line#*OMEditorColors: } · ${analyzed:-no analysis}"
+fi
+# Further down the file: still in colors.
+adb shell input swipe 540 1700 540 300 200; sleep 1
+adb shell input swipe 540 1700 540 300 200; sleep 2
+timeout 30 adb exec-out screencap > "$OUT/63p.raw" 2>/dev/null
+shot 63p_syntax_big_cpp_scrolled
+scrolled=$(python3 tools/screen-colors.py "$OUT/63p.raw" 0.18 0.80 2>&1); rm -f "$OUT/63p.raw"
+log "      scrolled: $scrolled"
+if [ "$(printf '%s' "$scrolled" | sed -n 's/.*hues=\([0-9]*\).*/\1/p')" -ge 2 ] 2>/dev/null; then
+    pass "scrolled down the big C++ file the code is still in colors (see 63p)"
+else
+    fail "the big C++ file is plain once scrolled: $scrolled (see 63p)"
+fi
+syntax_colors huge.cpp app 63q_syntax_huge_cpp_part
+part=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=1/" | tail -1 | sed 's/.*OMEditorPart: //')
+log "      ${part:-no part log}"
+if [ -n "$part" ]; then
+    pass "the 21 MB C++ file opened in parts, and its part is in colors (see 63q)"
+else
+    fail "the 21 MB C++ file did not open in parts"
+fi
+# Ultra RAM: the big file in colors too, by parts (the owner's mode).
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE on >/dev/null 2>&1; sleep 4
+syntax_colors big.cpp app 63r_syntax_big_cpp_ultra
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE off >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_syntax
+rm -rf "$OUT/om_syntax"
 
 log "=== Settings: Text editor > Buttons when selecting text ==="
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3

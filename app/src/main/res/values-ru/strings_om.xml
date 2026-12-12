@@ -970,6 +970,8 @@
     <string name="om_nav_android_data_subtitle">Данные приложений (Android/data)</string>
     <string name="om_nav_add_storage">Добавить хранилище</string>
     <string name="om_nav_tools">Инструменты</string>
+    <string name="om_drawer_section_expanded">Развёрнут</string>
+    <string name="om_drawer_section_collapsed">Свёрнут</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">Текстовый редактор</string>
     <string name="om_nav_remote_ftp">Удалённый менеджер (FTP)</string>
@@ -3109,7 +3111,6 @@
     <string name="settings_category_text_editor_summary">Меню выделения и большие файлы</string>
     <string name="settings_editor_selection_menu_title">Кнопки при выделении текста</string>
     <string name="settings_jump_editor">Редактор</string>
-    <string name="om_text_editor_too_big_to_color">Без подсветки синтаксиса: файл слишком большой для подсветки (%1$s символов, предел %2$s).</string>
     <string name="om_comp_perm_kind_runtime">Разрешение времени выполнения</string>
     <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
     <string name="om_comp_perm_kind_fixed">Выдаётся при установке, изменить нельзя</string>

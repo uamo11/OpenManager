@@ -970,6 +970,8 @@
     <string name="om_nav_android_data_subtitle">Data aplikasi (Android/data)</string>
     <string name="om_nav_add_storage">Tambah penyimpanan</string>
     <string name="om_nav_tools">Alat</string>
+    <string name="om_drawer_section_expanded">Diperluas</string>
+    <string name="om_drawer_section_collapsed">Diciutkan</string>
     <string name="om_nav_apktool_tools">Apktool</string>
     <string name="om_nav_text_editor">Editor teks</string>
     <string name="om_nav_remote_ftp">Pengelola jarak jauh (FTP)</string>
@@ -3084,7 +3086,6 @@
     <string name="settings_category_text_editor_summary">Menu pilihan dan file besar</string>
     <string name="settings_editor_selection_menu_title">Tombol saat memilih teks</string>
     <string name="settings_jump_editor">Editor</string>
-    <string name="om_text_editor_too_big_to_color">Tanpa warna sintaks: file terlalu besar untuk diwarnai (%1$s karakter, batasnya %2$s).</string>
     <string name="om_comp_perm_kind_runtime">Izin runtime</string>
     <string name="om_comp_perm_kind_app_op_format">AppOp %1$s</string>
     <string name="om_comp_perm_kind_fixed">Saat pemasangan, tidak dapat diubah</string>
