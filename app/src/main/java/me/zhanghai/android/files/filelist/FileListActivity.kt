@@ -1035,6 +1035,9 @@ class FileListActivity : AppActivity() {
                         intent.getIntExtra("VAULT_SMOOTH_BELOW", 0),
                         intent.getIntExtra("VAULT_SKIP_AFTER_MS", 0)
                     )
+                    "vault_thumb" -> me.zhanghai.android.files.vault.VaultDemo.thumbCheck(
+                        this, intent.getStringExtra("VAULT_PASSWORD").orEmpty(), demoFile.orEmpty()
+                    )
                     "apktool_roundtrip" -> {
                         // E2E: decompile DEMO_FILE, add a res/raw XML with tools:keep (Vitali's
                         // build failed on firebase_common_keep.xml), recompile and sign next to it.

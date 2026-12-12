@@ -266,6 +266,32 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 }
 
 #[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeRewriteThumb(
+    mut env: JNIEnv,
+    _c: JClass,
+    h: jlong,
+    p: JString,
+    thumb: JByteArray,
+) -> jint {
+    let p = path(&mut env, &p);
+    let Ok(thumb) = env.convert_byte_array(&thumb) else { return 6 };
+    let Some(sess) = (unsafe { session(h) }) else { return 6 };
+    guard(|| sess.rewrite_thumb(&p, &thumb).map(|_| 0).unwrap_or_else(|e| e.code()), 6)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeThumbRoom(
+    mut env: JNIEnv,
+    _c: JClass,
+    h: jlong,
+    p: JString,
+) -> jint {
+    let p = path(&mut env, &p);
+    let Some(sess) = (unsafe { session(h) }) else { return -6 };
+    guard(|| sess.thumb_room(&p).map(|n| n as jint).unwrap_or_else(|e| -e.code()), -6)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeExport(
     mut env: JNIEnv,
     _c: JClass,

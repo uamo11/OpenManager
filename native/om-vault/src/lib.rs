@@ -373,6 +373,38 @@ impl Session {
         f.sync_all()?;
         Ok(())
     }
+
+    /// Replaces the thumbnail of `path` in place (fresh nonce). Its sealed length is in the core,
+    /// which every chunk authenticates, so it cannot change: `thumb` (a JPEG) is padded with
+    /// zeros to the old length, which a JPEG decoder ignores past its end marker. Fails when the
+    /// file has no thumbnail or `thumb` is longer than the old one.
+    pub fn rewrite_thumb(&self, path: &Path, thumb: &[u8]) -> Result<()> {
+        let vf = self.open_file(path)?;
+        let Some((at, len)) = vf.thumb_at else {
+            return Err(VaultError::Corrupt("no thumbnail".into()));
+        };
+        let room = (len as usize).saturating_sub(TAG);
+        if thumb.len() > room {
+            return Err(VaultError::Corrupt("thumbnail too large".into()));
+        }
+        let mut plain = Zeroizing::new(vec![0u8; room]);
+        plain[..thumb.len()].copy_from_slice(thumb);
+        let n: [u8; 24] = random();
+        let mut b = Vec::with_capacity(24 + len as usize);
+        b.extend_from_slice(&n);
+        b.extend_from_slice(&seal(&vf.fk, &n, &plain, &[&vf.core[..156], b"thumb"].concat()));
+        debug_assert_eq!(b.len(), 24 + len as usize);
+        let f = OpenOptions::new().write(true).open(path)?;
+        f.write_all_at(&b, at)?;
+        f.sync_all()?;
+        Ok(())
+    }
+
+    /// Room for a new thumbnail of `path` (see [`Session::rewrite_thumb`]), 0 when it has none.
+    pub fn thumb_room(&self, path: &Path) -> Result<usize> {
+        let vf = self.open_file(path)?;
+        Ok(vf.thumb_at.map(|(_, len)| (len as usize).saturating_sub(TAG)).unwrap_or(0))
+    }
 }
 
 fn chunk_count(size: u64) -> u64 {

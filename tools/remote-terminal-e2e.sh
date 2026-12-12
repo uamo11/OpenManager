@@ -9192,6 +9192,45 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/.omdata /sdcard/Android/.omdata
 adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
 
+log "=== Vault: the thumbnail is the frame at 60 s, also for videos imported before (owner, 3.5.3) ==="
+# 75 s black for its first 58 s, with its only key frame at 0 s: the frame 30 s in (the old rule),
+# or the key frame nearest 60 s, is black; the frame at 60 s is the colored test pattern.
+if [ -f /tmp/om_vault_black58.mp4 ]; then
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS >/dev/null 2>&1
+    for _ in $(seq 1 60); do adb logcat -d -s OMVaultE2E | grep -q "setup code=" && break; sleep 1; done
+    adb push /tmp/om_vault_black58.mp4 /sdcard/Download/om_vault_black58.mp4 >/dev/null
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_thumb --es VAULT_PASSWORD $VPASS \
+        --es DEMO_FILE /sdcard/Download/om_vault_black58.mp4 >/dev/null 2>&1
+    vthumb=""
+    for _ in $(seq 1 180); do
+        vthumb=$(adb logcat -d -s OMVaultE2E | grep -m1 -E "thumb (imported|unlock|failed)" | sed 's/.*OMVaultE2E *: //' | tr -d '\r')
+        [ -n "$vthumb" ] && break; sleep 1
+    done
+    log "      $vthumb"
+    vi=$(printf '%s' "$vthumb" | sed -n 's/.*imported=\([0-9-]*\)%.*/\1/p')
+    vo=$(printf '%s' "$vthumb" | sed -n 's/.* old=\([0-9-]*\)%.*/\1/p')
+    va=$(printf '%s' "$vthumb" | sed -n 's/.* after=\([0-9-]*\)%.*/\1/p')
+    if [ -n "$vi" ] && [ "$vi" -ge 30 ] && printf '%s' "$vthumb" | grep -q "importRule=2"; then
+        pass "an imported video's thumbnail is the frame at 60 s, not its black opening ($vi % bright)"
+    else
+        fail "the imported video's thumbnail is not the frame at 60 s: '$vthumb'"
+    fi
+    if [ "$vo" = "0" ] && [ -n "$va" ] && [ "$va" -ge 30 ] && printf '%s' "$vthumb" | grep -q "rewrite=0 .*retaken=true .*rule=2"; then
+        pass "a video imported before gets its thumbnail taken again at 60 s, written in place ($vo % -> $va % bright)"
+    else
+        fail "the old video's black thumbnail was not taken again: '$vthumb'"
+    fi
+    adb logcat -d > "$OUT/logcat_vault_thumb.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_vault_thumb.txt"; then fail "crash while taking vault thumbnails"; fi
+    adb shell am force-stop $PKG; sleep 1
+    adb shell rm -rf /sdcard/Android/.omdata /sdcard/Download/om_vault_black58.mp4
+    adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
+else
+    fail "no black-opening clip for the vault thumbnail check"
+fi
+
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="
 adb shell mkdir -p /sdcard/om_editor_test
 printf 'https://example.org/docs\n' > "$OUT/FloatMenu.sh"

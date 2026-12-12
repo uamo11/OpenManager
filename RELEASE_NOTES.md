@@ -1,9 +1,13 @@
-# OpenManager v3.5.3: editar tablas SQLite sin rowid y WebDAV por http en la red local
+# OpenManager v3.5.3: editar tablas SQLite sin rowid, miniaturas de la bóveda en el segundo 60 y WebDAV por http en la red local
 
 ### 🗄️ Editor SQLite
 - **Arreglado: las tablas `WITHOUT ROWID` solo se podían ver** («Esta tabla no tiene rowid, así que solo se puede ver»). Ahora, como en MT Manager, cada fila se identifica por su clave primaria (de texto, numérica o compuesta), así que puedes tocar una celda, editarla o ponerla a NULL, y guardar. Solo cambia la fila editada.
 - El título del diálogo de edición dice qué fila editas: `rowid 5` o `vod_id = 003t28-276`.
 - Las vistas (que no tienen ni rowid ni clave primaria) siguen siendo de solo lectura.
+
+### 🔒 Bóveda: miniaturas
+- **La miniatura de cada vídeo es ahora el fotograma del segundo 60** (o el inicio, si el vídeo dura un minuto o menos). Antes se tomaba en el segundo 30 y, además, se usaba el fotograma clave más cercano, que en vídeos con pocos fotogramas clave era el primero, el negro. Ahora se toma el fotograma exacto.
+- **Los vídeos que ya estaban en la bóveda también se actualizan**: al abrirla, sus miniaturas se vuelven a tomar en segundo plano, una vez por vídeo, descifrando solo en memoria. La miniatura nueva se guarda cifrada en el mismo sitio del `.om4`, sin tocar el vídeo.
 
 ### 🌐 WebDAV
 - **Arreglado: no se podía conectar a un servidor WebDAV por `http://` en una IP de la red local** (por ejemplo `http://192.168.1.100:8080`). Fallaba con «CLEARTEXT communication … not permitted» (issue #6). La configuración de seguridad de red solo permitía http a nombres como `localhost` o `.lan`, y Android no deja autorizar rangos de IP. Ahora se permite http a los servidores que añades tú. Los certificados de usuario siguen aceptándose solo en las compilaciones de depuración.

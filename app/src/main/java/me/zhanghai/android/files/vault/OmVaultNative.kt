@@ -70,6 +70,10 @@ object OmVaultNative {
     @JvmStatic external fun nativeRead(file: Long, offset: Long, buf: ByteArray, off: Int, len: Int): Int
     @JvmStatic external fun nativeFileClose(file: Long)
     @JvmStatic external fun nativeRewriteMeta(session: Long, path: String, meta: String): Int
+    /** Replaces the thumbnail in place, padded to the old one's length; fails when longer. */
+    @JvmStatic external fun nativeRewriteThumb(session: Long, path: String, thumb: ByteArray): Int
+    /** Bytes a new thumbnail may take (0: the file has none), or -code. */
+    @JvmStatic external fun nativeThumbRoom(session: Long, path: String): Int
     @JvmStatic external fun nativeExport(file: Long, dst: String, listener: ProgressListener?): Int
     @JvmStatic external fun nativeIsOm4(path: String): Boolean
 }

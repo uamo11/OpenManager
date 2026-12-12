@@ -152,6 +152,14 @@ object VaultSession {
         currentSession()?.use { OmVaultNative.nativeRewriteMeta(it, file.path, meta) }
             ?: OmVaultNative.Code.WRONG_SECRET
 
+    fun rewriteThumb(file: File, thumb: ByteArray): Int =
+        currentSession()?.use { OmVaultNative.nativeRewriteThumb(it, file.path, thumb) }
+            ?: OmVaultNative.Code.WRONG_SECRET
+
+    /** Bytes a new thumbnail of [file] may take; 0 when it has none or on an error. */
+    fun thumbRoom(file: File): Int =
+        (currentSession()?.use { OmVaultNative.nativeThumbRoom(it, file.path) } ?: 0).coerceAtLeast(0)
+
     /** Opens an `.om4` of this vault, or throws [VaultException]. */
     fun open(file: File): VaultFileRef {
         val handle = currentSession()?.use { OmVaultNative.nativeOpen(it, file.path) }

@@ -145,32 +145,8 @@ class VaultImporter(private val context: Context) {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            // Not the first second, usually a black fade-in or a logo: 30 s in (15 s in a short
-            // clip), and a later moment if that frame is still almost black.
-            var frame: Bitmap? = null
-            for (atMs in thumbnailTimesMs(durationMs)) {
-                val candidate = retriever.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    ?: continue
-                if (frame == null || !isAlmostBlack(candidate)) {
-                    frame?.recycle()
-                    frame = candidate
-                    if (!isAlmostBlack(candidate)) break
-                } else {
-                    candidate.recycle()
-                }
-            }
-            if (frame == null) return null
-            val scale = THUMB_WIDTH.toFloat() / frame.width.coerceAtLeast(1)
-            val small = if (scale < 1f) {
-                Bitmap.createScaledBitmap(frame, THUMB_WIDTH, (frame.height * scale).toInt().coerceAtLeast(1), true)
-            } else {
-                frame
-            }
-            val out = ByteArrayOutputStream()
-            small.compress(Bitmap.CompressFormat.JPEG, 82, out)
-            if (small !== frame) small.recycle()
-            frame.recycle()
-            out.toByteArray()
+            val frame = thumbnailFrame(retriever, durationMs) ?: return null
+            encodeThumbnail(frame, Int.MAX_VALUE).also { frame.recycle() }
         } catch (t: Throwable) {
             null
         } finally {
@@ -387,7 +363,8 @@ class VaultImporter(private val context: Context) {
                         height = height,
                         codec = codec,
                         reencoded = reencoded,
-                        addedMs = System.currentTimeMillis()
+                        addedMs = System.currentTimeMillis(),
+                        thumbRule = THUMB_RULE
                     )
                     onStep(index, Step.Encrypting(0))
                     val code = VaultSession.encrypt(source, newName(dir), meta.toJson(), thumb) { done, total ->
@@ -418,33 +395,100 @@ class VaultImporter(private val context: Context) {
         private const val TAG = "OMVault"
         private const val THUMB_WIDTH = 320
 
-        /** When to take the thumbnail, best first: 30 s in, 15 s in short clips, then later. */
-        fun thumbnailTimesMs(durationMs: Long): List<Long> {
-            if (durationMs <= 0) return listOf(30_000L, 15_000L, 0L)
-            val times = when {
-                durationMs >= 60_000L -> listOf(30_000L, 60_000L, durationMs / 3, 15_000L)
-                durationMs >= 20_000L -> listOf(15_000L, durationMs / 2, durationMs / 3)
-                else -> listOf(durationMs / 3, durationMs / 2)
+        /**
+         * The thumbnail rule of [thumbnailTimesMs], kept in [VaultMeta.thumbRule]: a video whose
+         * thumbnail an older rule took (30 s in, which still showed black openings) gets a new one
+         * the next time the vault is opened ([retakeThumbnail]).
+         */
+        const val THUMB_RULE = 2
+
+        /**
+         * When to take the thumbnail, best first (owner's rule): the frame at 60 s, or the start
+         * in a video of a minute or less. A video of unknown length tries 60 s, then the start.
+         */
+        fun thumbnailTimesMs(durationMs: Long): List<Long> =
+            if (durationMs <= 0 || durationMs > 60_000L) listOf(60_000L, 0L) else listOf(0L)
+
+        /**
+         * The thumbnail's frame: exactly at its time ([MediaMetadataRetriever.OPTION_CLOSEST]),
+         * because the nearest key frame ("sync") can be the black first one in a video with few of
+         * them, as in 3.4.8.
+         */
+        fun thumbnailFrame(retriever: MediaMetadataRetriever, durationMs: Long): Bitmap? {
+            for (atMs in thumbnailTimesMs(durationMs)) {
+                val option = if (atMs == 0L) {
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                } else {
+                    MediaMetadataRetriever.OPTION_CLOSEST
+                }
+                val frame = runCatching { retriever.getFrameAtTime(atMs * 1000, option) }.getOrNull()
+                    ?: runCatching { retriever.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
+                if (frame != null) return frame
             }
-            return times.filter { it < durationMs }.distinct()
+            return null
         }
 
-        /** A frame whose sampled pixels are nearly all dark (a fade, a black title card). */
-        fun isAlmostBlack(bitmap: Bitmap): Boolean {
-            val stepX = (bitmap.width / 16).coerceAtLeast(1)
-            val stepY = (bitmap.height / 16).coerceAtLeast(1)
-            var bright = 0
-            var total = 0
-            for (y in 0 until bitmap.height step stepY) {
-                for (x in 0 until bitmap.width step stepX) {
-                    val c = bitmap.getPixel(x, y)
-                    val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
-                    if (luma > 32) bright++
-                    total++
+        /**
+         * [frame] as a JPEG of at most [maxBytes]: 320 px wide at quality 82, smaller or lower
+         * quality only when it must fit the room of an older thumbnail; null when nothing fits.
+         */
+        fun encodeThumbnail(frame: Bitmap, maxBytes: Int): ByteArray? {
+            for (width in intArrayOf(THUMB_WIDTH, 240, 160, 120)) {
+                val scale = width.toFloat() / frame.width.coerceAtLeast(1)
+                val small = if (scale < 1f) {
+                    Bitmap.createScaledBitmap(frame, width, (frame.height * scale).toInt().coerceAtLeast(1), true)
+                } else {
+                    frame
+                }
+                try {
+                    for (quality in intArrayOf(82, 70, 55, 40)) {
+                        val out = ByteArrayOutputStream()
+                        small.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                        if (out.size() <= maxBytes) return out.toByteArray()
+                    }
+                } finally {
+                    if (small !== frame) small.recycle()
                 }
             }
-            return total > 0 && bright * 20 < total
+            return null
         }
+
+        /**
+         * Takes the thumbnail of a video already in the vault again with [THUMB_RULE], decrypted
+         * in memory only, and writes it encrypted in place of the old one. Returns the new meta
+         * and picture, or null when the file has no thumbnail or the vault is locked. A video
+         * whose frame cannot be decoded keeps its thumbnail and is not tried again.
+         */
+        fun retakeThumbnail(file: java.io.File): Pair<VaultMeta, ByteArray?>? {
+            val room = VaultSession.thumbRoom(file)
+            if (room <= 0) return null
+            val ref = VaultSession.open(file)
+            try {
+                val retriever = MediaMetadataRetriever()
+                val jpeg = try {
+                    retriever.setDataSource(VaultMediaDataSource(ref))
+                    val durationMs = ref.meta.durationMs.takeIf { it > 0 }
+                        ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        ?: 0L
+                    thumbnailFrame(retriever, durationMs)?.let { frame ->
+                        encodeThumbnail(frame, room).also { frame.recycle() }
+                    }
+                } catch (e: Exception) {
+                    if (!VaultSession.isUnlocked) return null
+                    null
+                } finally {
+                    runCatching { retriever.release() }
+                }
+                if (jpeg != null && VaultSession.rewriteThumb(file, jpeg) != OmVaultNative.Code.OK) return null
+                val meta = ref.meta.copy(thumbRule = THUMB_RULE)
+                if (VaultSession.rewriteMeta(file, meta.toJson()) != OmVaultNative.Code.OK) return null
+                return meta to jpeg
+            } finally {
+                ref.close()
+            }
+        }
+
+
         private const val MIN_BITRATE = 3_000_000L
         private const val MIN_SIZE = 30L * 1024 * 1024
         private const val MIN_TARGET_BITRATE = 800_000L

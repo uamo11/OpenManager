@@ -145,6 +145,24 @@ fn rename_cancel_and_existing() {
     let f = s.open_file(&om4).unwrap();
     assert_eq!(f.meta(), r#"{"name":"nuevo nombre 名字.mp4"}"#);
     assert_eq!(f.thumbnail().unwrap().unwrap().as_slice(), b"t");
+    // A new thumbnail goes in the old one's place, padded; the video still reads back.
+    drop(f);
+    let old_thumb = vec![7u8; 500];
+    let om4b = d.join("t.om4");
+    s.encrypt_file(&d.join("a.mp4"), &om4b, "{}", Some(&old_thumb), &AtomicBool::new(false), &mut no_progress).unwrap();
+    assert_eq!(s.thumb_room(&om4b).unwrap(), 500);
+    assert!(s.rewrite_thumb(&om4b, &[1u8; 501]).is_err());
+    s.rewrite_thumb(&om4b, b"new jpeg").unwrap();
+    let fb = s.open_file(&om4b).unwrap();
+    let t = fb.thumbnail().unwrap().unwrap();
+    assert_eq!(t.len(), 500);
+    assert_eq!(&t[..8], b"new jpeg");
+    assert!(t[8..].iter().all(|&b| b == 0));
+    let mut back = vec![0u8; data.len()];
+    assert_eq!(fb.read_at(0, &mut back).unwrap(), data.len());
+    assert_eq!(back, data);
+    assert_eq!(s.thumb_room(&om4).unwrap(), 1);
+    let f = s.open_file(&om4).unwrap();
     let mut all = vec![0u8; data.len()];
     assert_eq!(f.read_at(0, &mut all).unwrap(), data.len());
     assert_eq!(all, data);

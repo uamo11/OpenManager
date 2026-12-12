@@ -236,7 +236,37 @@ class VaultActivity : VaultBaseActivity() {
             adapter.notifyDataSetChanged()
             emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
             if (BuildConfig.DEBUG) Log.i(TAG, "list items=${items.size}")
+            retakeOldThumbnails(generation, loaded.filter { it.thumb != null && it.meta.thumbRule < VaultImporter.THUMB_RULE })
         }
+    }
+
+    /**
+     * Thumbnails taken by an older rule (30 s in, often still a black opening) are taken again at
+     * 60 s, one video at a time, and each row is updated as its new picture is written. Done once
+     * per video: the rule is kept in its meta.
+     */
+    private fun retakeOldThumbnails(generation: Int, stale: List<Item>) {
+        if (stale.isEmpty()) return
+        Thread({
+            for (item in stale) {
+                if (generation != loadGeneration.get() || !VaultSession.isUnlocked) break
+                val (meta, jpeg) = try {
+                    VaultImporter.retakeThumbnail(item.file) ?: continue
+                } catch (e: Exception) {
+                    Log.w(TAG, "thumbnail of ${item.file.name} not taken again: $e")
+                    continue
+                }
+                val thumb = jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size).also { _ -> it.fill(0) } }
+                if (BuildConfig.DEBUG) Log.i(TAG, "thumbnail retaken ${item.file.name} new=${thumb != null}")
+                runOnUiThread {
+                    if (generation != loadGeneration.get()) return@runOnUiThread
+                    val index = items.indexOfFirst { it.file == item.file }
+                    if (index < 0) return@runOnUiThread
+                    items[index] = items[index].copy(meta = meta, thumb = thumb ?: items[index].thumb)
+                    adapter.notifyItemChanged(index)
+                }
+            }
+        }, "om-vault-thumbs").start()
     }
 
     private fun confirmImport() {

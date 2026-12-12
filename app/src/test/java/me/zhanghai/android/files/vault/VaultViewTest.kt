@@ -12,19 +12,23 @@ import org.junit.Test
 /** 3.4.8: thumbnails past the black opening, large thumbnails with a quality badge. */
 class VaultViewTest {
     @Test
-    fun theThumbnailIsTakenThirtySecondsInOrFifteenInShortClips() {
-        assertEquals(30_000L, VaultImporter.thumbnailTimesMs(10 * 60_000L).first())
-        assertEquals(30_000L, VaultImporter.thumbnailTimesMs(60_000L).first())
-        assertEquals(15_000L, VaultImporter.thumbnailTimesMs(45_000L).first())
-        assertEquals(15_000L, VaultImporter.thumbnailTimesMs(20_000L).first())
-        // An 8 s clip: a third of the way in, never past the end.
-        assertEquals(listOf(2_666L, 4_000L), VaultImporter.thumbnailTimesMs(8_000L))
-        // Every candidate lies inside the video, later moments in reserve for a black frame.
-        for (d in listOf(1_000L, 19_999L, 20_000L, 59_999L, 60_000L, 3_600_000L)) {
-            val times = VaultImporter.thumbnailTimesMs(d)
-            assertEquals("candidates for $d", times.size >= 2, true)
-            times.forEach { assertEquals("$it inside $d", it in 0 until d, true) }
-        }
+    fun theThumbnailIsTheFrameAtSixtySecondsOrTheStart() {
+        // Owner's rule (3.5.3): 60 s in; a video of a minute or less, its start.
+        assertEquals(listOf(60_000L, 0L), VaultImporter.thumbnailTimesMs(10 * 60_000L))
+        assertEquals(listOf(60_000L, 0L), VaultImporter.thumbnailTimesMs(60_001L))
+        assertEquals(listOf(0L), VaultImporter.thumbnailTimesMs(60_000L))
+        assertEquals(listOf(0L), VaultImporter.thumbnailTimesMs(45_000L))
+        assertEquals(listOf(0L), VaultImporter.thumbnailTimesMs(8_000L))
+        // Unknown length: 60 s in, the start if the video is shorter.
+        assertEquals(listOf(60_000L, 0L), VaultImporter.thumbnailTimesMs(0L))
+    }
+
+    @Test
+    fun theThumbnailRuleIsKeptInTheMeta() {
+        val meta = VaultMeta(name = "a.mp4", thumbRule = VaultImporter.THUMB_RULE)
+        assertEquals(VaultImporter.THUMB_RULE, VaultMeta.parse(meta.toJson()).thumbRule)
+        // Videos imported before 3.5.3 have no rule: their thumbnail is taken again.
+        assertEquals(0, VaultMeta.parse("""{"name":"old.mp4"}""").thumbRule)
     }
 
     @Test

@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.vault
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import me.zhanghai.android.files.BuildConfig
@@ -94,5 +96,80 @@ object VaultDemo {
                 Log.e(TAG, "import failed", t)
             }
         }.start()
+    }
+
+    /**
+     * E2E (owner, 3.5.3): imports [path] (a clip black for its first 58 s, with a key frame only at
+     * the start) and logs how bright its thumbnail is; then makes it look like a video of an older
+     * vault (black thumbnail, no rule) and takes its thumbnail again as the vault list does.
+     */
+    fun thumbCheck(context: Context, password: String, path: String) {
+        if (!BuildConfig.DEBUG) return
+        val app = context.applicationContext
+        Thread {
+            try {
+                val unlocked = VaultSession.unlock(app, password.toByteArray())
+                if (unlocked != OmVaultNative.Code.OK) {
+                    Log.i(TAG, "thumb unlock=$unlocked")
+                    return@Thread
+                }
+                VaultSession.jobStarted()
+                try {
+                    val dir = VaultConfig.dir(app)
+                    val before = dir.list()?.toSet().orEmpty()
+                    val result = VaultImporter(app).importAll(listOf(Uri.fromFile(File(path))), true) { _, _ -> }
+                    val file = dir.listFiles { f -> f.name.endsWith(".om4") && f.name !in before }?.firstOrNull()
+                    if (file == null) {
+                        Log.i(TAG, "thumb imported=${result.imported} failed=${result.failed} file=none")
+                        return@Thread
+                    }
+                    val imported = brightPercent(file)
+                    val black = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+                    black.eraseColor(android.graphics.Color.BLACK)
+                    val blackJpeg = java.io.ByteArrayOutputStream().also {
+                        black.compress(Bitmap.CompressFormat.JPEG, 82, it)
+                    }.toByteArray()
+                    black.recycle()
+                    val room = VaultSession.thumbRoom(file)
+                    val rewrite = VaultSession.rewriteThumb(file, blackJpeg)
+                    val meta = VaultSession.open(file).let { ref -> try { ref.meta } finally { ref.close() } }
+                    VaultSession.rewriteMeta(file, meta.copy(thumbRule = 0).toJson())
+                    val old = brightPercent(file)
+                    val retaken = VaultImporter.retakeThumbnail(file)
+                    val after = brightPercent(file)
+                    val rule = VaultSession.open(file).let { ref -> try { ref.meta.thumbRule } finally { ref.close() } }
+                    Log.i(
+                        TAG,
+                        "thumb imported=$imported% importRule=${meta.thumbRule} room=$room rewrite=$rewrite old=$old% " +
+                            "retaken=${retaken?.second != null} after=$after% rule=$rule"
+                    )
+                } finally {
+                    VaultSession.jobEnded()
+                    VaultSession.lock()
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "thumb failed", t)
+            }
+        }.start()
+    }
+
+    /** Share of the stored thumbnail's sampled pixels that are not dark, in percent (-1: none). */
+    private fun brightPercent(file: File): Int {
+        val bytes = VaultSession.open(file).let { ref -> try { ref.thumbnail() } finally { ref.close() } } ?: return -1
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return -1
+        val stepX = (bitmap.width / 16).coerceAtLeast(1)
+        val stepY = (bitmap.height / 16).coerceAtLeast(1)
+        var bright = 0
+        var total = 0
+        for (y in 0 until bitmap.height step stepY) {
+            for (x in 0 until bitmap.width step stepX) {
+                val c = bitmap.getPixel(x, y)
+                val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+                if (luma > 32) bright++
+                total++
+            }
+        }
+        bitmap.recycle()
+        return if (total == 0) -1 else bright * 100 / total
     }
 }

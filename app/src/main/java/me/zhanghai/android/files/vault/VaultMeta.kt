@@ -21,7 +21,9 @@ data class VaultMeta(
     /** "hevc" when OpenManager re-encoded it, else the original codec. */
     val codec: String = "",
     val reencoded: Boolean = false,
-    val addedMs: Long = 0
+    val addedMs: Long = 0,
+    /** Which rule took the thumbnail ([VaultImporter.THUMB_RULE]); older ones are taken again. */
+    val thumbRule: Int = 0
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -35,6 +37,7 @@ data class VaultMeta(
             .put("codec", codec)
             .put("hevc", reencoded)
             .put("added", addedMs)
+            .put("thumb", thumbRule)
         return o.toString()
     }
 
@@ -54,7 +57,8 @@ data class VaultMeta(
                 height = o.optInt("h"),
                 codec = o.optString("codec"),
                 reencoded = o.optBoolean("hevc"),
-                addedMs = o.optLong("added")
+                addedMs = o.optLong("added"),
+                thumbRule = o.optInt("thumb")
             )
         }
     }
