@@ -6076,10 +6076,11 @@ head -40 "$OUT/perm_rows.txt" | sed 's/^/      /' | tee -a "$REPORT"
 runtime_row=$(grep -m1 "^android.permission.WRITE_EXTERNAL_STORAGE kind=RUNTIME" "$OUT/perm_rows.txt")
 op_row=$(grep -m1 "^android.permission.REQUEST_INSTALL_PACKAGES kind=APP_OP op=android:request_install_packages" "$OUT/perm_rows.txt")
 fixed_row=$(grep -m1 "^android.permission.INTERNET kind=FIXED" "$OUT/perm_rows.txt")
-if [ -n "$runtime_row" ] && [ -n "$op_row" ] && [ -n "$fixed_row" ]; then
+usage_row=$(grep -m1 "^android.permission.PACKAGE_USAGE_STATS kind=APP_OP op=android:get_usage_stats" "$OUT/perm_rows.txt")
+if [ -n "$runtime_row" ] && [ -n "$op_row" ] && [ -n "$fixed_row" ] && [ -n "$usage_row" ]; then
     pass "permissions are told apart: runtime (pm grant/revoke), app op (appops set) and install-time (INTERNET, no switch)"
 else
-    fail "permission kinds not as expected (see perm_rows.txt): runtime=${runtime_row:+ok} op=${op_row:+ok} fixed=${fixed_row:+ok}"
+    fail "permission kinds not as expected (see perm_rows.txt): runtime=${runtime_row:+ok} op=${op_row:+ok} fixed=${fixed_row:+ok} usage=${usage_row:+ok}"
 fi
 if switch_at=$(find_text "Grant or revoke" "Conceder o quitar"); then
     pass "the Permissions tab shows a switch per changeable permission"

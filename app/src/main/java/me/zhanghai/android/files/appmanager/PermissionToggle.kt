@@ -34,6 +34,15 @@ object PermissionToggle {
         } catch (_: Exception) {
             null
         }
+        val op = try {
+            AppOpsManager.permissionToOp(permission)
+        } catch (_: Exception) {
+            null
+        }
+        // Special access (PACKAGE_USAGE_STATS is also "development"): what the app gets is its op.
+        if (op != null && protection != null && (protection and PermissionInfo.PROTECTION_FLAG_APPOP) != 0) {
+            return Info(permission, Kind.APP_OP, op, specialAccess = true)
+        }
         if (protection != null) {
             val base = protection and PermissionInfo.PROTECTION_MASK_BASE
             if (base == PermissionInfo.PROTECTION_DANGEROUS ||
@@ -42,14 +51,7 @@ object PermissionToggle {
                 return Info(permission, Kind.RUNTIME, null)
             }
         }
-        val op = try {
-            AppOpsManager.permissionToOp(permission)
-        } catch (_: Exception) {
-            null
-        }
-        if (op == null) return Info(permission, Kind.FIXED, null)
-        val special = protection != null && (protection and PermissionInfo.PROTECTION_FLAG_APPOP) != 0
-        return Info(permission, Kind.APP_OP, op, special)
+        return if (op != null) Info(permission, Kind.APP_OP, op) else Info(permission, Kind.FIXED, null)
     }
 
     /** "android:change_wifi_state" → "CHANGE_WIFI_STATE", the name `appops get` prints. */

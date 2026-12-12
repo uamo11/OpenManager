@@ -424,8 +424,10 @@ object AppDetailsViewerHelper {
                     for (item in permissionsList) {
                         val info = item.permission?.takeIf { it.kind == PermissionToggle.Kind.APP_OP } ?: continue
                         val mode = modes[PermissionToggle.opName(info.op!!)]
-                        // Not granted at install stays not granted, whatever its op says.
-                        permGranted[item.name] = item.isGranted && PermissionToggle.isAllowed(mode, info)
+                        // Special access is its op alone; a normal one not granted at install stays not
+                        // granted, whatever its op says.
+                        permGranted[item.name] = PermissionToggle.isAllowed(mode, info) &&
+                            (info.specialAccess || item.isGranted)
                     }
                     if (dialog.isShowing) componentAdapter.notifyDataSetChanged()
                 }
@@ -455,8 +457,10 @@ object AppDetailsViewerHelper {
                     null
                 } else {
                     val mode = PermissionToggle.parseOps(result.output)[PermissionToggle.opName(info.op!!)]
-                    pm.checkPermission(info.permission, packageName) == PackageManager.PERMISSION_GRANTED &&
-                        PermissionToggle.isAllowed(mode, info)
+                    PermissionToggle.isAllowed(mode, info) && (
+                        info.specialAccess ||
+                            pm.checkPermission(info.permission, packageName) == PackageManager.PERMISSION_GRANTED
+                        )
                 }
             }
             PermissionToggle.Kind.FIXED -> null

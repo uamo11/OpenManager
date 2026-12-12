@@ -43,6 +43,15 @@ class PermissionToggleTest {
             "appops set 'com.example.app' 'android:change_wifi_state' allow",
             PermissionToggle.command("com.example.app", wifi, grant = true)
         )
+        // Usage access: its op, not pm grant (the permission is also "development").
+        val usage = PermissionToggle.Info(
+            "android.permission.PACKAGE_USAGE_STATS", PermissionToggle.Kind.APP_OP, "android:get_usage_stats",
+            specialAccess = true
+        )
+        assertEquals(
+            "appops set 'com.example.app' 'android:get_usage_stats' allow",
+            PermissionToggle.command("com.example.app", usage, grant = true)
+        )
         assertNull(PermissionToggle.command("com.example.app", internet, grant = false))
         assertEquals("appops get 'com.example.app'", PermissionToggle.readOpsCommand("com.example.app"))
     }
