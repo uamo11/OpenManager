@@ -13,8 +13,13 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 /**
  * a548: Quick edit of an APK under NP Manager's newer protection stopped with "Offset 7077893 is
@@ -82,6 +87,48 @@ class ResChunkSanitizerTest {
         assertEquals(34, again.targetSdkVersion)
         // The viewer decodes it too.
         assertTrue(AxmlDecoder.decode(bytes).contains("com.example.protected"))
+    }
+
+    @Test
+    fun quickEditReadsAndRewritesAProtectedApk() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "om_protected_${System.nanoTime()}")
+            .apply { mkdirs() }
+        val apk = File(dir, "protected.apk")
+        try {
+            ZipOutputStream(FileOutputStream(apk)).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write(protectedManifest(extra = 9))
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("classes.dex"))
+                zos.write("dex\n035\u0000".toByteArray())
+                zos.closeEntry()
+            }
+            // What the user saw: "Offset … is out of range …" before the dialog opened.
+            val info = ApkQuickEditEngine.loadQuickEditInfo(apk)
+            assertEquals("com.example.protected", info.packageName)
+            assertEquals(7, info.versionCode)
+            assertEquals(34, info.targetSdkVersion)
+
+            val edited = ApkQuickEditEngine.applyQuickEdit(
+                apk, File(dir, "edited.apk"),
+                ApkQuickEditEngine.QuickEditOptions(
+                    versionCode = 8, versionName = "1.1", debuggable = true, autoSign = false
+                )
+            )
+            val again = ApkQuickEditEngine.loadQuickEditInfo(edited)
+            assertEquals(8, again.versionCode)
+            assertEquals("1.1", again.versionName)
+            assertTrue(again.isDebuggable)
+            // The edited APK carries a clean manifest: plain ARSCLib reads it as it is.
+            val written = ZipFile(edited).use { zip ->
+                zip.getInputStream(zip.getEntry("AndroidManifest.xml")).use { it.readBytes() }
+            }
+            assertSame(written, ResChunkSanitizer.sanitize(written))
+            assertEquals("com.example.protected", AndroidManifestBlock.load(written.inputStream()).packageName)
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
     }
 
     @Test
