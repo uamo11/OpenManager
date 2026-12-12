@@ -38,7 +38,7 @@ object PermissionToggle {
             AppOpsManager.permissionToOp(permission)
         } catch (_: Exception) {
             null
-        }
+        } ?: specialAccessOp(permission)
         // Special access (PACKAGE_USAGE_STATS is also "development"): what the app gets is its op.
         if (op != null && protection != null && (protection and PermissionInfo.PROTECTION_FLAG_APPOP) != 0) {
             return Info(permission, Kind.APP_OP, op, specialAccess = true)
@@ -52,6 +52,21 @@ object PermissionToggle {
             }
         }
         return if (op != null) Info(permission, Kind.APP_OP, op) else Info(permission, Kind.FIXED, null)
+    }
+
+    /**
+     * The op of a special access permission that [AppOpsManager.permissionToOp] does not give
+     * (it returns null for PACKAGE_USAGE_STATS on Android 10, among others).
+     */
+    fun specialAccessOp(permission: String): String? = when (permission) {
+        "android.permission.PACKAGE_USAGE_STATS" -> "android:get_usage_stats"
+        "android.permission.MANAGE_EXTERNAL_STORAGE" -> "android:manage_external_storage"
+        "android.permission.SCHEDULE_EXACT_ALARM" -> "android:schedule_exact_alarm"
+        "android.permission.MANAGE_MEDIA" -> "android:manage_media"
+        "android.permission.REQUEST_INSTALL_PACKAGES" -> "android:request_install_packages"
+        "android.permission.SYSTEM_ALERT_WINDOW" -> "android:system_alert_window"
+        "android.permission.WRITE_SETTINGS" -> "android:write_settings"
+        else -> null
     }
 
     /** "android:change_wifi_state" → "CHANGE_WIFI_STATE", the name `appops get` prints. */
