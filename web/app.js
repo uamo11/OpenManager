@@ -325,14 +325,29 @@
   // Accessible names (icon-only buttons) translate too.
   const labelled = [...document.querySelectorAll("[data-i18n-label]")];
   const spanishLabels = new Map(labelled.map((n) => [n, n.getAttribute("aria-label")]));
-  const flags = { es: "#flag-mx", en: "#flag-us", zh: "#flag-cn", ru: "#flag-ru", pt: "#flag-br", id: "#flag-id", vi: "#flag-vn" };
+  const flags = {
+    es: "#flag-mx", en: "#flag-us", zh: "#flag-cn", ru: "#flag-ru", pt: "#flag-br", id: "#flag-id", vi: "#flag-vn",
+    fr: "#flag-fr", de: "#flag-de", it: "#flag-it", ja: "#flag-jp", ko: "#flag-kr", tr: "#flag-tr", pl: "#flag-pl", uk: "#flag-ua", ar: "#flag-ar"
+  };
+  // Languages of the site only (the app has the 7 above): loaded from i18n/<code>.json when chosen.
+  const remote = new Set(["fr", "de", "it", "ja", "ko", "tr", "pl", "uk", "ar"]);
+  const rtl = new Set(["ar"]);
   // The page's language codes (html lang, and the app screenshots' tabs).
   const htmlLang = { zh: "zh-CN", pt: "pt-BR" };
   const langBtn = document.getElementById("langBtn");
   const langMenu = document.getElementById("langMenu");
   const langItems = [...langMenu.querySelectorAll("[data-lang]")];
 
+  let wanted = null;
   function setLang(lang) {
+    wanted = lang;
+    if (remote.has(lang) && !i18n[lang]) {
+      fetch("i18n/" + lang + ".json?v=1")
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((d) => { i18n[lang] = d; if (wanted === lang) setLang(lang); })
+        .catch(() => { if (wanted === lang) setLang("en"); });
+      return;
+    }
     const dict = i18n[lang];
     for (const n of nodes) {
       const key = n.dataset.i18n;
@@ -345,19 +360,23 @@
       if (n.hasAttribute("title")) n.title = text;
     }
     html.lang = htmlLang[lang] || lang;
+    html.dir = rtl.has(lang) ? "rtl" : "ltr";
     langBtn.querySelector(".flag use").setAttribute("href", flags[lang] || flags.es);
     for (const item of langItems) item.setAttribute("aria-checked", String(item.dataset.lang === lang));
     placeAll();
     try { localStorage.setItem("om_lang", lang); } catch (_) {}
   }
   let lang = null;
-  try { lang = localStorage.getItem("om_lang"); } catch (_) {}
+  // A link can name the language: ?lang=fr.
+  try { lang = new URLSearchParams(location.search).get("lang"); } catch (_) {}
+  if (!lang || !flags[lang]) try { lang = localStorage.getItem("om_lang"); } catch (_) {}
   if (!lang) {
     const nav = (navigator.language || "es").toLowerCase();
     const base = nav.split("-")[0];
     // Android's old code for Indonesian is "in".
-    lang = base === "in" ? "id" : (i18n[base] || base === "es") ? base : "en";
+    lang = base === "in" ? "id" : (i18n[base] || remote.has(base) || base === "es") ? base : "en";
   }
+  if (!flags[lang]) lang = "en";
   if (lang !== "es") setLang(lang);
 
   // Language menu: flag button, fades in; closes on a choice, outside tap or Escape; arrows move.
@@ -378,10 +397,13 @@
   });
   langMenu.addEventListener("keydown", (e) => {
     const i = langItems.indexOf(document.activeElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    // Two columns: up and down move by a row, left and right by one (mirrored right to left).
+    const step = { ArrowDown: 2, ArrowUp: -2, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) {
       e.preventDefault();
       const n = langItems.length;
-      langItems[(i + (e.key === "ArrowDown" ? 1 : n - 1)) % n].focus();
+      const by = html.dir === "rtl" && Math.abs(step) === 1 ? -step : step;
+      langItems[(i + by + n) % n].focus();
     }
   });
 
@@ -531,7 +553,9 @@
     ctl.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-dir]");
       if (!b || !strip) return;
-      strip.scrollBy({ left: Number(b.dataset.dir) * strip.clientWidth * 0.8, behavior: reduceMotion ? "auto" : "smooth" });
+      // Right to left, "next" is further left.
+      const dir = Number(b.dataset.dir) * (getComputedStyle(strip).direction === "rtl" ? -1 : 1);
+      strip.scrollBy({ left: dir * strip.clientWidth * 0.8, behavior: reduceMotion ? "auto" : "smooth" });
     });
   }
 

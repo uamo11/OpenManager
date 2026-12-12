@@ -9,6 +9,7 @@ on:
     paths:
       - 'web/**'
       - '.github/workflows/web-check.yml'
+      - 'tools/web-lang-shots.mjs'
 
 jobs:
   check:
@@ -31,7 +32,7 @@ jobs:
         "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=412,900 --virtual-time-budget=4000 \
           --screenshot=web-check/phone_en.png "http://localhost:8000/?" 2>/dev/null
         # The page picks the browser's language: Russian, Brazilian Portuguese, Indonesian, Vietnamese.
-        for l in ru pt-BR id vi; do
+        for l in ru pt-BR id vi fr ja ar; do
           "$CHROME" --headless=new --disable-gpu --hide-scrollbars --lang=$l --window-size=412,4200 --virtual-time-budget=4000 \
             --screenshot=web-check/phone_$l.png http://localhost:8000/ 2>/dev/null
         done
@@ -42,6 +43,10 @@ jobs:
             --screenshot=web-check/$name.png http://localhost:8000/ 2>/dev/null
         done
         ls -la web-check
+    - name: Languages (menu open, right to left, small screens)
+      run: |
+        npm i --no-save --silent puppeteer-core@23
+        CHROME=$(command -v google-chrome || command -v chromium) node tools/web-lang-shots.mjs http://localhost:8000/ web-check
     - name: Lighthouse (mobile)
       run: |
         npx -y lighthouse@12 http://localhost:8000/ --quiet --form-factor=mobile --screenEmulation.mobile \
