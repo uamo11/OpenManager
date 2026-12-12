@@ -31,6 +31,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -443,17 +444,54 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         return maxOf(longest, text.length - start)
     }
 
+    /** The "too large to color" notice was shown for this document (once, not on every theme). */
+    private var tooBigToColorShown = false
+
+    /**
+     * Coloring on, a language with colors, and [length] past the coloring limit: say why the
+     * text is plain instead of leaving it monochrome without a word (a565).
+     */
+    private fun notifyIfTooBigToColor(ctx: Context, length: Int) {
+        if (tooBigToColorShown || !TextEditorSettings.isSyntaxHighlighting(ctx)) return
+        if (currentLanguage == SyntaxLanguage.PLAIN_TEXT) return
+        if (FastSyntaxScanner.isWithinHighlightLimit(length, isLive = true)) return
+        tooBigToColorShown = true
+        val limit = PerformanceModeManager.currentBudget.editorLiveHighlightChars
+        val format = java.text.NumberFormat.getIntegerInstance()
+        Toast.makeText(
+            ctx, getString(R.string.om_text_editor_too_big_to_color, format.format(length), format.format(limit)),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
     /** Coloring and indentation for [currentLanguage] in [currentTheme], done by the editor. */
     private fun applyLanguage() {
         val ctx = context ?: return
         if (!this::binding.isInitialized) return
+        val length = editor.text.length
+        notifyIfTooBigToColor(ctx, length)
+        val highlighting = TextEditorSettings.isSyntaxHighlighting(ctx)
         editor.setEditorLanguage(
             OmCodeLanguage(
                 currentLanguage,
                 currentTheme,
-                TextEditorSettings.isSyntaxHighlighting(ctx) && !hasHugeLine,
+                highlighting && !hasHugeLine,
                 TextEditorSettings.isAutoClosePairs(ctx)
             )
+        )
+        logColors(ctx, length)
+    }
+
+    /** E2E (debug only): whether the document is shown in colors, and why not. */
+    private fun logColors(ctx: Context, length: Int) {
+        if (!me.zhanghai.android.files.BuildConfig.DEBUG || length == 0) return
+        val highlighting = TextEditorSettings.isSyntaxHighlighting(ctx)
+        val colored = highlighting && !hasHugeLine && currentLanguage != SyntaxLanguage.PLAIN_TEXT &&
+            FastSyntaxScanner.isWithinHighlightLimit(length, isLive = true)
+        android.util.Log.d(
+            "OMEditorColors",
+            "colored=$colored highlighting=$highlighting language=$currentLanguage length=$length " +
+                "limit=${PerformanceModeManager.currentBudget.editorLiveHighlightChars} hugeLine=$hasHugeLine"
         )
     }
 
@@ -1584,6 +1622,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.wordWrapItem.isChecked = isWordWrap
         menuBinding.lineNumbersItem.isChecked = showLineNumbers
         menuBinding.showInvisiblesItem.isChecked = showInvisibles
+        menuBinding.menu.findItem(R.id.action_syntax_highlighting)?.isChecked =
+            context?.let { TextEditorSettings.isSyntaxHighlighting(it) } ?: true
         menuBinding.readOnlyItem.isChecked = isReadOnly
         // Undo, redo and search are keys of the bottom bar: in the menu only while it is hidden
         // (read-only, or turned off in the preferences).
@@ -1692,6 +1732,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_theme -> {
                 showThemeSelectorDialog()
+                true
+            }
+            R.id.action_syntax_highlighting -> {
+                item.isChecked = !item.isChecked
+                TextEditorSettings.setSyntaxHighlighting(requireContext(), item.isChecked)
+                tooBigToColorShown = false
+                applyLanguage()
                 true
             }
             R.id.action_preferences -> {
@@ -2169,6 +2216,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         isSettingText = true
         editor.setText(text ?: "")
         isSettingText = false
+        context?.let {
+            notifyIfTooBigToColor(it, text?.length ?: 0)
+            logColors(it, text?.length ?: 0)
+        }
         viewModel.isTextChanged.value = false
     }
 

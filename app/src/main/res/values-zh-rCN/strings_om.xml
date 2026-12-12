@@ -3083,4 +3083,5 @@
     <string name="settings_category_text_editor_summary">选择菜单和大文件</string>
     <string name="settings_editor_selection_menu_title">选择文本时的按钮</string>
     <string name="settings_jump_editor">编辑器</string>
+    <string name="om_text_editor_too_big_to_color">未显示语法颜色：文件太大，无法着色（%1$s 个字符，上限为 %2$s）。</string>
 </resources>

@@ -164,6 +164,16 @@
         android:title="@string/text_editor_theme"
         app:showAsAction="never" />
 
+    <!-- Colorful or plain text, next to the theme (a565: the switch was only in Preferences). -->
+    <item
+        android:id="@+id/action_syntax_highlighting"
+        android:icon="@drawable/ic_code_24dp"
+        android:orderInCategory="91"
+        android:checkable="true"
+        android:checked="true"
+        android:title="@string/text_editor_syntax_highlighting"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_file_stats"
         android:icon="@drawable/information_icon_white_24dp"

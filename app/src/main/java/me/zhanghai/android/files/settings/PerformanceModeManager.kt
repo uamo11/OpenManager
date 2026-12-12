@@ -122,8 +122,10 @@ object PerformanceModeManager {
         runningAppsRefreshIntervalMs = 6000L,
         settingsViewCacheSize = 2,
         terminalTranscriptRows = 500,
-        editorMaxHighlightChars = 64_000,
-        editorLiveHighlightChars = 48_000,
+        // A big app's AndroidManifest.xml runs to 100–150 K characters and still gets its
+        // colors (a565: at 48 K it showed plain); the spans of 160 K are about 1 MB.
+        editorMaxHighlightChars = 200_000,
+        editorLiveHighlightChars = 160_000,
         editorMaxUndoHistory = 16,
         editorUseCustomFont = false,
         enableUiAnimations = false,

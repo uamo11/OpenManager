@@ -4678,6 +4678,84 @@ at=$(find_text "Previous position") && log "      Previous position is a key of 
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f $BIG
 
+log "=== Text editor: a big app's manifest is shown in colors in Ultra RAM mode; ⋮ > Syntax highlighting (a565) ==="
+# About 120 K characters of manifest: past the old 48 K Ultra RAM limit that left it monochrome.
+python3 - "$OUT/AndroidManifest.xml" <<'EOF'
+import sys
+rows = ['<?xml version="1.0" encoding="utf-8"?>',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.big">',
+        '    <application android:label="Big">']
+i = 0
+while sum(len(r) + 1 for r in rows) < 120_000:
+    rows.append(f'        <activity android:name="com.example.big.ui.Screen{i}" android:exported="false" '
+                f'android:theme="@style/Theme.Big" android:configChanges="orientation|screenSize" />')
+    i += 1
+rows += ['    </application>', '</manifest>']
+open(sys.argv[1], "w").write("\n".join(rows) + "\n")
+EOF
+adb shell mkdir -p /sdcard/om_colors
+adb push "$OUT/AndroidManifest.xml" /sdcard/om_colors/AndroidManifest.xml >/dev/null 2>&1
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE on >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
+    "file:///storage/emulated/0/om_colors/AndroidManifest.xml" --es DEMO_EDITOR_THEME one_dark >/dev/null; sleep 6
+hide_keyboard
+shot 63j_manifest_colors_ultra
+colors_on=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1 | sed 's/.*OMEditorColors: //')
+log "      $colors_on"
+if printf '%s' "$colors_on" | grep -q "colored=true" && printf '%s' "$colors_on" | grep -q "language=XML"; then
+    pass "a 120 K character manifest opens in colors in Ultra RAM mode"
+else
+    fail "the manifest is not colored in Ultra RAM mode: ${colors_on:-no log}"
+fi
+# syntax_item: opens ⋮ and prints where Syntax highlighting is (scrolling the menu down to it).
+syntax_item() {
+    local at try
+    at=$(find_text "More options" "Más opciones") && adb shell input tap $at
+    sleep 2
+    for try in 1 2 3; do
+        at=$(find_text "Syntax highlighting" "Resaltado de sintaxis") && { echo "$at"; return 0; }
+        adb shell input swipe 800 1600 800 700 300; sleep 1
+    done
+    return 1
+}
+adb logcat -c
+pos=$(syntax_item)
+menu_line=$(adb logcat -d -s OMEditorMenu 2>/dev/null | grep "items=" | tail -1)
+shot 63k_editor_menu_syntax_highlighting
+if printf '%s' "$menu_line" | grep -q "Syntax highlighting" && [ -n "$pos" ]; then
+    pass "the ⋮ menu has Syntax highlighting (colors or plain) next to the theme"
+else
+    fail "no Syntax highlighting in the ⋮ menu: $menu_line"
+fi
+if [ -n "$pos" ]; then
+    adb logcat -c
+    adb shell input tap $pos; sleep 2
+    shot 63l_manifest_monochrome
+    colors_off=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1 | sed 's/.*OMEditorColors: //')
+    log "      after the tap: $colors_off"
+    # And back on from the same menu item.
+    pos2=$(syntax_item)
+    adb logcat -c
+    [ -n "$pos2" ] && adb shell input tap $pos2
+    sleep 2
+    shot 63m_manifest_colors_again
+    colors_again=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1 | sed 's/.*OMEditorColors: //')
+    log "      tapped again: $colors_again"
+    if printf '%s' "$colors_off" | grep -q "colored=false highlighting=false" &&
+        printf '%s' "$colors_again" | grep -q "colored=true highlighting=true"; then
+        pass "⋮ > Syntax highlighting turns the manifest monochrome and back to colors"
+    else
+        fail "the menu item did not switch the colors (off: ${colors_off:-none} · on: ${colors_again:-none})"
+    fi
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE off >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_colors
+
 log "=== Settings: Text editor > Buttons when selecting text ==="
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 # The Editor chip is the fifth one, past the screen edge: swipe the chip row as a user would.

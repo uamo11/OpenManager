@@ -3109,4 +3109,5 @@
     <string name="settings_category_text_editor_summary">Меню выделения и большие файлы</string>
     <string name="settings_editor_selection_menu_title">Кнопки при выделении текста</string>
     <string name="settings_jump_editor">Редактор</string>
+    <string name="om_text_editor_too_big_to_color">Без подсветки синтаксиса: файл слишком большой для подсветки (%1$s символов, предел %2$s).</string>
 </resources>
