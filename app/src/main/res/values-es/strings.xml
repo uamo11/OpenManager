@@ -958,6 +958,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Iconos de la app (barra lateral y botones)</string>
+    <string name="settings_custom_background_title">Imagen de fondo</string>
+    <string name="settings_custom_background_summary_default">Predeterminado (sin imagen)</string>
+    <string name="settings_custom_background_summary_set">Tu imagen · toca para elegir otra</string>
+    <string name="settings_custom_background_working">Preparando el fondo…</string>
+    <string name="settings_custom_background_dim_title">Oscurecer el fondo</string>
+    <string name="settings_custom_background_blur_title">Desenfocar el fondo</string>
+    <string name="settings_custom_background_restore_title">Restaurar fondo por defecto</string>
+    <string name="settings_custom_background_failed">Esta imagen no se puede usar como fondo</string>
     <string name="settings_ui_icon_style_opt_0_desc">Insignias redondas, como siempre</string>
     <string name="settings_ui_icon_style_opt_1_desc">Iconos 3D a todo color, con volumen y brillo</string>
     <string name="settings_ui_icon_style_opt_2_desc">Iconos de contorno redondeado con relleno suave</string>
@@ -3958,8 +3966,6 @@
     <string name="om_comp_perm_revoked_format">Quitado: %1$s</string>
     <string name="om_comp_perm_change_failed_format">No se pudo cambiar %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Conceder o quitar</string>
-    <string name="om_drawer_more_tools">Más herramientas</string>
-    <string name="om_drawer_manage_tools">Administrar herramientas</string>
     <string name="om_update_frequency_title">Buscar actualizaciones</string>
     <string name="om_update_frequency_every_open">Cada vez que abres la app</string>
     <string name="om_update_frequency_daily">Cada día</string>

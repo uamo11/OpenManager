@@ -241,6 +241,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Ikon aplikasi (bilah samping dan tombol)</string>
+    <string name="settings_custom_background_title">Gambar latar</string>
+    <string name="settings_custom_background_summary_default">Bawaan (tanpa gambar)</string>
+    <string name="settings_custom_background_summary_set">Gambar Anda · ketuk untuk memilih yang lain</string>
+    <string name="settings_custom_background_working">Menyiapkan latar…</string>
+    <string name="settings_custom_background_dim_title">Gelapkan latar</string>
+    <string name="settings_custom_background_blur_title">Buramkan latar</string>
+    <string name="settings_custom_background_restore_title">Pulihkan latar bawaan</string>
+    <string name="settings_custom_background_failed">Gambar ini tidak dapat digunakan sebagai latar</string>
     <string name="settings_ui_icon_style_opt_0_desc">Lencana bulat, seperti biasa</string>
     <string name="settings_ui_icon_style_opt_1_desc">Ikon 3D penuh warna dengan volume dan kilau</string>
     <string name="settings_ui_icon_style_opt_2_desc">Ikon garis bulat dengan isian lembut</string>
@@ -3094,8 +3102,6 @@
     <string name="om_comp_perm_revoked_format">Dicabut: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Tidak dapat mengubah %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Beri atau cabut</string>
-    <string name="om_drawer_more_tools">Alat lainnya</string>
-    <string name="om_drawer_manage_tools">Kelola alat</string>
     <string name="om_update_frequency_title">Cari pembaruan</string>
     <string name="om_update_frequency_every_open">Setiap kali aplikasi dibuka</string>
     <string name="om_update_frequency_daily">Setiap hari</string>

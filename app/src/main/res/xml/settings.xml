@@ -200,6 +200,40 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="true" />
 
+        <Preference
+            android:key="key_custom_background"
+            android:title="@string/settings_custom_background_title"
+            android:summary="@string/settings_custom_background_summary_default"
+            app:iconSpaceReserved="true" />
+
+        <SeekBarPreference
+            android:key="key_custom_background_dim"
+            android:title="@string/settings_custom_background_dim_title"
+            android:defaultValue="35"
+            android:max="90"
+            app:min="0"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false"
+            app:isPreferenceVisible="false"
+            app:iconSpaceReserved="true" />
+
+        <SeekBarPreference
+            android:key="key_custom_background_blur"
+            android:title="@string/settings_custom_background_blur_title"
+            android:defaultValue="0"
+            android:max="25"
+            app:min="0"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false"
+            app:isPreferenceVisible="false"
+            app:iconSpaceReserved="true" />
+
+        <Preference
+            android:key="key_custom_background_restore"
+            android:title="@string/settings_custom_background_restore_title"
+            app:isPreferenceVisible="false"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.IconMenuPreference
             android:key="@string/pref_key_launcher_icon"
             android:title="@string/settings_launcher_icon_title"

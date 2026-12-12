@@ -11,6 +11,16 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
+    <!-- Custom background (Settings > Appearance): one static image behind the panels, already
+         blurred and darkened; gone with the default background. -->
+    <ImageView
+        android:id="@+id/customBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <!-- Activity Main Content -->
     <LinearLayout
         android:id="@+id/activityRoot"
@@ -396,7 +406,7 @@
                 <TextView
                     android:id="@+id/tvDrawerLocalHeader"
                     android:layout_width="match_parent"
-                    android:layout_height="30dp"
+                    android:layout_height="28dp"
                     android:gravity="center_vertical"
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
@@ -421,9 +431,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="16dp"
-                        android:paddingTop="6dp"
+                        android:paddingTop="4dp"
                         android:paddingEnd="16dp"
-                        android:paddingBottom="6dp">
+                        android:paddingBottom="4dp">
 
                         <FrameLayout
                             android:layout_width="36dp"
@@ -480,9 +490,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="16dp"
-                        android:paddingTop="6dp"
+                        android:paddingTop="4dp"
                         android:paddingEnd="16dp"
-                        android:paddingBottom="6dp">
+                        android:paddingBottom="4dp">
 
                         <FrameLayout
                             android:layout_width="36dp"
@@ -534,7 +544,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemDownloads"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -580,7 +590,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemAndroidData"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -633,7 +643,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemAddStorage"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -666,8 +676,8 @@
                 <TextView
                     android:id="@+id/tvDrawerBookmarksHeader"
                     android:layout_width="match_parent"
-                    android:layout_height="30dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="2dp"
                     android:gravity="center_vertical"
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
@@ -688,8 +698,8 @@
                 <TextView
                     android:id="@+id/tvDrawerToolsHeader"
                     android:layout_width="match_parent"
-                    android:layout_height="30dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="2dp"
                     android:gravity="center_vertical"
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
@@ -708,7 +718,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemApktool"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -740,7 +750,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemInstalledApps"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -772,7 +782,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemRunningApps"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -803,7 +813,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemTextEditor"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -835,7 +845,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemTerminal"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -867,7 +877,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemConnections"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -899,7 +909,7 @@
                     <LinearLayout
                         android:id="@+id/drawerItemRecycleBin"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:background="?selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -927,38 +937,6 @@
                             android:textSize="14.5sp" />
                     </LinearLayout>
 
-                    <!-- The tools unticked in "Manage tools" (MT Manager's "More tools"); holding it
-                         opens "Manage tools". -->
-                    <LinearLayout
-                        android:id="@+id/drawerItemMoreTools"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:background="?selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp">
-
-                        <FrameLayout
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:background="@drawable/drawer_icon_circle">
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:src="@drawable/ic_more_horiz_24dp"
-                                app:tint="#DCDCDC" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
-                            android:text="@string/om_drawer_more_tools"
-                            android:textColor="#FFFFFF"
-                            android:textSize="14.5sp" />
-                    </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>
@@ -980,7 +958,7 @@
             <LinearLayout
                 android:id="@+id/drawerItemAbout"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="?selectableItemBackground"
                 android:gravity="center"
@@ -1008,7 +986,7 @@
             <LinearLayout
                 android:id="@+id/drawerItemExit"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:background="?selectableItemBackground"
                 android:gravity="center"

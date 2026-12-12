@@ -197,56 +197,26 @@ else
     fail "OpenManager is not flagged LARGE_HEAP"
 fi
 
-log "=== Side bar: Manage tools / More tools, as MT Manager (owner, 3.5.3) ==="
-read -r tw th <<< "$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
-# drawer_bottom: the side bar open and scrolled to its end, where More tools is.
-drawer_bottom() {
-    demo drawer; sleep 2
-    adb shell input swipe $((tw / 4)) $((th * 3 / 4)) $((tw / 4)) $((th / 5)) 300; sleep 1
-}
-drawer_bottom
-if pos=$(node_center_by_id drawerItemMoreTools); then
-    adb shell input tap $pos; sleep 2
-    # Nothing is hidden yet: More tools goes straight to Manage tools.
-    if wait_text 10 "Manage tools" "Administrar herramientas" >/dev/null && tpos=$(find_text "Terminal"); then
-        shot 00b_drawer_manage_tools
-        adb shell input tap $tpos; sleep 1
-        opos=$(find_text "OK" "Aceptar") && adb shell input tap $opos; sleep 2
-        drawer_bottom
-        if node_center_by_id drawerItemTerminal >/dev/null; then
-            fail "Terminal is still in the side bar after unticking it"
-        else
-            pass "a tool unticked in Manage tools leaves the side bar"
-        fi
-        pos=$(node_center_by_id drawerItemMoreTools) && adb shell input tap $pos; sleep 2
-        if wait_text 10 "More tools" "Más herramientas" >/dev/null && find_text "Terminal" >/dev/null; then
-            shot 00c_drawer_more_tools
-            pass "More tools lists the tool taken out of the side bar"
-            mpos=$(find_text "Manage tools" "Administrar herramientas") && adb shell input tap $mpos; sleep 2
-            tpos=$(find_text "Terminal") && adb shell input tap $tpos; sleep 1
-            opos=$(find_text "OK" "Aceptar") && adb shell input tap $opos; sleep 2
-        else
-            shot 00c_drawer_more_tools_missing
-            fail "More tools does not list the hidden tool"
-        fi
-        drawer_bottom
-        if node_center_by_id drawerItemTerminal >/dev/null; then
-            pass "ticking it again brings Terminal back to the side bar"
-        else
-            fail "Terminal did not come back to the side bar"
-            adb shell "run-as $PKG sed -i '/drawer_hidden_tools/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml" 2>/dev/null || true
-        fi
-    else
-        shot 00b_drawer_manage_tools_missing
-        fail "More tools did not open Manage tools"
-    fi
+log "=== Side bar: every tool in a row, no More tools, tighter spacing (owner, 3.5.4) ==="
+# The rows are 44 dp (were 48), headers 28 dp, the icons (36 dp) and text (14.5 sp) as before;
+# "More tools" is gone. The list's height and whether it fits are logged (OMDrawerFit).
+adb logcat -c
+demo drawer; sleep 3
+shot 00b_drawer_compact
+dfit=$(adb logcat -d -s OMDrawerFit 2>/dev/null | tail -1 | sed 's/.*OMDrawerFit: //' | tr -d '\r')
+log "      ${dfit:-no fit log}"
+if find_text "More tools" "Más herramientas" >/dev/null || grep -q "drawerItemMoreTools" "$OUT/ui.xml" 2>/dev/null; then
+    fail "the side bar still has a More tools row"
+elif node_center_by_id drawerItemApktool >/dev/null && [ -n "$dfit" ]; then
+    pass "the side bar has no More tools row; every tool is in it ($dfit)"
 else
-    shot 00b_drawer_no_more_tools
-    fail "no More tools row at the end of the side bar"
+    fail "the side bar did not show its tools (${dfit:-no fit log})"
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
 log "=== Updates: hold Check for updates to choose how often (owner, 3.5.3) ==="
+# The screen's width and height for the swipes (they were unset here: swipes went to 0,0).
+read -r tw th <<< "$(adb shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)"
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 cpos=""
 for _ in $(seq 1 25); do
@@ -283,6 +253,125 @@ else
     fail "Check for updates is not in Settings"
     adb shell input keyevent KEYCODE_BACK; sleep 1
 fi
+
+log "=== Custom background: one static picture behind the panels, restored from Settings (owner, 3.5.4) ==="
+# Settings > Appearance > Background image: the picture is cut to the screen, blurred and darkened
+# once on a worker thread (OMBackground "processed"), decoded once in RGB_565 ("loaded") and shown
+# in one ImageView. Coming back to the screen redoes nothing; Restore deletes it.
+# blue_share: % of the panel area (25-80 % of the height) that is clearly blue, as the demo picture.
+blue_share() {
+    timeout 30 adb exec-out screencap > "$OUT/bg.raw" 2>/dev/null
+    python3 - "$OUT/bg.raw" <<'PY'
+import struct, sys
+raw = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", raw[:8])
+head = len(raw) - w * h * 4
+blue = total = 0
+for y in range(int(h * 0.25), int(h * 0.80), 6):
+    row = head + y * w * 4
+    for x in range(int(w * 0.05), int(w * 0.95), 6):
+        r, g, b = raw[row + x * 4], raw[row + x * 4 + 1], raw[row + x * 4 + 2]
+        total += 1
+        if b > 70 and b > r + 40:
+            blue += 1
+print(blue * 100 // max(total, 1))
+PY
+    rm -f "$OUT/bg.raw"
+}
+# gfx_scroll: scrolls the left panel up and down, then "frames=N janky=P% p90=Xms".
+gfx_scroll() {
+    adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+    for _ in 1 2 3; do
+        adb shell input swipe $((tw / 4)) $((th * 3 / 4)) $((tw / 4)) $((th / 3)) 250; sleep 1
+        adb shell input swipe $((tw / 4)) $((th / 3)) $((tw / 4)) $((th * 3 / 4)) 250; sleep 1
+    done
+    adb shell dumpsys gfxinfo $PKG 2>/dev/null | tr -d '\r' | awk '
+        /Total frames rendered:/ { f = $4 }
+        /Janky frames:/ { j = $4; gsub(/[()]/, "", j) }
+        /^90th percentile:/ { p = $3 }
+        END { printf "frames=%s janky=%s p90=%s", f, j, p }'
+}
+read -r tw th <<< "$(adb shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)"
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+gfx_plain=$(gfx_scroll)
+plain_blue=$(blue_share)
+adb logcat -c
+adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG custom_background --ei BG_DIM 30 --ei BG_BLUR 8 >/dev/null 2>&1
+for _ in $(seq 1 40); do adb logcat -d -s OMBackground | grep -q "shown=true" && break; sleep 1; done
+sleep 1
+shot 00f_custom_background
+bg_blue=$(blue_share)
+bglog=$(adb logcat -d -s OMBackground | sed 's/.*OMBackground *: //' | tr -d '\r')
+log "$(printf '%s' "$bglog" | sed 's/^/      /')"
+lsize=$(printf '%s' "$bglog" | sed -n 's/^loaded \([0-9]*x[0-9]*\) .*/\1/p' | head -1)
+if printf '%s' "$bglog" | grep -q "demo set ok=true" && [ "$(printf '%s' "$bglog" | grep -c '^processed ')" = 1 ] \
+    && printf '%s' "$bglog" | grep -q "^loaded .*config=RGB_565" \
+    && { [ "$lsize" = "${tw}x${th}" ] || [ "$lsize" = "$((tw / 2))x$((th / 2))" ]; } \
+    && printf '%s' "$bglog" | grep -q "shown=true .*config=RGB_565"; then
+    pass "the picture is cut to the screen and processed once, then decoded once in RGB_565 ($lsize on ${tw}x${th})"
+else
+    fail "the custom background was not processed once and shown as one RGB_565 picture of the screen (${tw}x${th})"
+fi
+log "      panel area clearly blue: ${plain_blue:-?} % before, ${bg_blue:-?} % with the background"
+if [ -n "$bg_blue" ] && [ "$bg_blue" -ge 40 ] && [ -n "$plain_blue" ] && [ "$plain_blue" -lt 15 ]; then
+    pass "the picture shows through both panels behind the files ($bg_blue % of the panel area)"
+else
+    fail "the custom background does not show behind the panels (${bg_blue:-?} %, ${plain_blue:-?} % before)"
+fi
+# Back to the screen: nothing decoded, processed or blurred again.
+adb logcat -c
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
+gfx_bg=$(gfx_scroll)
+again=$(adb logcat -d -s OMBackground | grep -cE "processed|loaded|shown=")
+log "      gfxinfo while scrolling: $gfx_plain without, $gfx_bg with the background"
+jp=$(printf '%s' "$gfx_plain" | sed -n 's/.*janky=\([0-9]*\).*/\1/p')
+jb=$(printf '%s' "$gfx_bg" | sed -n 's/.*janky=\([0-9]*\).*/\1/p')
+if [ "$again" = 0 ] && [ -n "$jb" ] && [ -n "$jp" ] && [ "$jb" -le $((jp + 15)) ]; then
+    pass "coming back redoes nothing and scrolling over the picture is as smooth (janky $jp % -> $jb %)"
+else
+    fail "the background was worked on again ($again log lines) or scrolling got slower (janky ${jp:-?} % -> ${jb:-?} %)"
+fi
+# Settings: the darkening and blur sliders and Restore default background are there with a picture.
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
+bpos=""
+for _ in $(seq 1 25); do
+    bpos=$(find_text "Background image" "Imagen de fondo") && break
+    adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 4)) 250; sleep 1
+done
+rpos=""
+if [ -n "$bpos" ]; then
+    read -r bx by <<< "$bpos"
+    adb shell input swipe $((tw / 2)) $by $((tw / 2)) $((th / 4)) 400; sleep 1
+    rpos=$(find_text "Restore default background" "Restaurar fondo por defecto")
+fi
+shot 00g_custom_background_settings
+if [ -n "$rpos" ] && find_text "Darken background" "Oscurecer el fondo" >/dev/null \
+    && find_text "Blur background" "Desenfocar el fondo" >/dev/null; then
+    pass "Appearance has the picture, its darkening and blur sliders and Restore default background"
+else
+    fail "Appearance does not show the background image settings"
+fi
+if [ -n "$rpos" ]; then
+    adb logcat -c
+    adb shell input tap $rpos; sleep 2
+    left=$(adb shell run-as $PKG ls files 2>/dev/null | tr -d '\r' | grep -c "custom_background")
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1
+    for _ in $(seq 1 20); do adb logcat -d -s OMBackground | grep -q "shown=false" && break; sleep 1; done
+    sleep 1
+    shot 00h_custom_background_restored
+    back_blue=$(blue_share)
+    if [ "$left" = 0 ] && adb logcat -d -s OMBackground | grep -q "restored default" \
+        && adb logcat -d -s OMBackground | grep -q "shown=false" && [ -n "$back_blue" ] && [ "$back_blue" -lt 15 ]; then
+        pass "Restore default background deletes the picture and the panels are back as before ($back_blue % blue)"
+    else
+        fail "Restore default background left files ($left) or the picture on screen (${back_blue:-?} % blue)"
+    fi
+fi
+adb logcat -d > "$OUT/logcat_custom_background.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_custom_background.txt"; then fail "crash with the custom background"; fi
+adb shell am force-stop $PKG; sleep 1
 
 log "=== Connections UI ==="
 demo drawer; sleep 2
@@ -3167,12 +3256,12 @@ scroll = bounds("drawerScrollView")
 def cut(b):
     return bool(scroll) and (b[1] <= scroll[0][1] or b[3] >= scroll[0][3])
 shown = [t for t in tools if bounds(t)]
-small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 44 * d and not cut(bounds(t)[0])]
+small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 43.5 * d and not cut(bounds(t)[0])]
 rows = [b for b in bounds("tvStorageTitle")]
 ex = bounds("drawerItemExit")
 screen_h = max(int(m) for m in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"', xml))
 exit_ok = bool(ex and scroll and ex[0][1] >= scroll[0][3] - 2 and ex[0][3] <= screen_h
-               and ex[0][3] - ex[0][1] >= 44 * d)
+               and ex[0][3] - ex[0][1] >= 43.5 * d)
 # The gap between the list's end and Exit: only the divider (2 dp) when the list is short.
 gap = round((ex[0][1] - scroll[0][3]) / d) if ex and scroll else -1
 print("tools=%d/%d small=%s bookmarks=%d exit=%s gap=%ddp" % (
@@ -8997,7 +9086,10 @@ else
     fail "vault import skipped (clip or vault folder missing)"
 fi
 
-# Hold + for 2.5 s (3.3 here): the vault opens and asks for the password; FLAG_SECURE screens.
+# Hold + for 2.5 s (3.3 here): the password (or fingerprint) is asked right over the file list,
+# and the vault's screen only starts once it is unlocked (owner, 3.5.4): before, the vault opened
+# first, blank behind the prompt. Cancelled, the user stays in the file list.
+vault_activity_up() { adb shell dumpsys activity activities 2>/dev/null | grep -q "vault.VaultActivity"; }
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -n "$MAIN" >/dev/null 2>&1; sleep 4
 adb logcat -c
@@ -9005,19 +9097,34 @@ if pos=$(node_center_by_id btnBottomAdd); then
     adb shell input swipe $pos $pos 3300; sleep 2
 fi
 if vault_unlock_wait 15; then
-    pass "holding + for 2.5 s opens the vault, which asks for the password"
+    shot 99_vault_entry_add_prompt
+    if vault_activity_up; then
+        fail "holding +: the vault's screen was started before it was unlocked"
+    elif adb logcat -d -s OMVault | grep -q "entry: auth over FileListActivity"; then
+        pass "holding + for 2.5 s asks for the password over the file list; the vault is not started yet"
+    else
+        fail "holding +: the password was not asked over the file list"
+    fi
 else
     shot 99_vault_entry_add
-    fail "holding + did not open the vault"
+    fail "holding + did not ask for the vault's password"
 fi
-if vault_secure VaultActivity; then
-    pass "the vault window is FLAG_SECURE (no screenshots, blank in recents)"
+adb shell input keyevent BACK; sleep 2
+if ! vault_activity_up && node_center_by_id btnBottomAdd >/dev/null && \
+    adb logcat -d -s OMVault | grep -q "entry: auth ok=false"; then
+    pass "cancelling the prompt leaves the user in the file list; the vault never opened"
 else
-    fail "the vault window is not FLAG_SECURE"
+    shot 99_vault_entry_cancel
+    fail "cancelling the vault's prompt did not leave the user where they were"
 fi
+adb logcat -c
+if pos=$(node_center_by_id btnBottomAdd); then
+    adb shell input swipe $pos $pos 3300; sleep 2
+fi
+vault_unlock_wait 15 >/dev/null
 vault_type_password wrongPass1; sleep 6
-if vault_unlock_wait 5 && ! adb logcat -d -s OMVault | grep -q "list items="; then
-    pass "a wrong password is refused (asked again)"
+if vault_unlock_wait 5 && ! vault_activity_up && ! adb logcat -d -s OMVault | grep -q "list items="; then
+    pass "a wrong password is refused (asked again), still over the file list"
 else
     fail "a wrong password was not refused"
 fi
@@ -9030,6 +9137,16 @@ if printf '%s' "$vlist" | grep -qE "items=[1-3]( |$)" && npos=$(wait_text 5 "om_
     pass "the list shows the video by its real name (decrypted from the header)"
 else
     fail "vault list: '$vlist'"
+fi
+if adb logcat -d -s OMVault | grep -q "entry: auth ok=true" && vault_activity_up; then
+    pass "unlocked: only now the vault's screen starts"
+else
+    fail "the vault's screen did not start after the password"
+fi
+if vault_secure VaultActivity; then
+    pass "the vault window is FLAG_SECURE (no screenshots, blank in recents)"
+else
+    fail "the vault window is not FLAG_SECURE"
 fi
 
 # The view button cycles list -> thumbnails -> large thumbnails (only the picture and its
@@ -9282,6 +9399,7 @@ adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
 log "=== Vault: the thumbnail is the frame at 60 s, also for videos imported before (owner, 3.5.3) ==="
 # 75 s black for its first 58 s, with its only key frame at 0 s: the frame 30 s in (the old rule),
 # or the key frame nearest 60 s, is black; the frame at 60 s is the colored test pattern.
+# Vertical 720x1280 (a Short): the thumbnail is its sharp 16:9 middle, 720x405 (3.5.4: rule 3).
 if [ -f /tmp/om_vault_black58.mp4 ]; then
     adb logcat -c
     adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS >/dev/null 2>&1
@@ -9299,15 +9417,23 @@ if [ -f /tmp/om_vault_black58.mp4 ]; then
     vi=$(printf '%s' "$vthumb" | sed -n 's/.*imported=\([0-9-]*\)%.*/\1/p')
     vo=$(printf '%s' "$vthumb" | sed -n 's/.* old=\([0-9-]*\)%.*/\1/p')
     va=$(printf '%s' "$vthumb" | sed -n 's/.* after=\([0-9-]*\)%.*/\1/p')
-    if [ -n "$vi" ] && [ "$vi" -ge 30 ] && printf '%s' "$vthumb" | grep -q "importRule=2"; then
+    vw=$(printf '%s' "$vthumb" | sed -n 's/.* size=\([0-9]*\)x\([0-9]*\).*/\1/p')
+    vh=$(printf '%s' "$vthumb" | sed -n 's/.* size=\([0-9]*\)x\([0-9]*\).*/\2/p')
+    if [ -n "$vi" ] && [ "$vi" -ge 30 ] && printf '%s' "$vthumb" | grep -q "importRule=3"; then
         pass "an imported video's thumbnail is the frame at 60 s, not its black opening ($vi % bright)"
     else
         fail "the imported video's thumbnail is not the frame at 60 s: '$vthumb'"
     fi
-    if [ "$vo" = "0" ] && [ -n "$va" ] && [ "$va" -ge 30 ] && printf '%s' "$vthumb" | grep -q "rewrite=0 .*retaken=true .*rule=2"; then
-        pass "a video imported before gets its thumbnail taken again at 60 s, written in place ($vo % -> $va % bright)"
+    if [ "$vo" = "0" ] && [ -n "$va" ] && [ "$va" -ge 30 ] && printf '%s' "$vthumb" | grep -q "rewrite=0 .*retaken=true .*rule=3"; then
+        pass "a video imported before gets its thumbnail taken again at 60 s ($vo % -> $va % bright)"
     else
         fail "the old video's black thumbnail was not taken again: '$vthumb'"
+    fi
+    # 16:9 within a pixel, and sharp: 720 px wide from a 720 px wide video (was 320).
+    if [ -n "$vw" ] && [ "$vw" -ge 640 ] && [ $((vw * 9 / 16 - vh)) -ge -1 ] && [ $((vw * 9 / 16 - vh)) -le 1 ]; then
+        pass "a vertical video's thumbnail is its sharp 16:9 middle (${vw}x${vh})"
+    else
+        fail "the vertical video's thumbnail is small or not 16:9: '$vthumb'"
     fi
     adb logcat -d > "$OUT/logcat_vault_thumb.txt" 2>/dev/null || true
     if app_crashed "$OUT/logcat_vault_thumb.txt"; then fail "crash while taking vault thumbnails"; fi

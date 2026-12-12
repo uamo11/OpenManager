@@ -242,6 +242,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">应用图标（侧边栏和按钮）</string>
+    <string name="settings_custom_background_title">背景图片</string>
+    <string name="settings_custom_background_summary_default">默认（无图片）</string>
+    <string name="settings_custom_background_summary_set">你的图片 · 点按以选择其他图片</string>
+    <string name="settings_custom_background_working">正在准备背景…</string>
+    <string name="settings_custom_background_dim_title">背景变暗</string>
+    <string name="settings_custom_background_blur_title">背景模糊</string>
+    <string name="settings_custom_background_restore_title">恢复默认背景</string>
+    <string name="settings_custom_background_failed">无法将此图片用作背景</string>
     <string name="settings_ui_icon_style_opt_0_desc">圆形徽章，与以往相同</string>
     <string name="settings_ui_icon_style_opt_1_desc">全彩立体 3D 图标，带光泽</string>
     <string name="settings_ui_icon_style_opt_2_desc">圆润线条图标，柔和填充</string>
@@ -3093,8 +3101,6 @@
     <string name="om_comp_perm_revoked_format">已撤销：%1$s</string>
     <string name="om_comp_perm_change_failed_format">无法更改 %1$s：%2$s</string>
     <string name="om_comp_perm_switch_description">授予或撤销</string>
-    <string name="om_drawer_more_tools">更多工具</string>
-    <string name="om_drawer_manage_tools">管理工具</string>
     <string name="om_update_frequency_title">检查更新</string>
     <string name="om_update_frequency_every_open">每次打开应用时</string>
     <string name="om_update_frequency_daily">每天</string>

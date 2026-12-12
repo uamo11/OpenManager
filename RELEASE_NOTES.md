@@ -1,3 +1,19 @@
+# OpenManager v3.5.4: fondo personalizado, huella directa en la bóveda, miniaturas nítidas y menú lateral compacto
+
+### 🖼️ Fondo personalizado
+- **Nuevo en Ajustes › Apariencia › Imagen de fondo**: elige una imagen de la galería para ponerla detrás de los dos paneles. Puedes **oscurecerla** (0–90 %) y **desenfocarla** (opcional) con dos controles deslizantes.
+- La imagen se prepara **una sola vez, en segundo plano**: se decodifica reducida (`inSampleSize`), se recorta y se escala a la pantalla, y se le aplican el desenfoque y el oscurecimiento. El resultado se guarda en WebP dentro de la app. Mientras usas la app no se calcula nada: es una sola imagen fija en RGB_565 (la mitad de memoria), y con Ultra RAM ocupa la mitad.
+- **«Restaurar fondo por defecto»** borra la imagen y libera la memoria.
+
+### 🔒 Bóveda
+- **Mantener pulsado «+» pide la huella (o la contraseña) ahí mismo**, sobre la lista de archivos. La bóveda solo se abre si la verificación sale bien; si la cancelas, te quedas donde estabas.
+- **Miniaturas nítidas en 16:9**: se toman a 960×540 en JPEG de buena calidad (antes eran pequeñas y borrosas). Los vídeos verticales muestran su parte central. Las miniaturas que no caben en el hueco del `.om4` se guardan cifradas aparte, en `.thumbs/`, ligadas a su archivo.
+- **Las miniaturas antiguas se rehacen solas** en segundo plano al abrir la bóveda. En la lista se decodifican al tamaño de la celda y se guardan en una caché limitada (8 MB con Ultra RAM).
+
+### ☰ Menú lateral
+- **Se quita «Más herramientas»**: todas las herramientas vuelven a estar en el menú.
+- Filas algo más bajas (44 dp en vez de 48) y cabeceras más compactas, **con los mismos iconos y el mismo tamaño de texto**, para que quepa todo con menos desplazamiento.
+
 # OpenManager v3.5.3: editar tablas SQLite sin rowid, «Más herramientas» en el menú lateral, frecuencia de actualizaciones, miniaturas de la bóveda en el segundo 60 y WebDAV por http en la red local
 
 ### 🗄️ Editor SQLite

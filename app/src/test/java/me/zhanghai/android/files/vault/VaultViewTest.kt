@@ -32,6 +32,37 @@ class VaultViewTest {
     }
 
     @Test
+    fun thumbnailsAreSharpSixteenByNineCuts() {
+        // Rule 3 (3.5.4): 960×540; older thumbnails (320 px, rule 2) are taken again.
+        assertEquals(3, VaultImporter.THUMB_RULE)
+        assertEquals(960, VaultImporter.THUMB_WIDTH)
+        assertEquals(540, VaultImporter.THUMB_HEIGHT)
+        // A Short (1080×1920) decodes at 960 wide, so its 16:9 middle is still 960×540.
+        assertEquals(960 to 1707, VaultImporter.decodeSizeFor(1080, 1920))
+        // 4K landscape decodes at 540 high (not 33 MB), 1080p at 960×540; small ones whole.
+        assertEquals(960 to 540, VaultImporter.decodeSizeFor(3840, 2160))
+        assertEquals(960 to 540, VaultImporter.decodeSizeFor(1920, 1080))
+        assertNull(VaultImporter.decodeSizeFor(720, 1280))
+        assertNull(VaultImporter.decodeSizeFor(0, 0))
+        // The cut is the middle, 16:9, of any frame.
+        assertEquals(listOf(0, 656, 1080, 607), VaultImporter.cut169(1080, 1920).toList())
+        assertEquals(listOf(0, 0, 1920, 1080), VaultImporter.cut169(1920, 1080).toList())
+        assertEquals(listOf(400, 0, 1440, 810), VaultImporter.cut169(2240, 810).toList())
+        assertEquals(listOf(0, 437, 720, 405), VaultImporter.cut169(720, 1280).toList())
+    }
+
+    @Test
+    fun thumbnailsAreDecodedForTheCellNotBigger() {
+        // A 960 px thumbnail is never decoded smaller than its cell: whole in a large cell or a
+        // 540 px grid cell, halved for a 96 dp list row at 3× (288 px).
+        assertEquals(1, VaultConfig.thumbSampleSize(960, 1080))
+        assertEquals(1, VaultConfig.thumbSampleSize(960, 540))
+        assertEquals(2, VaultConfig.thumbSampleSize(960, 288))
+        assertEquals(4, VaultConfig.thumbSampleSize(960, 200))
+        assertEquals(1, VaultConfig.thumbSampleSize(960, 0))
+    }
+
+    @Test
     fun theQualityBadgeComesFromTheShortSide() {
         assertEquals("4K", VaultConfig.qualityLabel(3840, 2160))
         assertEquals("4K", VaultConfig.qualityLabel(2160, 3840))

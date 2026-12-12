@@ -100,7 +100,7 @@ object VaultDemo {
 
     /**
      * E2E (owner, 3.5.3): imports [path] (a clip black for its first 58 s, with a key frame only at
-     * the start) and logs how bright its thumbnail is; then makes it look like a video of an older
+     * the start; vertical since 3.5.4) and logs how bright and how big its thumbnail is; then makes it look like a video of an older
      * vault (black thumbnail, no rule) and takes its thumbnail again as the vault list does.
      */
     fun thumbCheck(context: Context, password: String, path: String) {
@@ -141,7 +141,8 @@ object VaultDemo {
                     Log.i(
                         TAG,
                         "thumb imported=$imported% importRule=${meta.thumbRule} room=$room rewrite=$rewrite old=$old% " +
-                            "retaken=${retaken?.second != null} after=$after% rule=$rule"
+                            "retaken=${retaken?.second != null} after=$after% rule=$rule size=${thumbSize(file)} " +
+                            "outside=${VaultConfig.thumbFile(file).exists()}"
                     )
                 } finally {
                     VaultSession.jobEnded()
@@ -151,6 +152,14 @@ object VaultDemo {
                 Log.e(TAG, "thumb failed", t)
             }
         }.start()
+    }
+
+    /** The stored thumbnail's width×height. */
+    private fun thumbSize(file: File): String {
+        val bytes = VaultSession.open(file).let { ref -> try { ref.thumbnail() } finally { ref.close() } } ?: return "none"
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        return "${o.outWidth}x${o.outHeight}"
     }
 
     /** Share of the stored thumbnail's sampled pixels that are not dark, in percent (-1: none). */

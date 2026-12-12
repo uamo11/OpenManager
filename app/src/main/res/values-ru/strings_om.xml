@@ -241,6 +241,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Значки приложения (боковая панель и кнопки)</string>
+    <string name="settings_custom_background_title">Фоновое изображение</string>
+    <string name="settings_custom_background_summary_default">По умолчанию (без изображения)</string>
+    <string name="settings_custom_background_summary_set">Ваше изображение · нажмите, чтобы выбрать другое</string>
+    <string name="settings_custom_background_working">Подготовка фона…</string>
+    <string name="settings_custom_background_dim_title">Затемнение фона</string>
+    <string name="settings_custom_background_blur_title">Размытие фона</string>
+    <string name="settings_custom_background_restore_title">Восстановить фон по умолчанию</string>
+    <string name="settings_custom_background_failed">Это изображение нельзя использовать как фон</string>
     <string name="settings_ui_icon_style_opt_0_desc">Круглые значки, как всегда</string>
     <string name="settings_ui_icon_style_opt_1_desc">Цветные объёмные 3D-иконки с бликом</string>
     <string name="settings_ui_icon_style_opt_2_desc">Иконки со скруглённым контуром и мягкой заливкой</string>
@@ -3119,8 +3127,6 @@
     <string name="om_comp_perm_revoked_format">Отозвано: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Не удалось изменить %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Выдать или отозвать</string>
-    <string name="om_drawer_more_tools">Другие инструменты</string>
-    <string name="om_drawer_manage_tools">Настроить инструменты</string>
     <string name="om_update_frequency_title">Проверять обновления</string>
     <string name="om_update_frequency_every_open">При каждом запуске</string>
     <string name="om_update_frequency_daily">Каждый день</string>

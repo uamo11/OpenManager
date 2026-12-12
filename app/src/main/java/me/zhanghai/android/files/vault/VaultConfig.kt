@@ -256,9 +256,24 @@ object VaultConfig {
         e.apply()
     }
 
+    /** Folder of the bigger thumbnails taken again (om-vault's `thumb_sidecar`). */
+    const val THUMB_DIR = ".thumbs"
+
+    /** The bigger thumbnail of [om4], when it was taken again past its room inside. */
+    fun thumbFile(om4: File): File = File(File(om4.parentFile, THUMB_DIR), om4.name)
+
+    /** The power-of-two sample size that keeps a [width] px picture at least [cellPx] wide. */
+    fun thumbSampleSize(width: Int, cellPx: Int): Int {
+        var sample = 1
+        if (cellPx <= 0) return sample
+        while (width / (sample * 2) >= cellPx) sample *= 2
+        return sample
+    }
+
     /** Deletes the videos, the config and every key: the vault is gone. */
     fun deleteVault(context: Context) {
         val dir = dir(context)
+        File(dir, THUMB_DIR).let { thumbs -> thumbs.listFiles()?.forEach { it.delete() }; thumbs.delete() }
         dir.listFiles()?.forEach { f ->
             if (f.name.endsWith(".om4") || f.name.endsWith(".om4.part") || f.name == ".omk" || f.name == ".omk.tmp") {
                 f.delete()

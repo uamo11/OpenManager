@@ -99,19 +99,21 @@ class DrawerLayoutTest {
     }
 
     /**
-     * As MT Manager: "Manage tools" ticks the tools kept in the side bar, the others are under
-     * "More tools", the last row of Tools (holding it opens "Manage tools").
+     * Owner, 3.5.4: no "More tools" row (a tap to reach tools hidden away); every tool has its row.
+     * The side bar is shorter by spacing only: rows 44 dp (icon badges stay 36 dp, text 14.5 sp),
+     * section headers 28 dp, storage rows 4 dp above and below their bar.
      */
     @Test
-    fun untickedToolsMoveToMoreTools() {
-        val tools = layout.substringAfter("@+id/drawerSectionTools\"").substringBefore("@+id/drawerFooter\"")
-        assertTrue("More tools is a row of Tools", tools.contains("@+id/drawerItemMoreTools\""))
-        assertTrue(
-            "More tools is the last row",
-            tools.indexOf("@+id/drawerItemMoreTools\"") > tools.indexOf("@+id/drawerItemRecycleBin\"")
-        )
-        assertTrue(activity.contains("private fun showManageDrawerTools()"))
-        assertTrue(activity.contains("private fun showMoreDrawerTools()"))
-        assertTrue(activity.contains("KEY_DRAWER_HIDDEN_TOOLS = \"drawer_hidden_tools\""))
+    fun everyToolHasItsRowAndTheSpacingIsTight() {
+        assertFalse(layout.contains("drawerItemMoreTools"))
+        assertFalse(activity.contains("showMoreDrawerTools"))
+        assertFalse(activity.contains("showManageDrawerTools"))
+        assertFalse(activity.contains("drawer_hidden_tools"))
+        val drawer = layout.substringAfter("@+id/navigationDrawerView").substringBefore("@+id/drawerBottomSpace")
+        val rows = Regex("""android:layout_height="(\d+)dp"""").findAll(drawer).map { it.groupValues[1].toInt() }.toList()
+        assertFalse("a 48 dp row is left", rows.contains(48))
+        assertTrue("rows of 44 dp", rows.count { it == 44 } >= 10)
+        assertFalse("a 30 dp header is left", rows.contains(30))
+        assertFalse("rows below 44 dp", rows.any { it in 37..43 })
     }
 }

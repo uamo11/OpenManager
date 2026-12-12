@@ -45,7 +45,10 @@ import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.extraPathList
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import android.util.LruCache
+import me.zhanghai.android.files.settings.PerformanceModeManager
 
 /**
  * The vault: its videos with their real names and thumbnails (decrypted in memory only), + to
@@ -53,7 +56,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * as it leaves the foreground; coming back asks again.
  */
 class VaultActivity : VaultBaseActivity() {
-    private data class Item(val file: File, val meta: VaultMeta, val thumb: Bitmap?)
+    /** A video of the list; its thumbnail is decoded when its row is shown ([thumbCache]). */
+    private data class Item(val file: File, val meta: VaultMeta)
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyView: View
@@ -68,6 +72,19 @@ class VaultActivity : VaultBaseActivity() {
     private var authorizing = false
     private var pendingImport: List<Uri>? = null
     private val loadGeneration = AtomicInteger()
+
+    /**
+     * Decoded thumbnails by file name, at the size of the view mode's cells (RGB_565): a few
+     * screens' worth, never the whole vault. Emptied when the vault locks.
+     */
+    private val thumbCache = object : LruCache<String, Bitmap>(
+        if (PerformanceModeManager.isEnabled) 8 * 1024 * 1024 else 24 * 1024 * 1024
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+    private val thumbLoading = HashSet<String>()
+    private val thumbDecoder = Executors.newFixedThreadPool(2) { r -> Thread(r, "om-vault-thumb") }
+    private val thumbRetaker = Executors.newFixedThreadPool(2) { r -> Thread(r, "om-vault-retake") }
 
     private val onLocked: () -> Unit = { clearItems() }
 
@@ -106,6 +123,10 @@ class VaultActivity : VaultBaseActivity() {
     override fun onDestroy() {
         VaultImports.removeListener(importListener)
         VaultSession.removeLockListener(onLocked)
+        loadGeneration.incrementAndGet()
+        thumbDecoder.shutdownNow()
+        thumbRetaker.shutdownNow()
+        thumbCache.evictAll()
         super.onDestroy()
     }
 
@@ -150,10 +171,19 @@ class VaultActivity : VaultBaseActivity() {
             else -> LinearLayoutManager(this)
         }
         recyclerView.adapter = adapter
+        // Thumbnails are decoded for the cells' width: those of the other mode are dropped.
+        val widthPx = resources.displayMetrics.widthPixels
+        thumbCellPx = when (viewMode) {
+            VaultConfig.VIEW_GRID -> widthPx / (widthDp / 180).coerceIn(2, 6)
+            VaultConfig.VIEW_LARGE -> widthPx / (widthDp / 400).coerceIn(1, 4)
+            else -> (96 * resources.displayMetrics.density).toInt()
+        }
+        thumbCache.evictAll()
         if (BuildConfig.DEBUG) Log.i(TAG, "view mode=${viewName(viewMode)}")
     }
 
     private var viewMode = VaultConfig.VIEW_LIST
+    private var thumbCellPx = 0
 
     private fun viewName(mode: Int) = when (mode) {
         VaultConfig.VIEW_GRID -> "grid"
@@ -203,23 +233,24 @@ class VaultActivity : VaultBaseActivity() {
     private fun clearItems() {
         loadGeneration.incrementAndGet()
         // Thumbnails are dropped, not recycled: a row may still draw one this frame.
+        thumbCache.evictAll()
+        synchronized(thumbLoading) { thumbLoading.clear() }
         items.clear()
         adapter.notifyDataSetChanged()
     }
 
+    /** The list at once (meta only: 1 KB a video); thumbnails come as their rows are shown. */
     private fun load() {
         val generation = loadGeneration.incrementAndGet()
         val dir = VaultConfig.dir(this)
         VaultAuth.background(this, {
             val loaded = mutableListOf<Item>()
-            dir.listFiles { f -> f.isFile && f.name.endsWith(".om4") }?.forEach { f ->
+            val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".om4") }.orEmpty()
+            files.forEach { f ->
                 try {
                     val ref = VaultSession.open(f)
                     try {
-                        val thumb = ref.thumbnail()?.let { bytes ->
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size).also { bytes.fill(0) }
-                        }
-                        loaded += Item(f, ref.meta, thumb)
+                        loaded += Item(f, ref.meta)
                     } finally {
                         ref.close()
                     }
@@ -227,6 +258,9 @@ class VaultActivity : VaultBaseActivity() {
                     Log.w(TAG, "skipped ${f.name}: ${e.code}")
                 }
             }
+            // Bigger thumbnails of videos no longer in the vault.
+            val names = files.mapTo(HashSet()) { it.name }
+            File(dir, VaultConfig.THUMB_DIR).listFiles()?.forEach { if (it.name !in names) it.delete() }
             loaded.sortByDescending { it.meta.addedMs }
             loaded
         }) { loaded ->
@@ -235,38 +269,81 @@ class VaultActivity : VaultBaseActivity() {
             items += loaded
             adapter.notifyDataSetChanged()
             emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-            if (BuildConfig.DEBUG) Log.i(TAG, "list items=${items.size}")
-            retakeOldThumbnails(generation, loaded.filter { it.thumb != null && it.meta.thumbRule < VaultImporter.THUMB_RULE })
+            val stale = loaded.filter { it.meta.thumbRule < VaultImporter.THUMB_RULE }
+            if (BuildConfig.DEBUG) Log.i(TAG, "list items=${items.size} staleThumbs=${stale.size}")
+            retakeOldThumbnails(generation, stale)
+        }
+    }
+
+    /** Shows [item]'s thumbnail in [holder]: from [thumbCache], or decoded in the background. */
+    private fun bindThumbnail(holder: Holder, item: Item) {
+        val key = item.file.name
+        holder.boundName = key
+        val cached = thumbCache.get(key)
+        holder.thumbnail.setImageBitmap(cached)
+        if (cached != null) return
+        synchronized(thumbLoading) { if (!thumbLoading.add(key)) return }
+        val generation = loadGeneration.get()
+        val cellPx = thumbCellPx
+        thumbDecoder.execute {
+            val bitmap = try {
+                if (generation != loadGeneration.get() || !VaultSession.isUnlocked) null
+                else VaultSession.open(item.file).let { ref ->
+                    try {
+                        ref.thumbnail()?.let { bytes -> decodeThumbnail(bytes, cellPx).also { bytes.fill(0) } }
+                    } finally {
+                        ref.close()
+                    }
+                }
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                synchronized(thumbLoading) { thumbLoading.remove(key) }
+                if (generation != loadGeneration.get() || bitmap == null) return@runOnUiThread
+                showThumbnail(key, bitmap)
+            }
+        }
+    }
+
+    /** Keeps [bitmap] as [key]'s thumbnail and puts it in the row showing it, if any. */
+    private fun showThumbnail(key: String, bitmap: Bitmap) {
+        thumbCache.put(key, bitmap)
+        for (i in 0 until recyclerView.childCount) {
+            val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? Holder ?: continue
+            if (holder.boundName == key) holder.thumbnail.setImageBitmap(bitmap)
         }
     }
 
     /**
-     * Thumbnails taken by an older rule (30 s in, often still a black opening) are taken again at
-     * 60 s, one video at a time, and each row is updated as its new picture is written. Done once
-     * per video: the rule is kept in its meta.
+     * Thumbnails taken by an older rule (a frame from the wrong time, 320 px), or none at all, are
+     * taken again (960×540, see [VaultImporter.THUMB_RULE]) two videos at a time, and each row is
+     * updated as its new picture is written. Done once per video: the rule is kept in its meta.
      */
     private fun retakeOldThumbnails(generation: Int, stale: List<Item>) {
-        if (stale.isEmpty()) return
-        Thread({
-            for (item in stale) {
-                if (generation != loadGeneration.get() || !VaultSession.isUnlocked) break
+        val cellPx = thumbCellPx
+        for (item in stale) {
+            thumbRetaker.execute {
+                if (generation != loadGeneration.get() || !VaultSession.isUnlocked) return@execute
                 val (meta, jpeg) = try {
-                    VaultImporter.retakeThumbnail(item.file) ?: continue
+                    VaultImporter.retakeThumbnail(item.file) ?: return@execute
                 } catch (e: Exception) {
                     Log.w(TAG, "thumbnail of ${item.file.name} not taken again: $e")
-                    continue
+                    return@execute
                 }
-                val thumb = jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size).also { _ -> it.fill(0) } }
-                if (BuildConfig.DEBUG) Log.i(TAG, "thumbnail retaken ${item.file.name} new=${thumb != null}")
+                val thumb = jpeg?.let { decodeThumbnail(it, cellPx).also { _ -> it.fill(0) } }
+                if (BuildConfig.DEBUG) {
+                    Log.i(TAG, "thumbnail retaken ${item.file.name} new=${thumb != null} size=${thumb?.width}x${thumb?.height}")
+                }
                 runOnUiThread {
                     if (generation != loadGeneration.get()) return@runOnUiThread
                     val index = items.indexOfFirst { it.file == item.file }
                     if (index < 0) return@runOnUiThread
-                    items[index] = items[index].copy(meta = meta, thumb = thumb ?: items[index].thumb)
-                    adapter.notifyItemChanged(index)
+                    items[index] = items[index].copy(meta = meta)
+                    if (thumb != null) showThumbnail(item.file.name, thumb)
                 }
             }
-        }, "om-vault-thumbs").start()
+        }
     }
 
     private fun confirmImport() {
@@ -465,6 +542,7 @@ class VaultActivity : VaultBaseActivity() {
             .setMessage(getString(R.string.om_vault_delete_confirm, item.meta.name))
             .setPositiveButton(R.string.om_vault_delete) { _, _ ->
                 item.file.delete()
+                VaultConfig.thumbFile(item.file).delete()
                 load()
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -505,7 +583,7 @@ class VaultActivity : VaultBaseActivity() {
             }
             // Large thumbnails show no name: TalkBack still reads it.
             if (holder.name == null) holder.itemView.contentDescription = item.meta.name
-            holder.thumbnail.setImageBitmap(item.thumb)
+            bindThumbnail(holder, item)
             holder.itemView.setOnClickListener { play(item) }
             holder.itemView.setOnLongClickListener {
                 showActions(item)
@@ -520,9 +598,25 @@ class VaultActivity : VaultBaseActivity() {
         val details: TextView? = view.findViewById(R.id.details)
         val duration: TextView? = view.findViewById(R.id.duration)
         val quality: TextView? = view.findViewById(R.id.quality)
+        var boundName: String? = null
     }
 
     companion object {
+        /**
+         * [jpeg] decoded in RGB_565 (half the memory; a photo shows no difference) at the
+         * smallest power-of-two scale still at least [cellPx] wide.
+         */
+        fun decodeThumbnail(jpeg: ByteArray, cellPx: Int): Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+            if (bounds.outWidth <= 0) return null
+            val options = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.RGB_565
+                inSampleSize = VaultConfig.thumbSampleSize(bounds.outWidth, cellPx)
+            }
+            return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
+        }
+
         private const val TAG = "OMVault"
         private const val MENU_LOCK = 1
         private const val MENU_SETTINGS = 2

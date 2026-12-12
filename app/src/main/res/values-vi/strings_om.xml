@@ -241,6 +241,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Biểu tượng ứng dụng (thanh bên và nút)</string>
+    <string name="settings_custom_background_title">Ảnh nền</string>
+    <string name="settings_custom_background_summary_default">Mặc định (không có ảnh)</string>
+    <string name="settings_custom_background_summary_set">Ảnh của bạn · chạm để chọn ảnh khác</string>
+    <string name="settings_custom_background_working">Đang chuẩn bị nền…</string>
+    <string name="settings_custom_background_dim_title">Làm tối nền</string>
+    <string name="settings_custom_background_blur_title">Làm mờ nền</string>
+    <string name="settings_custom_background_restore_title">Khôi phục nền mặc định</string>
+    <string name="settings_custom_background_failed">Không thể dùng ảnh này làm nền</string>
     <string name="settings_ui_icon_style_opt_0_desc">Huy hiệu tròn, như trước</string>
     <string name="settings_ui_icon_style_opt_1_desc">Biểu tượng 3D nhiều màu, có khối và độ bóng</string>
     <string name="settings_ui_icon_style_opt_2_desc">Biểu tượng viền bo tròn với nền dịu</string>
@@ -3188,8 +3196,6 @@
     <string name="om_comp_perm_revoked_format">Đã thu hồi: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Không thể thay đổi %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Cấp hoặc thu hồi</string>
-    <string name="om_drawer_more_tools">Công cụ khác</string>
-    <string name="om_drawer_manage_tools">Quản lý công cụ</string>
     <string name="om_update_frequency_title">Tìm bản cập nhật</string>
     <string name="om_update_frequency_every_open">Mỗi lần mở ứng dụng</string>
     <string name="om_update_frequency_daily">Mỗi ngày</string>

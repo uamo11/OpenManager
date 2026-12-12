@@ -1063,6 +1063,14 @@
         <item>Material You</item>
     </string-array>
     <string name="settings_ui_icon_style_title">App icons (side bar and buttons)</string>
+    <string name="settings_custom_background_title">Background image</string>
+    <string name="settings_custom_background_summary_default">Default (no image)</string>
+    <string name="settings_custom_background_summary_set">Your image · tap to choose another</string>
+    <string name="settings_custom_background_working">Preparing the background…</string>
+    <string name="settings_custom_background_dim_title">Darken background</string>
+    <string name="settings_custom_background_blur_title">Blur background</string>
+    <string name="settings_custom_background_restore_title">Restore default background</string>
+    <string name="settings_custom_background_failed">This image cannot be used as the background</string>
     <string name="settings_ui_icon_style_opt_0_desc">Round badges, as always</string>
     <string name="settings_ui_icon_style_opt_1_desc">Full-color 3D icons with depth and shine</string>
     <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
@@ -4062,8 +4070,6 @@
     <string name="om_comp_perm_revoked_format">Revoked: %1$s</string>
     <string name="om_comp_perm_change_failed_format">Could not change %1$s: %2$s</string>
     <string name="om_comp_perm_switch_description">Grant or revoke</string>
-    <string name="om_drawer_more_tools">More tools</string>
-    <string name="om_drawer_manage_tools">Manage tools</string>
     <string name="om_update_frequency_title">Look for updates</string>
     <string name="om_update_frequency_every_open">Every time the app opens</string>
     <string name="om_update_frequency_daily">Every day</string>

@@ -13,7 +13,10 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.SimpleItemAnimator
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
@@ -35,6 +38,11 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     private var isUpdatingThemePreset = false
     /** Last seen Ultra RAM state; null until the first (initial) value arrives. */
     private var lastVisualPerf: Boolean? = null
+
+    /** The gallery (any image app) for the custom background. */
+    private val pickBackground = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) changeBackground { CustomBackground.setImage(it, uri) } }
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.settings)
@@ -77,6 +85,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 refreshState()
             }
         }
+
+        setUpCustomBackground()
 
         findPreference<Preference>(getString(R.string.pref_key_bottom_bar_long_press))?.setOnPreferenceClickListener {
             me.zhanghai.android.files.filelist.BottomBarLongPress.showEditor(requireActivity())
@@ -303,6 +313,61 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         refreshHub()
     }
 
+    /**
+     * Settings > Appearance > Background image: pick, darken, blur, restore. The work is done
+     * once here, on a worker thread (CustomBackground); the main screen only shows the result.
+     */
+    private fun setUpCustomBackground() {
+        findPreference<Preference>("key_custom_background")?.setOnPreferenceClickListener {
+            try {
+                pickBackground.launch("image/*")
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(
+                    requireContext(), R.string.settings_custom_background_failed, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            true
+        }
+        for (key in listOf(CustomBackground.KEY_DIM, CustomBackground.KEY_BLUR)) {
+            findPreference<androidx.preference.SeekBarPreference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                // Saved before the work runs (the listener sees the value before it is stored).
+                view?.post { changeBackground { CustomBackground.process(it) } }
+                true
+            }
+        }
+        findPreference<Preference>("key_custom_background_restore")?.setOnPreferenceClickListener {
+            CustomBackground.restore(requireContext())
+            refreshCustomBackgroundPrefs()
+            true
+        }
+        refreshCustomBackgroundPrefs()
+    }
+
+    private fun changeBackground(work: (android.content.Context) -> Boolean) {
+        val context = requireContext().applicationContext
+        findPreference<Preference>("key_custom_background")?.setSummary(R.string.settings_custom_background_working)
+        viewLifecycleOwnerLiveData.value?.lifecycleScope?.launch {
+            val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { work(context) }
+            if (!isAdded) return@launch
+            if (!ok) {
+                android.widget.Toast.makeText(
+                    requireContext(), R.string.settings_custom_background_failed, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            refreshCustomBackgroundPrefs()
+        } ?: Thread { work(context) }.start()
+    }
+
+    private fun refreshCustomBackgroundPrefs() {
+        val set = CustomBackground.isSet(requireContext())
+        findPreference<Preference>("key_custom_background")?.setSummary(
+            if (set) R.string.settings_custom_background_summary_set else R.string.settings_custom_background_summary_default
+        )
+        for (key in listOf(CustomBackground.KEY_DIM, CustomBackground.KEY_BLUR, "key_custom_background_restore")) {
+            findPreference<Preference>(key)?.isVisible = set
+        }
+    }
+
     private fun refreshHub() {
         findPreference<AppearancePerformanceHubPreference>("key_appearance_performance_hub")?.refreshState()
     }
@@ -316,6 +381,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 pref.isVisible = visible
             }
             emptyPref?.isVisible = false
+            refreshCustomBackgroundPrefs()
             return
         }
         var totalMatches = 0

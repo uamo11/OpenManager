@@ -146,7 +146,7 @@ class VaultImporter(private val context: Context) {
         return try {
             retriever.setDataSource(context, uri)
             val frame = thumbnailFrame(retriever, durationMs) ?: return null
-            encodeThumbnail(frame, Int.MAX_VALUE).also { frame.recycle() }
+            encodeThumbnail(frame).also { frame.recycle() }
         } catch (t: Throwable) {
             null
         } finally {
@@ -393,14 +393,19 @@ class VaultImporter(private val context: Context) {
 
     companion object {
         private const val TAG = "OMVault"
-        private const val THUMB_WIDTH = 320
+        /** The thumbnail: 16:9 like every vault cell, this big at most (never scaled up). */
+        const val THUMB_WIDTH = 960
+        const val THUMB_HEIGHT = 540
+        private const val THUMB_QUALITY = 88
 
         /**
-         * The thumbnail rule of [thumbnailTimesMs], kept in [VaultMeta.thumbRule]: a video whose
-         * thumbnail an older rule took (30 s in, which still showed black openings) gets a new one
-         * the next time the vault is opened ([retakeThumbnail]).
+         * The thumbnail rule, kept in [VaultMeta.thumbRule]: a video whose thumbnail an older rule
+         * took gets a new one the next time the vault is opened ([retakeThumbnail]).
+         * 2: the frame at 60 s ([thumbnailTimesMs]), 320 px wide.
+         * 3 (owner, 3.5.4): 960×540, cut 16:9 from a frame decoded big enough, so vertical videos
+         * (Shorts) are sharp too; a bigger one than the old room goes next to the file.
          */
-        const val THUMB_RULE = 2
+        const val THUMB_RULE = 3
 
         /**
          * When to take the thumbnail, best first (owner's rule): the frame at 60 s, or the start
@@ -415,42 +420,86 @@ class VaultImporter(private val context: Context) {
          * them, as in 3.4.8.
          */
         fun thumbnailFrame(retriever: MediaMetadataRetriever, durationMs: Long): Bitmap? {
+            val size = decodeSize(retriever)
             for (atMs in thumbnailTimesMs(durationMs)) {
                 val option = if (atMs == 0L) {
                     MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                 } else {
                     MediaMetadataRetriever.OPTION_CLOSEST
                 }
-                val frame = runCatching { retriever.getFrameAtTime(atMs * 1000, option) }.getOrNull()
-                    ?: runCatching { retriever.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }.getOrNull()
+                val frame = frameAt(retriever, atMs * 1000, option, size)
+                    ?: frameAt(retriever, atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, size)
                 if (frame != null) return frame
             }
             return null
         }
 
         /**
-         * [frame] as a JPEG of at most [maxBytes]: 320 px wide at quality 82, smaller or lower
-         * quality only when it must fit the room of an older thumbnail; null when nothing fits.
+         * The frame decoded just big enough for its 16:9 cut to be [THUMB_WIDTH]×[THUMB_HEIGHT]
+         * (a 4K frame is not decoded whole: 33 MB); the whole frame when the size is unknown or
+         * smaller, or before Android 8.1.
          */
-        fun encodeThumbnail(frame: Bitmap, maxBytes: Int): ByteArray? {
-            for (width in intArrayOf(THUMB_WIDTH, 240, 160, 120)) {
-                val scale = width.toFloat() / frame.width.coerceAtLeast(1)
-                val small = if (scale < 1f) {
-                    Bitmap.createScaledBitmap(frame, width, (frame.height * scale).toInt().coerceAtLeast(1), true)
-                } else {
-                    frame
-                }
-                try {
-                    for (quality in intArrayOf(82, 70, 55, 40)) {
-                        val out = ByteArrayOutputStream()
-                        small.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                        if (out.size() <= maxBytes) return out.toByteArray()
-                    }
-                } finally {
-                    if (small !== frame) small.recycle()
-                }
+        private fun frameAt(retriever: MediaMetadataRetriever, us: Long, option: Int, size: Pair<Int, Int>?): Bitmap? {
+            if (size != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                runCatching { retriever.getScaledFrameAtTime(us, option, size.first, size.second) }.getOrNull()?.let { return it }
             }
-            return null
+            return runCatching { retriever.getFrameAtTime(us, option) }.getOrNull()
+        }
+
+        /** The size to decode frames at ([decodeSizeFor]), from the video's size and rotation. */
+        private fun decodeSize(retriever: MediaMetadataRetriever): Pair<Int, Int>? {
+            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return null
+            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return null
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            return if (rotation % 180 != 0) decodeSizeFor(h, w) else decodeSizeFor(w, h)
+        }
+
+        /**
+         * The smallest size of a [width]×[height] frame (as shown) whose 16:9 center cut is still
+         * [THUMB_WIDTH]×[THUMB_HEIGHT]: a vertical 1080×1920 video decodes at 960×1707, its cut
+         * 960×540. Null when the frame is already that small (decoded whole, never scaled up).
+         */
+        fun decodeSizeFor(width: Int, height: Int): Pair<Int, Int>? {
+            if (width <= 0 || height <= 0) return null
+            val scale = if (width * 9L > height * 16L) {
+                THUMB_HEIGHT.toDouble() / height
+            } else {
+                THUMB_WIDTH.toDouble() / width
+            }
+            if (scale >= 1.0) return null
+            return Math.ceil(width * scale).toInt() to Math.ceil(height * scale).toInt()
+        }
+
+        /** The 16:9 center cut of a [width]×[height] frame: left, top, width, height. */
+        fun cut169(width: Int, height: Int): IntArray =
+            if (width * 9L > height * 16L) {
+                val w = (height * 16L / 9).toInt().coerceIn(1, width)
+                intArrayOf((width - w) / 2, 0, w, height)
+            } else {
+                val h = (width * 9L / 16).toInt().coerceIn(1, height)
+                intArrayOf(0, (height - h) / 2, width, h)
+            }
+
+        /**
+         * [frame] as the thumbnail's JPEG: its 16:9 center cut (what the vault's cells show with
+         * centerCrop), at most [THUMB_WIDTH]×[THUMB_HEIGHT], quality [THUMB_QUALITY].
+         */
+        fun encodeThumbnail(frame: Bitmap): ByteArray? {
+            val (x, y, w, h) = cut169(frame.width, frame.height).toList()
+            val scale = minOf(1f, THUMB_WIDTH.toFloat() / w)
+            val outW = (w * scale).toInt().coerceAtLeast(1)
+            val outH = (h * scale).toInt().coerceAtLeast(1)
+            val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            return try {
+                val canvas = android.graphics.Canvas(out)
+                val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
+                canvas.drawBitmap(frame, android.graphics.Rect(x, y, x + w, y + h), android.graphics.Rect(0, 0, outW, outH), paint)
+                ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, THUMB_QUALITY, it) }.toByteArray()
+            } catch (t: Throwable) {
+                null
+            } finally {
+                out.recycle()
+            }
         }
 
         /**
@@ -460,8 +509,6 @@ class VaultImporter(private val context: Context) {
          * whose frame cannot be decoded keeps its thumbnail and is not tried again.
          */
         fun retakeThumbnail(file: java.io.File): Pair<VaultMeta, ByteArray?>? {
-            val room = VaultSession.thumbRoom(file)
-            if (room <= 0) return null
             val ref = VaultSession.open(file)
             try {
                 val retriever = MediaMetadataRetriever()
@@ -471,7 +518,7 @@ class VaultImporter(private val context: Context) {
                         ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                         ?: 0L
                     thumbnailFrame(retriever, durationMs)?.let { frame ->
-                        encodeThumbnail(frame, room).also { frame.recycle() }
+                        encodeThumbnail(frame).also { frame.recycle() }
                     }
                 } catch (e: Exception) {
                     if (!VaultSession.isUnlocked) return null

@@ -26,6 +26,11 @@
 //! thumb nonce 24 + sealed bytes (when present)
 //! data  chunks: sealed (≤ 64 KB + 16), AAD = core ‖ index u64 ‖ last u8
 //! ```
+//!
+//! A thumbnail taken again bigger than the room of the one inside (the room cannot grow: every
+//! chunk authenticates its length) goes to `.thumbs/<file name>` next to it:
+//! `"OM4THMB1" ‖ nonce 24 ‖ sealed`, sealed by the file's own key with AAD = core[..156] ‖
+//! "thumb-hq", so it only opens with that very file. It is read before the one inside.
 
 pub mod jni_api;
 
@@ -48,6 +53,14 @@ pub const CORE: usize = 160;
 pub const META_PLAIN: usize = 1024;
 pub const META_BLOCK: usize = 24 + META_PLAIN + TAG;
 const FLAG_THUMB: u16 = 1;
+pub const THUMB_MAGIC: &[u8; 8] = b"OM4THMB1";
+pub const THUMB_DIR: &str = ".thumbs";
+
+/// Where the bigger thumbnail of `path` is kept (see the layout above).
+pub fn thumb_sidecar(path: &Path) -> PathBuf {
+    let name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    path.parent().unwrap_or(Path::new(".")).join(THUMB_DIR).join(name)
+}
 
 /// Argon2id cost: 64 MiB, 3 passes, 1 lane (about half a second on a recent phone).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -374,19 +387,26 @@ impl Session {
         Ok(())
     }
 
-    /// Replaces the thumbnail of `path` in place (fresh nonce). Its sealed length is in the core,
-    /// which every chunk authenticates, so it cannot change: `thumb` (a JPEG) is padded with
-    /// zeros to the old length, which a JPEG decoder ignores past its end marker. Fails when the
-    /// file has no thumbnail or `thumb` is longer than the old one.
+    /// Replaces the thumbnail of `path` (fresh nonce). Its sealed length is in the core, which
+    /// every chunk authenticates, so it cannot change: a `thumb` (a JPEG) that fits is padded with
+    /// zeros to the old length, which a JPEG decoder ignores past its end marker, and written in
+    /// place; a bigger one, or one for a file with none inside, goes to [`thumb_sidecar`].
     pub fn rewrite_thumb(&self, path: &Path, thumb: &[u8]) -> Result<()> {
         let vf = self.open_file(path)?;
-        let Some((at, len)) = vf.thumb_at else {
-            return Err(VaultError::Corrupt("no thumbnail".into()));
+        let room = vf.thumb_at.map(|(_, len)| (len as usize).saturating_sub(TAG)).unwrap_or(0);
+        let Some((at, len)) = vf.thumb_at.filter(|_| thumb.len() <= room) else {
+            let n: [u8; 24] = random();
+            let mut b = Vec::with_capacity(8 + 24 + thumb.len() + TAG);
+            b.extend_from_slice(THUMB_MAGIC);
+            b.extend_from_slice(&n);
+            b.extend_from_slice(&seal(&vf.fk, &n, thumb, &[&vf.core[..156], b"thumb-hq"].concat()));
+            let side = thumb_sidecar(path);
+            if let Some(d) = side.parent() {
+                fs::create_dir_all(d)?;
+            }
+            return Ok(write_atomic(&side, &b)?);
         };
-        let room = (len as usize).saturating_sub(TAG);
-        if thumb.len() > room {
-            return Err(VaultError::Corrupt("thumbnail too large".into()));
-        }
+        let _ = fs::remove_file(thumb_sidecar(path));
         let mut plain = Zeroizing::new(vec![0u8; room]);
         plain[..thumb.len()].copy_from_slice(thumb);
         let n: [u8; 24] = random();
@@ -460,6 +480,7 @@ pub struct VaultFile {
     data_start: u64,
     meta: String,
     thumb_at: Option<(u64, u32)>,
+    path: PathBuf,
     cache: Mutex<Option<Cache>>,
 }
 
@@ -498,7 +519,7 @@ impl VaultFile {
         if file.metadata()?.len() != expected {
             return Err(VaultError::Corrupt("truncated or extended".into()));
         }
-        Ok(VaultFile { file, fk, core, prefix, size, data_start, meta, thumb_at, cache: Mutex::new(None) })
+        Ok(VaultFile { file, fk, core, prefix, size, data_start, meta, thumb_at, path: path.to_path_buf(), cache: Mutex::new(None) })
     }
 
     pub fn size(&self) -> u64 {
@@ -509,7 +530,16 @@ impl VaultFile {
         &self.meta
     }
 
+    /// The thumbnail: the bigger one taken again ([`thumb_sidecar`]) when it opens with this
+    /// file's key, else the one inside.
     pub fn thumbnail(&self) -> Result<Option<Zeroizing<Vec<u8>>>> {
+        if let Ok(b) = fs::read(thumb_sidecar(&self.path)) {
+            if b.len() > 8 + 24 + TAG && &b[..8] == THUMB_MAGIC {
+                if let Some(t) = open(&self.fk, &b[8..32], &b[32..], &[&self.core[..156], b"thumb-hq"].concat()) {
+                    return Ok(Some(t));
+                }
+            }
+        }
         let Some((at, len)) = self.thumb_at else { return Ok(None) };
         let mut b = vec![0u8; 24 + len as usize];
         self.file.read_exact_at(&mut b, at)?;

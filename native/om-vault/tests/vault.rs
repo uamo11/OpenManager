@@ -151,8 +151,26 @@ fn rename_cancel_and_existing() {
     let om4b = d.join("t.om4");
     s.encrypt_file(&d.join("a.mp4"), &om4b, "{}", Some(&old_thumb), &AtomicBool::new(false), &mut no_progress).unwrap();
     assert_eq!(s.thumb_room(&om4b).unwrap(), 500);
-    assert!(s.rewrite_thumb(&om4b, &[1u8; 501]).is_err());
+    // Bigger than the room: kept next to it in .thumbs/, read first, the video untouched.
+    let big = vec![9u8; 40_000];
+    s.rewrite_thumb(&om4b, &big).unwrap();
+    let side = omvault::thumb_sidecar(&om4b);
+    assert!(side.ends_with(".thumbs/t.om4"));
+    assert!(side.exists());
+    assert_eq!(s.open_file(&om4b).unwrap().thumbnail().unwrap().unwrap().as_slice(), &big[..]);
+    // It opens only with its own file: copied next to another one, that file's own is read.
+    fs::copy(&side, omvault::thumb_sidecar(&om4)).unwrap();
+    assert_eq!(s.open_file(&om4).unwrap().thumbnail().unwrap().unwrap().as_slice(), b"t");
+    fs::remove_file(omvault::thumb_sidecar(&om4)).unwrap();
+    // Tampered: the one inside is read.
+    let mut bad = fs::read(&side).unwrap();
+    let last = bad.len() - 1;
+    bad[last] ^= 1;
+    fs::write(&side, &bad).unwrap();
+    assert_eq!(s.open_file(&om4b).unwrap().thumbnail().unwrap().unwrap().as_slice(), &old_thumb[..]);
+    // One that fits goes back inside and the one next to it is removed.
     s.rewrite_thumb(&om4b, b"new jpeg").unwrap();
+    assert!(!side.exists());
     let fb = s.open_file(&om4b).unwrap();
     let t = fb.thumbnail().unwrap().unwrap();
     assert_eq!(t.len(), 500);
