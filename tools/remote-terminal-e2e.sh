@@ -2991,11 +2991,12 @@ def bounds(rid):
 tools = ["drawerItemApktool", "drawerItemInstalledApps", "drawerItemRunningApps",
          "drawerItemTextEditor", "drawerItemTerminal", "drawerItemConnections"]
 scroll = bounds("drawerScrollView")
-# Only rows wholly inside the list count: the one cut by its bottom edge is not "small".
-def inside(b):
-    return bool(scroll) and b[1] >= scroll[0][1] and b[3] <= scroll[0][3]
-shown = [t for t in tools if bounds(t) and inside(bounds(t)[0])]
-small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 44 * d]
+# uiautomator clips a row to what is on screen: the row cut by the list's top or bottom edge
+# ends right on that edge, and its short height is not a "small" row.
+def cut(b):
+    return bool(scroll) and (b[1] <= scroll[0][1] or b[3] >= scroll[0][3])
+shown = [t for t in tools if bounds(t)]
+small = [t for t in shown if bounds(t)[0][3] - bounds(t)[0][1] < 44 * d and not cut(bounds(t)[0])]
 rows = [b for b in bounds("tvStorageTitle")]
 ex = bounds("drawerItemExit")
 screen_h = max(int(m) for m in re.findall(r'bounds="\[\d+,\d+\]\[\d+,(\d+)\]"', xml))
