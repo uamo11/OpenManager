@@ -319,19 +319,30 @@ if [ -n "$bg_blue" ] && [ "$bg_blue" -ge 40 ] && [ -n "$plain_blue" ] && [ "$pla
 else
     fail "the custom background does not show behind the panels (${bg_blue:-?} %, ${plain_blue:-?} % before)"
 fi
-# Back to the screen: nothing decoded, processed or blurred again.
+# Back to the screen: nothing processed or blurred again, and nothing decoded again while the
+# process lives (if the system killed it at HOME, one decode of the saved result is allowed).
+# The emulator draws with a software GPU (janky ~95 % already without the picture): the frame
+# time (90th percentile) is compared, with room for its noise.
+sleep 2
+pid_before=$(adb shell pidof $PKG | tr -d '\r')
 adb logcat -c
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
+pid_after=$(adb shell pidof $PKG | tr -d '\r')
 gfx_bg=$(gfx_scroll)
-again=$(adb logcat -d -s OMBackground | grep -cE "processed|loaded|shown=")
-log "      gfxinfo while scrolling: $gfx_plain without, $gfx_bg with the background"
-jp=$(printf '%s' "$gfx_plain" | sed -n 's/.*janky=\([0-9]*\).*/\1/p')
-jb=$(printf '%s' "$gfx_bg" | sed -n 's/.*janky=\([0-9]*\).*/\1/p')
-if [ "$again" = 0 ] && [ -n "$jb" ] && [ -n "$jp" ] && [ "$jb" -le $((jp + 15)) ]; then
-    pass "coming back redoes nothing and scrolling over the picture is as smooth (janky $jp % -> $jb %)"
+againlog=$(adb logcat -d -s OMBackground | sed 's/.*OMBackground *: //' | tr -d '\r')
+[ -n "$againlog" ] && log "$(printf '%s' "$againlog" | sed 's/^/      back: /')"
+reprocessed=$(printf '%s' "$againlog" | grep -c "^processed ")
+redecoded=$(printf '%s' "$againlog" | grep -c "^loaded ")
+allowed=0; [ "$pid_before" != "$pid_after" ] && allowed=1
+log "      pid $pid_before -> $pid_after; gfxinfo while scrolling: $gfx_plain without, $gfx_bg with the background"
+pp=$(printf '%s' "$gfx_plain" | sed -n 's/.*p90=\([0-9]*\)ms.*/\1/p')
+pb=$(printf '%s' "$gfx_bg" | sed -n 's/.*p90=\([0-9]*\)ms.*/\1/p')
+if [ "$reprocessed" = 0 ] && [ "$redecoded" -le "$allowed" ] && [ -n "$pb" ] && [ -n "$pp" ] \
+    && [ "$pb" -le $((pp * 3 / 2 + 16)) ]; then
+    pass "coming back redoes nothing and scrolling over the picture keeps its pace (p90 $pp ms -> $pb ms)"
 else
-    fail "the background was worked on again ($again log lines) or scrolling got slower (janky ${jp:-?} % -> ${jb:-?} %)"
+    fail "the background was worked on again (processed $reprocessed, decoded $redecoded) or scrolling got slower (p90 ${pp:-?} ms -> ${pb:-?} ms)"
 fi
 # Settings: the darkening and blur sliders and Restore default background are there with a picture.
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
@@ -357,7 +368,10 @@ if [ -n "$rpos" ]; then
     adb logcat -c
     adb shell input tap $rpos; sleep 2
     left=$(adb shell run-as $PKG ls files 2>/dev/null | tr -d '\r' | grep -c "custom_background")
-    adb shell am start -W -n "$MAIN" >/dev/null 2>&1
+    # Back from Settings to the file list, as the user does: it notices the change on resume.
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    adb shell dumpsys activity activities 2>/dev/null | grep -q "mResumedActivity.*SettingsActivity" && \
+        { adb shell input keyevent KEYCODE_BACK; sleep 1; }
     for _ in $(seq 1 20); do adb logcat -d -s OMBackground | grep -q "shown=false" && break; sleep 1; done
     sleep 1
     shot 00h_custom_background_restored
@@ -9109,6 +9123,8 @@ else
     shot 99_vault_entry_add
     fail "holding + did not ask for the vault's password"
 fi
+# The first BACK may only close the keyboard of the password field.
+hide_keyboard
 adb shell input keyevent BACK; sleep 2
 if ! vault_activity_up && node_center_by_id btnBottomAdd >/dev/null && \
     adb logcat -d -s OMVault | grep -q "entry: auth ok=false"; then
