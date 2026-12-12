@@ -52,19 +52,39 @@ class OmCodeLanguage(
     }
 
     private inner class Analyzer : SimpleAnalyzeManager<Unit>() {
+        /** The editor's text, read by [ChunkedSpans] on the UI thread as it draws. */
+        @Volatile
+        var document: io.github.rosemoe.sora.text.Content? = null
+
+        override fun reset(content: ContentReference, extraArguments: android.os.Bundle) {
+            document = content.reference
+            super.reset(content, extraArguments)
+        }
+
         override fun analyze(
             text: StringBuilder,
             delegate: SimpleAnalyzeManager<Unit>.Delegate<Unit>
         ): Styles? {
             val builder = MappedSpans.Builder(1024)
-            if (!highlighting || language == SyntaxLanguage.PLAIN_TEXT ||
-                !FastSyntaxScanner.isWithinHighlightLimit(text.length, isLive = true)
-            ) {
+            if (!highlighting || language == SyntaxLanguage.PLAIN_TEXT) {
                 // Plain text on every line, at no memory per line. A span map holding only line 0
                 // made the renderer fail on each other line: thousands of caught exceptions while
                 // scrolling a large file (seen in the E2E logs).
                 debugLog(0, text.length)
                 return Styles(PlainSpans(lineCountOf(text)), false)
+            }
+            if (!FastSyntaxScanner.isWithinHighlightLimit(text.length, isLive = true)) {
+                // Too large to color at once (a big source file, a part of a file opened in parts,
+                // which is always past the limit): colored a part at a time as it is drawn. It
+                // used to stay plain, the whole file in the text color.
+                val starts = FastSyntaxScanner.safeLineStarts(text, language, ChunkedSpans.PART_CHARS)
+                if (delegate.isCancelled) return null
+                val doc = document
+                debugLog(-starts.size, text.length)
+                return Styles(
+                    ChunkedSpans(lineCountOf(text), starts, language, theme, { doc }, this@OmCodeLanguage::styleOfUncached),
+                    false
+                )
             }
             val tokens = FastSyntaxScanner.scan(text, language, theme)
             if (delegate.isCancelled) return null
@@ -136,7 +156,9 @@ class OmCodeLanguage(
 
     private fun debugLog(tokens: Int, chars: Int) {
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
-            android.util.Log.d("OMEditor", "analyzed lang=$language tokens=$tokens chars=$chars")
+            // tokens < 0: colored by parts, that many of them (ChunkedSpans).
+            val what = if (tokens < 0) "parts=${-tokens}" else "tokens=$tokens"
+            android.util.Log.d("OMEditor", "analyzed lang=$language $what chars=$chars")
         }
     }
 
@@ -149,6 +171,12 @@ class OmCodeLanguage(
             val id = OmEditorColorScheme.colorIdFor(theme, token.color)
             if (token.isItalic) TextStyle.makeStyle(id, 0, false, true, false) else TextStyle.makeStyle(id)
         }
+    }
+
+    /** [styleOf] for any thread (its cache belongs to the analysis thread). */
+    private fun styleOfUncached(token: FastSyntaxScanner.SyntaxToken): Long {
+        val id = OmEditorColorScheme.colorIdFor(theme, token.color)
+        return if (token.isItalic) TextStyle.makeStyle(id, 0, false, true, false) else TextStyle.makeStyle(id)
     }
 
     private fun isSorted(tokens: List<FastSyntaxScanner.SyntaxToken>): Boolean {

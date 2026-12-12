@@ -258,7 +258,8 @@ class EditorTheme(
                 gutterDividerColor = blend(bg, textColor, 0.12f),
                 currentLineColor = withAlpha(accentColor, if (dark) 0x1F else 0x14),
                 textColor = textColor,
-                keywordColor = accentColor,
+                // An accent as light (or dark) as the text would leave keywords in the text color.
+                keywordColor = if (close(accentColor, textColor)) token(base.keywordColor) else accentColor,
                 typeColor = token(base.typeColor),
                 stringColor = token(base.stringColor),
                 numberColor = token(base.numberColor),

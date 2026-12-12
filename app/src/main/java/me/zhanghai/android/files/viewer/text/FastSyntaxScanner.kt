@@ -171,9 +171,81 @@ object FastSyntaxScanner {
         if (language == SyntaxLanguage.PLAIN_TEXT || !isWithinHighlightLimit(text.length, isLive = false)) {
             return emptyList()
         }
+        return scanPart(text, language, theme)
+    }
+
+    /**
+     * The tokens of [text], whatever its length: a part of a larger document cut where no token
+     * spans the cut (see [safeLineStarts]), so it scans as it would within the whole text.
+     */
+    fun scanPart(text: CharSequence, language: SyntaxLanguage, theme: EditorTheme = currentTheme): List<SyntaxToken> {
+        if (language == SyntaxLanguage.PLAIN_TEXT) return emptyList()
         if (language == SyntaxLanguage.SMALI) return SmaliSyntaxScanner.scan(text, theme)
-        val estimatedTokens = kotlin.math.min(text.length / 10, 15_000)
-        val tokens = ArrayList<SyntaxToken>(estimatedTokens)
+        val tokens = ArrayList<SyntaxToken>(kotlin.math.min(text.length / 10, 15_000))
+        scanInto(text, language, theme, tokens, null)
+        return tokens
+    }
+
+    /**
+     * Lines (counted as the editor does: '\n', "\r\n" or a lone '\r' end one) where the scan is
+     * between tokens, about every [everyChars] characters, the first being line 0. A document too
+     * large to color at once is colored a part at a time from these lines (see ChunkedSpans);
+     * this pass keeps no tokens, so it costs no memory whatever the size.
+     */
+    fun safeLineStarts(text: CharSequence, language: SyntaxLanguage, everyChars: Int): IntArray {
+        val starts = LineStarts(text, everyChars)
+        // Smali has no token over two lines: every line start is between tokens.
+        if (language == SyntaxLanguage.SMALI || language == SyntaxLanguage.PLAIN_TEXT) {
+            for (i in 1 until text.length) {
+                val c = text[i - 1]
+                if (c == '\n' || (c == '\r' && text[i] != '\n')) starts.offer(i)
+            }
+        } else {
+            scanInto(text, language, EditorTheme.ONE_DARK, null, starts)
+        }
+        return starts.toArray()
+    }
+
+    /** Collects [safeLineStarts]: offers are at increasing offsets, each between two tokens. */
+    private class LineStarts(private val text: CharSequence, private val everyChars: Int) {
+        private var lines = IntArray(16).also { it[0] = 0 }
+        private var size = 1
+        private var next = everyChars
+        private var countedTo = 0
+        private var line = 0
+
+        fun offer(offset: Int) {
+            if (offset < next || offset <= 0 || offset >= text.length) return
+            val before = text[offset - 1]
+            val atLineStart = before == '\n' || (before == '\r' && text[offset] != '\n')
+            if (!atLineStart) return
+            // Count the line breaks up to here (each character once over the whole pass).
+            var i = countedTo
+            while (i < offset) {
+                val c = text[i]
+                if (c == '\n' || (c == '\r' && (i + 1 >= text.length || text[i + 1] != '\n'))) line++
+                i++
+            }
+            countedTo = offset
+            if (size == lines.size) lines = lines.copyOf(size * 2)
+            lines[size++] = line
+            next = offset + everyChars
+        }
+
+        fun toArray(): IntArray = lines.copyOf(size)
+    }
+
+    /**
+     * The tokenizer: adds tokens to [sink] (none when null) and, with [starts], offers it each
+     * offset where it stands between two tokens.
+     */
+    private fun scanInto(
+        text: CharSequence, language: SyntaxLanguage, theme: EditorTheme,
+        sink: MutableList<SyntaxToken>?, starts: LineStarts?
+    ) {
+        fun emit(start: Int, end: Int, color: Int, isItalic: Boolean = false) {
+            sink?.add(SyntaxToken(start, end, color, isItalic))
+        }
         val len = text.length
         var i = 0
 
@@ -202,6 +274,7 @@ object FastSyntaxScanner {
                 continue
             }
             lastStart = i
+            starts?.offer(i)
             val c = text[i]
 
             // 1. Whitespace
@@ -216,7 +289,7 @@ object FastSyntaxScanner {
                 while (i < len && text[i] != '\n') {
                     i++
                 }
-                tokens.add(SyntaxToken(start, i, colorComment, isItalic = true))
+                emit(start, i, colorComment, isItalic = true)
                 continue
             }
 
@@ -230,7 +303,7 @@ object FastSyntaxScanner {
                 if (i < len) {
                     i += commentBlockEnd.length
                 }
-                tokens.add(SyntaxToken(start, i, colorComment, isItalic = true))
+                emit(start, i, colorComment, isItalic = true)
                 continue
             }
 
@@ -243,7 +316,7 @@ object FastSyntaxScanner {
                 while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '-' || text[i] == ':')) {
                     i++
                 }
-                tokens.add(SyntaxToken(start, i, colorTag))
+                emit(start, i, colorTag)
 
                 // Scan attributes inside tag
                 while (i < len && text[i] != '>') {
@@ -253,7 +326,7 @@ object FastSyntaxScanner {
                         while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '-' || text[i] == ':')) {
                             i++
                         }
-                        tokens.add(SyntaxToken(attrStart, i, colorAttribute))
+                        emit(attrStart, i, colorAttribute)
                     } else if (ch == '"' || ch == '\'') {
                         val quote = ch
                         val strStart = i
@@ -263,16 +336,16 @@ object FastSyntaxScanner {
                             i++
                         }
                         if (i < len && text[i] == quote) i++
-                        tokens.add(SyntaxToken(strStart, i, colorString))
+                        emit(strStart, i, colorString)
                     } else if (ch == '=') {
-                        tokens.add(SyntaxToken(i, i + 1, colorOperator))
+                        emit(i, i + 1, colorOperator)
                         i++
                     } else {
                         i++
                     }
                 }
                 if (i < len && text[i] == '>') {
-                    tokens.add(SyntaxToken(i, i + 1, colorTag))
+                    emit(i, i + 1, colorTag)
                     i++
                 }
                 continue
@@ -306,7 +379,7 @@ object FastSyntaxScanner {
                         }
                     }
                 }
-                tokens.add(SyntaxToken(start, i, colorString))
+                emit(start, i, colorString)
                 continue
             }
 
@@ -348,7 +421,7 @@ object FastSyntaxScanner {
                             text[i] == 'l' || text[i] == 'L' || text[i] == 'u' || text[i] == 'U')) {
                     i++
                 }
-                tokens.add(SyntaxToken(start, i, colorNumber))
+                emit(start, i, colorNumber)
                 continue
             }
 
@@ -359,7 +432,7 @@ object FastSyntaxScanner {
                 while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '.')) {
                     i++
                 }
-                tokens.add(SyntaxToken(start, i, colorAnnotation))
+                emit(start, i, colorAnnotation)
                 continue
             }
             if ((language == SyntaxLanguage.C || language == SyntaxLanguage.CPP) && c == '#') {
@@ -368,7 +441,7 @@ object FastSyntaxScanner {
                 while (i < len && text[i].isLetter()) {
                     i++
                 }
-                tokens.add(SyntaxToken(start, i, colorAnnotation))
+                emit(start, i, colorAnnotation)
                 continue
             }
 
@@ -384,16 +457,16 @@ object FastSyntaxScanner {
                     }
                 }
                 val wordLen = i - start
-                if (isSmali || isSql || wordLen in 2..20) {
+                if (sink != null && (isSmali || isSql || wordLen in 2..20)) {
                     val word = text.subSequence(start, i).toString()
                     val checkWord = if (isSql) word.uppercase() else word
 
                     if (checkWord in language.keywords) {
-                        tokens.add(SyntaxToken(start, i, colorKeyword))
+                        emit(start, i, colorKeyword)
                     } else if (checkWord in language.types) {
-                        tokens.add(SyntaxToken(start, i, colorType))
+                        emit(start, i, colorType)
                     } else if (isSmali && isSmaliRegister(word)) {
-                        tokens.add(SyntaxToken(start, i, colorType))
+                        emit(start, i, colorType)
                     }
                 }
                 continue
@@ -401,15 +474,13 @@ object FastSyntaxScanner {
 
             // 9. Operators & Delimiters
             if (c in "+-*/%=<>!&|^~?:;,") {
-                tokens.add(SyntaxToken(i, i + 1, colorOperator))
+                emit(i, i + 1, colorOperator)
                 i++
                 continue
             }
 
             i++
         }
-
-        return tokens
     }
 
     private fun startsWith(text: CharSequence, offset: Int, prefix: String): Boolean {
