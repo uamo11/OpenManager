@@ -105,6 +105,206 @@
       d3: "之后的版本会在应用内提示：设置 → 检查更新。",
       build_title: "从源代码编译",
       foot: "OpenManager 是自由软件（GPLv3），不收集任何数据。"
+    },
+    ru: {
+      skip: "Перейти к содержимому",
+      nav_features: "Возможности", nav_themes: "Темы", nav_new: "Что нового", nav_zones: "Обзор",
+      nav_languages: "Языки", nav_download: "Скачать",
+      hero_tag: "Бесплатно · Без рекламы · GPLv3",
+      hero_title: "Ваши файлы, VPS и APK в одном приложении",
+      hero_lead: "Двухпанельный файловый менеджер для Android и бесплатная альтернатива MT Manager: SSH-терминал с файлами вашего сервера, просмотр PDF, галерея, инструменты для APK, редактирование DEX/Smali и полный контроль с root или Shizuku.",
+      btn_download: "Скачать APK", btn_apk: "APK", btn_source: "Исходный код на GitHub", prev: "Назад", next: "Далее", btn_issue: "Сообщить",
+      fact_size: "APK", fact_langs: "языков", fact_icons: "стилей значков", fact_ads: "рекламы", badge_new: "Новое",
+      themes_title: "Темы: тёмная, AMOLED, светлая и Material 3",
+      themes_sub: "Меняйте оформление одним касанием в Настройки → Внешний вид. AMOLED использует чистый чёрный и экономит заряд на OLED-экранах.",
+      t_dark: "Тёмная", t_light: "Светлая", md3_title: "Material 3 в вашем цвете",
+      icons_title: "Шесть стилей значков",
+      icons_sub: "У каждого типа файлов свой значок, нарисованный для OpenManager: APK, DEX, .so, базы данных, шрифты, книги, таблицы… Выберите стиль — нижняя панель и боковое меню последуют за ним.",
+      is_classic: "Классика", is_paper: "Бумага", is_desktop: "Десктоп",
+      feat_title: "Всё необходимое — бесплатно",
+      feat_sub: "Основные функции проверяются на настоящем эмуляторе перед каждым выпуском.",
+      f1_t: "Две панели и закладки", f1_d: "Две папки одновременно, копирование и перемещение между ними, история ‹ › и панель закладок по свайпу вверх по нижней панели, с ярлыками на рабочем столе.",
+      f4_t: "Фото, 4K-видео и галерея", f4_d: "Фото на 12 Мп плитками с поворотом из EXIF, видео 4K и AV1, подстроенное под ваш телефон, и вид галереи для папки с разрешением (4K, 2K, 1080p).",
+      f3_t: "Просмотр PDF", f3_d: "Масштаб всего документа с чётким текстом, запоминает последнюю страницу каждого PDF, ночной режим и сепия, экран не гаснет.",
+      fe_t: "Редактор кода", fe_d: "Подсветка синтаксиса, несколько открытых файлов со списком сбоку и сворачиванием, как в MT Manager, свой шрифт и цвета, копия .bak при сохранении.",
+      fz_t: "Встроенные архивы", fz_d: "ZIP (и AES), 7z, tar, gz, bz2, xz и zst на движке Rust: параллельная распаковка, создание .zip и блокировка вредных путей (Zip Slip).",
+      fv_t: "Личное хранилище", fv_d: "Видео, зашифрованные в .om4, за секретным жестом и вашим паролем, крупные миниатюры с качеством (4K, FHD) и запрет снимков экрана.",
+      f5_t: "Реверс-инжиниринг", f5_d: "Редактор DEX/Smali, декомпилятор JADX, HEX-редактор с инспектором данных, ARSC и AXML, Apktool и сравнение файлов.",
+      f6_t: "Инструменты APK", f6_d: "Установка APK и сплитов, AntiSplit, подпись V1/V2/V3, создание ключей, быстрая правка имени, значка и пакета. APK на 1 ГБ открываются сразу.",
+      fs_t: "Базы SQLite", fs_d: "Правка ячеек любого .db, с root — и других приложений: при сохранении сохраняются -wal, владелец, права и контекст SELinux.",
+      f7_t: "Root и Shizuku со страховкой", f7_d: "Magisk, KernelSU, APatch и Shizuku. Защита Dead Man и DFRoot останавливает массовое удаление и запись в разделы до того, как они произойдут.",
+      fp_t: "Защищённый запуск", fp_d: "Запускайте бинарники и скрипты под наблюдением om-sentinel в отдельной папке и получайте понятный светофор: всё хорошо, внимание или угроза заблокирована.",
+      fb_t: "Приложения и мусорный софт", fb_d: "Находит предустановленный мусор вашего бренда по списку UAD-ng с уровнем (рекомендуется, продвинутый, эксперт, опасно) и удаляет его с root или Shizuku.",
+      f9_t: "Запущенные приложения", f9_d: "Реальная RAM (PSS) приложения и ваших скриптов без root; с root — все процессы и то, что греет телефон: CPU, яркость, зарядка и GPU.",
+      f8_t: "Режим Ultra RAM", f8_d: "Для телефонов с малым объёмом памяти: минимальные кэши, без анимаций и лёгкие кэшированные миниатюры, только если вы их включите.",
+      f2_t: "SSH-терминал и файлы VPS", f2_d: "SSH и Telnet с ключами и файлы сервера по SFTP в той же сессии: без второго входа, и соединение само восстанавливается после обрывов сети.",
+      f10_t: "Доступ с компьютера", f10_d: "Управляйте файлами телефона из браузера компьютера по коду или делитесь ими по FTP. Также SMB, WebDAV и SFTP.",
+      new_title: "Что нового", new_sub: "Что принесли последние версии — так, как это выглядит в приложении.",
+      n_vault: "Хранилище с крупными миниатюрами и их качеством", n_prun: "Защищённый запуск: угроза заблокирована", n_bloat: "Мусорный софт с уровнем риска",
+      n_sqlite: "Просмотр и правка SQLite", n_drawer: "Боковое меню с 3D-значками",
+      zones_title: "Обзор приложения", zones_sub: "Листайте, чтобы увидеть каждую часть. Нажмите на снимок, чтобы открыть его крупно.",
+      z_gallery: "Галерея с разрешением", z_bookmarks: "Панель закладок", z_drawer: "Боковое меню", z_terminal: "Терминал",
+      z_apk: "Сведения об APK", z_editor: "Редактор кода", z_pdf: "Просмотр PDF", z_running: "Запущенные приложения и температура", z_settings: "Настройки",
+      lang_title: "На вашем языке — по-настоящему",
+      lang_sub: "Каждый новый текст сразу выходит на всех 7 языках, а тест не даёт выпустить версию, если чего-то не хватает. Выберите язык, чтобы увидеть приложение:",
+      s3: "Поиск по настройкам на любом языке.",
+      s7: "Переведены и предупреждения, ошибки и уведомления, а не только меню.",
+      dl_title: "Скачать и установить",
+      d1: "Откройте страницу последнего выпуска и скачайте <b>OpenManager-…-release.apk</b>.",
+      d2: "Установите его (разрешите установку из браузера, если Android спросит).",
+      d3: "Следующие версии предлагаются в самом приложении: Настройки → Проверить обновления.",
+      build_title: "Сборка из исходников",
+      foot: "OpenManager — свободное ПО (GPLv3). Никаких данных не собирает."
+    },
+    pt: {
+      skip: "Pular para o conteúdo",
+      nav_features: "Recursos", nav_themes: "Temas", nav_new: "Novidades", nav_zones: "Tour",
+      nav_languages: "Idiomas", nav_download: "Baixar",
+      hero_tag: "Grátis · Sem anúncios · GPLv3",
+      hero_title: "Seus arquivos, sua VPS e seus APKs em um só app",
+      hero_lead: "Um gerenciador de arquivos de painel duplo para Android e uma alternativa gratuita ao MT Manager: terminal SSH com os arquivos do seu servidor, leitor de PDF, galeria, ferramentas de APK, edição de DEX/Smali e controle total com root ou Shizuku.",
+      btn_download: "Baixar APK", btn_apk: "APK", btn_source: "Código-fonte no GitHub", prev: "Anterior", next: "Próximo", btn_issue: "Reportar",
+      fact_size: "APK", fact_langs: "idiomas", fact_icons: "estilos de ícones", fact_ads: "anúncios", badge_new: "Novo",
+      themes_title: "Temas: escuro, AMOLED, claro e Material 3",
+      themes_sub: "Mude a aparência com um toque em Configurações → Aparência. O AMOLED usa preto puro para poupar bateria em telas OLED.",
+      t_dark: "Escuro", t_light: "Claro", md3_title: "Material 3 na sua cor",
+      icons_title: "Seis estilos de ícones",
+      icons_sub: "Cada tipo de arquivo tem seu próprio ícone desenhado para o OpenManager: APK, DEX, .so, bancos de dados, fontes, livros, planilhas… Escolha um estilo e a barra inferior e o menu lateral o acompanham.",
+      is_classic: "Clássico", is_paper: "Papel", is_desktop: "Desktop",
+      feat_title: "Tudo o que você precisa, de graça",
+      feat_sub: "Os principais recursos são verificados em um emulador real antes de cada versão.",
+      f1_t: "Painel duplo e favoritos", f1_d: "Duas pastas ao mesmo tempo, copiar e mover entre elas, histórico ‹ › e um painel de favoritos ao deslizar para cima na barra inferior, com atalhos na tela inicial.",
+      f4_t: "Fotos, vídeo 4K e galeria", f4_d: "Fotos de 12 MP em blocos com a rotação EXIF, vídeo 4K e AV1 que se adapta ao seu celular e uma visualização em galeria por pasta com a resolução (4K, 2K, 1080p).",
+      f3_t: "Leitor de PDF", f3_d: "Zoom no documento inteiro com texto nítido, lembra a última página de cada PDF, modos noturno e sépia, e tela sempre ligada.",
+      fe_t: "Editor de código", fe_d: "Destaque de sintaxe, vários arquivos abertos com lista lateral e Minimizar como no MT Manager, sua própria fonte e cores, e uma cópia .bak ao salvar.",
+      fz_t: "Arquivos compactados nativos", fz_d: "ZIP (com AES também), 7z, tar, gz, bz2, xz e zst com motor em Rust: extração paralela, criação de .zip e caminhos maliciosos (Zip Slip) bloqueados.",
+      fv_t: "Cofre privado", fv_d: "Vídeos criptografados como .om4 atrás de um gesto secreto e da sua senha, miniaturas grandes com a qualidade (4K, FHD) e capturas de tela bloqueadas.",
+      f5_t: "Engenharia reversa", f5_d: "Editor DEX/Smali, descompilador JADX, editor HEX com inspetor de dados, ARSC e AXML, Apktool e comparação de arquivos.",
+      f6_t: "Ferramentas de APK", f6_d: "Instale APKs e splits, AntiSplit, assine com V1/V2/V3, gere chaves, edição rápida de nome, ícone e pacote. APKs de 1 GB abrem na hora.",
+      fs_t: "Bancos SQLite", fs_d: "Edite as células de qualquer .db, de outros apps também com root: salvar mantém o -wal, o dono, as permissões e o contexto SELinux.",
+      f7_t: "Root e Shizuku, com rede de segurança", f7_d: "Magisk, KernelSU, APatch e Shizuku. A proteção Dead Man e DFRoot impede exclusões em massa e gravações em partições antes que aconteçam.",
+      fp_t: "Execução protegida", fp_d: "Execute binários e scripts vigiados pelo om-sentinel em uma pasta privada e receba um semáforo claro: tudo certo, atenção ou ameaça bloqueada.",
+      fb_t: "Apps e bloatware", fb_d: "Encontra o bloatware da sua marca com a lista UAD-ng e o nível (recomendado, avançado, especialista, inseguro) e o remove com root ou Shizuku.",
+      f9_t: "Apps em execução", f9_d: "RAM real (PSS) do app e dos seus scripts sem root; com root, todos os processos e o que está esquentando o celular: CPU, brilho, carregamento e GPU.",
+      f8_t: "Modo Ultra RAM", f8_d: "Para celulares com pouca memória: caches mínimos, sem animações e miniaturas leves em cache só se você quiser.",
+      f2_t: "Terminal SSH e os arquivos da sua VPS", f2_d: "SSH e Telnet com chaves, e os arquivos do servidor por SFTP na mesma sessão: sem segundo login, e se recupera sozinho de quedas de rede.",
+      f10_t: "Acesso pelo PC", f10_d: "Gerencie os arquivos do celular pelo navegador do computador com um código, ou compartilhe por FTP. SMB, WebDAV e SFTP também.",
+      new_title: "Novidades", new_sub: "O que as últimas versões trouxeram, como aparece no app.",
+      n_vault: "Cofre com miniaturas grandes e sua qualidade", n_prun: "Execução protegida: ameaça bloqueada", n_bloat: "Bloatware com nível de risco",
+      n_sqlite: "Visualizador e editor SQLite", n_drawer: "Menu lateral com ícones 3D",
+      zones_title: "Faça o tour", zones_sub: "Deslize para ver cada parte. Toque em uma captura para vê-la grande.",
+      z_gallery: "Galeria com resolução", z_bookmarks: "Painel de favoritos", z_drawer: "Menu lateral", z_terminal: "Terminal",
+      z_apk: "Informações do APK", z_editor: "Editor de código", z_pdf: "Leitor de PDF", z_running: "Apps em execução e temperatura", z_settings: "Configurações",
+      lang_title: "No seu idioma, de verdade",
+      lang_sub: "Cada texto novo chega nos 7 idiomas ao mesmo tempo, e um teste impede a publicação se faltar algum. Escolha um para ver o app:",
+      s3: "Busca nas configurações em todos os idiomas.",
+      s7: "Avisos, erros e notificações também traduzidos, não só os menus.",
+      dl_title: "Baixar e instalar",
+      d1: "Abra a página da versão mais recente e baixe <b>OpenManager-…-release.apk</b>.",
+      d2: "Instale (permita instalações pelo navegador se o Android pedir).",
+      d3: "As próximas versões são oferecidas dentro do app: Configurações → Verificar atualizações.",
+      build_title: "Compilar do código-fonte",
+      foot: "OpenManager é software livre (GPLv3). Não coleta nenhum dado."
+    },
+    id: {
+      skip: "Langsung ke konten",
+      nav_features: "Fitur", nav_themes: "Tema", nav_new: "Yang baru", nav_zones: "Tur",
+      nav_languages: "Bahasa", nav_download: "Unduh",
+      hero_tag: "Gratis · Tanpa iklan · GPLv3",
+      hero_title: "File, VPS, dan APK Anda dalam satu aplikasi",
+      hero_lead: "Pengelola file panel ganda untuk Android dan alternatif gratis untuk MT Manager: terminal SSH dengan file server Anda, pembaca PDF, galeri, alat APK, pengeditan DEX/Smali, dan kontrol penuh dengan root atau Shizuku.",
+      btn_download: "Unduh APK", btn_apk: "APK", btn_source: "Kode sumber di GitHub", prev: "Sebelumnya", next: "Berikutnya", btn_issue: "Laporkan",
+      fact_size: "APK", fact_langs: "bahasa", fact_icons: "gaya ikon", fact_ads: "iklan", badge_new: "Baru",
+      themes_title: "Tema: gelap, AMOLED, terang, dan Material 3",
+      themes_sub: "Ubah tampilan dengan sekali ketuk di Setelan → Tampilan. AMOLED memakai hitam pekat untuk menghemat baterai di layar OLED.",
+      t_dark: "Gelap", t_light: "Terang", md3_title: "Material 3 dengan warna Anda",
+      icons_title: "Enam gaya ikon",
+      icons_sub: "Setiap jenis file punya ikon sendiri yang digambar untuk OpenManager: APK, DEX, .so, basis data, font, buku, spreadsheet… Pilih gaya, dan bilah bawah serta menu samping ikut berubah.",
+      is_classic: "Klasik", is_paper: "Kertas", is_desktop: "Desktop",
+      feat_title: "Semua yang Anda butuhkan, gratis",
+      feat_sub: "Fitur utama diperiksa di emulator sungguhan sebelum setiap rilis.",
+      f1_t: "Panel ganda dan bookmark", f1_d: "Dua folder sekaligus, salin dan pindahkan di antaranya, riwayat ‹ › dan panel bookmark saat menggeser ke atas di bilah bawah, dengan pintasan di layar utama.",
+      f4_t: "Foto, video 4K, dan galeri", f4_d: "Foto 12 MP dalam ubin dengan rotasi EXIF-nya, video 4K dan AV1 yang menyesuaikan dengan ponsel Anda, dan tampilan galeri per folder dengan resolusinya (4K, 2K, 1080p).",
+      f3_t: "Pembaca PDF", f3_d: "Zoom seluruh dokumen dengan teks tajam, mengingat halaman terakhir tiap PDF, mode malam dan sepia, serta layar tetap menyala.",
+      fe_t: "Editor kode", fe_d: "Penyorotan sintaks, beberapa file terbuka dengan daftar samping dan Minimalkan seperti MT Manager, font dan warna pilihan Anda, serta salinan .bak saat menyimpan.",
+      fz_t: "Arsip bawaan", fz_d: "ZIP (juga AES), 7z, tar, gz, bz2, xz, dan zst dengan mesin Rust: ekstraksi paralel, pembuatan .zip, dan jalur jebakan (Zip Slip) diblokir.",
+      fv_t: "Brankas pribadi", fv_d: "Video terenkripsi sebagai .om4 di balik gerakan rahasia dan kata sandi Anda, thumbnail besar dengan kualitasnya (4K, FHD), dan tangkapan layar diblokir.",
+      f5_t: "Rekayasa balik", f5_d: "Editor DEX/Smali, dekompiler JADX, editor HEX dengan inspektur data, ARSC dan AXML, Apktool, dan perbandingan file.",
+      f6_t: "Alat APK", f6_d: "Pasang APK dan split, AntiSplit, tanda tangan V1/V2/V3, buat kunci, edit cepat nama, ikon, dan paket. APK 1 GB langsung terbuka.",
+      fs_t: "Basis data SQLite", fs_d: "Edit sel di .db mana pun, milik aplikasi lain juga dengan root: menyimpan tetap mempertahankan -wal, pemilik, izin, dan konteks SELinux.",
+      f7_t: "Root dan Shizuku, dengan jaring pengaman", f7_d: "Magisk, KernelSU, APatch, dan Shizuku. Perlindungan Dead Man dan DFRoot menghentikan penghapusan massal dan penulisan ke partisi sebelum terjadi.",
+      fp_t: "Eksekusi terlindungi", fp_d: "Jalankan biner dan skrip yang diawasi om-sentinel di folder pribadi dan dapatkan lampu lalu lintas yang jelas: semua aman, perhatian, atau ancaman diblokir.",
+      fb_t: "Aplikasi dan bloatware", fb_d: "Menemukan bloatware merek Anda dengan daftar UAD-ng beserta levelnya (disarankan, lanjutan, ahli, tidak aman), lalu menghapusnya dengan root atau Shizuku.",
+      f9_t: "Aplikasi yang berjalan", f9_d: "RAM nyata (PSS) aplikasi dan skrip Anda tanpa root; dengan root, setiap proses dan apa yang membuat ponsel panas: CPU, kecerahan, pengisian daya, dan GPU.",
+      f8_t: "Mode Ultra RAM", f8_d: "Untuk ponsel dengan memori kecil: cache minimal, tanpa animasi, dan thumbnail ringan yang di-cache hanya jika Anda mau.",
+      f2_t: "Terminal SSH dan file VPS Anda", f2_d: "SSH dan Telnet dengan kunci, dan file server lewat SFTP di sesi yang sama: tanpa login kedua, dan pulih sendiri saat jaringan terputus.",
+      f10_t: "Akses dari PC", f10_d: "Kelola file ponsel dari browser komputer dengan kode, atau bagikan lewat FTP. Juga SMB, WebDAV, dan SFTP.",
+      new_title: "Yang baru", new_sub: "Apa yang dibawa rilis terbaru, seperti yang terlihat di aplikasi.",
+      n_vault: "Brankas dengan thumbnail besar dan kualitasnya", n_prun: "Eksekusi terlindungi: ancaman diblokir", n_bloat: "Bloatware dengan tingkat risikonya",
+      n_sqlite: "Penampil dan editor SQLite", n_drawer: "Menu samping dengan ikon 3D",
+      zones_title: "Ikuti tur", zones_sub: "Geser untuk melihat setiap bagian. Ketuk tangkapan layar untuk melihatnya besar.",
+      z_gallery: "Galeri dengan resolusi", z_bookmarks: "Panel bookmark", z_drawer: "Menu samping", z_terminal: "Terminal",
+      z_apk: "Informasi APK", z_editor: "Editor kode", z_pdf: "Pembaca PDF", z_running: "Aplikasi berjalan dan suhu", z_settings: "Setelan",
+      lang_title: "Dalam bahasa Anda, sungguhan",
+      lang_sub: "Setiap teks baru hadir dalam 7 bahasa sekaligus, dan sebuah tes mencegah rilis jika ada yang kurang. Pilih satu untuk melihat aplikasinya:",
+      s3: "Pencarian setelan dalam setiap bahasa.",
+      s7: "Peringatan, kesalahan, dan notifikasi juga diterjemahkan, bukan hanya menu.",
+      dl_title: "Unduh dan pasang",
+      d1: "Buka halaman rilis terbaru dan unduh <b>OpenManager-…-release.apk</b>.",
+      d2: "Pasang (izinkan pemasangan dari browser jika Android meminta).",
+      d3: "Versi berikutnya ditawarkan di dalam aplikasi: Setelan → Periksa pembaruan.",
+      build_title: "Bangun dari kode sumber",
+      foot: "OpenManager adalah perangkat lunak bebas (GPLv3). Tidak mengumpulkan data apa pun."
+    },
+    vi: {
+      skip: "Chuyển đến nội dung",
+      nav_features: "Tính năng", nav_themes: "Giao diện", nav_new: "Có gì mới", nav_zones: "Tham quan",
+      nav_languages: "Ngôn ngữ", nav_download: "Tải về",
+      hero_tag: "Miễn phí · Không quảng cáo · GPLv3",
+      hero_title: "Tệp, VPS và APK của bạn trong một ứng dụng",
+      hero_lead: "Trình quản lý tệp hai bảng cho Android và là lựa chọn miễn phí thay cho MT Manager: terminal SSH với tệp trên máy chủ của bạn, trình đọc PDF, thư viện ảnh, công cụ APK, chỉnh sửa DEX/Smali và toàn quyền điều khiển với root hoặc Shizuku.",
+      btn_download: "Tải APK", btn_apk: "APK", btn_source: "Mã nguồn trên GitHub", prev: "Trước", next: "Tiếp", btn_issue: "Báo lỗi",
+      fact_size: "APK", fact_langs: "ngôn ngữ", fact_icons: "kiểu biểu tượng", fact_ads: "quảng cáo", badge_new: "Mới",
+      themes_title: "Giao diện: tối, AMOLED, sáng và Material 3",
+      themes_sub: "Đổi giao diện chỉ với một chạm trong Cài đặt → Giao diện. AMOLED dùng màu đen tuyền để tiết kiệm pin trên màn hình OLED.",
+      t_dark: "Tối", t_light: "Sáng", md3_title: "Material 3 theo màu của bạn",
+      icons_title: "Sáu kiểu biểu tượng",
+      icons_sub: "Mỗi loại tệp có biểu tượng riêng được vẽ cho OpenManager: APK, DEX, .so, cơ sở dữ liệu, phông chữ, sách, bảng tính… Chọn một kiểu, thanh dưới và menu bên sẽ đổi theo.",
+      is_classic: "Cổ điển", is_paper: "Giấy", is_desktop: "Máy tính",
+      feat_title: "Mọi thứ bạn cần, miễn phí",
+      feat_sub: "Các tính năng chính được kiểm tra trên trình giả lập thật trước mỗi bản phát hành.",
+      f1_t: "Hai bảng và dấu trang", f1_d: "Hai thư mục cùng lúc, sao chép và di chuyển giữa chúng, lịch sử ‹ › và bảng dấu trang khi vuốt lên trên thanh dưới, kèm lối tắt trên màn hình chính.",
+      f4_t: "Ảnh, video 4K và thư viện", f4_d: "Ảnh 12 MP theo ô với hướng xoay EXIF, video 4K và AV1 tự thích ứng với điện thoại của bạn, và chế độ xem thư viện theo thư mục kèm độ phân giải (4K, 2K, 1080p).",
+      f3_t: "Trình đọc PDF", f3_d: "Phóng to cả tài liệu với chữ sắc nét, nhớ trang cuối của mỗi PDF, chế độ ban đêm và sepia, và giữ màn hình luôn sáng.",
+      fe_t: "Trình soạn thảo mã", fe_d: "Tô màu cú pháp, mở nhiều tệp với danh sách bên cạnh và Thu nhỏ như MT Manager, phông chữ và màu sắc của riêng bạn, và bản sao .bak khi lưu.",
+      fz_t: "Tệp nén gốc", fz_d: "ZIP (cả AES), 7z, tar, gz, bz2, xz và zst với lõi Rust: giải nén song song, tạo .zip và chặn đường dẫn bẫy (Zip Slip).",
+      fv_t: "Kho riêng tư", fv_d: "Video được mã hóa thành .om4 sau một cử chỉ bí mật và mật khẩu của bạn, hình thu nhỏ lớn kèm chất lượng (4K, FHD), và chặn chụp màn hình.",
+      f5_t: "Dịch ngược", f5_d: "Trình sửa DEX/Smali, trình dịch ngược JADX, trình sửa HEX với bộ kiểm tra dữ liệu, ARSC và AXML, Apktool và so sánh tệp.",
+      f6_t: "Công cụ APK", f6_d: "Cài APK và split, AntiSplit, ký V1/V2/V3, tạo khóa, sửa nhanh tên, biểu tượng và gói. APK 1 GB mở ngay lập tức.",
+      fs_t: "Cơ sở dữ liệu SQLite", fs_d: "Sửa ô của bất kỳ tệp .db nào, cả của ứng dụng khác khi có root: khi lưu vẫn giữ -wal, chủ sở hữu, quyền và ngữ cảnh SELinux.",
+      f7_t: "Root và Shizuku, có lưới an toàn", f7_d: "Magisk, KernelSU, APatch và Shizuku. Bảo vệ Dead Man và DFRoot chặn việc xóa hàng loạt và ghi vào phân vùng trước khi chúng xảy ra.",
+      fp_t: "Chạy có bảo vệ", fp_d: "Chạy tệp nhị phân và script dưới sự giám sát của om-sentinel trong một thư mục riêng và nhận đèn tín hiệu rõ ràng: mọi thứ ổn, cần chú ý hoặc đã chặn mối đe dọa.",
+      fb_t: "Ứng dụng và bloatware", fb_d: "Tìm bloatware của hãng điện thoại bạn với danh sách UAD-ng và mức độ (khuyên dùng, nâng cao, chuyên gia, không an toàn), rồi gỡ bằng root hoặc Shizuku.",
+      f9_t: "Ứng dụng đang chạy", f9_d: "RAM thực (PSS) của ứng dụng và script của bạn không cần root; có root thì thấy mọi tiến trình và thứ đang làm nóng máy: CPU, độ sáng, sạc pin và GPU.",
+      f8_t: "Chế độ Ultra RAM", f8_d: "Cho điện thoại ít bộ nhớ: bộ nhớ đệm tối thiểu, không hiệu ứng, và hình thu nhỏ nhẹ được lưu đệm chỉ khi bạn muốn.",
+      f2_t: "Terminal SSH và tệp trên VPS", f2_d: "SSH và Telnet với khóa, cùng tệp máy chủ qua SFTP trong cùng phiên: không cần đăng nhập lần hai, và tự khôi phục khi mất mạng.",
+      f10_t: "Truy cập từ máy tính", f10_d: "Quản lý tệp trên điện thoại từ trình duyệt máy tính bằng một mã, hoặc chia sẻ qua FTP. Cả SMB, WebDAV và SFTP.",
+      new_title: "Có gì mới", new_sub: "Những gì các bản mới nhất mang lại, đúng như trong ứng dụng.",
+      n_vault: "Kho với hình thu nhỏ lớn và chất lượng", n_prun: "Chạy có bảo vệ: đã chặn mối đe dọa", n_bloat: "Bloatware kèm mức độ rủi ro",
+      n_sqlite: "Trình xem và sửa SQLite", n_drawer: "Menu bên với biểu tượng 3D",
+      zones_title: "Tham quan ứng dụng", zones_sub: "Vuốt để xem từng phần. Chạm vào ảnh chụp để xem cỡ lớn.",
+      z_gallery: "Thư viện kèm độ phân giải", z_bookmarks: "Bảng dấu trang", z_drawer: "Menu bên", z_terminal: "Terminal",
+      z_apk: "Thông tin APK", z_editor: "Trình soạn thảo mã", z_pdf: "Trình đọc PDF", z_running: "Ứng dụng đang chạy và nhiệt độ", z_settings: "Cài đặt",
+      lang_title: "Bằng ngôn ngữ của bạn, thật sự",
+      lang_sub: "Mỗi văn bản mới đều có đủ 7 ngôn ngữ cùng lúc, và một bài kiểm tra sẽ chặn bản phát hành nếu thiếu. Chọn một ngôn ngữ để xem ứng dụng:",
+      s3: "Tìm kiếm cài đặt bằng mọi ngôn ngữ.",
+      s7: "Cảnh báo, lỗi và thông báo cũng được dịch, không chỉ menu.",
+      dl_title: "Tải về và cài đặt",
+      d1: "Mở trang bản phát hành mới nhất và tải <b>OpenManager-…-release.apk</b>.",
+      d2: "Cài đặt (cho phép cài từ trình duyệt nếu Android hỏi).",
+      d3: "Các phiên bản tiếp theo được đề xuất ngay trong ứng dụng: Cài đặt → Kiểm tra cập nhật.",
+      build_title: "Biên dịch từ mã nguồn",
+      foot: "OpenManager là phần mềm tự do (GPLv3). Không thu thập bất kỳ dữ liệu nào."
     }
   };
 
@@ -125,7 +325,9 @@
   // Accessible names (icon-only buttons) translate too.
   const labelled = [...document.querySelectorAll("[data-i18n-label]")];
   const spanishLabels = new Map(labelled.map((n) => [n, n.getAttribute("aria-label")]));
-  const flags = { es: "#flag-mx", en: "#flag-us", zh: "#flag-cn" };
+  const flags = { es: "#flag-mx", en: "#flag-us", zh: "#flag-cn", ru: "#flag-ru", pt: "#flag-br", id: "#flag-id", vi: "#flag-vn" };
+  // The page's language codes (html lang, and the app screenshots' tabs).
+  const htmlLang = { zh: "zh-CN", pt: "pt-BR" };
   const langBtn = document.getElementById("langBtn");
   const langMenu = document.getElementById("langMenu");
   const langItems = [...langMenu.querySelectorAll("[data-lang]")];
@@ -142,7 +344,7 @@
       n.setAttribute("aria-label", text);
       if (n.hasAttribute("title")) n.title = text;
     }
-    html.lang = lang === "zh" ? "zh-CN" : lang;
+    html.lang = htmlLang[lang] || lang;
     langBtn.querySelector(".flag use").setAttribute("href", flags[lang] || flags.es);
     for (const item of langItems) item.setAttribute("aria-checked", String(item.dataset.lang === lang));
     placeAll();
@@ -152,7 +354,9 @@
   try { lang = localStorage.getItem("om_lang"); } catch (_) {}
   if (!lang) {
     const nav = (navigator.language || "es").toLowerCase();
-    lang = nav.startsWith("zh") ? "zh" : nav.startsWith("es") ? "es" : "en";
+    const base = nav.split("-")[0];
+    // Android's old code for Indonesian is "in".
+    lang = base === "in" ? "id" : (i18n[base] || base === "es") ? base : "en";
   }
   if (lang !== "es") setLang(lang);
 
@@ -265,6 +469,18 @@
     group.addEventListener("pointerenter", () => prefetch(group), { once: true });
     group.addEventListener("focusin", () => prefetch(group), { once: true });
   }
+
+  // The app screenshot in the Languages section follows the page's language (without scrolling).
+  const langBar = document.querySelector(".langbar");
+  function showAppIn(code) {
+    const button = langBar && langBar.querySelector(`button[lang="${code}"]`);
+    if (!button || button.getAttribute("aria-selected") === "true") return;
+    swapShot(document.getElementById(langBar.dataset.target), button.dataset.src);
+    for (const b of langBar.querySelectorAll("button[data-src]")) b.setAttribute("aria-selected", String(b === button));
+    placePill(langBar);
+  }
+  showAppIn(html.lang);
+  langMenu.addEventListener("click", () => showAppIn(html.lang));
 
   // The pill is placed without animating the first time, then it slides.
   placeAll();
