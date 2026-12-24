@@ -201,14 +201,18 @@ object OmLinux {
     }
 
     /** Runs an installed command of the terminal (`agy --version`). */
-    suspend fun runTool(context: Context, command: String): String = runProcess(
-        listOf("/system/bin/sh", "-c", command),
-        mapOf(
-            "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb",
-            "PATH" to "${binDir(context)}:${System.getenv("PATH") ?: "/system/bin"}"
-        ),
-        dir(context)
-    ) {}
+    suspend fun runTool(context: Context, command: String): String {
+        // Without a terminal since the app was updated, they still point to the old version.
+        refreshLinks(context)
+        return runProcess(
+            listOf("/system/bin/sh", "-c", command),
+            mapOf(
+                "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb",
+                "PATH" to "${binDir(context)}:${System.getenv("PATH") ?: "/system/bin"}"
+            ),
+            dir(context)
+        ) {}
+    }
 
     private suspend fun runProcess(
         command: List<String>, env: Map<String, String>, cwd: File?, onLine: (String) -> Unit
