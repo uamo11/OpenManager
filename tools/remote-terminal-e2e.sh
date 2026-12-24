@@ -9474,6 +9474,106 @@ else
 fi
 demo ui_style_0; sleep 1; demo close_drawer
 
+log "=== Satin: folders, files and app icons, and the floating folder of an empty folder (user request, 3.8.4) ==="
+adb shell "rm -rf /sdcard/om_icons; mkdir -p /sdcard/om_icons/sub /sdcard/om_icons/big /sdcard/om_icons/empty /sdcard/om_icons/types; cd /sdcard/om_icons; for e in apk zip arsc mp3 ics pem kt vcf dex epub eml ttf bin png pdf odp sh so ods txt mp4 docx xlsx pptx xml elf; do echo x > sample.\$e; done; cd types; mkdir Android Documents Download Movies Music Pictures; for e in json html css js ts py java c cpp rs smali md ini log exe iso sql svg key mdx bak zip 7z; do echo x > a.\$e; done; cd ../big; i=0; while [ \$i -lt 300 ]; do for e in apk zip mp3 png pdf txt xml so; do echo > f\$i.\$e; done; i=\$((i+1)); done"
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 5
+adb logcat -c
+icon_shot 0; icon_shot 7
+satin_col=$(python3 tools/icon-column.py "$OUT/icons_0.raw" "$OUT/icons_7.raw")
+jump_to /sdcard/om_icons/types/
+shot 92_satin_types
+adb shell input swipe 270 1700 270 700 300; sleep 2
+shot 92_satin_types_2
+st0=$(best "$(scroll_timing 0)" "$(scroll_timing 0)")
+st7=$(best "$(scroll_timing 7)" "$(scroll_timing 7)")
+jump_to /sdcard/
+ui_shot 0; ui_shot 5
+satin_drawer=$(python3 tools/region-diff.py 0.02 0.14 0.2 0.8 "$OUT/ui_drawer_0.raw" "$OUT/ui_drawer_5.raw")
+satin_bar=$(python3 tools/region-diff.py 0 1 0.885 0.935 "$OUT/ui_bar_0.raw" "$OUT/ui_bar_5.raw" | awk '{print $2}')
+satin_applied=$(adb logcat -d -s OMUiIconStyle 2>/dev/null | grep -c "style=5 drawer icons=12 bar buttons=5")
+su0=$(best "$(drawer_timing 0)" "$(drawer_timing 0)")
+su5=$(best "$(drawer_timing 5)" "$(drawer_timing 5)")
+log "      Satin vs Classic: icon column $satin_col · side bar $satin_drawer · bottom bar $satin_bar · applied $satin_applied"
+log "      p90 ms / janky % / frames: list classic $st0 · satin $st7 · side bar classic $su0 · satin $su5"
+satin_smooth=$(python3 -c "
+import sys
+a,b,c,d=[list(map(float,x.split())) for x in sys.argv[1:5]]
+print('yes' if b[2]>=30 and b[0]<=a[0]+8 and b[1]<=a[1]+15 and d[2]>=20 and d[0]<=c[0]*1.25+8 and d[1]<=c[1]+15 else 'no')" "$st0" "$st7" "$su0" "$su5")
+if printf '%s' "$satin_col" | grep -q "^yes" && printf '%s' "$satin_drawer" | grep -q "^yes" && [ "${satin_bar:-0}" -ge 2 ] && [ "$satin_applied" -ge 1 ]; then
+    pass "Satin draws its own folders, files, side bar and bottom bar (see 90_icons_style_7, 92_satin_types, 91_ui_style_5*)"
+else
+    fail "Satin: icon column '$satin_col', side bar '$satin_drawer', bottom bar '$satin_bar', applied $satin_applied"
+fi
+if [ "$satin_smooth" = yes ]; then
+    pass "Satin scrolls the list and opens the side bar as smoothly as Classic"
+else
+    fail "Satin is slower: list classic $st0 · satin $st7 · side bar classic $su0 · satin $su5"
+fi
+# empty_folder <name>: opens an empty folder, looks at it twice in the air and once at rest, and
+# prints "pixels_that_moved frames us_per_frame frames_drawn_at_rest".
+empty_folder() {
+    adb logcat -c
+    jump_to /sdcard/om_icons/empty/
+    shot "93_empty_$1"
+    timeout 30 adb exec-out screencap > "$OUT/empty_a.raw" 2>/dev/null; sleep 0.7
+    timeout 30 adb exec-out screencap > "$OUT/empty_b.raw" 2>/dev/null
+    for _ in $(seq 1 40); do adb logcat -d -s OMEmptyFolder 2>/dev/null | grep -q landed && break; sleep 1; done
+    sleep 1
+    adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1; sleep 4
+    rest=$(adb shell dumpsys gfxinfo $PKG 2>/dev/null | tr -d '\r' | grep -m1 "Total frames rendered" | grep -o "[0-9]*$")
+    shot "93_empty_$1_rest"
+    landed=$(adb logcat -d -s OMEmptyFolder 2>/dev/null | grep landed | tail -1 | tr -d '\r')
+    moved=$(python3 tools/pixels-moved.py 0 1 0.3 0.7 "$OUT/empty_a.raw" "$OUT/empty_b.raw")
+    echo "${moved:-0} $(printf '%s' "$landed" | grep -o "frames=[0-9]*" | cut -d= -f2 || true) $(printf '%s' "$landed" | grep -o "frame=[0-9]*$" | cut -d= -f2 || true) ${rest:-?}"
+}
+# empty_ok <result>: it moved, it landed, and at rest it draws nothing (a stray frame is allowed).
+empty_ok() {
+    python3 -c "
+import sys
+v=sys.argv[1].split()
+print('yes' if len(v)==4 and int(v[0])>=200 and int(v[1])>=20 and int(v[3])<=3 else 'no')" "$1" 2>/dev/null
+}
+demo icon_style_7; sleep 1
+# The emulator runs with the system's animations off: there it has to be a still picture.
+still=$(empty_folder still)
+adb shell settings put global animator_duration_scale 1; sleep 2
+jump_to /sdcard/
+empty_satin=$(empty_folder satin)
+demo icon_style_0; sleep 1; jump_to /sdcard/
+empty_classic=$(empty_folder classic)
+demo icon_style_7; sleep 1
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE on >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 5
+jump_to /sdcard/om_icons/
+shot 92_satin_ultra
+empty_ultra=$(empty_folder satin_ultra)
+# Leaving the folder stops it: the list never shares the screen with it.
+# With the Back key: jump_to takes longer than the 21.6 s it lasts (uiautomator waits for a still screen).
+jump_to /sdcard/om_icons/types/; adb logcat -c
+jump_to /sdcard/om_icons/empty/
+adb shell input keyevent KEYCODE_BACK; sleep 3
+shot 93_empty_left
+adb logcat -d -s OMEmptyFolder 2>/dev/null | grep "style=" | sed 's/.*OMEmptyFolder *: /      on leaving: /' | tee -a "$REPORT"
+stopped=$(adb logcat -d -s OMEmptyFolder 2>/dev/null | grep -c stopped)
+adb shell settings put global animator_duration_scale 0
+log "      empty folder, pixels moved / frames / us per frame / frames at rest: satin $empty_satin · classic $empty_classic · Ultra RAM $empty_ultra · animations off $still · stopped on leaving $stopped"
+if [ "$(empty_ok "$empty_satin")" = yes ] && [ "$(empty_ok "$empty_classic")" = yes ] && [ "$(empty_ok "$empty_ultra")" = yes ] && [ "$stopped" -ge 1 ] && [ "${still%% *}" = 0 ]; then
+    pass "the folder of an empty folder floats, also in Ultra RAM, lands and then draws nothing; it stops on leaving and stays still with the system's animations off (see 93_empty_*)"
+else
+    fail "the empty folder's animation: satin '$empty_satin' · classic '$empty_classic' · Ultra RAM '$empty_ultra' · animations off '$still' · stopped $stopped (see 93_empty_*)"
+fi
+alive=$(adb shell pidof $PKG | tr -d '\r')
+[ -n "$alive" ] || fail "the app is not running after the Satin checks"
+adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_PERF_MODE off >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 4
+demo icon_style_0; sleep 1; demo ui_style_0; sleep 1
+adb shell rm -rf /sdcard/om_icons
+jump_to /sdcard/
+
 log "=== Selection: Select same type adds the files with a selected extension (user request a330, 3.0.5) ==="
 adb shell "rm -rf /sdcard/om_same; mkdir -p /sdcard/om_same/sub; cd /sdcard/om_same; for f in a.png b.png c.PNG d.txt e.jpg; do echo x > \$f; done"
 adb shell am force-stop $PKG; sleep 1

@@ -1078,6 +1078,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
             }
             appliedIconStyle = style
+            if (emptyFolder != null && emptyFolder?.style != style) showEmptyFolder()
         }
         Settings.FILE_LIST_TIME_PREFERENCE.observe(viewLifecycleOwner) {
             adapter.timePreference = it
@@ -1193,6 +1194,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun onDestroyView() {
+        emptyFolder?.stop()
+        emptyFolder = null
         listPrepareGeneration++
         listPrepareJob?.cancel()
         listPrepareJob = null
@@ -2375,12 +2378,45 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private fun showEmptyView(visible: Boolean) {
         val emptyView = binding.emptyView
         if (visible) {
+            if (emptyFolder == null) showEmptyFolder()
             emptyView.fadeInUnsafe()
         } else {
             emptyView.animate().cancel()
             emptyView.alpha = 0f
             emptyView.visibility = View.INVISIBLE
+            hideEmptyFolder()
         }
+    }
+
+    /** The floating folder over "No files" (3.8.4); null, and nothing in memory, in any other folder. */
+    private var emptyFolder: EmptyFolderDrawable? = null
+
+    private fun showEmptyFolder() {
+        val emptyView = binding.emptyView as? android.widget.TextView ?: return
+        hideEmptyFolder()
+        val context = emptyView.context
+        val folder = EmptyFolderDrawable(context, FileIconStyles.current)
+        emptyFolder = folder
+        // Its room is there from the start; the drawing comes ready from another thread.
+        emptyView.setCompoundDrawablesWithIntrinsicBounds(null, folder, null, null)
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.Default) { folder.prepare(context) }
+            if (emptyFolder !== folder) return@launch
+            folder.invalidateSelf()
+            if (emptyView.isShown && emptyView.windowVisibility == View.VISIBLE) {
+                folder.start()
+            } else {
+                // The other panel or the app covers it: it starts when it is seen.
+                folder.setVisible(false, false)
+            }
+        }
+    }
+
+    private fun hideEmptyFolder() {
+        val folder = emptyFolder ?: return
+        emptyFolder = null
+        folder.stop()
+        (binding.emptyView as? android.widget.TextView)?.setCompoundDrawables(null, null, null, null)
     }
 
     private fun updateHiddenOnlyHint(files: List<FileItem>, showHidden: Boolean, isSearching: Boolean) {

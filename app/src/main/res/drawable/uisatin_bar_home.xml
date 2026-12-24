@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M43.2,14.6C46,12,50,12,52.8,14.6L80,39.8C81.3,41,82,42.7,82,44.4L82,76C82,79.3,79.3,82,76,82L61,82C58.8,82,57,80.2,57,78L57,61C57,58.8,55.2,57,53,57L43,57C40.8,57,39,58.8,39,61L39,78C39,80.2,37.2,82,35,82L20,82C16.7,82,14,79.3,14,76L14,44.4C14,42.7,14.7,41,16,39.8Z"
+        android:fillColor="#C07C6D" />
+</vector>

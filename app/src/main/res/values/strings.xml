@@ -1064,6 +1064,7 @@
     <string name="settings_file_icon_style_opt_4_desc">Flat matte amber folders, files on one sheet with a small badge</string>
     <string name="settings_file_icon_style_opt_5_desc">Flat folders in your wallpaper colors (Android 12+), files on one sheet</string>
     <string name="settings_file_icon_style_opt_6_desc">Crafted folded sheets with badges, black-and-grey layered folders with category emblems (vector, sharp at any size)</string>
+    <string name="settings_file_icon_style_opt_7_desc">Satin folders in rose copper and slate files with colored drawings</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
@@ -1072,6 +1073,7 @@
         <item>Material</item>
         <item>Material You</item>
         <item>Duotone</item>
+        <item>Satin</item>
     </string-array>
     <string name="settings_ui_icon_style_title">App icons (side bar and buttons)</string>
     <string name="settings_custom_background_title">Background image</string>
@@ -1087,12 +1089,14 @@
     <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
     <string name="settings_ui_icon_style_opt_3_desc">Background-free crafted duotone objects without tiles or fake-3D boxes</string>
     <string name="settings_ui_icon_style_opt_4_desc">Clean line icons in the accent color (Lucide, 2 dp strokes)</string>
+    <string name="settings_ui_icon_style_opt_5_desc">Slate tiles with colored drawings, copper in the bottom bar</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
         <item>Modern</item>
         <item>Simple</item>
         <item>Linear</item>
+        <item>Satin</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Default</item>

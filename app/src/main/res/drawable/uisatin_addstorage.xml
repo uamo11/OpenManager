@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M8,31C8,16.5,16.5,8,31,8L65,8C79.5,8,88,16.5,88,31L88,65C88,79.5,79.5,88,65,88L31,88C16.5,88,8,79.5,8,65Z"
+        android:fillColor="#404756" />
+    <path android:pathData="M8.9,31C8.9,17,17,8.9,31,8.9L65,8.9C79,8.9,87.1,17,87.1,31L87.1,65C87.1,79,79,87.1,65,87.1L31,87.1C17,87.1,8.9,79,8.9,65Z"
+        android:strokeColor="#3F97A2B9"
+        android:strokeWidth="1.8" />
+    <path android:pathData="M67.53,50.6A2.34,2.34,0,0,1,65.19,52.94L50.34,52.94L50.34,67.79A2.34,2.34,0,0,1,45.66,67.79L45.66,52.94L30.81,52.94A2.34,2.34,0,0,1,30.81,48.26L45.66,48.26L45.66,33.41A2.34,2.34,0,0,1,50.34,33.41L50.34,48.26L65.19,48.26A2.34,2.34,0,0,1,67.53,50.6Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.21" />
+    <path android:pathData="M67.53,49.5A2.34,2.34,0,0,1,65.19,51.84L50.34,51.84L50.34,66.69A2.34,2.34,0,0,1,45.66,66.69L45.66,51.84L30.81,51.84A2.34,2.34,0,0,1,30.81,47.16L45.66,47.16L45.66,32.31A2.34,2.34,0,0,1,50.34,32.31L50.34,47.16L65.19,47.16A2.34,2.34,0,0,1,67.53,49.5Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.36" />
+    <path android:pathData="M67.53,48A2.34,2.34,0,0,1,65.19,50.34L50.34,50.34L50.34,65.19A2.34,2.34,0,0,1,45.66,65.19L45.66,50.34L30.81,50.34A2.34,2.34,0,0,1,30.81,45.66L45.66,45.66L45.66,30.81A2.34,2.34,0,0,1,50.34,30.81L50.34,45.66L65.19,45.66A2.34,2.34,0,0,1,67.53,48Z"
+        android:fillColor="#E0A99C" />
+</vector>

@@ -1,0 +1,2 @@
+Satinado: un estilo de iconos nuevo para carpetas y archivos, en cobre rosado y pizarra, con un dibujo para cada tipo. También para la barra lateral y los botones. Se eligen en Ajustes > Apariencia.
+Una carpeta vacía muestra una carpeta que flota, en todos los estilos de iconos y también en Ultra RAM. Solo existe mientras la miras y se posa a los pocos segundos.

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M8,31C8,16.5,16.5,8,31,8L65,8C79.5,8,88,16.5,88,31L88,65C88,79.5,79.5,88,65,88L31,88C16.5,88,8,79.5,8,65Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="18" android:startY="8" android:endX="76" android:endY="88">
+                <item android:offset="0" android:color="#5B6375" />
+                <item android:offset="0.45" android:color="#424959" />
+                <item android:offset="1" android:color="#2A2F3B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M8,31C8,16.5,16.5,8,31,8L65,8C79.5,8,88,16.5,88,31L88,65C88,79.5,79.5,88,65,88L31,88C16.5,88,8,79.5,8,65Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="26" android:centerY="8" android:gradientRadius="56">
+                <item android:offset="0" android:color="#29FFFFFF" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M8.9,31C8.9,17,17,8.9,31,8.9L65,8.9C79,8.9,87.1,17,87.1,31L87.1,65C87.1,79,79,87.1,65,87.1L31,87.1C17,87.1,8.9,79,8.9,65Z"
+        android:strokeWidth="1.8">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="20" android:startY="8" android:endX="60" android:endY="88">
+                <item android:offset="0" android:color="#CCD3DBEA" />
+                <item android:offset="0.35" android:color="#389AA5BC" />
+                <item android:offset="1" android:color="#578D98B0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M67.5,50.6L67.5,66.85A3.25,3.25,0,0,1,64.25,70.1L31.75,70.1A3.25,3.25,0,0,1,28.5,66.85L28.5,34.35A3.25,3.25,0,0,1,31.75,31.1L48,31.1A1.63,1.63,0,0,1,48,34.35L31.75,34.35L31.75,66.85L64.25,66.85L64.25,50.6A1.63,1.63,0,0,1,67.5,50.6ZM68.65,38.75L49.15,58.25A1.63,1.63,0,0,1,48,58.73L41.5,58.73A1.63,1.63,0,0,1,39.88,57.1L39.88,50.6A1.63,1.63,0,0,1,40.35,49.45L59.85,29.95A1.63,1.63,0,0,1,62.15,29.95L68.65,36.45A1.63,1.63,0,0,1,68.65,38.75ZM65.2,37.6L61,33.4L58.42,35.98L62.63,40.18Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.21" />
+    <path android:pathData="M67.5,49.5L67.5,65.75A3.25,3.25,0,0,1,64.25,69L31.75,69A3.25,3.25,0,0,1,28.5,65.75L28.5,33.25A3.25,3.25,0,0,1,31.75,30L48,30A1.63,1.63,0,0,1,48,33.25L31.75,33.25L31.75,65.75L64.25,65.75L64.25,49.5A1.63,1.63,0,0,1,67.5,49.5ZM68.65,37.65L49.15,57.15A1.63,1.63,0,0,1,48,57.63L41.5,57.63A1.63,1.63,0,0,1,39.88,56L39.88,49.5A1.63,1.63,0,0,1,40.35,48.35L59.85,28.85A1.63,1.63,0,0,1,62.15,28.85L68.65,35.35A1.63,1.63,0,0,1,68.65,37.65ZM65.2,36.5L61,32.3L58.42,34.88L62.63,39.08Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.36" />
+    <path android:pathData="M67.5,48L67.5,64.25A3.25,3.25,0,0,1,64.25,67.5L31.75,67.5A3.25,3.25,0,0,1,28.5,64.25L28.5,31.75A3.25,3.25,0,0,1,31.75,28.5L48,28.5A1.63,1.63,0,0,1,48,31.75L31.75,31.75L31.75,64.25L64.25,64.25L64.25,48A1.63,1.63,0,0,1,67.5,48ZM68.65,36.15L49.15,55.65A1.63,1.63,0,0,1,48,56.13L41.5,56.13A1.63,1.63,0,0,1,39.88,54.5L39.88,48A1.63,1.63,0,0,1,40.35,46.85L59.85,27.35A1.63,1.63,0,0,1,62.15,27.35L68.65,33.85A1.63,1.63,0,0,1,68.65,36.15ZM65.2,35L61,30.8L58.42,33.38L62.63,37.58Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="32.4" android:startY="24.599999999999998" android:endX="61" android:endY="71.4">
+                <item android:offset="0" android:color="#BBD2F8" />
+                <item android:offset="1" android:color="#5A86CE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

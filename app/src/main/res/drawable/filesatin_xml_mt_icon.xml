@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M15,18C15,12.7,18.7,9,24,9L58.5,9L81,31.5L81,78C81,83.3,77.3,87,72,87L24,87C18.7,87,15,83.3,15,78Z"
+        android:fillColor="#404756" />
+    <path android:pathData="M58.5,31.5L81,31.5L81,46Z"
+        android:fillColor="#4012151C" />
+    <path android:pathData="M15.75,18C15.75,13.1,19.1,9.75,24,9.75L58.2,9.75L80.25,31.8L80.25,78C80.25,82.9,76.9,86.25,72,86.25L24,86.25C19.1,86.25,15.75,82.9,15.75,78Z"
+        android:strokeColor="#4297A2B9"
+        android:strokeWidth="1.5" />
+    <path android:pathData="M58.5,9L81,31.5L65,31.5C60.9,31.5,58.5,29.1,58.5,25Z"
+        android:fillColor="#768199" />
+    <path android:pathData="M59.3,11.5L59.3,25C59.3,28.7,61.3,30.7,65,30.7L78.5,30.7"
+        android:strokeColor="#73DCE3F0"
+        android:strokeWidth="1" />
+    <path android:pathData="M42.25,52.72L31.12,62.6L42.25,72.48A2.16,2.16,0,1,1,39.38,75.72L26.44,64.22A2.16,2.16,0,0,1,26.44,60.98L39.38,49.48A2.16,2.16,0,0,1,42.25,52.72ZM69.56,60.98L56.63,49.48A2.16,2.16,0,1,0,53.75,52.72L64.87,62.6L53.75,72.48A2.16,2.16,0,1,0,56.63,75.72L69.56,64.22A2.16,2.16,0,0,0,69.56,60.98Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.21" />
+    <path android:pathData="M42.25,51.62L31.12,61.5L42.25,71.38A2.16,2.16,0,1,1,39.38,74.62L26.44,63.12A2.16,2.16,0,0,1,26.44,59.88L39.38,48.38A2.16,2.16,0,0,1,42.25,51.62ZM69.56,59.88L56.63,48.38A2.16,2.16,0,1,0,53.75,51.62L64.87,61.5L53.75,71.38A2.16,2.16,0,1,0,56.63,74.62L69.56,63.12A2.16,2.16,0,0,0,69.56,59.88Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.36" />
+    <path android:pathData="M42.25,50.12L31.12,60L42.25,69.88A2.16,2.16,0,1,1,39.38,73.12L26.44,61.62A2.16,2.16,0,0,1,26.44,58.38L39.38,46.88A2.16,2.16,0,0,1,42.25,50.12ZM69.56,58.38L56.63,46.88A2.16,2.16,0,1,0,53.75,50.12L64.87,60L53.75,69.88A2.16,2.16,0,1,0,56.63,73.12L69.56,61.62A2.16,2.16,0,0,0,69.56,58.38Z"
+        android:fillColor="#E4B971" />
+</vector>

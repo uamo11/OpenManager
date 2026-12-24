@@ -390,6 +390,10 @@ object SettingsIconHelper {
                 ChoiceOptionSpec(
                     R.drawable.fileduo_directory_icon, COLOR_SLATE,
                     subtitle = context.getString(R.string.settings_file_icon_style_opt_6_desc), preserveOriginalColors = true
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.filesatin_directory_icon, COLOR_ORANGE,
+                    subtitle = context.getString(R.string.settings_file_icon_style_opt_7_desc), preserveOriginalColors = true
                 )
             )
             "key_ui_icon_style" -> listOf(
@@ -412,6 +416,10 @@ object SettingsIconHelper {
                 ChoiceOptionSpec(
                     R.drawable.uilucide_terminal, COLOR_BLUE,
                     subtitle = context.getString(R.string.settings_ui_icon_style_opt_4_desc)
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.uisatin_terminal, COLOR_ORANGE,
+                    subtitle = context.getString(R.string.settings_ui_icon_style_opt_5_desc), preserveOriginalColors = true
                 )
             )
             "key_launcher_icon" -> listOf(

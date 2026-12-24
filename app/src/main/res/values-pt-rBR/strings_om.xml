@@ -235,6 +235,7 @@
     <string name="settings_file_icon_style_opt_4_desc">Pastas planas em âmbar fosco e arquivos na mesma folha com um selo discreto</string>
     <string name="settings_file_icon_style_opt_5_desc">Pastas planas com as cores do seu papel de parede (Android 12+) e arquivos na mesma folha</string>
     <string name="settings_file_icon_style_opt_6_desc">Folhas detalhadas por tipo de arquivo e pastas em preto e cinza com emblemas (vetorial, nítido em qualquer tamanho)</string>
+    <string name="settings_file_icon_style_opt_7_desc">Pastas acetinadas em cobre rosado e arquivos em ardósia com desenhos coloridos</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
@@ -243,6 +244,7 @@
         <item>Material</item>
         <item>Material You</item>
         <item>Duotone</item>
+        <item>Acetinado</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Ícones do app (barra lateral e botões)</string>
     <string name="settings_custom_background_title">Imagem de fundo</string>
@@ -258,12 +260,14 @@
     <string name="settings_ui_icon_style_opt_2_desc">Ícones de contorno arredondado com preenchimento suave</string>
     <string name="settings_ui_icon_style_opt_3_desc">Ícones duotone trabalhados sem fundo nem blocos pseudo-3D</string>
     <string name="settings_ui_icon_style_opt_4_desc">Ícones de linha limpos na cor de destaque (Lucide, traço de 2 dp)</string>
+    <string name="settings_ui_icon_style_opt_5_desc">Peças de ardósia com desenhos coloridos, cobre na barra inferior</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
         <item>Moderno</item>
         <item>Simples</item>
         <item>Linear</item>
+        <item>Acetinado</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Padrão</item>

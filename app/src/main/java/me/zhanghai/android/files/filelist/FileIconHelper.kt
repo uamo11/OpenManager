@@ -52,14 +52,14 @@ object FileIconHelper {
     /** The icon in the chosen style (Settings > Appearance > Folder and file icons). */
     fun getIconRes(file: FileItem): Int {
         val style = FileIconStyles.current
-        if (style == FileIconStyles.DUOTONE) {
-            if (file.isParentDirectoryItem) return R.drawable.fileduo_parent_directory_icon
-            if (file.attributes.isDirectory) return FileIconStyles.duotoneFolderIcon(file.name)
+        if (FileIconStyles.isDetailed(style)) {
+            if (file.isParentDirectoryItem) return FileIconStyles.styled(R.drawable.file_parent_directory_icon, style)
+            if (file.attributes.isDirectory) return FileIconStyles.folderIcon(file.name, style)
             val name = file.name
             val dotIndex = name.lastIndexOf('.')
             if (dotIndex > 0 && dotIndex < name.length - 1) {
                 val ext = name.substring(dotIndex + 1).lowercase(Locale.ROOT)
-                FileIconStyles.duotoneExtensionIcon(ext)?.let { return it }
+                FileIconStyles.extensionIcon(ext, style)?.let { return it }
             }
             return FileIconStyles.styled(classicIconRes(file), style)
         }
@@ -69,8 +69,8 @@ object FileIconHelper {
     /** Folder thumbnail icon for grid views in the chosen style. */
     fun getDirectoryThumbnailRes(file: FileItem): Int {
         val style = FileIconStyles.current
-        return if (style == FileIconStyles.DUOTONE) {
-            FileIconStyles.duotoneFolderIcon(file.name)
+        return if (FileIconStyles.isDetailed(style)) {
+            FileIconStyles.folderIcon(file.name, style)
         } else {
             FileIconStyles.styled(R.drawable.file_directory_thumbnail, style)
         }

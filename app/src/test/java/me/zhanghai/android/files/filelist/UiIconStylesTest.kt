@@ -24,6 +24,7 @@ class UiIconStylesTest {
         assertEquals(UiIconStyles.MODERN, UiIconStyles.parse(" 2 "))
         assertEquals(UiIconStyles.SIMPLE, UiIconStyles.parse("3"))
         assertEquals(UiIconStyles.LINEAR, UiIconStyles.parse("4"))
+        assertEquals(UiIconStyles.SATIN, UiIconStyles.parse("5"))
     }
 
     @Test
@@ -34,7 +35,7 @@ class UiIconStylesTest {
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
             R.id.drawerItemConnections, R.id.drawerItemRecycleBin
         )
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR, UiIconStyles.SATIN)) {
             val icons = rows.map { UiIconStyles.drawerIcon(it, style) }
             assertTrue("a row has no icon in style $style", icons.all { it != null })
             assertEquals("two rows share an icon in style $style", icons.size, icons.toSet().size)
@@ -45,7 +46,7 @@ class UiIconStylesTest {
             assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.CLASSIC), UiIconStyles.drawerIcon(row, UiIconStyles.SIMPLE))
         }
         val buttons = intArrayOf(R.id.btnBottomBack, R.id.btnBottomForward, R.id.btnBottomAdd, R.id.btnBottomSwap, R.id.btnBottomHome)
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR, UiIconStyles.SATIN)) {
             val icons = buttons.map { UiIconStyles.barIcon(it, style) }
             assertTrue(icons.all { it != null })
             assertEquals(icons.size, icons.toSet().size)
@@ -75,8 +76,8 @@ class UiIconStylesTest {
     @Test
     fun drawnIconsWorkOnAndroid6AndThe3dOnesHaveTheirGradientsFromAndroid7() {
         val res = File("src/main/res").takeIf { it.isDirectory } ?: File("app/src/main/res")
-        val drawn = File(res, "drawable").listFiles { f -> f.name.startsWith("ui3d_") || f.name.startsWith("uimodern_") }!!
-        assertTrue("drawn app icons missing: ${drawn.size}", drawn.size >= 34)
+        val drawn = File(res, "drawable").listFiles { f -> f.name.startsWith("ui3d_") || f.name.startsWith("uimodern_") || f.name.startsWith("uisatin_") }!!
+        assertTrue("drawn app icons missing: ${drawn.size}", drawn.size >= 34 + 18)
         for (file in drawn) {
             assertFalse("${file.name} has a gradient in drawable/ (needs API 24)", file.readText().contains("aapt:attr"))
             assertTrue("${file.name} has no drawable-v24 version", File(res, "drawable-v24/${file.name}").isFile)

@@ -156,6 +156,7 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
     </string-array>
     <string name="pref_key_ui_icon_style">key_ui_icon_style</string>
     <string name="pref_default_value_ui_icon_style">0</string>
@@ -165,6 +166,7 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>5</item>
     </string-array>
     <string name="pref_key_file_list_size">key_file_list_size</string>
     <string name="pref_default_value_file_list_size">0</string>

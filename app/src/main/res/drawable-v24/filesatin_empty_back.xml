@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M9,23.5C9,18.8,12.3,15.5,17,15.5L33.6,15.5C36.3,15.5,38.4,16.4,40.2,18.2L44.4,22.4C45.7,23.7,47.2,24.3,49,24.3L79,24.3C83.7,24.3,87,27.6,87,32.3L87,60L9,60Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="12" android:startY="15" android:endX="34" android:endY="62">
+                <item android:offset="0" android:color="#C98A7B" />
+                <item android:offset="0.5" android:color="#A5655A" />
+                <item android:offset="1" android:color="#7B433B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M9.7,38L9.7,23.7C9.7,19.3,12.7,16.2,17,16.2L33.5,16.2C36,16.2,37.9,17,39.6,18.7L43.8,22.9C45.3,24.4,47,25,49,25L79,25C83.2,25,86.3,28,86.3,32.3L86.3,38"
+        android:strokeWidth="1.3">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="10" android:startY="16" android:endX="86" android:endY="30">
+                <item android:offset="0" android:color="#D9F6CDC2" />
+                <item android:offset="1" android:color="#26F3C6BA" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M9,29L87,29L87,60L9,60Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="29" android:endX="0" android:endY="47">
+                <item android:offset="0" android:color="#00451D16" />
+                <item android:offset="1" android:color="#9E451D16" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

@@ -48,6 +48,10 @@ class FileIconStylesTest {
             assertNotEquals(icon, duo)
             assertNotEquals(you, duo)
             assertNotEquals(material, duo)
+            // 3.8.4: and Satin.
+            val satin = FileIconStyles.styled(icon, FileIconStyles.SATIN)
+            assertNotEquals(icon, satin)
+            assertNotEquals(duo, satin)
             assertEquals(icon, FileIconStyles.styled(icon, FileIconStyles.CLASSIC))
             // A styled icon maps to itself (MimeType.iconRes is styled, the list styles it again).
             assertEquals(three, FileIconStyles.styled(three, FileIconStyles.THREE_D))
@@ -59,7 +63,7 @@ class FileIconStylesTest {
     @Test
     fun styleValuesAreReadSafely() {
         assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse(null))
-        assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse("7"))
+        assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse("8"))
         assertEquals(FileIconStyles.CLASSIC, FileIconStyles.parse("x"))
         assertEquals(FileIconStyles.THREE_D, FileIconStyles.parse("1"))
         assertEquals(FileIconStyles.PAPER, FileIconStyles.parse("2"))
@@ -67,6 +71,7 @@ class FileIconStylesTest {
         assertEquals(FileIconStyles.MATERIAL, FileIconStyles.parse("4"))
         assertEquals(FileIconStyles.MATERIAL_YOU, FileIconStyles.parse("5"))
         assertEquals(FileIconStyles.DUOTONE, FileIconStyles.parse("6"))
+        assertEquals(FileIconStyles.SATIN, FileIconStyles.parse("7"))
     }
 
     @Test
@@ -75,8 +80,9 @@ class FileIconStylesTest {
         val drawable = File(res, "drawable")
         val v24 = File(res, "drawable-v24")
         val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") || f.name.startsWith("filedesk_") ||
-            f.name.startsWith("filem3_") || f.name.startsWith("fileyou_") || f.name.startsWith("fileduo_") }!!
-        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87 + 58 + 30)
+            f.name.startsWith("filem3_") || f.name.startsWith("fileyou_") || f.name.startsWith("fileduo_") ||
+            f.name.startsWith("filesatin_") }!!
+        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87 + 58 + 30 + 61)
         for (file in styled) {
             val text = file.readText()
             // minSdk 23: no gradients (aapt:attr) in drawable/, they need API 24.
@@ -86,7 +92,7 @@ class FileIconStylesTest {
             for (path in Regex("pathData=\"([^\"]*)\"").findAll(text)) {
                 assertTrue("${file.name}: bad path ${path.groupValues[1]}", Regex("^[MmLlHhVvCcSsQqTtAaZz0-9.,\\- ]+$").matches(path.groupValues[1]))
             }
-            if (file.name.startsWith("file3d_") || file.name.startsWith("filedesk_")) {
+            if (file.name.startsWith("file3d_") || file.name.startsWith("filedesk_") || file.name.startsWith("filesatin_")) {
                 val withGradients = File(v24, file.name)
                 assertTrue("${file.name} has no drawable-v24 version", withGradients.isFile)
                 assertTrue("${file.name}: drawable-v24 has no gradient", withGradients.readText().contains("<gradient"))
@@ -105,6 +111,21 @@ class FileIconStylesTest {
         assertTrue(Regex("name=\"om_icon_you_folder\">#").containsMatchIn(base))
         // Material (amber) never depends on the wallpaper.
         assertFalse(File(res, "drawable/filem3_directory_icon.xml").readText().contains("om_icon_you_"))
+    }
+
+    @Test
+    fun satinTellsMoreTypesAndTheKnownFoldersApart() {
+        assertEquals(R.drawable.filesatin_json_icon, FileIconStyles.extensionIcon("JSON", FileIconStyles.SATIN))
+        assertEquals(R.drawable.filesatin_ts_icon, FileIconStyles.extensionIcon("ts", FileIconStyles.SATIN))
+        assertEquals(R.drawable.fileduo_json_icon, FileIconStyles.extensionIcon("json", FileIconStyles.DUOTONE))
+        assertEquals(null, FileIconStyles.extensionIcon("apk", FileIconStyles.SATIN))
+        assertEquals(R.drawable.filesatin_folder_download_icon, FileIconStyles.folderIcon("Download", FileIconStyles.SATIN))
+        assertEquals(R.drawable.filesatin_folder_android_icon, FileIconStyles.folderIcon("Android", FileIconStyles.SATIN))
+        assertEquals(R.drawable.filesatin_directory_icon, FileIconStyles.folderIcon("Projects", FileIconStyles.SATIN))
+        assertEquals(R.drawable.fileduo_directory_icon, FileIconStyles.folderIcon("Projects", FileIconStyles.DUOTONE))
+        assertFalse(FileIconStyles.isDetailed(FileIconStyles.CLASSIC))
+        // Vectors only: no bitmap of the pack in the APK.
+        assertTrue(res().walkTopDown().none { it.name.contains("satin_") && !it.name.endsWith(".xml") })
     }
 
     /**

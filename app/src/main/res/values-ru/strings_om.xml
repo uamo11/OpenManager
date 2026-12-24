@@ -235,6 +235,7 @@
     <string name="settings_file_icon_style_opt_4_desc">Плоские матовые янтарные папки, файлы на одном листе с небольшим значком</string>
     <string name="settings_file_icon_style_opt_5_desc">Плоские папки в цветах ваших обоев (Android 12+), файлы на одном листе</string>
     <string name="settings_file_icon_style_opt_6_desc">Детализированные листы по типам файлов и чёрно-серые папки с эмблемами (вектор, чёткие в любом размере)</string>
+    <string name="settings_file_icon_style_opt_7_desc">Сатиновые папки цвета розовой меди и графитовые файлы с цветными рисунками</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>
@@ -243,6 +244,7 @@
         <item>Material</item>
         <item>Material You</item>
         <item>Дуотон</item>
+        <item>Сатин</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Значки приложения (боковая панель и кнопки)</string>
     <string name="settings_custom_background_title">Фоновое изображение</string>
@@ -258,12 +260,14 @@
     <string name="settings_ui_icon_style_opt_2_desc">Иконки со скруглённым контуром и мягкой заливкой</string>
     <string name="settings_ui_icon_style_opt_3_desc">Проработанные дуотон-иконки без фона и псевдо-3D подложки</string>
     <string name="settings_ui_icon_style_opt_4_desc">Чистые линейные значки в акцентном цвете (Lucide, линия 2 dp)</string>
+    <string name="settings_ui_icon_style_opt_5_desc">Графитовые плитки с цветными рисунками, медь на нижней панели</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>
         <item>Современный</item>
         <item>Простой</item>
         <item>Линейный</item>
+        <item>Сатин</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>По умолчанию</item>

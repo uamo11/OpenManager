@@ -1,3 +1,14 @@
+# OpenManager v3.8.4: Iconos Satinado y una carpeta vacía con movimiento
+
+### 🎨 Dos packs de iconos nuevos
+- **Satinado para carpetas y archivos**: carpetas en cobre rosado y archivos en pizarra, cada tipo con su dibujo de color. También distingue JSON, HTML, Python, Kotlin, SQL, ISO y muchos más, y las carpetas Download, Music, Movies, Pictures, Documents y Android.
+- **Satinado para la app**: la barra lateral en piezas de pizarra (también tus tarjetas, servidores y marcadores) y la barra inferior en cobre, sobre fondo claro u oscuro.
+- Están en **Ajustes > Apariencia** y se eligen por separado. Son vectores: nítidos a cualquier tamaño.
+
+### 📂 Carpeta vacía
+- Donde solo había un texto ahora flota una carpeta sobre su sombra. En Satinado, además, se entreabre y suelta unas motas de luz. Con los demás estilos flota la carpeta de ese estilo.
+- Se ve igual en **Ultra RAM**. Se prepara fuera del hilo principal, solo existe mientras miras una carpeta vacía y a los 20 segundos se posa y deja de dibujarse. Si tienes las animaciones de Android desactivadas, se queda quieta.
+
 # OpenManager v3.8.3: Borrar y escribir en la tarjeta SD con Android 10 y anteriores
 
 ### 💾 Tarjeta SD

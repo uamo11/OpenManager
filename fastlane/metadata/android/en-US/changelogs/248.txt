@@ -1,0 +1,2 @@
+Satin: a new icon style for folders and files, in rose copper and slate, with a drawing for each type. Also for the side bar and the buttons. Choose them in Settings > Appearance.
+An empty folder shows a floating folder, in every icon style and also in Ultra RAM. It only exists while you look at it, and rests after a few seconds.

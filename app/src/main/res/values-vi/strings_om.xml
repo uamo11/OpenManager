@@ -235,6 +235,7 @@
     <string name="settings_file_icon_style_opt_4_desc">Thư mục phẳng màu hổ phách mờ, tệp trên cùng một trang với huy hiệu nhỏ</string>
     <string name="settings_file_icon_style_opt_5_desc">Thư mục phẳng theo màu hình nền (Android 12+), tệp trên cùng một trang</string>
     <string name="settings_file_icon_style_opt_6_desc">Tệp giấy nhiều chi tiết theo định dạng và thư mục đen xám tinh xảo (vector, sắc nét mọi kích thước)</string>
+    <string name="settings_file_icon_style_opt_7_desc">Thư mục satin màu đồng hồng và tệp màu đá phiến với hình vẽ nhiều màu</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Cổ điển (mặc định)</item>
         <item>3D</item>
@@ -243,6 +244,7 @@
         <item>Material</item>
         <item>Material You</item>
         <item>Hai tông màu</item>
+        <item>Satin</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Biểu tượng ứng dụng (thanh bên và nút)</string>
     <string name="settings_custom_background_title">Ảnh nền</string>
@@ -258,12 +260,14 @@
     <string name="settings_ui_icon_style_opt_2_desc">Biểu tượng viền bo tròn với nền dịu</string>
     <string name="settings_ui_icon_style_opt_3_desc">Biểu tượng hai tông sắc nét không nền và không khối giả 3D</string>
     <string name="settings_ui_icon_style_opt_4_desc">Biểu tượng nét gọn theo màu nhấn (Lucide, nét 2 dp)</string>
+    <string name="settings_ui_icon_style_opt_5_desc">Ô màu đá phiến với hình vẽ nhiều màu, thanh dưới màu đồng</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Cổ điển (mặc định)</item>
         <item>3D</item>
         <item>Hiện đại</item>
         <item>Đơn giản</item>
         <item>Nét mảnh</item>
+        <item>Satin</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Mặc định</item>

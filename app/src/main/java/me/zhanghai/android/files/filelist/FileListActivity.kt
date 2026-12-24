@@ -1168,9 +1168,9 @@ class FileListActivity : AppActivity() {
                     "jump_to_path" -> showJumpToPathDialog()
                     "active_panel_line_on", "active_panel_line_off" ->
                         Settings.ACTIVE_PANEL_LINE.putValue(action.endsWith("_on"))
-                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5", "icon_style_6" ->
+                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5", "icon_style_6", "icon_style_7" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
-                    "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4" ->
+                    "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4", "ui_style_5" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))
                     "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot",
                     "archive_add" ->
@@ -2044,6 +2044,7 @@ class FileListActivity : AppActivity() {
                 addedPaths.add(resolvedPath.trimEnd('/'))
             }
             val itemView = layoutInflater.inflate(R.layout.drawer_custom_storage_item, layoutCustomStorages, false)
+            applyAddedRowTile(itemView, UiIconStyles.current)
             val iconView = itemView.findViewById<ImageView>(R.id.ivStorageIcon)
             val titleView = itemView.findViewById<TextView>(R.id.tvStorageTitle)
             val progressView = itemView.findViewById<ProgressBar>(R.id.progressCustomStorage)
@@ -2088,6 +2089,7 @@ class FileListActivity : AppActivity() {
         for (volume in detectedVolumes) {
             val pathStr = volume.pathStr
             val itemView = layoutInflater.inflate(R.layout.drawer_custom_storage_item, layoutCustomStorages, false)
+            applyAddedRowTile(itemView, UiIconStyles.current)
             val iconView = itemView.findViewById<ImageView>(R.id.ivStorageIcon)
             val titleView = itemView.findViewById<TextView>(R.id.tvStorageTitle)
             val progressView = itemView.findViewById<ProgressBar>(R.id.progressCustomStorage)
@@ -2207,6 +2209,7 @@ class FileListActivity : AppActivity() {
         container.isVisible = bookmarks.isNotEmpty() && !folded
         for (bookmark in bookmarks) {
             val itemView = layoutInflater.inflate(R.layout.drawer_custom_storage_item, container, false)
+            applyAddedRowTile(itemView, UiIconStyles.current)
             itemView.findViewById<ImageView>(R.id.ivStorageIcon).setImageResource(R.drawable.bookmark_icon_white_24dp)
             itemView.findViewById<TextView>(R.id.tvStorageTitle).text = bookmark.name
             itemView.findViewById<ProgressBar>(R.id.progressCustomStorage)?.isVisible = false
@@ -3445,6 +3448,8 @@ class FileListActivity : AppActivity() {
                 val iconDp = when {
                     UiIconStyles.isTintedLineStyle(style) -> 26
                     style == UiIconStyles.SIMPLE -> 30
+                    // Its tile has the margin of its shadow inside: it fills the badge's whole place.
+                    style == UiIconStyles.SATIN -> 36
                     else -> 32
                 }
                 icon.layoutParams = icon.layoutParams.apply {
@@ -3457,6 +3462,12 @@ class FileListActivity : AppActivity() {
                 )
                 drawn++
             }
+        }
+        for (added in listOfNotNull(
+            if (this::layoutCustomStorages.isInitialized) layoutCustomStorages else null,
+            findViewById<ViewGroup>(R.id.layoutDrawerBookmarks)
+        )) {
+            for (i in 0 until added.childCount) applyAddedRowTile(added.getChildAt(i), style)
         }
         val barButtons = listOf(btnBottomBack, btnBottomForward, btnBottomAdd, btnBottomSwap, btnBottomHome)
         for (button in barButtons) {
@@ -3475,6 +3486,26 @@ class FileListActivity : AppActivity() {
         applyCustomThemeIcons(palette)
         if (BuildConfig.DEBUG) {
             android.util.Log.d("OMUiIconStyle", "style=$style drawer icons=$drawn bar buttons=${barButtons.size}")
+        }
+    }
+
+    /** The rows the user adds (cards, servers, bookmarks): on the same tile as the others in Satin (3.8.4). */
+    private fun applyAddedRowTile(row: View, style: Int) {
+        val frame = (row as? ViewGroup)?.getChildAt(0) as? FrameLayout ?: return
+        val icon = frame.getChildAt(0) as? ImageView ?: return
+        val onTile = frame.getTag(R.id.tag_ui_icon_bg) == true
+        if (style == UiIconStyles.SATIN) {
+            if (onTile) return
+            frame.setTag(R.id.tag_ui_icon_bg, true)
+            ViewCompat.setBackgroundTintList(frame, null)
+            frame.setBackgroundResource(R.drawable.uisatin_tile)
+            ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(0xFFE3B0A2.toInt()))
+        } else if (onTile) {
+            frame.setTag(R.id.tag_ui_icon_bg, false)
+            frame.setBackgroundResource(R.drawable.drawer_icon_circle)
+            // The tint of the layout, which the palette knows as neutral.
+            ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(0xFFDCDCDC.toInt()))
+            applyPaletteToDrawerTree(frame, OpenManagerPalette.from(this))
         }
     }
 

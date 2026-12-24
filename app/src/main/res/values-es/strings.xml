@@ -959,6 +959,7 @@
     <string name="settings_file_icon_style_opt_4_desc">Carpetas planas en ámbar mate y archivos en una misma hoja con un badge discreto</string>
     <string name="settings_file_icon_style_opt_5_desc">Carpetas planas con los colores del fondo de pantalla (Android 12+) y archivos en una misma hoja</string>
     <string name="settings_file_icon_style_opt_6_desc">Hojas detalladas por tipo de archivo y carpetas en negro y gris con detalles e insignias (vectorial, nítido a cualquier tamaño)</string>
+    <string name="settings_file_icon_style_opt_7_desc">Carpetas satinadas en cobre rosado y archivos en pizarra con dibujos de color</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clásico (por defecto)</item>
         <item>3D</item>
@@ -967,6 +968,7 @@
         <item>Material</item>
         <item>Material You</item>
         <item>Duotone</item>
+        <item>Satinado</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Iconos de la app (barra lateral y botones)</string>
     <string name="settings_custom_background_title">Imagen de fondo</string>
@@ -982,12 +984,14 @@
     <string name="settings_ui_icon_style_opt_2_desc">Iconos de contorno redondeado con relleno suave</string>
     <string name="settings_ui_icon_style_opt_3_desc">Iconos duotone trabajados sin fondo ni bloques pseudo-3D</string>
     <string name="settings_ui_icon_style_opt_4_desc">Iconos de línea limpios en el color de acento (Lucide, trazo de 2 dp)</string>
+    <string name="settings_ui_icon_style_opt_5_desc">Piezas de pizarra con dibujos de color, cobre en la barra inferior</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clásico (por defecto)</item>
         <item>3D</item>
         <item>Moderno</item>
         <item>Simple</item>
         <item>Lineal</item>
+        <item>Satinado</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
         <item>Predeterminado</item>

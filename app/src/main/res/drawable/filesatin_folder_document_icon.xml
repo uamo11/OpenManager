@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M9,23.5C9,18.8,12.3,15.5,17,15.5L33.6,15.5C36.3,15.5,38.4,16.4,40.2,18.2L44.4,22.4C45.7,23.7,47.2,24.3,49,24.3L79,24.3C83.7,24.3,87,27.6,87,32.3L87,60L9,60Z"
+        android:fillColor="#A5655A" />
+    <path android:pathData="M9.7,38L9.7,23.7C9.7,19.3,12.7,16.2,17,16.2L33.5,16.2C36,16.2,37.9,17,39.6,18.7L43.8,22.9C45.3,24.4,47,25,49,25L79,25C83.2,25,86.3,28,86.3,32.3L86.3,38"
+        android:strokeColor="#80F5CABE"
+        android:strokeWidth="1.3" />
+    <path android:pathData="M17.5,32.6C17.5,30.6,18.8,29.3,20.8,29.3L75.2,29.3C77.2,29.3,78.5,30.6,78.5,32.6L78.5,50L17.5,50Z"
+        android:fillColor="#DECBC4" />
+    <path android:pathData="M14,37C14,34.7,15.6,33.2,17.8,33.2L78.2,33.2C80.4,33.2,82,34.7,82,37L82,54L14,54Z"
+        android:fillColor="#EEE5E2" />
+    <path android:pathData="M9,31.5L87,31.5L87,48L9,48Z"
+        android:fillColor="#40451D16" />
+    <path android:pathData="M8,45.2C8,40.5,11.3,37.2,16,37.2L80,37.2C84.7,37.2,88,40.5,88,45.2L88,72C88,77,84.7,80.5,79.7,80.5L16.3,80.5C11.3,80.5,8,77,8,72Z"
+        android:fillColor="#D59686" />
+    <path android:pathData="M8.75,45.2C8.75,40.9,11.7,37.95,16,37.95L80,37.95C84.3,37.95,87.25,40.9,87.25,45.2L87.25,72C87.25,76.6,84.3,79.75,79.7,79.75L16.3,79.75C11.7,79.75,8.75,76.6,8.75,72Z"
+        android:strokeColor="#1DFFDCD1"
+        android:strokeWidth="1.5" />
+    <path android:pathData="M58.71,55.89L51.71,48.89A1,1,0,0,0,51,48.6L39,48.6A2,2,0,0,0,37,50.6L37,72.6A2,2,0,0,0,39,74.6L57,74.6A2,2,0,0,0,59,72.6L59,56.6A1,1,0,0,0,58.71,55.89ZM52,67.6L44,67.6A1,1,0,0,1,44,65.6L52,65.6A1,1,0,0,1,52,67.6ZM52,63.6L44,63.6A1,1,0,0,1,44,61.6L52,61.6A1,1,0,0,1,52,63.6ZM51,56.6L51,51.1L56.5,56.6Z"
+        android:fillColor="#5E2A20"
+        android:fillAlpha="0.17" />
+    <path android:pathData="M58.71,54.79L51.71,47.79A1,1,0,0,0,51,47.5L39,47.5A2,2,0,0,0,37,49.5L37,71.5A2,2,0,0,0,39,73.5L57,73.5A2,2,0,0,0,59,71.5L59,55.5A1,1,0,0,0,58.71,54.79ZM52,66.5L44,66.5A1,1,0,0,1,44,64.5L52,64.5A1,1,0,0,1,52,66.5ZM52,62.5L44,62.5A1,1,0,0,1,44,60.5L52,60.5A1,1,0,0,1,52,62.5ZM51,55.5L51,50L56.5,55.5Z"
+        android:fillColor="#5E2A20"
+        android:fillAlpha="0.3" />
+    <path android:pathData="M58.71,53.29L51.71,46.29A1,1,0,0,0,51,46L39,46A2,2,0,0,0,37,48L37,70A2,2,0,0,0,39,72L57,72A2,2,0,0,0,59,70L59,54A1,1,0,0,0,58.71,53.29ZM52,65L44,65A1,1,0,0,1,44,63L52,63A1,1,0,0,1,52,65ZM52,61L44,61A1,1,0,0,1,44,59L52,59A1,1,0,0,1,52,61ZM51,54L51,48.5L56.5,54Z"
+        android:fillColor="#FFF5F1" />
+</vector>

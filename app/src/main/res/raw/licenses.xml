@@ -29,6 +29,13 @@
     </notice>
 
     <notice>
+        <name>Phosphor Icons (drawings of the Satin style)</name>
+        <url>https://phosphoricons.com</url>
+        <copyright>Copyright (c) 2023 Phosphor Icons</copyright>
+        <license>MIT License</license>
+    </notice>
+
+    <notice>
         <name>AndroidSVG</name>
         <url>https://github.com/BigBadaboom/androidsvg</url>
         <copyright>Copyright 2013 Paul LeBeau, Cave Rock Software Ltd.</copyright>

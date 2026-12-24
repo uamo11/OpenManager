@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icons/satin/vectors.js from art.js, with drawings of Phosphor (MIT): edit those, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M15,18C15,12.7,18.7,9,24,9L58.5,9L81,31.5L81,78C81,83.3,77.3,87,72,87L24,87C18.7,87,15,83.3,15,78Z"
+        android:fillColor="#404756" />
+    <path android:pathData="M58.5,31.5L81,31.5L81,46Z"
+        android:fillColor="#4012151C" />
+    <path android:pathData="M15.75,18C15.75,13.1,19.1,9.75,24,9.75L58.2,9.75L80.25,31.8L80.25,78C80.25,82.9,76.9,86.25,72,86.25L24,86.25C19.1,86.25,15.75,82.9,15.75,78Z"
+        android:strokeColor="#4297A2B9"
+        android:strokeWidth="1.5" />
+    <path android:pathData="M58.5,9L81,31.5L65,31.5C60.9,31.5,58.5,29.1,58.5,25Z"
+        android:fillColor="#768199" />
+    <path android:pathData="M59.3,11.5L59.3,25C59.3,28.7,61.3,30.7,65,30.7L78.5,30.7"
+        android:strokeColor="#73DCE3F0"
+        android:strokeWidth="1" />
+    <path android:pathData="M67.25,62.6A2.71,2.71,0,0,1,65.94,64.92L41.18,80.07A2.75,2.75,0,0,1,38.4,80.12A2.73,2.73,0,0,1,37,77.75L37,47.45A2.73,2.73,0,0,1,38.4,45.08A2.75,2.75,0,0,1,41.18,45.13L65.94,60.28A2.71,2.71,0,0,1,67.25,62.6Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.21" />
+    <path android:pathData="M67.25,61.5A2.71,2.71,0,0,1,65.94,63.82L41.18,78.97A2.75,2.75,0,0,1,38.4,79.02A2.73,2.73,0,0,1,37,76.65L37,46.35A2.73,2.73,0,0,1,38.4,43.98A2.75,2.75,0,0,1,41.18,44.03L65.94,59.18A2.71,2.71,0,0,1,67.25,61.5Z"
+        android:fillColor="#0C0F15"
+        android:fillAlpha="0.36" />
+    <path android:pathData="M67.25,60A2.71,2.71,0,0,1,65.94,62.32L41.18,77.47A2.75,2.75,0,0,1,38.4,77.52A2.73,2.73,0,0,1,37,75.15L37,44.85A2.73,2.73,0,0,1,38.4,42.48A2.75,2.75,0,0,1,41.18,42.53L65.94,57.68A2.71,2.71,0,0,1,67.25,60Z"
+        android:fillColor="#B293E1" />
+</vector>
