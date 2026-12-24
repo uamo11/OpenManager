@@ -44,7 +44,17 @@ print("ok threads and an outgoing connection")
 T = sys.stdin.readline().strip()
 refused("creating a file", lambda: os.close(os.open(T + "/new", os.O_WRONLY | os.O_CREAT)))
 refused("writing a file", lambda: os.close(os.open(T + "/file", os.O_WRONLY)))
-refused("opening to read and write", lambda: os.close(os.open(T + "/file", os.O_RDWR)))
+
+
+def read_and_write():
+    # Not an error, for Android 10's linker: it must be the standard input again, never the file.
+    got = os.open(T + "/file", os.O_RDWR)
+    if got != 0 or os.path.sameopenfile(got, os.open(T + "/file", os.O_RDONLY)):
+        return
+    os.write(got, b"x")  # The reading end of a pipe.
+
+
+refused("opening to read and write", read_and_write)
 refused("emptying a file", lambda: os.truncate(T + "/file", 0))
 refused("deleting", lambda: os.unlink(T + "/file"))
 refused("renaming", lambda: os.rename(T + "/file", T + "/other"))

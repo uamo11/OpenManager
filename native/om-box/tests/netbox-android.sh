@@ -20,7 +20,8 @@ check "a program starts" "runs code=0" "./om-box om-netbox /system/bin/echo runs
 check "through the linker" "runs code=0" "[ \$(getprop ro.build.version.sdk) -lt 29 ] && echo 'runs' || ./om-box om-netbox /system/bin/linker64 /system/bin/toybox echo runs"
 check "it cannot create a file" "code=1" "./om-box om-netbox /system/bin/touch $D/new"
 check "there is no such file" "No such file" "ls $D/new"
-check "it cannot delete" "code=1" "./om-box om-netbox /system/bin/rm -f $D/om-box; ls $D/om-box >/dev/null || echo gone"
+check "it cannot delete" "not permitted" "./om-box om-netbox /system/bin/rm -f $D/om-box"
+check "it is still there" "code=0" "ls $D/om-box"
 check "it reads" "code=0" "./om-box om-netbox /system/bin/cat /system/etc/hosts >/dev/null"
 if [ $failed = 1 ]; then
     echo "--- without the lock, and with nothing in the environment"

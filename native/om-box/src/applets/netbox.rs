@@ -110,7 +110,9 @@ mod filter {
     }
 
     fn programs() -> Result<Vec<BpfProgram>, BackendError> {
-        const WRITES: &[i32] = &[c::O_WRONLY, c::O_RDWR, c::O_CREAT, c::O_TRUNC];
+        const WRITES: &[i32] = &[c::O_WRONLY, c::O_CREAT, c::O_TRUNC];
+        /// O_RDWR alone, with none of the others: see `read_and_write` below.
+        const MODES: u64 = (c::O_WRONLY | c::O_RDWR | c::O_CREAT | c::O_TRUNC) as u64;
         let mut rules: BTreeMap<i64, Vec<SeccompRule>> = REFUSED.iter().map(|&number| (number, vec![])).collect();
         rules.insert(c::SYS_openat, any_flag(2, WRITES)?);
         #[cfg(target_arch = "x86_64")]
@@ -126,7 +128,16 @@ mod filter {
         // clone3() keeps its flags in memory, where a filter cannot look. "Not implemented" makes
         // libc and Go use clone().
         let clone3 = BTreeMap::from([(CLONE3, vec![])]);
-        Ok(vec![compile(rules, c::EPERM)?, compile(clone3, c::ENOSYS)?])
+        // The linker of Android 10 opens /dev/null to read and write before anything else, and
+        // crashes if it cannot. A filter does not see paths, so nobody gets a file this way: "error
+        // 0" is a success that returns descriptor 0. The linker only wants one that exists, and
+        // whoever asked for a file has the standard input again, which cannot be written.
+        let mut read_and_write = BTreeMap::from([(c::SYS_openat, vec![rule(&[(2, SeccompCmpOp::MaskedEq(MODES), c::O_RDWR as u64)])?])]);
+        #[cfg(target_arch = "x86_64")]
+        read_and_write.insert(c::SYS_open, vec![rule(&[(1, SeccompCmpOp::MaskedEq(MODES), c::O_RDWR as u64)])?]);
+        #[cfg(not(target_arch = "x86_64"))]
+        let _ = &mut read_and_write;
+        Ok(vec![compile(rules, c::EPERM)?, compile(clone3, c::ENOSYS)?, compile(read_and_write, 0)?])
     }
 
     pub fn main(args: &[OsString]) -> i32 {
@@ -151,7 +162,7 @@ mod filter {
     mod tests {
         #[test]
         fn the_filter_compiles() {
-            assert_eq!(super::programs().unwrap().len(), 2);
+            assert_eq!(super::programs().unwrap().len(), 3);
         }
     }
 }
