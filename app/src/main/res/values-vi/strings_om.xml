@@ -3302,6 +3302,7 @@
     <string name="om_dex_to_jar_desc">Tệp .class của Java, dùng được với mọi công cụ Java</string>
     <string name="om_jar_to_dex_needs_android_8">Chuyển sang DEX cần Android 8 trở lên</string>
     <string name="om_convert_done_format">Đã lưu:\n%1$s</string>
+    <string name="om_class_bytecode_error">Bytecode có lỗi</string>
     <string name="om_class_java_only_to_read">Mã Java này được tạo từ lớp và chỉ để đọc. Để thay đổi, hãy chọn “Sửa bytecode”.</string>
     <string name="om_jar_signature_removed_format">%1$s đã được ký. Chữ ký không còn khớp nên đã bị gỡ bỏ.</string>
     <plurals name="om_convert_failed_methods_format">

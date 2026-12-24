@@ -4276,6 +4276,7 @@
     <string name="om_dex_to_jar_desc">Java .class files, for any Java tool</string>
     <string name="om_jar_to_dex_needs_android_8">Converting to DEX needs Android 8 or later</string>
     <string name="om_convert_done_format">Saved:\n%1$s</string>
+    <string name="om_class_bytecode_error">The bytecode has an error</string>
     <string name="om_class_java_only_to_read">This Java is made from the class and is only to read. To change it, choose “Edit bytecode”.</string>
     <string name="om_jar_signature_removed_format">%1$s was signed. Its signature no longer matched and was removed.</string>
     <plurals name="om_convert_failed_methods_format">

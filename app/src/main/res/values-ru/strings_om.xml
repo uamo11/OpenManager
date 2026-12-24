@@ -3239,6 +3239,7 @@
     <string name="om_dex_to_jar_desc">Файлы Java .class для любых инструментов Java</string>
     <string name="om_jar_to_dex_needs_android_8">Для преобразования в DEX нужен Android 8 или новее</string>
     <string name="om_convert_done_format">Сохранено:\n%1$s</string>
+    <string name="om_class_bytecode_error">Ошибка в байт-коде</string>
     <string name="om_class_java_only_to_read">Этот Java получен из класса и доступен только для чтения. Чтобы изменить класс, выберите «Редактировать байт-код».</string>
     <string name="om_jar_signature_removed_format">Файл %1$s был подписан. Подпись больше не совпадала и удалена.</string>
     <plurals name="om_convert_failed_methods_format">

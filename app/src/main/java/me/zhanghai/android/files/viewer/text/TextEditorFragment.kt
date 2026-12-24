@@ -2719,7 +2719,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 val compile = state.throwable as? me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException
                 if (compile != null) {
                     viewModel.finishWritingFile()
-                    showSmaliCompileError(compile)
+                    showCompileError(compile)
                     return
                 }
                 me.zhanghai.android.files.app.CrashHandler.logHandledException(state.throwable, "TextEditorSave")
@@ -2736,14 +2736,17 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
     }
 
-    /** The smali of a DEX class did not compile: smali's messages, and a jump to the first line. */
-    private fun showSmaliCompileError(error: me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException) {
+    /** The smali or the bytecode of a class did not compile: the messages, and a jump to the first line. */
+    private fun showCompileError(error: me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException) {
         val activity = activity ?: return
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             android.util.Log.i("OMDex", "Compile failed line=${error.line}: ${error.message?.lineSequence()?.firstOrNull()}")
         }
         val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.dex_compile_failed)
+            .setTitle(
+                if (currentLanguage == SyntaxLanguage.JAVA_BYTECODE) R.string.om_class_bytecode_error
+                else R.string.dex_compile_failed
+            )
             .setMessage(error.message)
             .setNegativeButton(R.string.close, null)
         if (error.line > 0) {

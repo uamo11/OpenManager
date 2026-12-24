@@ -3218,6 +3218,7 @@
     <string name="om_dex_to_jar_desc">Arquivos .class do Java, para qualquer ferramenta Java</string>
     <string name="om_jar_to_dex_needs_android_8">Converter em DEX requer o Android 8 ou mais recente</string>
     <string name="om_convert_done_format">Salvo:\n%1$s</string>
+    <string name="om_class_bytecode_error">Há um erro no bytecode</string>
     <string name="om_class_java_only_to_read">Este Java é gerado a partir da classe e é só para leitura. Para alterá-la, escolha “Editar bytecode”.</string>
     <string name="om_jar_signature_removed_format">%1$s estava assinado. A assinatura não correspondia mais e foi removida.</string>
     <plurals name="om_convert_failed_methods_format">

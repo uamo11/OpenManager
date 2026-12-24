@@ -9192,8 +9192,8 @@ open_class() {
 }
 adb logcat -c; open_class "View Java" "Ver Java"
 shot 95f_class_java
-node_center_by_id codeEditor >/dev/null
-java=$(node_text_by_id codeEditor)
+# The file the editor shows (its text does not reach uiautomator on this Android).
+java=$(adb shell "run-as $PKG sh -c 'cat cache/class_text/*/Demo.java'" 2>/dev/null | tr -d '\r')
 lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
 if printf '%s' "$java" | grep -q "String greet(" && printf '%s' "$java" | grep -q "toUpperCase()" \
     && printf '%s' "$java" | grep -q "class Item" && [ "$lang" = "analyzed lang=JAVA" ]; then
@@ -9205,15 +9205,15 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 adb logcat -c; open_class "Edit bytecode" "Editar bytecode"
 shot 95g_class_bytecode
 lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
-node_center_by_id codeEditor >/dev/null
-text=$(node_text_by_id codeEditor); etop=$(node_attr codeEditor bounds | sed 's/^[0-9]* [0-9]* \[[0-9]*,\([0-9]*\)\].*/\1/')
-log "      ${lang:-no analysis} · first line '$(printf '%s' "$text" | head -c 40 | head -1)'"
+etop=$(node_attr codeEditor bounds | sed 's/^[0-9]* [0-9]* \[[0-9]*,\([0-9]*\)\].*/\1/')
+log "      ${lang:-no analysis}"
 adb shell input tap 500 $(( ${etop:-300} + 30 )); sleep 1
 adb shell input keyevent KEYCODE_MOVE_HOME; adb shell input text "zz"; sleep 1
 if pos=$(node_center_by_id action_save); then adb shell input tap $pos; fi
 bad=$(class_log "Compile failed line=\|Assembled" 40)
 shot 95h_class_error
-if printf '%s' "$bad" | grep -q "line=1\b" && [ "$lang" = "analyzed lang=JAVA_BYTECODE" ]; then
+if printf '%s' "$bad" | grep -q "line=1\b" && [ "$lang" = "analyzed lang=JAVA_BYTECODE" ] \
+    && find_text "The bytecode has an error" "Hay un error en el bytecode" >/dev/null; then
     pass "the bytecode of a class opens in color, and a typo is refused with its line"
 else
     fail "the bytecode of a class: ${lang:-no analysis}, typo '$bad' (see 95g_class_bytecode, 95h_class_error)"
