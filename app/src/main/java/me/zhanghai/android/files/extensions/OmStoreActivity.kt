@@ -733,6 +733,8 @@ class OmStoreActivity : AppActivity() {
         installedPlugin: OmExtensionStorage.InstalledPluginRecord?,
         installedVersion: String?
     ) {
+        val tool = installedPlugin?.manifest
+            ?.takeIf { it.tool != null && !UpdateChecker.isVersionNewer(item.version, it.version) }
         val localIcon = installedPlugin?.takeIf { installedVersion == item.version }
             ?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
         val perms = if (item.permissions.isEmpty()) getString(R.string.om_ext_no_permissions)
@@ -749,8 +751,8 @@ class OmStoreActivity : AppActivity() {
             screenshots = item.screenshots,
             isPlugin = item.isPlugin,
             settingsRecord = installedPlugin,
-            primaryLabel = installLabel(item, installedVersion),
-            onPrimary = { confirmAndInstallRemoteItem(item) }
+            primaryLabel = if (tool != null) openLabel(tool) else installLabel(item, installedVersion),
+            onPrimary = { if (tool != null) OmToolUi.open(this, tool, null) else confirmAndInstallRemoteItem(item) }
         )
     }
 
