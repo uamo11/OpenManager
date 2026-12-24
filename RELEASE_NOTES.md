@@ -1,3 +1,24 @@
+# OpenManager v3.7.0: IAs en la terminal (OpenCode, Antigravity y Claude Code) y Python de verdad con Pip (uv), sin root ni Termux
+
+### 🤖 IAs como plugins
+- En **Plugins y Temas → Tienda** hay tres agentes de programación nuevos: **OpenCode** (modelos gratis, DeepSeek entre ellos, sin cuenta ni clave), **Antigravity** de Google y **Claude Code** de Anthropic. Se descargan de su web oficial, con progreso, y se abren en la terminal de OpenManager.
+- **Mantén pulsada una carpeta → Abrir en…** para trabajar en ella, o ábrelos desde el menú lateral, debajo de Terminal.
+- En **⚙** se elige la carpeta, el modelo (con la lista del propio programa), continuar la última sesión, no preguntar antes de cada acción y opciones extra. Ahí también se ve la versión y el espacio que ocupan, y se actualizan.
+- También son comandos normales de la terminal: `opencode`, `agy`, `claude`.
+
+### 🐍 Pip (uv): Python completo con sus paquetes
+- El plugin **Pip (uv)** instala Python 3.14, 3.13 o 3.12 y **uv**, el gestor de paquetes en Rust. Su botón **Paquetes** instala y quita `numpy`, `requests` y demás sin escribir comandos.
+- **Python Runner lo usa solo** en cuanto está instalado. En la terminal funcionan `python3`, `pip`, `uv` y `uvx`, y los scripts que declaran sus dependencias (PEP 723) se ejecutan con ellas.
+
+### ⚙️ Cómo funciona
+- OpenCode, Claude Code y uv corren en un **Alpine Linux** de 4 MB que se descarga la primera vez, a través de `proot` (~350 KB en el APK). Antigravity es el programa oficial para Android y lo ejecuta directamente el teléfono.
+- Necesitan un teléfono de 64 bits (arm64) con Android 7 o posterior. No funcionan en sesiones root ni bajo la supervisión de Dead Man o DFRoot: lo indican con un mensaje.
+- `om-linux` abre ese Alpine, y `apk add` instala más programas. Tus archivos están en `/sdcard`.
+
+### 🖥️ Terminal
+- **Tocar una dirección web** ofrece abrirla o copiarla, también si ocupa varias líneas.
+- **Corregido:** el `tar` integrado daba error con los archivos que empiezan por `./`, y volver a abrir un comando ya terminado no lo iniciaba de nuevo.
+
 # OpenManager v3.6.23: API propia en el plugin traductor, aviso para actualizar plugins, iconos corregidos y capturas reales
 
 ### 🌐 Tu propia API en el plugin traductor

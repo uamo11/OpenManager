@@ -1,0 +1,5 @@
+• New AI plugins: OpenCode (free models, no account), Antigravity and Claude Code, in the terminal, without root or Termux
+• Hold a folder to open it in one of them; folder, model and more in its gear
+• Pip (uv) plugin: real Python with numpy, requests... Python Runner uses it on its own
+• Terminal: tap a web address to open or copy it
+• Fixed: the built-in tar failed with archives that begin with ./

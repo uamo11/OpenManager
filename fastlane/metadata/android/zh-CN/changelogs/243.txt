@@ -1,0 +1,5 @@
+• 新增 AI 插件：OpenCode（免费模型，无需账号）、Antigravity 和 Claude Code，直接在终端运行，无需 root 或 Termux
+• 长按文件夹即可用它们打开；可在齿轮中设置文件夹、模型等
+• Pip (uv) 插件：真正的 Python，支持 numpy、requests 等，Python Runner 会自动使用
+• 终端：点按网址即可打开或复制
+• 修复：内置 tar 无法处理以 ./ 开头的归档

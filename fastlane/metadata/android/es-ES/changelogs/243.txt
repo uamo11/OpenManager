@@ -1,0 +1,5 @@
+• Nuevos plugins de IA: OpenCode (modelos gratis, sin cuenta), Antigravity y Claude Code, en la terminal, sin root ni Termux
+• Mantén pulsada una carpeta para abrirla en uno de ellos; carpeta, modelo y más en su engranaje
+• Plugin Pip (uv): Python de verdad con numpy, requests... Python Runner lo usa solo
+• Terminal: toca una dirección web para abrirla o copiarla
+• Corregido: el tar integrado fallaba con archivos que empiezan por ./
