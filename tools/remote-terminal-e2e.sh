@@ -11126,6 +11126,48 @@ if tool_plugin pip-uv; then
 else
     fail "the plugin Pip (uv) could not be downloaded"
 fi
+# NetVex: a program with its own screen that may only open connections.
+if tool_plugin netvex; then
+    adb logcat -c
+    demo_bg tool_install
+    tool_ready=$(tool_wait "install ready=" 180)
+    log "      netvex: ${tool_ready:-no answer}"
+    case "$tool_ready" in
+        "install ready=true version=1."*"error=null") pass "NetVex installs and starts behind its lock" ;;
+        *) fail "NetVex did not install (${tool_ready:-timeout})"; adb logcat -d | grep -iE "OMTools|avc: denied.*netvex" | tail -8 | tee -a "$REPORT" ;;
+    esac
+    : > "$OUT/proxy_asked.txt"
+    python3 tools/connect-proxy.py 8899 120 "$OUT/proxy_asked.txt" & proxy_pid=$!
+    printf '10.0.2.2:8899\nann:secret@10.0.2.2:8899\n10.0.2.2:8898\nauto://bad\n' > "$OUT/proxies.txt"
+    adb push "$OUT/proxies.txt" /sdcard/om_tool/proxies.txt >/dev/null
+    adb logcat -c
+    demo_bg tool_proxies
+    tool_out=$(tool_wait "proxies done=" 90)
+    sleep 1; shot 53c_netvex
+    log "      $tool_out"
+    log "      the proxy was asked for: $(sort "$OUT/proxy_asked.txt" | uniq -c | tr -s ' ' | tr '\n' ';')"
+    if [ "$tool_out" = "proxies done=3/3 working=10.0.2.2:8899=http,10.0.2.2:8899=http error=null" ]; then
+        pass "NetVex finds the two proxies that work and the one that does not"
+    else
+        fail "NetVex gave another result: ${tool_out:-none}"
+    fi
+    if [ -s "$OUT/proxy_asked.txt" ] && ! grep -qvE "^CONNECT ([0-9.]+|\[[0-9a-f:]+\]):443$" "$OUT/proxy_asked.txt"; then
+        pass "the proxies are only asked for the website, by address"
+    else
+        fail "the proxy was asked for something else"
+    fi
+    kill $proxy_pid 2>/dev/null
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    tool_out=$(tool_run 'B=$(readlink $OM_LINUX_DIR/bin/om-linux); F=$OM_LINUX_DIR/tmp/lock.txt; $B om-netbox /system/bin/touch $F; echo touch=$?; ls $F; $B om-netbox /system/bin/echo runs')
+    log "      lock: $(echo "$tool_out" | tr '\n' ' ' | cut -c1-220)"
+    if echo "$tool_out" | grep -q "touch=1" && echo "$tool_out" | grep -q "^runs" && echo "$tool_out" | grep -qi "no such file"; then
+        pass "Android's kernel applies the lock: a program behind it cannot create a file"
+    else
+        fail "the lock did not hold on Android"
+    fi
+else
+    fail "the plugin NetVex could not be downloaded"
+fi
 if tool_plugin opencode; then
     adb logcat -c
     demo_bg tool_install

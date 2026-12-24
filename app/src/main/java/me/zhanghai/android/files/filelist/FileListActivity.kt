@@ -883,6 +883,20 @@ class FileListActivity : AppActivity() {
                     val id = java.io.File(dir, "id.txt").readText().trim()
                     log("run begin $id\n${result.getOrElse { "error=$it" }.trim()}\nrun end $id")
                 }
+                "tool_proxies" -> {
+                    // The list of /sdcard/om_tool/proxies.txt, with the screen of the plugin on top.
+                    val check = me.zhanghai.android.files.proxycheck.ProxyCheck
+                    val list = me.zhanghai.android.files.proxycheck.ProxyList.parse(java.io.File(dir, "proxies.txt").readText(), "http")
+                    me.zhanghai.android.files.linux.OmToolUi.open(this@FileListActivity, manifest, null)
+                    kotlinx.coroutines.delay(2000)
+                    check.start(
+                        this@FileListActivity, tools.program(this@FileListActivity, manifest)!!, list.entries,
+                        me.zhanghai.android.files.proxycheck.ProxyCheck.Options("https://example.com/", 3, true, false)
+                    )
+                    val end = check.state.first { !it.isRunning }
+                    val working = end.working.joinToString(",") { "${it.entry.endpoint}=${it.protocol}" }
+                    log("proxies done=${end.done}/${end.total} working=$working error=${end.error}")
+                }
                 "tool_open" -> me.zhanghai.android.files.linux.OmToolUi.open(this@FileListActivity, manifest, dir.path)
                 "tool_remove" -> {
                     tools.remove(this@FileListActivity, manifest)
@@ -1318,7 +1332,7 @@ class FileListActivity : AppActivity() {
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
-                    "tool_install", "tool_run", "tool_open", "tool_remove" -> handleToolDemo(action)
+                    "tool_install", "tool_run", "tool_open", "tool_remove", "tool_proxies" -> handleToolDemo(action)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
                         me.zhanghai.android.files.terminal.Terminal.open(
