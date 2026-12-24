@@ -196,15 +196,22 @@ data class OmTool(
     val install: String = "",
     /** [LINUX]: what to delete when it is removed. */
     val files: List<String> = emptyList(),
-    /** [ANDROID]: a JSON with the `version`, `url` and `sha512` of the newest version. */
+    /** [ANDROID]: a JSON with the `version`, `url` and `sha512`. `{abi}` is the phone's one of [abis]. */
     val release: String = "",
     /** The command that prints the version. */
     val version: String = "",
     val env: Map<String, String> = emptyMap(),
     /** `uv`: the settings also manage Python packages. */
-    val packageManager: String = ""
+    val packageManager: String = "",
+    /**
+     * `proxy_check`: a screen of the app instead of the terminal. Such a program is not a command
+     * and can only open connections: see native/om-box, applets/netbox.rs.
+     */
+    val ui: String = ""
 ) {
     val isAndroid: Boolean get() = runtime == ANDROID
+
+    val isLocked: Boolean get() = ui.isNotEmpty()
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("runtime", runtime)
@@ -218,12 +225,14 @@ data class OmTool(
         if (version.isNotEmpty()) put("version", version)
         if (env.isNotEmpty()) put("env", JSONObject(env))
         if (packageManager.isNotEmpty()) put("packageManager", packageManager)
+        if (ui.isNotEmpty()) put("ui", ui)
     }
 
     companion object {
         const val LINUX = "linux"
         const val ANDROID = "android"
         const val PACKAGE_MANAGER_UV = "uv"
+        const val UI_PROXY_CHECK = "proxy_check"
 
         fun fromJson(json: JSONObject) = OmTool(
             runtime = json.requireString("runtime"),
@@ -236,7 +245,8 @@ data class OmTool(
             release = json.stringOrNull("release").orEmpty(),
             version = json.stringOrNull("version").orEmpty(),
             env = json.stringMap("env"),
-            packageManager = json.stringOrNull("packageManager").orEmpty()
+            packageManager = json.stringOrNull("packageManager").orEmpty(),
+            ui = json.stringOrNull("ui").orEmpty()
         )
     }
 }

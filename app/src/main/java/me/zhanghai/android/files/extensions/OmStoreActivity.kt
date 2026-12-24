@@ -12,11 +12,15 @@ import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.ImageSpan
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
@@ -35,6 +39,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -301,6 +306,70 @@ class OmStoreActivity : AppActivity() {
             setOnClickListener { onClick() }
         }
 
+    /** [iconRes] before the text, in its color. */
+    private fun TextView.withIcon(iconRes: Int): TextView = apply {
+        val icon = AppCompatResources.getDrawable(context, iconRes)?.mutate() ?: return@apply
+        icon.setTint(currentTextColor)
+        icon.setBounds(0, 0, dp(16), dp(16))
+        setCompoundDrawablesRelative(icon, null, null, null)
+        compoundDrawablePadding = dp(6)
+    }
+
+    private fun withLeadingIcon(text: CharSequence, iconRes: Int, color: Int): CharSequence {
+        val icon = AppCompatResources.getDrawable(this, iconRes)?.mutate() ?: return text
+        icon.setTint(color)
+        icon.setBounds(0, 0, dp(16), dp(16))
+        return SpannableStringBuilder("  ").append(text).apply {
+            val align = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ImageSpan.ALIGN_CENTER else ImageSpan.ALIGN_BOTTOM
+            setSpan(ImageSpan(icon, align), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** [iconRes] after the text, with its own colors. */
+    private fun TextView.withEndIcon(iconRes: Int, size: Int): TextView = apply {
+        val icon = AppCompatResources.getDrawable(context, iconRes) ?: return@apply
+        icon.setBounds(0, 0, dp(size), dp(size))
+        setCompoundDrawablesRelative(null, null, icon, null)
+        compoundDrawablePadding = dp(4)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    /**
+     * The badge of the plugins published by OpenManager itself. It looks at where they come from and
+     * not at the author's name, which any repository can write.
+     */
+    private fun TextView.withVerified(isVerified: Boolean): TextView = apply {
+        if (!isVerified) return@apply
+        withEndIcon(R.drawable.om_store_verified, 15)
+        contentDescription = "$text, ${getString(R.string.om_ext_verified)}"
+    }
+
+    private fun isOfficial(item: OmRegistryItem): Boolean =
+        catalogs[OmExtensionStorage.DEFAULT_OFFICIAL_REPO]?.items?.any { it === item || it == item } == true
+
+    /** Installed ones, by their checksum: another package with the same id does not pass. */
+    private fun isOfficial(id: String, isPlugin: Boolean, sha256: String?): Boolean = sha256 != null &&
+        catalogs[OmExtensionStorage.DEFAULT_OFFICIAL_REPO]?.items
+            ?.any { it.id == id && it.isPlugin == isPlugin && it.sha256 == sha256 } == true
+
+    private fun makeRemoveButton(name: String, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
+        setImageResource(R.drawable.om_store_remove)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        background = null
+        contentDescription = "${getString(R.string.remove)} $name"
+        // The drawing is 30 dp, the place to touch 44.
+        setPadding(dp(7), dp(7), dp(7), dp(7))
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        setOnClickListener { onClick() }
+    }
+
+    /** An icon is easier to touch by accident than a word. */
+    private fun confirmRemove(name: String, onConfirmed: () -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle(name).setMessage(R.string.om_ext_remove_confirm)
+            .setPositiveButton(R.string.remove) { _, _ -> onConfirmed() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun stylePill(tv: TextView, selected: Boolean) {
         tv.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         tv.setTextColor(if (selected) palette.onAccentColor else palette.textPrimary)
@@ -477,7 +546,8 @@ class OmStoreActivity : AppActivity() {
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(palette.textPrimary)
-        })
+            withVerified(isOfficial(m.id, true, rec.sha256))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         info.addView(TextView(this).apply {
             text = m.localizedDescription.ifBlank { m.id }
             textSize = 12.5f
@@ -512,15 +582,15 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        meta.addView(makePill(getString(R.string.remove), false) {
+        meta.addView(makeRemoveButton(m.name) {
             val uninstall = {
                 OmPluginManager.uninstall(this, m.id)
                 setResult(RESULT_OK)
                 render()
             }
             // Its program goes with it: hundreds of MB that nothing else would delete.
-            if (m.tool != null) OmToolUi.confirmRemove(this, m, uninstall) else uninstall()
-        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
+            if (m.tool != null) OmToolUi.confirmRemove(this, m, uninstall) else confirmRemove(m.name, uninstall)
+        })
         card.addView(meta)
         updateFor(m.id, true, m.version)?.let { card.addView(makeUpdatePill(it)) }
         if (m.tool != null) card.addView(makeOpenPill(m))
@@ -531,13 +601,14 @@ class OmStoreActivity : AppActivity() {
     private fun openLabel(m: OmPluginManifest): String = getString(
         when {
             !OmTools.isReady(this, m) -> R.string.install
-            OmToolUi.folderAction(m) != null -> R.string.om_action_open
+            OmToolUi.canOpen(m) -> R.string.om_action_open
             else -> R.string.om_pip_title
         }
     )
 
     private fun makeOpenPill(m: OmPluginManifest): TextView =
         makePill(openLabel(m), true) { OmToolUi.open(this, m, null) }.apply {
+            if (!OmTools.isReady(context, m)) text = withLeadingIcon(text, R.drawable.om_store_install_24dp, currentTextColor)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
@@ -574,7 +645,8 @@ class OmStoreActivity : AppActivity() {
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(palette.textPrimary)
-        })
+            withVerified(isOfficial(m.id, false, rec.sha256))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         info.addView(TextView(this).apply {
             text = m.description.ifBlank { m.id }
             textSize = 12.5f
@@ -608,10 +680,12 @@ class OmStoreActivity : AppActivity() {
                 recreateWithResult()
             }
         })
-        row.addView(makePill(getString(R.string.remove), false) {
-            OmThemeManager.uninstall(this, m.id)
-            recreateWithResult()
-        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
+        row.addView(makeRemoveButton(m.name) {
+            confirmRemove(m.name) {
+                OmThemeManager.uninstall(this, m.id)
+                recreateWithResult()
+            }
+        })
         card.addView(row)
         updateFor(m.id, false, m.version)?.let { card.addView(makeUpdatePill(it)) }
         return card
@@ -675,7 +749,8 @@ class OmStoreActivity : AppActivity() {
                 textSize = 11.5f
                 setTextColor(palette.accentColor)
                 setPadding(0, dp(1), 0, dp(2))
-            })
+                withVerified(isOfficial(item))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             info.addView(TextView(this).apply {
                 text = item.localizedDescription
                 textSize = 12.5f
@@ -703,18 +778,24 @@ class OmStoreActivity : AppActivity() {
                 text = metaText
                 textSize = 11f
                 setTextColor(palette.textSecondary)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
+                if (item.screenshots.isNotEmpty()) withEndIcon(R.drawable.om_store_preview, 16)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             if (installedPlugin != null && installedPlugin.manifest.isConfigurable) {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
             }
             val isUpdate = installedVer != null && UpdateChecker.isVersionNewer(item.version, installedVer)
             val tool = installedPlugin?.manifest?.takeIf { it.tool != null && !isUpdate }
             if (tool != null) {
-                row.addView(makePill(openLabel(tool), true) { OmToolUi.open(this, tool, null) })
+                row.addView(makePill(openLabel(tool), true) { OmToolUi.open(this, tool, null) }.apply {
+                    if (!OmTools.isReady(this@OmStoreActivity, tool)) withIcon(R.drawable.om_store_install_24dp)
+                })
             } else {
                 row.addView(makePill(installLabel(item, installedVer), installedVer == null || isUpdate) {
                     confirmAndInstallRemoteItem(item)
+                }.apply {
+                    if (installedVer == null) withIcon(R.drawable.om_store_install_24dp)
+                    else if (isUpdate) withIcon(R.drawable.om_store_update_24dp)
                 })
             }
             card.addView(row)
@@ -741,7 +822,8 @@ class OmStoreActivity : AppActivity() {
         else item.permissions.joinToString("\n• ", prefix = "• ")
         showDetailDialog(
             title = item.name,
-            subtitle = "v${item.version} · ${item.author} · ${item.displayCategory}",
+            subtitle = "v${item.version} · ${item.displayCategory} · ${item.author}",
+            isVerified = isOfficial(item),
             description = item.localizedDescription,
             permissionsText = perms,
             sha256 = item.sha256,
@@ -768,7 +850,8 @@ class OmStoreActivity : AppActivity() {
         val update = updateFor(m.id, true, m.version)
         showDetailDialog(
             title = m.name,
-            subtitle = "v${m.version} · ${m.author} · ${m.category.ifBlank { "Plugins" }}",
+            subtitle = "v${m.version} · ${m.category.ifBlank { "Plugins" }} · ${m.author}",
+            isVerified = isOfficial(m.id, true, rec.sha256),
             description = m.localizedDescription,
             permissionsText = perms,
             sha256 = rec.sha256,
@@ -804,6 +887,7 @@ class OmStoreActivity : AppActivity() {
         showDetailDialog(
             title = m.name,
             subtitle = "v${m.version} · ${m.author} · ${getString(R.string.om_ext_theme_icons_format, m.mode, m.icons.size)}",
+            isVerified = isOfficial(m.id, false, rec.sha256),
             description = m.description,
             permissionsText = getString(R.string.om_ext_no_permissions),
             sha256 = rec.sha256,
@@ -833,6 +917,7 @@ class OmStoreActivity : AppActivity() {
     private fun showDetailDialog(
         title: String,
         subtitle: String,
+        isVerified: Boolean,
         description: String,
         permissionsText: String,
         sha256: String?,
@@ -873,7 +958,8 @@ class OmStoreActivity : AppActivity() {
             text = subtitle
             textSize = 12.5f
             setTextColor(palette.accentColor)
-        })
+            withVerified(isVerified)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         header.addView(titleCol)
         // Not a third button of the dialog: they were stacked and the last one cut off.
         val gear = settingsRecord
@@ -890,7 +976,10 @@ class OmStoreActivity : AppActivity() {
         })
 
         if (screenshots.isNotEmpty()) {
-            body.addView(sectionHeader(getString(R.string.om_ext_screenshots_title)))
+            body.addView(
+                sectionHeader(getString(R.string.om_ext_screenshots_title)).withEndIcon(R.drawable.om_store_preview, 18),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
             val galleryScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val galleryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (shotUrl in screenshots) {
@@ -1266,6 +1355,8 @@ class OmStoreActivity : AppActivity() {
         makePill(getString(R.string.om_ext_update_to_format, item.version), true) {
             confirmAndInstallRemoteItem(item)
         }.apply {
+            // Together in the middle: an icon of the view itself would stay at the far left.
+            text = withLeadingIcon(text, R.drawable.om_store_update_24dp, currentTextColor)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
@@ -1306,12 +1397,14 @@ class OmStoreActivity : AppActivity() {
                 setTextColor(palette.accentColor)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            row.addView(makePill(getString(R.string.remove), false) {
-                repos.remove(repoUrl)
-                catalogs.remove(repoUrl)
-                OmExtensionStorage.saveRepos(filesDir, repos)
-                OmExtensionStorage.saveCatalogCache(filesDir, catalogs)
-                render()
+            row.addView(makeRemoveButton(repoUrl) {
+                confirmRemove(repoUrl) {
+                    repos.remove(repoUrl)
+                    catalogs.remove(repoUrl)
+                    OmExtensionStorage.saveRepos(filesDir, repos)
+                    OmExtensionStorage.saveCatalogCache(filesDir, catalogs)
+                    render()
+                }
             })
             card.addView(row)
             listContainer.addView(card)

@@ -69,6 +69,11 @@ object OmTools {
         return runCatching { android.system.Os.lstat(file.path) }.isSuccess
     }
 
+    /** The program of a tool with its own screen, or null if it is not installed. */
+    fun program(context: Context, manifest: OmPluginManifest): File? =
+        manifest.tool?.takeIf { it.isLocked }?.commands?.values?.single()
+            ?.let { File(androidDir(context, manifest.id), it) }?.takeIf { it.isFile }
+
     private fun androidDir(context: Context, pluginId: String) = File(OmLinux.dir(context), "android/$pluginId")
 
     private fun versionFile(context: Context, pluginId: String) = File(OmLinux.dir(context), "versions/$pluginId")
@@ -139,8 +144,13 @@ object OmTools {
         for ((name, program) in tool.commands) {
             if (!exists(context, manifest.id, tool, program)) throw IOException("$name was not installed")
         }
-        writeCommands(context, manifest, tool)
-        val output = if (tool.version.isNotEmpty()) OmLinux.runTool(context, tool.version) else ""
+        val output = if (tool.isLocked) {
+            // Not a command of the terminal, and never without its lock, not even now.
+            OmLinux.runLocked(context, program(context, manifest)!!, listOf("version"))
+        } else {
+            writeCommands(context, manifest, tool)
+            if (tool.version.isNotEmpty()) OmLinux.runTool(context, tool.version) else ""
+        }
         versionFile(context, manifest.id).apply { parentFile!!.mkdirs() }
             .writeText(versionOf(output))
     }
@@ -148,7 +158,8 @@ object OmTools {
     private suspend fun installAndroid(
         context: Context, manifest: OmPluginManifest, tool: OmTool, onProgress: (Int) -> Unit
     ) {
-        val release = OmJson.parseObject(withContext(Dispatchers.IO) { readText(tool.release) })
+        val address = tool.release.replace("{abi}", OmLinux.abi(context).orEmpty())
+        val release = OmJson.parseObject(withContext(Dispatchers.IO) { readText(address) })
         val url = release.requireString("url")
         if (!OmPackageSecurity.isSafeHttpsUrl(url)) throw OmFormatException("Address not allowed: $url")
         val dir = androidDir(context, manifest.id)

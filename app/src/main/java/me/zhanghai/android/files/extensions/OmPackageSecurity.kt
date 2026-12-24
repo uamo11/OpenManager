@@ -509,7 +509,10 @@ object OmPackageSecurity {
         for (permission in manifest.permissions) {
             if (permission !in OmPermission.ALL) throw OmSecurityException("Unknown permission \"$permission\"")
         }
-        if (manifest.actions.size !in 1..32) throw OmFormatException("A plugin needs 1 to 32 actions")
+        val isLocked = manifest.tool?.isLocked == true
+        if (manifest.actions.size !in (if (isLocked) 0..0 else 1..32)) {
+            throw OmFormatException(if (isLocked) "A tool with its own screen has no actions" else "A plugin needs 1 to 32 actions")
+        }
         if (manifest.actions.distinctBy { it.id }.size != manifest.actions.size) {
             throw OmFormatException("Repeated action id")
         }
@@ -523,7 +526,11 @@ object OmPackageSecurity {
         }
         manifest.tool?.let { tool ->
             validateTool(tool)
-            val missing = setOf(OmPermission.TERMINAL_EXEC, OmPermission.NETWORK_HTTPS) - manifest.permissions.toSet()
+            if (isLocked && manifest.permissions != listOf(OmPermission.NETWORK_HTTPS)) {
+                throw OmSecurityException("A tool with its own screen can only have the permission ${OmPermission.NETWORK_HTTPS}")
+            }
+            val needed = if (isLocked) setOf(OmPermission.NETWORK_HTTPS) else setOf(OmPermission.TERMINAL_EXEC, OmPermission.NETWORK_HTTPS)
+            val missing = needed - manifest.permissions.toSet()
             if (missing.isNotEmpty()) throw OmSecurityException("The tool needs the permission ${missing.joinToString()}")
         }
         if (manifest.settings.size > 24) throw OmFormatException("Too many plugin settings")
@@ -582,7 +589,7 @@ object OmPackageSecurity {
             if (!isPathInside(file, "/root/")) throw OmSecurityException("A tool can only delete files of /root: $file")
         }
         if (tool.isAndroid) {
-            if (!isSafeHttpsUrl(tool.release)) throw OmSecurityException("Address not allowed: ${tool.release}")
+            if (!isSafeHttpsUrl(tool.release.replace("{abi}", "abi"))) throw OmSecurityException("Address not allowed: ${tool.release}")
         } else if (tool.install.isBlank()) {
             throw OmFormatException("Missing \"install\"")
         }
@@ -594,6 +601,9 @@ object OmPackageSecurity {
             if (!ENV_NAME.matches(name) || name.startsWith("LD_") || value.length > 500 || value.any { it.isISOControl() }) {
                 throw OmSecurityException("Variable not allowed: $name")
             }
+        }
+        if (tool.isLocked && (tool.ui != OmTool.UI_PROXY_CHECK || !tool.isAndroid || tool.commands.size != 1)) {
+            throw OmFormatException("Unknown ui \"${tool.ui}\"")
         }
         if (tool.packageManager.isNotEmpty() && tool.packageManager != OmTool.PACKAGE_MANAGER_UV) {
             throw OmFormatException("Unknown packageManager \"${tool.packageManager}\"")

@@ -196,7 +196,7 @@ object OmLinux {
         return runProcess(
             listOf(launcher(context).path, "om-linux", "sh", "-c", "set -eo pipefail\n$script"),
             env + mapOf("OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb"),
-            dir(context), onLine
+            dir(context), onLine = onLine
         )
     }
 
@@ -214,8 +214,20 @@ object OmLinux {
         ) {}
     }
 
+    /**
+     * Runs a program that may only open connections (native/om-box, applets/netbox.rs) with [input]
+     * as its standard input. It gets none of the app's variables.
+     */
+    suspend fun runLocked(
+        context: Context, program: File, args: List<String>, input: ByteArray = ByteArray(0), onLine: (String) -> Unit = {}
+    ): String {
+        // Android 10+ does not start programs of the app's folder, but its linker loads them.
+        val start = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) listOf("/system/bin/linker64", program.path) else listOf(program.path)
+        return runProcess(listOf(launcher(context).path, "om-netbox") + start + args, emptyMap(), null, input, onLine)
+    }
+
     private suspend fun runProcess(
-        command: List<String>, env: Map<String, String>, cwd: File?, onLine: (String) -> Unit
+        command: List<String>, env: Map<String, String>, cwd: File?, input: ByteArray = ByteArray(0), onLine: (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
         val process = ProcessBuilder(command).redirectErrorStream(true).apply {
             environment().putAll(env)
@@ -230,7 +242,10 @@ object OmLinux {
             }
         }
         try {
-            process.outputStream.close()
+            launch {
+                // Apart from reading, or both sides could wait for each other. It may end first.
+                runCatching { process.outputStream.use { it.write(input) } }
+            }
             val output = readOutput(process, onLine)
             val code = process.waitFor()
             ensureActive()

@@ -64,6 +64,31 @@ class OmToolTest {
     }
 
     @Test
+    fun aToolWithItsOwnScreenOnlyHasTheNetwork() {
+        fun check(permissions: String, actions: String = "", ui: String = "proxy_check", runtime: String = "android") = runCatching {
+            OmPackageSecurity.validatePluginManifest(
+                OmPluginManifest.parse(
+                    """{"format": "omplugin", "schemaVersion": 1, "id": "org.test.net", "name": "Net", "version": "1.0.0",
+                        "permissions": [$permissions], "actions": [$actions], "tool": {"runtime": "$runtime", "ui": "$ui",
+                        "commands": {"net": "net"}, "abis": ["arm64-v8a"], "release": "https://example.com/{abi}.json"}}"""
+                )
+            )
+        }.isSuccess
+        assertTrue(check("\"network.https\""))
+        assertFalse(check("\"network.https\", \"terminal.exec\""))
+        assertFalse(check("\"network.https\", \"file.read\""))
+        assertFalse(check(""))
+        assertFalse(check("\"network.https\"", ui = "other"))
+        assertFalse(check("\"network.https\"", runtime = "linux"))
+        assertFalse(
+            check(
+                "\"network.https\"",
+                """{"id": "a", "type": "file_action", "title": "A", "runner": {"kind": "open_url", "urlTemplate": "https://a.b/"}}"""
+            )
+        )
+    }
+
+    @Test
     fun aFolderIsItsOwnWorkingFolder() {
         val action = manifest().actions.single()
         val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, "/sdcard/My app/", mapOf("model" to "a/b"))

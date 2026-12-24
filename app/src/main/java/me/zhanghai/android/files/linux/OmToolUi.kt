@@ -43,6 +43,7 @@ import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmPluginManifest
 import me.zhanghai.android.files.extensions.OmPluginSetting
 import me.zhanghai.android.files.extensions.OmTool
+import me.zhanghai.android.files.proxycheck.ProxyCheckActivity
 import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.terminal.TerminalStatus
@@ -66,6 +67,10 @@ object OmToolUi {
     /** The action that opens the program in a folder, if it has one (a package manager has not). */
     fun folderAction(manifest: OmPluginManifest): OmPluginAction? =
         manifest.actions.firstOrNull { it.type == OmActionType.FOLDER_ACTION }
+
+    /** It has something to open: a session in a folder, or a screen of its own. */
+    fun canOpen(manifest: OmPluginManifest): Boolean =
+        manifest.tool != null && (folderAction(manifest) != null || manifest.tool.isLocked)
 
     /** The names of the settings that several tools share, in the phone's language. */
     fun settingTitle(context: Context, manifest: OmPluginManifest, setting: OmPluginSetting): String =
@@ -91,6 +96,10 @@ object OmToolUi {
     fun open(activity: AppCompatActivity, manifest: OmPluginManifest, folder: String?, isFolderChosen: Boolean = false) {
         if (!OmTools.isReady(activity, manifest)) {
             confirmInstall(activity, manifest) { open(activity, manifest, folder, isFolderChosen) }
+            return
+        }
+        if (manifest.tool?.ui == OmTool.UI_PROXY_CHECK) {
+            activity.startActivity(ProxyCheckActivity.createIntent(activity, manifest.id))
             return
         }
         val action = folderAction(manifest)
@@ -473,7 +482,7 @@ object OmToolUi {
 
     /** One row per installed program in the side bar, under Terminal; [folder]: the active panel's. */
     fun fillDrawer(activity: AppCompatActivity, container: LinearLayout, folder: () -> String?, onOpen: () -> Unit) {
-        val tools = OmPluginManager.installedPlugins().filter { it.enabled && folderAction(it.manifest) != null && it.manifest.tool != null }
+        val tools = OmPluginManager.installedPlugins().filter { it.enabled && canOpen(it.manifest) }
             .map { it.manifest }.filter { OmTools.isReady(activity, it) }
         val palette = OpenManagerPalette.from(activity)
         // Called on every return to the screen: nothing to do when nothing changed.
