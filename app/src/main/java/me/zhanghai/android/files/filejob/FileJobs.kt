@@ -95,6 +95,7 @@ import me.zhanghai.android.files.provider.common.setOwner
 import me.zhanghai.android.files.provider.common.setSeLinuxContext
 import me.zhanghai.android.files.provider.common.toByteString
 import me.zhanghai.android.files.provider.common.toModeString
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.libarchive.Archive
 import me.zhanghai.android.files.util.asFileName
@@ -539,6 +540,18 @@ private fun FileJob.showUserAction(exception: UserActionRequiredException): Bool
         throw InterruptedIOException().apply { initCause(e) }
     }
 
+/**
+ * Asks once, before starting, for the SD cards this job changes. Without the permission every
+ * file would fail on its own; saying no cancels the job.
+ */
+@Throws(InterruptedIOException::class)
+private fun FileJob.requireSdCardPermission(directories: Collection<Path?>) {
+    for (directory in directories.toSet()) {
+        val exception = SdCardAccess.missingPermission(directory) ?: continue
+        if (!showUserAction(exception)) throw InterruptedIOException()
+    }
+}
+
 @Throws(InterruptedIOException::class)
 private fun FileJob.showErrorDialog(
     title: CharSequence,
@@ -661,6 +674,7 @@ class ArchiveFileJob(
 ) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
+        requireSdCardPermission(listOf(archiveFile.parent))
         val startedMs = SystemClock.elapsedRealtime()
         if (format == NativeExtractor.FORMAT_MDICT) {
             packMdict(startedMs)
@@ -717,6 +731,7 @@ class ArchiveFileJob(
         if (BuildConfig.DEBUG && NativeExtractor.debugForceClassicArchive) return skip("E2E asked for it")
         if (!NativeExtractor.isAvailable) return skip("the library is missing")
         if (!archiveFile.isLinuxPath || sources.any { !it.isLinuxPath }) return skip("not a local path")
+        if (SdCardAccess.isBlocked(archiveFile.parent.toFile())) return skip("an SD card written through the system")
         val transferInfo = TransferInfo(ScanInfo(), archiveFile)
         var lastError: String? = null
         val result = NativeExtractor.zip(
@@ -897,6 +912,7 @@ private fun FileJob.extractNatively(source: Path, targetDirectory: Path): Boolea
     if (!NativeExtractor.isAvailable) return skip("the library is missing")
     if (source != archiveFile.createArchiveRootPath()) return skip("a folder inside the archive")
     if (!archiveFile.isLinuxPath || !targetDirectory.isLinuxPath) return skip("not a local path")
+    if (SdCardAccess.isBlocked(targetDirectory.toFile())) return skip("an SD card written through the system")
     var target = targetDirectory.resolveForeign(getTargetFileName(source))
     if (target.exists(LinkOption.NOFOLLOW_LINKS)) {
         if (!mdict) return skip("$target exists")
@@ -1015,6 +1031,7 @@ class CopyFileJob(private val sources: List<Path>, private val targetDirectory: 
         if (infiniteStreams.isNotEmpty()) {
             throw IOException("Por razones de seguridad, no se pueden copiar dispositivos de flujo continuo (/dev/zero, /dev/urandom)")
         }
+        requireSdCardPermission(listOf(targetDirectory))
         val isExtract = sources.all { it.isArchivePath }
         val startedMs = SystemClock.elapsedRealtime()
         // Whole archives go to the native extractor first; what it cannot do stays here.
@@ -1198,6 +1215,7 @@ private fun FileJob.copy(
 class CreateFileJob(private val path: Path, private val createDirectory: Boolean) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
+        requireSdCardPermission(listOf(path.parent))
         create(path, createDirectory)
     }
 }
@@ -1259,6 +1277,7 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
         if (forbidden.isNotEmpty()) {
             throw IOException("Por razones de seguridad, las particiones no se pueden eliminar")
         }
+        requireSdCardPermission(paths.map { it.parent })
         val scanInfo = scan(paths, R.plurals.file_job_delete_scan_notification_title_format)
         val transferInfo = TransferInfo(scanInfo, null)
         val actionAllInfo = ActionAllInfo()
@@ -1427,6 +1446,8 @@ class MoveFileJob(private val sources: List<Path>, private val targetDirectory: 
         if (validSources.isEmpty()) {
             return
         }
+        // In a list: a Path is Iterable, and "+ path" would add its names one by one.
+        requireSdCardPermission(validSources.map { it.parent } + listOf(targetDirectory))
         val sourcesToMove = mutableListOf<Path>()
         for (source in validSources) {
             val target = targetDirectory.resolveForeign(source.fileName)
@@ -1927,6 +1948,7 @@ private fun FileJob.open(
 class RenameFileJob(private val path: Path, private val newName: String) : FileJob() {
     @Throws(IOException::class)
     override fun run() {
+        requireSdCardPermission(listOf(path.parent))
         val newPath = path.resolveSibling(newName)
         rename(path, newPath)
     }
@@ -2104,6 +2126,7 @@ private fun FileJob.postRestoreSeLinuxContextNotification(
 
 class SaveFileJob(private val source: Path, private val target: Path) : FileJob() {
     override fun run() {
+        requireSdCardPermission(listOf(target.parent))
         save(source, target)
     }
 }

@@ -88,7 +88,7 @@ class LocalLinuxFileSystemProvider(provider: LinuxFileSystemProvider) : FileSyst
         val mode = (PosixFileMode.fromAttributes(attributes) ?: PosixFileMode.CREATE_FILE_DEFAULT)
             .toInt()
         val fd = try {
-            Syscall.open(fileBytes, flags, mode)
+            SdCardAccess.open(fileBytes, flags, mode)
         } catch (e: SyscallException) {
             if (flags.hasBits(OsConstants.O_CREAT)) {
                 e.maybeThrowInvalidFileNameException(fileBytes.toString())
@@ -98,7 +98,7 @@ class LocalLinuxFileSystemProvider(provider: LinuxFileSystemProvider) : FileSyst
         val fileChannel = FileChannel::class.open(fd, flags)
         if (openOptions.deleteOnClose) {
             try {
-                Syscall.remove(fileBytes)
+                SdCardAccess.remove(fileBytes)
             } catch (e: SyscallException) {
                 e.printStackTrace()
             }
@@ -148,7 +148,7 @@ class LocalLinuxFileSystemProvider(provider: LinuxFileSystemProvider) : FileSyst
         val mode = (PosixFileMode.fromAttributes(attributes)
             ?: PosixFileMode.CREATE_DIRECTORY_DEFAULT).toInt()
         try {
-            Syscall.mkdir(directoryBytes, mode)
+            SdCardAccess.mkdir(directoryBytes, mode)
         } catch (e: SyscallException) {
             e.maybeThrowInvalidFileNameException(directoryBytes.toString())
             throw e.toFileSystemException(directoryBytes.toString())
@@ -209,7 +209,7 @@ class LocalLinuxFileSystemProvider(provider: LinuxFileSystemProvider) : FileSyst
         }
         val pathBytes = path.toByteString()
         try {
-            Syscall.remove(pathBytes)
+            SdCardAccess.remove(pathBytes)
         } catch (e: SyscallException) {
             throw e.toFileSystemException(pathBytes.toString())
         }

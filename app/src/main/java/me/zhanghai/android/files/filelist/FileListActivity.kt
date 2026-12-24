@@ -1104,10 +1104,40 @@ class FileListActivity : AppActivity() {
                 null, this, level
             )
         }
+        intent?.getStringExtra("DEMO_JOB")?.let { job ->
+            intent.removeExtra("DEMO_JOB")
+            demoJob(job, intent.getStringExtra("DEMO_FROM").orEmpty(), intent.getStringExtra("DEMO_TO").orEmpty())
+        }
         val action = intent?.getStringExtra("SHOW_DEMO_DIALOG") ?: return
         intent.removeExtra("SHOW_DEMO_DIALOG")
         demoFile = intent.getStringExtra("DEMO_FILE")
         handleDemoAction(action)
+    }
+
+    /** E2E (tools/sdcard-e2e.sh): the jobs the menus start, by name, on the given paths. */
+    private fun demoJob(job: String, from: String, to: String) {
+        if (!BuildConfig.DEBUG) return
+        val paths = from.split(',').map { java8.nio.file.Paths.get(it) }
+        val service = me.zhanghai.android.files.filejob.FileJobService
+        when (job) {
+            "delete" -> service.delete(paths, this)
+            "copy" -> service.copy(paths, java8.nio.file.Paths.get(to), this)
+            "move" -> service.move(paths, java8.nio.file.Paths.get(to), this)
+            "rename" -> service.rename(paths.first(), to, this)
+            "write" -> service.write(paths.first(), to.toByteArray(), this, null)
+            "zip_add", "splice" -> Thread {
+                val file = java.io.File(from)
+                val result = runCatching {
+                    if (job == "splice") {
+                        me.zhanghai.android.files.viewer.text.TextFilePages.splice(file, 0, 5, to.toByteArray())
+                    } else {
+                        me.zhanghai.android.files.provider.archive.ZipEntryAppender
+                            .add(file, to, "added".toByteArray(), cacheDir)
+                    }
+                }
+                android.util.Log.d("OMSdCard", "$job $from -> $result")
+            }.start()
+        }
     }
 
     fun handleDemoAction(action: String) {

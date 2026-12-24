@@ -25,6 +25,7 @@ import com.android.tools.smali.smali.SmaliOptions
 import com.android.tools.smali.baksmali.formatter.BaksmaliWriter
 import java8.nio.file.Path
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.File
 import java.io.FileOutputStream
@@ -268,7 +269,8 @@ object DexEngine {
      * (a973). A newer format is used only when an instruction needs it.
      */
     private fun writeClasses(opcodes: Opcodes, classes: Set<ClassDef>, target: File) {
-        val temp = File(target.parentFile, "${target.name}.tmp")
+        // Beside the DEX, except in an SD card that only the system can write.
+        val temp = SdCardAccess.stagingFileFor(target).let { File(it.parentFile, "${it.name}.tmp") }
         try {
             val candidates = opcodesForWriting(opcodes, target)
             for ((i, candidate) in candidates.withIndex()) {
@@ -285,10 +287,7 @@ object DexEngine {
                 }
             }
             if (temp.length() == 0L) throw java.io.IOException("Error writing the DEX file")
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
-            }
+            SdCardAccess.replace(temp, target)
         } catch (t: Throwable) {
             temp.delete()
             throw t

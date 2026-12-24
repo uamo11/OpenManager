@@ -36,6 +36,7 @@ import me.zhanghai.android.files.provider.common.getLastModifiedTime
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.common.size
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.ActionState
 import me.zhanghai.android.files.util.DataState
@@ -245,7 +246,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         requestedPart = index
         val start = starts[index]
         val end = TextFilePages.partEnd(starts, index, size)
-        val writable = local.canWrite() && local.parentFile?.canWrite() == true
+        val writable = local.canWrite() && local.parentFile?.canWrite() == true || SdCardAccess.isWritable(local)
         page.value = Page(index, starts.size, start, end, size, writable)
         return TextFilePages.readPart(local, start, end)
     }

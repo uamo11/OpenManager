@@ -17,6 +17,7 @@ import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.contentResolver
 import me.zhanghai.android.files.hiddenapi.RestrictedHiddenApi
 import me.zhanghai.android.files.provider.common.DelegateFileChannel
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.root.isRunningAsRoot
 import me.zhanghai.android.files.util.lazyReflectedMethod
 import java.io.File
@@ -37,6 +38,7 @@ object MediaScanner {
         if (isRunningAsRoot) {
             return
         }
+        SdCardAccess.notifyChanged(file)
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             android.util.Log.d("OMMediaScan", "queued ${file.path} deleted=$isDeleted")
         }

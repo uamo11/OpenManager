@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission to write on an SD card (Android 10 and older). -->
+<resources>
+    <string name="om_sd_card_permission_title">Izin untuk kartu SD</string>
+    <string name="om_sd_card_permission_message_format">Android hanya mengizinkan aplikasi mengubah file di “%1$s” jika Anda menyetujuinya. Izin ini hanya diminta sekali.\n\nDi layar berikutnya, saat kartu terbuka dan tanpa masuk ke folder mana pun, ketuk tombol di bagian bawah lalu Izinkan. Jika kartu tidak terbuka, pilih di menu ☰.</string>
+    <string name="om_sd_card_permission_wrong_format">Itu bukan kartu secara keseluruhan.\n\nPilih “%1$s” di menu ☰, jangan masuk ke folder mana pun, lalu ketuk tombol di bagian bawah.</string>
+    <string name="om_sd_card_permission_choose">Pilih kartu</string>
+    <string name="om_sd_card_permission_needed">OpenManager memerlukan izin Anda untuk mengubah file di kartu SD ini</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission to write on an SD card (Android 10 and older). -->
+<resources>
+    <string name="om_sd_card_permission_title">Permiso para la tarjeta SD</string>
+    <string name="om_sd_card_permission_message_format">Android solo deja cambiar los archivos de «%1$s» si tú lo permites. Se pide una sola vez.\n\nEn la pantalla siguiente, con la tarjeta abierta y sin entrar en ninguna carpeta, toca el botón de abajo y luego Permitir. Si la tarjeta no está abierta, elígela en el menú ☰.</string>
+    <string name="om_sd_card_permission_wrong_format">Eso no es la tarjeta entera.\n\nElige «%1$s» en el menú ☰, no entres en ninguna carpeta y toca el botón de abajo.</string>
+    <string name="om_sd_card_permission_choose">Elegir la tarjeta</string>
+    <string name="om_sd_card_permission_needed">OpenManager necesita tu permiso para cambiar archivos en esta tarjeta SD</string>
+</resources>

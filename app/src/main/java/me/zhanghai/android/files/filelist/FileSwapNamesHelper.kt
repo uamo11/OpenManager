@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.common.moveTo
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.isUiAlive
@@ -30,7 +31,9 @@ object FileSwapNamesHelper {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (pathA.isLinuxPath && pathB.isLinuxPath) {
+                val directory = pathA.parent?.takeIf { it.isLinuxPath }?.toFile()
+                directory?.let { SdCardAccess.requirePermission(it) }
+                if (pathA.isLinuxPath && pathB.isLinuxPath && directory?.let { SdCardAccess.isBlocked(it) } != true) {
                     val fileA = pathA.toFile()
                     val fileB = pathB.toFile()
                     val parentDir = fileA.parentFile ?: throw IOException("No parent directory")

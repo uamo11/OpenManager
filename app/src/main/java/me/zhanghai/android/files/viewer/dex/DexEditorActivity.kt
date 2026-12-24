@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.dex
 
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.Intent
 import android.graphics.Color
@@ -1018,10 +1019,12 @@ class DexEditorActivity : AppActivity() {
 
                 lifecycleScope.launch(Dispatchers.IO) {
                     try {
-                        JadxDecompilerEngine.decompileToZip(dex, outZip) { current, total, clsName ->
-                            if (current % 15 == 0 || current == total) {
-                                lifecycleScope.launch(Dispatchers.Main) {
-                                    progressDialog.setMessage(getString(R.string.om_dex_decompile_class_format, current, total, clsName))
+                        SdCardAccess.writing(outZip) { output ->
+                            JadxDecompilerEngine.decompileToZip(dex, output) { current, total, clsName ->
+                                if (current % 15 == 0 || current == total) {
+                                    lifecycleScope.launch(Dispatchers.Main) {
+                                        progressDialog.setMessage(getString(R.string.om_dex_decompile_class_format, current, total, clsName))
+                                    }
                                 }
                             }
                         }

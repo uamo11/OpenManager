@@ -8,6 +8,7 @@ package me.zhanghai.android.files.viewer.text
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 
 /**
  * A text file too big for the editor, opened in parts as MT Manager does: each part is about
@@ -164,14 +165,16 @@ object TextFilePages {
      * file and renamed over it, so a failure leaves the file as it was. Same length: in place.
      */
     fun splice(file: File, start: Long, end: Long, bytes: ByteArray) {
-        if (bytes.size.toLong() == end - start) {
+        val isBlocked = SdCardAccess.isBlocked(file.parentFile ?: file)
+        if (bytes.size.toLong() == end - start && !isBlocked) {
             RandomAccessFile(file, "rw").use { raf ->
                 raf.seek(start)
                 raf.write(bytes)
             }
             return
         }
-        val temp = File(file.parentFile, "." + file.name + ".om-part")
+        val temp = if (isBlocked) SdCardAccess.stagingFileFor(file)
+        else File(file.parentFile, "." + file.name + ".om-part")
         try {
             RandomAccessFile(file, "r").use { input ->
                 java.io.FileOutputStream(temp).use { output ->
@@ -183,7 +186,8 @@ object TextFilePages {
                     output.fd.sync()
                 }
             }
-            if (!temp.renameTo(file)) throw IOException("Cannot replace ${file.path}")
+            if (isBlocked) SdCardAccess.replace(temp, file)
+            else if (!temp.renameTo(file)) throw IOException("Cannot replace ${file.path}")
         } finally {
             temp.delete()
         }

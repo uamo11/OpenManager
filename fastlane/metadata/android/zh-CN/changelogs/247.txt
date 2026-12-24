@@ -1,0 +1,2 @@
+Android 10 及更早版本：可以在 SD 卡上删除、新建、复制、移动、重命名、压缩、解压和保存文件，以前会提示“Permission denied”。
+Android 需要您授权访问存储卡：OpenManager 只说明一次，打开系统界面，然后继续之前的操作。

@@ -29,6 +29,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.dismissSafely
@@ -216,12 +217,14 @@ class SplitApkDialogFragment : AppCompatDialogFragment() {
                 val out = File(parentDir, "${baseName}_merged.apk")
                 outputApk = out
 
-                val merged = AntiSplitEngine.mergeArchive(
-                    context = activity,
-                    archiveFile = localArchive,
-                    outputFile = out,
-                    logger = { msg -> updateMessage(msg) }
-                )
+                val merged = SdCardAccess.writing(out) { output ->
+                    AntiSplitEngine.mergeArchive(
+                        context = activity,
+                        archiveFile = localArchive,
+                        outputFile = output,
+                        logger = { msg -> updateMessage(msg) }
+                    )
+                }
 
                 if (!path.isLinuxPath && localArchive.absolutePath.contains(activity.cacheDir.absolutePath)) {
                     localArchive.delete()

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission to write on an SD card (Android 10 and older). -->
+<resources>
+    <string name="om_sd_card_permission_title">SD 卡权限</string>
+    <string name="om_sd_card_permission_message_format">只有在您允许后，Android 才会让应用更改“%1$s”上的文件。只需授权一次。\n\n在下一个屏幕中，打开存储卡后不要进入任何文件夹，点按底部的按钮，然后点按“允许”。如果没有打开存储卡，请在 ☰ 菜单中选择它。</string>
+    <string name="om_sd_card_permission_wrong_format">您选择的不是整张存储卡。\n\n请在 ☰ 菜单中选择“%1$s”，不要进入任何文件夹，然后点按底部的按钮。</string>
+    <string name="om_sd_card_permission_choose">选择存储卡</string>
+    <string name="om_sd_card_permission_needed">OpenManager 需要您的许可才能更改此 SD 卡上的文件</string>
+</resources>

@@ -122,6 +122,7 @@ import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.archive.existingFolderAboveArchive
 import me.zhanghai.android.files.provider.archive.isArchiveGone
 import me.zhanghai.android.files.provider.archive.outermostArchiveFile
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.compat.pathFileCompat
 import me.zhanghai.android.files.provider.sftp.isSftpRoot
@@ -4791,16 +4792,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     ?: selectedFiles.first().name.substringBeforeLast('.')
                 val outputFile = File(parentDir, "${baseName}_merged.apk")
 
-                val success = AntiSplitEngine.mergeFiles(
-                    context = activity,
-                    apkFiles = localFiles,
-                    outputFile = outputFile,
-                    logger = { msg ->
-                        activity.runOnUiThread {
-                            progressDialog.setMessage(msg)
+                val success = SdCardAccess.writing(outputFile) { output ->
+                    AntiSplitEngine.mergeFiles(
+                        context = activity,
+                        apkFiles = localFiles,
+                        outputFile = output,
+                        logger = { msg ->
+                            activity.runOnUiThread {
+                                progressDialog.setMessage(msg)
+                            }
                         }
-                    }
-                )
+                    )
+                }
 
                 withContext(Dispatchers.Main) {
                     progressDialog.dismiss()
@@ -4998,6 +5001,9 @@ fun canWriteToPath(path: Path): Boolean {
         return true
     }
     if (LibSuFileServiceLauncher.isSuAvailable() || ShizukuManager.ready()) {
+        return true
+    }
+    if (SdCardAccess.isWritable(path.toFile())) {
         return true
     }
     return try {

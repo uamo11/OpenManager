@@ -28,6 +28,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.dismissSafely
@@ -118,16 +119,18 @@ class ToastDialogCleanDialogFragment : AppCompatDialogFragment() {
                             cleanDialogs = cleanDialogs
                         )
 
-                        val result = ToastDialogInjectorEngine.cleanToastsAndDialogs(
-                            hostActivity,
-                            inputApk,
-                            outputApk,
-                            options,
-                            checkCancelled = { ensureActive() }
-                        ) { p ->
-                            hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                if (hostActivity.isUiAlive && progressDialog.isShowing) {
-                                    progressDialog.setMessage(p)
+                        val result = SdCardAccess.writing(outputApk) { output ->
+                            ToastDialogInjectorEngine.cleanToastsAndDialogs(
+                                hostActivity,
+                                inputApk,
+                                output,
+                                options,
+                                checkCancelled = { ensureActive() }
+                            ) { p ->
+                                hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                                    if (hostActivity.isUiAlive && progressDialog.isShowing) {
+                                        progressDialog.setMessage(p)
+                                    }
                                 }
                             }
                         }

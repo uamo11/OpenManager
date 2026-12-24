@@ -27,6 +27,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.DialogDexOpenChoiceBinding
 import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.ui.runWithProgressDialog
@@ -268,9 +269,11 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                     val parentDir = if (path.isLinuxPath) path.toFile().parentFile ?: hostActivity.cacheDir else hostActivity.cacheDir
                     val zipFile = File(parentDir, "${baseName}_java_sources.zip")
 
-                    JadxDecompilerEngine.decompileToZip(prepared, zipFile) { current, total, clsName ->
-                        if (current % 15 == 0 || current == total) {
-                            updateMessage(hostActivity.getString(R.string.om_dex_decompile_class_format, current, total, clsName))
+                    SdCardAccess.writing(zipFile) { output ->
+                        JadxDecompilerEngine.decompileToZip(prepared, output) { current, total, clsName ->
+                            if (current % 15 == 0 || current == total) {
+                                updateMessage(hostActivity.getString(R.string.om_dex_decompile_class_format, current, total, clsName))
+                            }
                         }
                     }
                     zipFile

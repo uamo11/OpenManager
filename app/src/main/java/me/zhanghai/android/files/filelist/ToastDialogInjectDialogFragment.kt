@@ -34,6 +34,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.dismissSafely
@@ -193,10 +194,12 @@ class ToastDialogInjectDialogFragment : AppCompatDialogFragment() {
                                 durationLong = rbDurationLong.isChecked,
                                 targetActivity = targetActivity
                             )
-                            ToastDialogInjectorEngine.injectToast(hostActivity, inputApk, outputApk, options) { p ->
-                                hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                    if (hostActivity.isUiAlive && progressDialog.isShowing) {
-                                        progressDialog.setMessage(p)
+                            SdCardAccess.writing(outputApk) { output ->
+                                ToastDialogInjectorEngine.injectToast(hostActivity, inputApk, output, options) { p ->
+                                    hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                                        if (hostActivity.isUiAlive && progressDialog.isShowing) {
+                                            progressDialog.setMessage(p)
+                                        }
                                     }
                                 }
                             }
@@ -210,10 +213,12 @@ class ToastDialogInjectDialogFragment : AppCompatDialogFragment() {
                                 cancelable = cbCancelable.isChecked,
                                 targetActivity = targetActivity
                             )
-                            ToastDialogInjectorEngine.injectDialog(hostActivity, inputApk, outputApk, options) { p ->
-                                hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                    if (hostActivity.isUiAlive && progressDialog.isShowing) {
-                                        progressDialog.setMessage(p)
+                            SdCardAccess.writing(outputApk) { output ->
+                                ToastDialogInjectorEngine.injectDialog(hostActivity, inputApk, output, options) { p ->
+                                    hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                                        if (hostActivity.isUiAlive && progressDialog.isShowing) {
+                                            progressDialog.setMessage(p)
+                                        }
                                     }
                                 }
                             }

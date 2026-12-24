@@ -44,6 +44,7 @@ import me.zhanghai.android.files.compat.longVersionCodeCompat
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.document.isDocumentPath
 import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.settings.Settings
@@ -553,7 +554,8 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                             val hostActivity = requireActivity()
                             dialog.dismissSafely()
                             val parentDir = try {
-                                file.path.parent?.toFile()?.absolutePath ?: "/storage/emulated/0/Download"
+                                file.path.parent?.toFile()?.takeUnless { SdCardAccess.isBlocked(it) }?.absolutePath
+                                    ?: "/storage/emulated/0/Download"
                             } catch (_: Exception) {
                                 "/storage/emulated/0/Download"
                             }

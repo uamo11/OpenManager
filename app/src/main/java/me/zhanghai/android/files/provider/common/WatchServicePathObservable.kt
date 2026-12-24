@@ -10,9 +10,11 @@ import java8.nio.file.Path
 import java8.nio.file.StandardWatchEventKinds
 import java8.nio.file.WatchService
 import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-class WatchServicePathObservable(path: Path, intervalMillis: Long) : AbstractPathObservable(
+class WatchServicePathObservable(private val path: Path, intervalMillis: Long) : AbstractPathObservable(
     intervalMillis
 ) {
     private val watchService: WatchService
@@ -34,6 +36,7 @@ class WatchServicePathObservable(path: Path, intervalMillis: Long) : AbstractPat
             this.poller = poller
             poller.start()
             successful = true
+            observables += this
         } finally {
             if (!successful) {
                 poller?.interrupt()
@@ -44,12 +47,23 @@ class WatchServicePathObservable(path: Path, intervalMillis: Long) : AbstractPat
 
     @Throws(IOException::class)
     override fun onCloseLocked() {
+        observables -= this
         poller.interrupt()
         watchService.close()
     }
 
     companion object {
         private val pollerId = AtomicInteger()
+
+        private val observables: MutableSet<WatchServicePathObservable> =
+            Collections.newSetFromMap(ConcurrentHashMap())
+
+        /** Tells whoever observes [directory] of a change the system does not report. */
+        fun notifyChanged(directory: String) {
+            for (observable in observables) {
+                if (observable.path.toString() == directory) observable.notifyObservers()
+            }
+        }
     }
 
     private inner class Poller : Thread(

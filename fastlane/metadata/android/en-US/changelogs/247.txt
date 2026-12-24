@@ -1,0 +1,2 @@
+Android 10 and older: delete, create, copy, move, rename, compress, extract and save on the SD card. It used to fail with "Permission denied".
+Android needs your permission for the card: OpenManager explains it once, opens the system screen and goes on with what you were doing.

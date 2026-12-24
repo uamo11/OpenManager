@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.dex
 
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -289,7 +290,7 @@ class DexClassEditorActivity : AppActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    outFile.writeText(code, Charsets.UTF_8)
+                    SdCardAccess.writing(outFile) { it.writeText(code, Charsets.UTF_8) }
                     outFile.name
                 }
             }

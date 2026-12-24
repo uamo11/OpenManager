@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission to write on an SD card (Android 10 and older). -->
+<resources>
+    <string name="om_sd_card_permission_title">Quyền truy cập thẻ SD</string>
+    <string name="om_sd_card_permission_message_format">Android chỉ cho phép ứng dụng thay đổi tệp trên “%1$s” khi bạn đồng ý. Chỉ cần cấp quyền một lần.\n\nỞ màn hình tiếp theo, khi thẻ đang mở và không vào thư mục nào, hãy nhấn nút ở dưới cùng rồi nhấn Cho phép. Nếu thẻ chưa mở, hãy chọn thẻ trong menu ☰.</string>
+    <string name="om_sd_card_permission_wrong_format">Đó không phải là toàn bộ thẻ.\n\nHãy chọn “%1$s” trong menu ☰, không vào thư mục nào và nhấn nút ở dưới cùng.</string>
+    <string name="om_sd_card_permission_choose">Chọn thẻ</string>
+    <string name="om_sd_card_permission_needed">OpenManager cần bạn cho phép để thay đổi tệp trên thẻ SD này</string>
+</resources>

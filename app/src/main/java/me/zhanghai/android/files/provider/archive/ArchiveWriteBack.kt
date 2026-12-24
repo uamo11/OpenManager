@@ -15,6 +15,7 @@ import java8.nio.file.Path
 import me.zhanghai.android.files.file.AxmlDecoder
 import me.zhanghai.android.files.filelist.XmlCompiler
 import me.zhanghai.android.files.provider.linux.LinuxPath
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.File
 import java.io.IOException
@@ -57,6 +58,7 @@ object ArchiveWriteBack {
         val isApk = archive.extension.equals("apk", true)
         var compiled = false
         val module = ApkModule.loadApkFile(archive)
+        archive.parentFile?.let { SdCardAccess.requirePermission(it) }
         val temp = try {
             File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
         } catch (_: IOException) {
@@ -107,15 +109,7 @@ object ArchiveWriteBack {
             runCatching { module.close() }
         }
         // Same folder: an atomic rename; otherwise copy over the archive.
-        if (temp.parentFile == archive.parentFile) {
-            if (!temp.renameTo(archive)) {
-                temp.copyTo(archive, overwrite = true)
-                temp.delete()
-            }
-        } else {
-            temp.copyTo(archive, overwrite = true)
-            temp.delete()
-        }
+        SdCardAccess.replace(temp, archive)
         runCatching { path.archiveRefresh() }
         return Result(archive, name, isApk, compiled)
     }
@@ -227,6 +221,7 @@ object ArchiveWriteBack {
         if (fileEntries.isNotEmpty()) {
             val module = ApkModule.loadApkFile(archive)
             val copies = mutableListOf<File>()
+            archive.parentFile?.let { SdCardAccess.requirePermission(it) }
             val temp = try {
                 File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
             } catch (_: IOException) {
@@ -268,15 +263,7 @@ object ArchiveWriteBack {
                 runCatching { module.close() }
                 for (copy in copies) copy.delete()
             }
-            if (temp.parentFile == archive.parentFile) {
-                if (!temp.renameTo(archive)) {
-                    temp.copyTo(archive, overwrite = true)
-                    temp.delete()
-                }
-            } else {
-                temp.copyTo(archive, overwrite = true)
-                temp.delete()
-            }
+            SdCardAccess.replace(temp, archive)
         }
         for (dirName in emptyDirNames) {
             try {
@@ -460,6 +447,7 @@ object ArchiveWriteBack {
     private fun rewrite(archive: File, tempDir: File, change: (com.reandroid.archive.ZipEntryMap) -> Unit) {
         val isApk = archive.extension.equals("apk", true)
         val module = ApkModule.loadApkFile(archive)
+        archive.parentFile?.let { SdCardAccess.requirePermission(it) }
         val temp = try {
             File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
         } catch (_: IOException) {
@@ -487,15 +475,7 @@ object ArchiveWriteBack {
         } finally {
             runCatching { module.close() }
         }
-        if (temp.parentFile == archive.parentFile) {
-            if (!temp.renameTo(archive)) {
-                temp.copyTo(archive, overwrite = true)
-                temp.delete()
-            }
-        } else {
-            temp.copyTo(archive, overwrite = true)
-            temp.delete()
-        }
+        SdCardAccess.replace(temp, archive)
     }
 
     private fun sameArchive(paths: List<Path>): File {

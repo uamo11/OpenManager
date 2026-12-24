@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.util.getPackageArchiveInfoCompat
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.provider.common.newInputStream
@@ -313,10 +314,12 @@ class ApkQuickEditDialogFragment : AppCompatDialogFragment() {
                                 signingScheme = ApkSignerHelper.SignScheme.V1_AND_V2
                             )
 
-                            ApkQuickEditEngine.applyQuickEdit(inputApk, outputApk, options) { progress ->
-                                hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
-                                    if (hostActivity.isUiAlive && savingDialog.isShowing) {
-                                        savingDialog.setMessage(progress)
+                            SdCardAccess.writing(outputApk) { output ->
+                                ApkQuickEditEngine.applyQuickEdit(inputApk, output, options) { progress ->
+                                    hostActivity.lifecycleScope.launch(Dispatchers.Main.immediate) {
+                                        if (hostActivity.isUiAlive && savingDialog.isShowing) {
+                                            savingDialog.setMessage(progress)
+                                        }
                                     }
                                 }
                             }

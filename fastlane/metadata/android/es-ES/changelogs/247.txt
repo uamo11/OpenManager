@@ -1,0 +1,2 @@
+Android 10 y anteriores: borrar, crear, copiar, mover, renombrar, comprimir, extraer y guardar en la tarjeta SD. Antes fallaba con «Permission denied».
+Android necesita tu permiso para la tarjeta: OpenManager lo explica una vez, abre la pantalla del sistema y sigue con lo que hacías.

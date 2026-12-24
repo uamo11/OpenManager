@@ -1,3 +1,10 @@
+# OpenManager v3.8.3: Borrar y escribir en la tarjeta SD con Android 10 y anteriores
+
+### 💾 Tarjeta SD
+- En Android 10 y anteriores ya se puede **borrar, crear, copiar, mover, renombrar, comprimir, extraer y guardar** en la tarjeta SD. Antes todo fallaba con «Permission denied».
+- Android exige que lo permitas tú: OpenManager te lo explica **una sola vez**, abre la pantalla del sistema y sigue con lo que estabas haciendo. Si eliges una carpeta en vez de la tarjeta, te lo dice.
+- También funciona al cambiar un ZIP o un APK que está en la tarjeta, al editar DEX y textos, y al unir, firmar o modificar un APK: el resultado queda en la tarjeta, junto al original.
+
 # OpenManager v3.8.2: Los Shorts de la Bóveda, en una fila que se desliza
 
 ### 🔒 Bóveda

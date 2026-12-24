@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission to write on an SD card (Android 10 and older). -->
+<resources>
+    <string name="om_sd_card_permission_title">Доступ к SD-карте</string>
+    <string name="om_sd_card_permission_message_format">Android разрешает приложениям изменять файлы на «%1$s» только с вашего согласия. Запрос появляется один раз.\n\nНа следующем экране, когда карта открыта, не заходите в папки: нажмите кнопку внизу, затем «Разрешить». Если карта не открыта, выберите её в меню ☰.</string>
+    <string name="om_sd_card_permission_wrong_format">Это не сама карта.\n\nВыберите «%1$s» в меню ☰, не заходите в папки и нажмите кнопку внизу.</string>
+    <string name="om_sd_card_permission_choose">Выбрать карту</string>
+    <string name="om_sd_card_permission_needed">OpenManager нужно ваше разрешение, чтобы изменять файлы на этой SD-карте</string>
+</resources>

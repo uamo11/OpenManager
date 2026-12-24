@@ -20,6 +20,7 @@ import me.zhanghai.android.files.provider.linux.syscall.StructStat
 import me.zhanghai.android.files.provider.linux.syscall.StructTimespec
 import me.zhanghai.android.files.provider.linux.syscall.Syscall
 import me.zhanghai.android.files.provider.linux.syscall.SyscallException
+import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 
@@ -80,7 +81,7 @@ internal object LinuxCopyMove {
         } else if (OsConstants.S_ISREG(sourceStat.st_mode)) {
             if (targetStat != null) {
                 try {
-                    Syscall.remove(target)
+                    SdCardAccess.remove(target)
                 } catch (e: SyscallException) {
                     if (e.errno != OsConstants.ENOENT) {
                         throw e.toFileSystemException(target.toString())
@@ -99,7 +100,7 @@ internal object LinuxCopyMove {
                     targetFlags = targetFlags or OsConstants.O_EXCL
                 }
                 val targetFd = try {
-                    Syscall.open(target, targetFlags, sourceStat.st_mode)
+                    SdCardAccess.open(target, targetFlags, sourceStat.st_mode)
                 } catch (e: SyscallException) {
                     e.maybeThrowInvalidFileNameException(target.toString())
                     throw e.toFileSystemException(target.toString())
@@ -167,7 +168,7 @@ internal object LinuxCopyMove {
                     } finally {
                         if (!successful) {
                             try {
-                                Syscall.remove(target)
+                                SdCardAccess.remove(target)
                             } catch (e: SyscallException) {
                                 e.printStackTrace()
                             }
@@ -184,7 +185,7 @@ internal object LinuxCopyMove {
         } else if (OsConstants.S_ISDIR(sourceStat.st_mode)) {
             if (targetStat != null) {
                 try {
-                    Syscall.remove(target)
+                    SdCardAccess.remove(target)
                 } catch (e: SyscallException) {
                     if (e.errno != OsConstants.ENOENT) {
                         throw e.toFileSystemException(target.toString())
@@ -192,7 +193,7 @@ internal object LinuxCopyMove {
                 }
             }
             try {
-                Syscall.mkdir(target, sourceStat.st_mode)
+                SdCardAccess.mkdir(target, sourceStat.st_mode)
             } catch (e: SyscallException) {
                 e.maybeThrowInvalidFileNameException(target.toString())
                 throw e.toFileSystemException(target.toString())
@@ -211,7 +212,7 @@ internal object LinuxCopyMove {
             } catch (e: SyscallException) {
                 if (e.errno == OsConstants.EEXIST && copyOptions.replaceExisting) {
                     try {
-                        Syscall.remove(target)
+                        SdCardAccess.remove(target)
                     } catch (e2: SyscallException) {
                         if (e2.errno != OsConstants.ENOENT) {
                             e2.addSuppressed(e.toFileSystemException(target.toString()))
@@ -302,7 +303,7 @@ internal object LinuxCopyMove {
                 throw FileAlreadyExistsException(source.toString(), target.toString(), null)
             }
             try {
-                Syscall.remove(target)
+                SdCardAccess.remove(target)
             } catch (e: SyscallException) {
                 if (e.errno != OsConstants.ENOENT) {
                     throw e.toFileSystemException(target.toString())
@@ -321,7 +322,7 @@ internal object LinuxCopyMove {
             }
             val targetMode = OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IRGRP or OsConstants.S_IWGRP or OsConstants.S_IROTH
             val targetFd = try {
-                Syscall.open(target, targetFlags, targetMode)
+                SdCardAccess.open(target, targetFlags, targetMode)
             } catch (e: SyscallException) {
                 e.maybeThrowInvalidFileNameException(target.toString())
                 throw e.toFileSystemException(target.toString())
@@ -419,7 +420,7 @@ internal object LinuxCopyMove {
                 } finally {
                     if (!successful) {
                         try {
-                            Syscall.remove(target)
+                            SdCardAccess.remove(target)
                         } catch (e: SyscallException) {
                             e.printStackTrace()
                         }
@@ -475,14 +476,14 @@ internal object LinuxCopyMove {
                 throw FileAlreadyExistsException(source.toString(), target.toString(), null)
             }
             try {
-                Syscall.remove(target)
+                SdCardAccess.remove(target)
             } catch (e: SyscallException) {
                 throw e.toFileSystemException(target.toString())
             }
         }
         var renameSuccessful = false
         try {
-            Syscall.rename(source, target)
+            SdCardAccess.rename(source, target)
             renameSuccessful = true
         } catch (e: SyscallException) {
             if (copyOptions.atomicMove) {
@@ -499,6 +500,8 @@ internal object LinuxCopyMove {
         if (copyOptions.atomicMove) {
             throw AssertionError()
         }
+        // Before copying: without it the source could not be deleted afterwards.
+        SdCardAccess.missingPermission(File(sourceStr).parentFile ?: File("/"))?.let { throw it }
         var copyOptions = copyOptions
         if (!copyOptions.copyAttributes || !copyOptions.noFollowLinks) {
             copyOptions = CopyOptions(
@@ -508,11 +511,11 @@ internal object LinuxCopyMove {
         }
         copy(source, target, copyOptions)
         try {
-            Syscall.remove(source)
+            SdCardAccess.remove(source)
         } catch (e: SyscallException) {
             if (e.errno != OsConstants.ENOENT) {
                 try {
-                    Syscall.remove(target)
+                    SdCardAccess.remove(target)
                 } catch (e2: SyscallException) {
                     e.addSuppressed(e2.toFileSystemException(target.toString()))
                 }

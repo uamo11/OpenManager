@@ -12,6 +12,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Calendar
 import java.util.zip.CRC32
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 
 /**
  * Adds one small stored entry (a folder "name/" or a file, empty by default) to a ZIP-family
@@ -121,6 +122,7 @@ object ZipEntryAppender {
         require(entryName.isNotEmpty() && !entryName.startsWith("/")) { "bad entry name: $entryName" }
         val directory = entryName.endsWith("/")
         require(!directory || data.isEmpty()) { "a folder has no data" }
+        archive.parentFile?.let { SdCardAccess.requirePermission(it) }
         val temp = try {
             File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
         } catch (_: IOException) {
@@ -180,8 +182,7 @@ object ZipEntryAppender {
             if (temp.parentFile == archive.parentFile) {
                 if (!temp.renameTo(archive)) throw IOException("cannot replace ${archive.name}")
             } else {
-                temp.copyTo(archive, overwrite = true)
-                temp.delete()
+                SdCardAccess.replace(temp, archive)
             }
         } catch (t: Throwable) {
             temp.delete()

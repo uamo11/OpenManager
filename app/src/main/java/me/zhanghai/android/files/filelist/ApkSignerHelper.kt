@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.filelist
 
+import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
 import android.app.Activity
 import androidx.annotation.StringRes
@@ -404,7 +405,8 @@ object ApkSignerHelper {
         val btnCreateKeystore = view.findViewById<Button>(R.id.btnCreateKeystore)
         btnCreateKeystore?.setOnClickListener {
             val parentDir = try {
-                apkPath.parent?.toFile()?.absolutePath ?: "/storage/emulated/0/Download"
+                apkPath.parent?.toFile()?.takeUnless { SdCardAccess.isBlocked(it) }?.absolutePath
+                    ?: "/storage/emulated/0/Download"
             } catch (_: Exception) {
                 "/storage/emulated/0/Download"
             }
@@ -594,7 +596,7 @@ object ApkSignerHelper {
 
                 if (targetPath.fileSystem == FileSystems.getDefault()) {
                     val destFile = File(targetPath.toString())
-                    resolvedOutFile.copyTo(destFile, overwrite = true)
+                    SdCardAccess.writing(destFile) { resolvedOutFile.copyTo(it, overwrite = true) }
                 } else {
                     resolvedOutFile.inputStream().use { ins ->
                         targetPath.newOutputStream().use { outs -> ins.copyTo(outs, bufferSize = 65536) }
