@@ -23,7 +23,7 @@ dismiss_anr() {
     adb shell uiautomator dump /data/local/tmp/anr.xml >/dev/null 2>&1
     adb shell cat /data/local/tmp/anr.xml > "$OUT/anr.xml" 2>/dev/null
     local pos
-    pos=$(python3 - "$OUT/anr.xml" <<'PY'
+    pos=$(python3 - "$OUT/anr.xml" 2>"$OUT/anr_title.txt" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
 if "t responding" not in xml:
@@ -43,9 +43,10 @@ for wanted in (button, "Wait|WAIT|Esperar"):
             sys.exit(0)
 sys.exit(1)
 PY
-2>"$OUT/anr_title.txt") || return 0
+) || return 0
     echo "      (an \"isn't responding\" dialog was closed: $(cat "$OUT/anr_title.txt" 2>/dev/null))" | tee -a "$REPORT"
     if grep -q "OpenManager" "$OUT/anr_title.txt" 2>/dev/null; then
+        fail "OpenManager itself was not responding (see anr_openmanager_*)"
         cp "$OUT/anr.xml" "$OUT/anr_openmanager_$(date +%s).xml" 2>/dev/null || true
         adb shell "cat /data/anr/traces.txt 2>/dev/null; ls -t /data/anr/ 2>/dev/null | head -1 | xargs -I{} cat /data/anr/{}" > "$OUT/anr_openmanager_traces.txt" 2>/dev/null || true
     fi
@@ -197,6 +198,13 @@ log "=== Text editor: an ABX file opens as read-only XML ==="
 adb logcat -c
 adb shell am start -W -n "$EDITOR" --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_abx/ssaid.xml" >/dev/null 2>&1
 sleep 5
+# A System UI that hangs and restarts leaves the screen black for a while: wait for the editor.
+for _ in $(seq 1 10); do
+    dismiss_anr
+    adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    adb shell cat /data/local/tmp/ui.xml 2>/dev/null | grep -q "ABX · Read only" && break
+    sleep 3
+done
 shot 01_editor_abx
 dec=$(adb logcat -d -s OMAbx 2>/dev/null | grep "Decoded" | tail -1 | sed 's/.*OMAbx *: //')
 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
