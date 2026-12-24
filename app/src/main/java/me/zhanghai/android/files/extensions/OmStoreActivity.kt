@@ -1084,8 +1084,9 @@ class OmStoreActivity : AppActivity() {
 
         private fun field(hintRes: Int, variation: Int): EditText = EditText(this@OmStoreActivity).apply {
             setHint(hintRes)
-            inputType = InputType.TYPE_CLASS_TEXT or variation
+            // First: after the input type it would show the key instead of dots.
             setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or variation
             textSize = 15f
             setTextColor(palette.textPrimary)
             setHintTextColor(palette.textSecondary)
