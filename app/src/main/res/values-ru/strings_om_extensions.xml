@@ -90,7 +90,7 @@
     <string name="om_tool_set_args">Дополнительные параметры</string>
     <string name="om_tool_set_args_desc">Добавляются к команде, как в терминале.</string>
     <string name="om_pip_title">Пакеты</string>
-    <string name="om_pip_hint">Имена пакетов (requests numpy)</string>
+    <string name="om_pip_hint">numpy requests…</string>
     <string name="om_pip_working">Выполняется…</string>
     <string name="om_pip_count_format">Установлено пакетов: %1$d</string>
     <string name="om_pip_remove">Ваши скрипты больше не смогут использовать этот пакет.</string>

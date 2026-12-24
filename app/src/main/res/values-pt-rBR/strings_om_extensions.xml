@@ -90,8 +90,8 @@
     <string name="om_tool_set_args">Opções extras</string>
     <string name="om_tool_set_args_desc">Adicionadas ao comando, como em um terminal.</string>
     <string name="om_pip_title">Pacotes</string>
-    <string name="om_pip_hint">Nomes de pacotes (requests numpy)</string>
+    <string name="om_pip_hint">numpy requests…</string>
     <string name="om_pip_working">Trabalhando…</string>
-    <string name="om_pip_count_format">%1$d pacotes instalados</string>
+    <string name="om_pip_count_format">Pacotes instalados: %1$d</string>
     <string name="om_pip_remove">Seus scripts não poderão mais usar este pacote.</string>
 </resources>

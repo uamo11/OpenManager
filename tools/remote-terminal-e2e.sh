@@ -11112,6 +11112,15 @@ if tool_plugin pip-uv; then
     else
         fail "python3 with a package did not work"
     fi
+    # proot and om-sentinel (Dead Man, DFRoot, protected runs) both need ptrace: inside a supervised
+    # session the tools must say so, not hang or break it.
+    tool_out=$(tool_run 'S=$(dirname $(readlink $OM_LINUX_DIR/bin/om-linux))/libomsentinel.so; $S --user-policy block --guard-dir $OM_LINUX_DIR/tmp -- /system/bin/sh -c "python3 -c 1; echo inner=\$?"; echo outer=$?')
+    log "      under the sentinel: $(echo "$tool_out" | tr '\n' ' ' | cut -c1-240)"
+    if echo "$tool_out" | grep -q "supervised" && echo "$tool_out" | grep -q "inner=126" && echo "$tool_out" | grep -q "outer=0"; then
+        pass "inside a supervised session the tools explain why they do not start"
+    else
+        fail "a tool under om-sentinel did not answer as expected"
+    fi
 else
     fail "the plugin Pip (uv) could not be downloaded"
 fi
@@ -11136,6 +11145,17 @@ if tool_plugin opencode; then
     fi
     adb shell am force-stop $PKG; sleep 1
     adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+    # Claude Code: only that it installs and starts. Nobody signs in here.
+    if tool_plugin claude-code; then
+        adb logcat -c
+        demo_bg tool_install
+        tool_ready=$(tool_wait "install ready=" 900)
+        log "      claude: ${tool_ready:-no answer}"
+        case "$tool_ready" in
+            "install ready=true version="*"error=null") pass "Claude Code installs with its official installer and starts" ;;
+            *) fail "Claude Code did not install (${tool_ready:-timeout})" ;;
+        esac
+    fi
     adb logcat -c
     demo_bg tool_remove
     log "      $(tool_wait "remove left=" 90)"

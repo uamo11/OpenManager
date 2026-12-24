@@ -90,8 +90,8 @@
     <string name="om_tool_set_args">Tùy chọn thêm</string>
     <string name="om_tool_set_args_desc">Được thêm vào lệnh, như trong terminal.</string>
     <string name="om_pip_title">Gói</string>
-    <string name="om_pip_hint">Tên gói (requests numpy)</string>
+    <string name="om_pip_hint">numpy requests…</string>
     <string name="om_pip_working">Đang xử lý…</string>
-    <string name="om_pip_count_format">Đã cài %1$d gói</string>
+    <string name="om_pip_count_format">Số gói đã cài: %1$d</string>
     <string name="om_pip_remove">Script của bạn sẽ không dùng được gói này nữa.</string>
 </resources>

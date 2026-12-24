@@ -90,8 +90,8 @@
     <string name="om_tool_set_args">额外选项</string>
     <string name="om_tool_set_args_desc">像在终端中一样附加到命令后。</string>
     <string name="om_pip_title">软件包</string>
-    <string name="om_pip_hint">软件包名称（requests numpy）</string>
+    <string name="om_pip_hint">numpy requests…</string>
     <string name="om_pip_working">处理中…</string>
-    <string name="om_pip_count_format">已安装 %1$d 个软件包</string>
+    <string name="om_pip_count_format">已安装的软件包：%1$d</string>
     <string name="om_pip_remove">您的脚本将无法再使用此软件包。</string>
 </resources>

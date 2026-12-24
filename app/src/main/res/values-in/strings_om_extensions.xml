@@ -90,8 +90,8 @@
     <string name="om_tool_set_args">Opsi tambahan</string>
     <string name="om_tool_set_args_desc">Ditambahkan ke perintah, seperti di terminal.</string>
     <string name="om_pip_title">Paket</string>
-    <string name="om_pip_hint">Nama paket (requests numpy)</string>
+    <string name="om_pip_hint">numpy requests…</string>
     <string name="om_pip_working">Memproses…</string>
-    <string name="om_pip_count_format">%1$d paket terpasang</string>
+    <string name="om_pip_count_format">Paket terpasang: %1$d</string>
     <string name="om_pip_remove">Skrip Anda tidak akan bisa lagi memakai paket ini.</string>
 </resources>
