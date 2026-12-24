@@ -144,6 +144,8 @@ class TerminalActivity : AppActivity() {
         const val EXTRA_REMOTE_PROFILE_ID = "me.zhanghai.android.files.terminal.extra.REMOTE_PROFILE_ID"
         /** Opened from the file panels: a new tab in [EXTRA_CWD], next to the open ones. */
         const val EXTRA_NEW_TAB = "me.zhanghai.android.files.terminal.extra.NEW_TAB"
+        /** The name of the session, instead of one taken from its command. */
+        const val EXTRA_TITLE = "me.zhanghai.android.files.terminal.extra.TITLE"
         private const val MENU_SESSION_BASE = 1000
         private const val TAG_TABS = "OMTermTabs"
 
@@ -163,7 +165,8 @@ class TerminalActivity : AppActivity() {
             command: String? = null,
             forceRoot: Boolean? = null,
             forceTermex: Boolean? = null,
-            activeScriptPath: String? = null
+            activeScriptPath: String? = null,
+            title: String? = null
         ): Intent {
             return Intent(context, TerminalActivity::class.java).apply {
                 if (path != null) {
@@ -181,6 +184,9 @@ class TerminalActivity : AppActivity() {
                 }
                 if (activeScriptPath != null) {
                     putExtra(EXTRA_ACTIVE_SCRIPT_PATH, activeScriptPath)
+                }
+                if (title != null) {
+                    putExtra(EXTRA_TITLE, title)
                 }
             }
         }
@@ -440,7 +446,8 @@ class TerminalActivity : AppActivity() {
             return
         }
         val cmd = intent.getStringExtra(EXTRA_COMMAND)
-        if (cmd != null && cmd != ScriptExecutionManager.activeCommand) {
+        // The same command again: the running session is shown, but one that ended starts over.
+        if (cmd != null && (cmd != ScriptExecutionManager.activeCommand || !ScriptExecutionManager.isRunning())) {
             startTerminalSession()
         }
     }
@@ -1171,7 +1178,8 @@ class TerminalActivity : AppActivity() {
         )
         terminalSession = session
 
-        val scriptName = ProtectedRun.runFor(initialCommand)?.name ?: if (initialCommand != null) {
+        val title = if (initialCommand != null) intent.getStringExtra(EXTRA_TITLE) else null
+        val scriptName = title ?: ProtectedRun.runFor(initialCommand)?.name ?: if (initialCommand != null) {
             val lastPathPart = initialCommand.split(" ", ";").lastOrNull { it.contains("/") } ?: initialCommand
             val fileName = File(lastPathPart.trim().trim('"', '\'', ')', '(')).name
             if (fileName.isNotEmpty()) fileName else initialCommand

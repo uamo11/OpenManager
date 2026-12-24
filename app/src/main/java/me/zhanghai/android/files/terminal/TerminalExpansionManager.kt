@@ -605,6 +605,13 @@ object TerminalExpansionManager {
         val histFile = File(context.filesDir, ".om_shell_history").absolutePath
         val binDir = ensureBinTools(context)
         val omBoxPath = ensureOmBox(context)?.let { ":${it.absolutePath}" } ?: ""
+        // The tools of the plugins (opencode, uv, a real python3...), before om-box: its python3 is
+        // the small one. Not with root: they would leave files that the app could not touch.
+        val linuxBin = if (asRoot && isRootAvailable()) null else me.zhanghai.android.files.linux.OmLinux.prepareSession(context)
+        val toolsPath = (linuxBin?.let { ":${it.absolutePath}" } ?: "") + omBoxPath
+        val linuxEnv = if (linuxBin == null) emptyArray() else {
+            arrayOf("OM_LINUX_DIR=" + me.zhanghai.android.files.linux.OmLinux.dir(context).absolutePath)
+        }
 
         val shellCmd = if (initialCommand != null) {
             "$guardExports. '${initScript.absolutePath}' 2>/dev/null; cd '$escapedCwd' && ($initialCommand); _mt_status=\$?; exit \$_mt_status"
@@ -668,7 +675,7 @@ object TerminalExpansionManager {
                         "PREFIX=${termexDir.absolutePath}",
                         "LD_LIBRARY_PATH=$nativeLibDir:${libDir.absolutePath}",
                         "OM_TERMEX_NATIVE_DIR=$nativeLibDir",
-                        "PATH=$nativeLibDir:$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$omBoxPath",
+                        "PATH=$nativeLibDir:$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$toolsPath",
                         "SHELL=${bashBin.absolutePath}",
                         "TERM=xterm-256color",
                         "COLORTERM=truecolor",
@@ -678,7 +685,7 @@ object TerminalExpansionManager {
                         "HISTFILE=$histFile",
                         "ENV=${initScript.absolutePath}",
                         "PS1=$prompt"
-                    ) + tracerEnv
+                    ) + tracerEnv + linuxEnv
                     val args = if (shellCmd != null) {
                         arrayOf("bash", "--norc", "-c", shellCmd)
                     } else {
@@ -700,7 +707,7 @@ object TerminalExpansionManager {
 
         // Standard Android shell fallback (mksh / sh)
         val env = arrayOf(
-            "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$omBoxPath",
+            "PATH=$EXTENDED_SYSTEM_PATH:${binDir.absolutePath}$toolsPath",
             "TERM=xterm-256color",
             "COLORTERM=truecolor",
             "LANG=en_US.UTF-8",
@@ -709,7 +716,7 @@ object TerminalExpansionManager {
             "HISTFILE=$histFile",
             "ENV=${initScript.absolutePath}",
             "PS1=➜ \${PWD##*/} \$ "
-        ) + tracerEnv
+        ) + tracerEnv + linuxEnv
         val args = if (shellCmd != null) {
             arrayOf("sh", "-c", shellCmd)
         } else {

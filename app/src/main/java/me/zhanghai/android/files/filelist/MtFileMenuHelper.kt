@@ -32,6 +32,7 @@ import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmRunnerKind
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
+import me.zhanghai.android.files.linux.OmToolUi
 import me.zhanghai.android.files.file.formatMtDate
 import me.zhanghai.android.files.file.formatSelectionSize
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -69,7 +70,7 @@ object MtFileMenuHelper {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_mt_file_menu, null)
         dialog.setContentView(view)
         dialog.bindToLifecycle(fragment.viewLifecycleOwner)
-        if (isSingleFile && !isDirectory && !isArchivePath && !isBlockPartition && file.path.isLinuxPath) {
+        if (isSingleFile && !isArchivePath && !isBlockPartition && file.path.isLinuxPath) {
             // Before the palette, which recolors these rows like the ones in the layout.
             addPluginActions(fragment, file, view as LinearLayout, dialog)
         }
@@ -361,8 +362,11 @@ object MtFileMenuHelper {
         root: LinearLayout,
         dialog: AppCompatDialog
     ) {
-        val actions = OmPluginManager.fileActionsFor(file.extension)
-            .filter { (_, action) -> action.runner.kind == OmRunnerKind.TERMINAL_COMMAND }
+        val isDirectory = file.attributes.isDirectory
+        val actions = if (isDirectory) OmPluginManager.folderActions() else {
+            OmPluginManager.fileActionsFor(file.extension)
+                .filter { (_, action) -> action.runner.kind == OmRunnerKind.TERMINAL_COMMAND }
+        }
         if (actions.isEmpty()) return
         val context = root.context
         fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
@@ -382,17 +386,23 @@ object MtFileMenuHelper {
                 setBackgroundResource(ripple)
                 setOnClickListener {
                     dialog.dismissSafely()
-                    runPluginAction(fragment, file, plugin, action)
+                    if (isDirectory && plugin.tool != null) {
+                        val activity = fragment.activity as? androidx.appcompat.app.AppCompatActivity
+                        activity?.let { OmToolUi.open(it, plugin, file.path.toString(), isFolderChosen = true) }
+                    } else {
+                        runPluginAction(fragment, file, plugin, action)
+                    }
                 }
             }
-            row.addView(ImageView(context).apply {
+            row.addView(if (plugin.tool != null) OmToolUi.icon(context, plugin, 24) else ImageView(context).apply {
                 setImageResource(
                     if (action.icon == "terminal") R.drawable.terminal_icon_white_24dp else R.drawable.ic_perf_bolt_24dp
                 )
                 imageTintList = ColorStateList.valueOf(0xFFE0E0E0.toInt())
             }, LinearLayout.LayoutParams(dp(22), dp(22)))
             row.addView(TextView(context).apply {
-                text = "${action.title} · ${plugin.name}"
+                text = if (plugin.tool != null) context.getString(R.string.om_tool_open_in_format, plugin.name)
+                else "${action.title} · ${plugin.name}"
                 setTextColor(Color.WHITE)
                 textSize = 14f
                 setPaddingRelative(dp(12), 0, 0, 0)

@@ -896,6 +896,14 @@
                             android:textSize="14.5sp" />
                     </LinearLayout>
 
+                    <!-- Programs of the plugins (opencode...), one row each: OmToolUi.fillDrawer -->
+                    <LinearLayout
+                        android:id="@+id/drawerPluginTools"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
                     <!-- Connections hub (SSH, Telnet, FTP, SFTP, SMB, WebDAV, FTP server) -->
                     <LinearLayout
                         android:id="@+id/drawerItemConnections"

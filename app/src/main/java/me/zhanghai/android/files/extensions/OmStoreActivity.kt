@@ -45,6 +45,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.linux.OmToolUi
+import me.zhanghai.android.files.linux.OmTools
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
@@ -85,6 +89,12 @@ class OmStoreActivity : AppActivity() {
         if (uri != null) importFromUri(uri)
     }
 
+    private var onFolderChosen: ((String) -> Unit)? = null
+    private val folderPicker = registerForActivityResult(FileListActivity.OpenDirectoryContract()) { path ->
+        if (path != null && path.isLinuxPath) onFolderChosen?.invoke(path.toFile().path)
+        onFolderChosen = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         palette = OpenManagerPalette.from(this)
@@ -98,6 +108,18 @@ class OmStoreActivity : AppActivity() {
         // Without this an update was only seen after tapping Refresh.
         val age = System.currentTimeMillis() - OmExtensionStorage.catalogCacheTime(filesDir)
         if (age !in 0 until CATALOG_FRESH_MS) refreshAllRepos(isQuiet = true)
+
+        // A program that ends installing (also one left in the background) gets its Open button.
+        lifecycleScope.launch {
+            var ended = OmTools.progress.value.count { it.value.isDone }
+            OmTools.progress.collect { all ->
+                val now = all.count { it.value.isDone }
+                if (now != ended) {
+                    ended = now
+                    render()
+                }
+            }
+        }
 
         intent.getStringExtra(EXTRA_INSTALL_PATH)?.let { path ->
             val file = File(path)
@@ -457,7 +479,7 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.textPrimary)
         })
         info.addView(TextView(this).apply {
-            text = m.description.ifBlank { m.id }
+            text = m.localizedDescription.ifBlank { m.id }
             textSize = 12.5f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -491,14 +513,35 @@ class OmStoreActivity : AppActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         meta.addView(makePill(getString(R.string.remove), false) {
-            OmPluginManager.uninstall(this, m.id)
-            setResult(RESULT_OK)
-            render()
+            val uninstall = {
+                OmPluginManager.uninstall(this, m.id)
+                setResult(RESULT_OK)
+                render()
+            }
+            // Its program goes with it: hundreds of MB that nothing else would delete.
+            if (m.tool != null) OmToolUi.confirmRemove(this, m, uninstall) else uninstall()
         }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
         card.addView(meta)
         updateFor(m.id, true, m.version)?.let { card.addView(makeUpdatePill(it)) }
+        if (m.tool != null) card.addView(makeOpenPill(m))
         return card
     }
+
+    /** What is left to do with the plugin's program: download it, open it, or see its packages. */
+    private fun openLabel(m: OmPluginManifest): String = getString(
+        when {
+            !OmTools.isReady(this, m) -> R.string.install
+            OmToolUi.folderAction(m) != null -> R.string.om_action_open
+            else -> R.string.om_pip_title
+        }
+    )
+
+    private fun makeOpenPill(m: OmPluginManifest): TextView =
+        makePill(openLabel(m), true) { OmToolUi.open(this, m, null) }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
 
     private fun buildInstalledThemeCard(rec: OmExtensionStorage.InstalledThemeRecord): View {
         val card = makeCard()
@@ -634,7 +677,7 @@ class OmStoreActivity : AppActivity() {
                 setPadding(0, dp(1), 0, dp(2))
             })
             info.addView(TextView(this).apply {
-                text = item.description
+                text = item.localizedDescription
                 textSize = 12.5f
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
@@ -666,9 +709,14 @@ class OmStoreActivity : AppActivity() {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
             }
             val isUpdate = installedVer != null && UpdateChecker.isVersionNewer(item.version, installedVer)
-            row.addView(makePill(installLabel(item, installedVer), installedVer == null || isUpdate) {
-                confirmAndInstallRemoteItem(item)
-            })
+            val tool = installedPlugin?.manifest?.takeIf { it.tool != null && !isUpdate }
+            if (tool != null) {
+                row.addView(makePill(openLabel(tool), true) { OmToolUi.open(this, tool, null) })
+            } else {
+                row.addView(makePill(installLabel(item, installedVer), installedVer == null || isUpdate) {
+                    confirmAndInstallRemoteItem(item)
+                })
+            }
             card.addView(row)
             listContainer.addView(card)
         }
@@ -692,7 +740,7 @@ class OmStoreActivity : AppActivity() {
         showDetailDialog(
             title = item.name,
             subtitle = "v${item.version} · ${item.author} · ${item.displayCategory}",
-            description = item.description,
+            description = item.localizedDescription,
             permissionsText = perms,
             sha256 = item.sha256,
             sizeBytes = item.sizeBytes,
@@ -719,7 +767,7 @@ class OmStoreActivity : AppActivity() {
         showDetailDialog(
             title = m.name,
             subtitle = "v${m.version} · ${m.author} · ${m.category.ifBlank { "Plugins" }}",
-            description = m.description,
+            description = m.localizedDescription,
             permissionsText = perms,
             sha256 = rec.sha256,
             sizeBytes = catalogItem?.sizeBytes ?: 0L,
@@ -730,11 +778,13 @@ class OmStoreActivity : AppActivity() {
             settingsRecord = rec,
             primaryLabel = when {
                 update != null -> getString(R.string.om_ext_update_to_format, update.version)
+                m.tool != null -> openLabel(m)
                 m.isConfigurable -> getString(R.string.om_ext_plugin_settings)
                 else -> null
             },
             onPrimary = when {
                 update != null -> ({ confirmAndInstallRemoteItem(update) })
+                m.tool != null -> ({ OmToolUi.open(this, m, null) })
                 m.isConfigurable -> ({ showPluginSettingsDialog(rec) })
                 else -> null
             }
@@ -942,18 +992,21 @@ class OmStoreActivity : AppActivity() {
         }
         val readers = LinkedHashMap<String, () -> String>()
         val service = if (m.isTranslator) TranslateServiceForm(rec, form) else null
+        var dismiss: () -> Unit = {}
+        if (m.tool != null) OmToolUi.addStatus(this, m, form) { dismiss() }
         for (def in m.settings) {
             val label = TextView(this).apply {
-                text = def.title
+                text = OmToolUi.settingTitle(this@OmStoreActivity, m, def)
                 textSize = 14f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(palette.textPrimary)
                 setPadding(0, dp(10), 0, dp(2))
             }
             form.addView(label)
-            if (def.description.isNotBlank()) {
+            val description = OmToolUi.settingDescription(this, m, def)
+            if (description.isNotBlank()) {
                 form.addView(TextView(this).apply {
-                    text = def.description
+                    text = description
                     textSize = 12f
                     setTextColor(palette.textSecondary)
                 })
@@ -993,7 +1046,27 @@ class OmStoreActivity : AppActivity() {
                             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
                         }
                     }
-                    form.addView(et)
+                    val choose: (() -> Unit)? = when {
+                        def.type == OmSettingType.FOLDER -> {
+                            {
+                                onFolderChosen = { et.setText(it) }
+                                val start = et.text.toString().takeIf { File(it).isDirectory }
+                                folderPicker.launch(start?.let { java8.nio.file.Paths.get(it) })
+                            }
+                        }
+                        def.optionsCommand.isNotEmpty() -> {
+                            { OmToolUi.chooseOption(this, m, def) { et.setText(it) } }
+                        }
+                        else -> null
+                    }
+                    if (choose == null) form.addView(et) else {
+                        et.textSize = 14f
+                        form.addView(LinearLayout(this).apply {
+                            gravity = Gravity.CENTER_VERTICAL
+                            addView(et, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                            addView(makePill(getString(R.string.om_tool_choose), false) { choose() })
+                        })
+                    }
                     readers[def.key] = { et.text.toString().trim() }
                 }
             }
@@ -1009,6 +1082,8 @@ class OmStoreActivity : AppActivity() {
             .setPositiveButton(R.string.save, null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        dismiss = { dialog.dismiss() }
+        reset.isVisible = m.settings.isNotEmpty() || m.isTranslator
         reset.setOnClickListener {
             OmPluginManager.saveSettings(this, m.id, emptyMap())
             OmTranslateApi.clear(this, m.id)
@@ -1265,6 +1340,7 @@ class OmStoreActivity : AppActivity() {
                         if (!item.isPlugin) recreateWithResult() else {
                             setResult(RESULT_OK)
                             render()
+                            offerProgram(item.id)
                         }
                     }.onFailure { err ->
                         toast(getString(R.string.om_ext_install_failed_format, err.message ?: err.toString()))
@@ -1273,6 +1349,14 @@ class OmStoreActivity : AppActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** A plugin with a program is of no use until that program is downloaded too. */
+    private fun offerProgram(pluginId: String) {
+        val manifest = OmPluginManager.installedPlugins().firstOrNull { it.manifest.id == pluginId }?.manifest ?: return
+        if (manifest.tool != null && !OmTools.isReady(this, manifest)) {
+            OmToolUi.confirmInstall(this, manifest) { render() }
+        }
     }
 
     private fun confirmAndInstallLocalFile(file: File) {
@@ -1310,6 +1394,7 @@ class OmStoreActivity : AppActivity() {
                             if (pkg.theme != null) recreateWithResult() else {
                                 setResult(RESULT_OK)
                                 render()
+                                offerProgram(pkg.plugin!!.id)
                             }
                         }.onFailure { err ->
                             toast(getString(R.string.om_ext_install_failed_format, err.message ?: err.toString()))

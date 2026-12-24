@@ -614,6 +614,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Programs of the plugins (opencode, uv...): hundreds of MB, also with the app minimized. -->
+        <service
+            android:name="me.zhanghai.android.files.linux.OmToolInstallService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Vault imports go on with the vault closed (the vault itself asks for the password again). -->
         <service
             android:name="me.zhanghai.android.files.vault.VaultImportService"

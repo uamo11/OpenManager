@@ -519,8 +519,19 @@ class FileListActivity : AppActivity() {
         checkAndRequestStoragePermissions()
         refreshRootStatusOnResume()
         updateDrawerStats()
+        updateDrawerPluginTools()
         handleDemoIntent(intent)
         handleApktoolIntent(intent)
+    }
+
+    private fun updateDrawerPluginTools() {
+        me.zhanghai.android.files.linux.OmToolUi.fillDrawer(
+            this, findViewById(R.id.drawerPluginTools) ?: return,
+            folder = {
+                runCatching { activeFragment.currentPath }.getOrNull()?.takeIf { it.isLinuxPath }?.toFile()?.path
+            },
+            onOpen = { drawerLayout.closeDrawer(GravityCompat.START) }
+        )
     }
 
     private fun refreshRootStatusOnResume() {

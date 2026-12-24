@@ -1,0 +1,350 @@
+/*
+ * Copyright (c) 2026 OpenManager
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.linux
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Build
+import android.system.Os
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.extensions.OmFormatException
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * The small Alpine Linux where the plugins' tools run without root and without Termux, and the
+ * folder with every tool. Android 10+ does not run programs downloaded by an app, so they start
+ * through `libom_proot.so` (native/om-proot), which is installed with the APK; `om-linux`
+ * (native/om-box, applets/linux.rs) builds its command line.
+ */
+object OmLinux {
+    private const val ALPINE_VERSION = "3.25.1"
+    private const val READY_NAME = ".om_ready"
+    private val MIRRORS = listOf(
+        "https://dl-cdn.alpinelinux.org/alpine", "https://mirrors.edge.kernel.org/alpine"
+    )
+    /** What every tool can count on. */
+    private val BASE_PACKAGES = listOf("ca-certificates", "curl", "git", "tzdata")
+
+    private class Base(val arch: String, val sha256: String)
+
+    private val BASES = mapOf(
+        "arm64-v8a" to Base("aarch64", "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964"),
+        "x86_64" to Base("x86_64", "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53")
+    )
+
+    /** Not in filesDir: hundreds of MB that can be downloaded again do not belong in a backup. */
+    fun dir(context: Context): File = File(context.noBackupFilesDir, "om-linux")
+
+    fun rootfs(context: Context): File = File(dir(context), "rootfs")
+
+    internal fun toolsDir(context: Context): File = File(dir(context), "tools")
+
+    fun binDir(context: Context): File = File(dir(context), "bin")
+
+    /** `arm64-v8a` or `x86_64` if this phone and this installation can run the tools, or null. */
+    fun abi(context: Context): String? {
+        val nativeDir = context.applicationInfo?.nativeLibraryDir ?: return null
+        if (!File(nativeDir, "libom_proot.so").isFile) return null
+        return Build.SUPPORTED_64_BIT_ABIS.firstOrNull { it in BASES }
+    }
+
+    fun isInstalled(context: Context): Boolean = File(rootfs(context), READY_NAME).isFile
+
+    private fun launcher(context: Context): File = File(context.applicationInfo.nativeLibraryDir, "libom_box.so")
+
+    /** Downloads (about 4 MB, checked against its SHA-256) and unpacks Alpine if it is not there yet. */
+    suspend fun ensureInstalled(context: Context, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+        if (isInstalled(context)) return@withContext
+        val abi = abi(context) ?: throw OmFormatException("This phone is not 64-bit")
+        val base = BASES.getValue(abi)
+        val root = dir(context).apply { mkdirs() }
+        val archive = File(root, "alpine.tar.gz")
+        val staging = File(root, "rootfs.new")
+        try {
+            val branch = ALPINE_VERSION.substringBeforeLast('.')
+            val path = "v$branch/releases/${base.arch}/alpine-minirootfs-$ALPINE_VERSION-${base.arch}.tar.gz"
+            var error: IOException? = null
+            for (mirror in MIRRORS) {
+                error = try {
+                    download("$mirror/$path", archive, "SHA-256", base.sha256, onProgress)
+                    null
+                } catch (e: IOException) {
+                    e
+                }
+                if (error == null) break
+            }
+            error?.let { throw it }
+            deleteTree(staging)
+            staging.mkdirs()
+            extract(context, archive, staging)
+            if (!File(staging, "bin/busybox").isFile) throw IOException("Alpine could not be unpacked")
+            deleteTree(rootfs(context))
+            if (!staging.renameTo(rootfs(context))) throw IOException("Cannot create ${rootfs(context)}")
+            writeSystemFiles(context)
+            refreshLinks(context)
+            runScript(context, "apk add -q --no-progress ${BASE_PACKAGES.joinToString(" ")}")
+            // Folders of the phone's storage belong to another user: git would refuse them.
+            runScript(context, "git config --system safe.directory '*'")
+            File(rootfs(context), READY_NAME).writeText(ALPINE_VERSION)
+        } finally {
+            archive.delete()
+            deleteTree(staging)
+        }
+    }
+
+    /** With om-box's own tar: it keeps permissions and links, and refuses paths outside [target]. */
+    internal suspend fun extract(context: Context, archive: File, target: File) {
+        runProcess(
+            listOf(launcher(context).path, "tar", "-xzf", archive.path, "-C", target.path), emptyMap(), null
+        ) {}
+    }
+
+    private fun writeSystemFiles(context: Context) {
+        val root = rootfs(context)
+        writeDns(context)
+        File(root, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
+        val open = File(root, "usr/local/bin/xdg-open")
+        open.parentFile!!.mkdirs()
+        open.writeText(
+            """
+            #!/bin/sh
+            # Asks OpenManager to open an address in the phone's browser.
+            for a in "${'$'}@"; do
+                case "${'$'}a" in
+                    http://*|https://*)
+                        printf '%s' "${'$'}a" > /run/om-open/.${'$'}${'$'} && mv /run/om-open/.${'$'}${'$'} /run/om-open/url.${'$'}${'$'}
+                        exit ;;
+                esac
+            done
+            exit 1
+            """.trimIndent() + "\n"
+        )
+        open.setExecutable(true, false)
+    }
+
+    /** Alpine has no access to Android's resolver: the DNS servers of the current network. */
+    private fun writeDns(context: Context) {
+        val servers = LinkedHashSet<String>()
+        runCatching {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = manager.activeNetwork
+            manager.getLinkProperties(network)?.dnsServers.orEmpty()
+                // A link-local IPv6 address needs its interface, which resolv.conf cannot always say.
+                .filter { it is Inet4Address || !it.isLinkLocalAddress }
+                .take(2).mapNotNullTo(servers) { it.hostAddress?.substringBefore('%') }
+        }
+        servers.add("1.1.1.1")
+        servers.add("8.8.8.8")
+        // musl asks at most three, all at once.
+        val text = servers.take(3).joinToString("") { "nameserver $it\n" }
+        val file = File(rootfs(context), "etc/resolv.conf")
+        if (runCatching { file.readText() }.getOrNull() != text) runCatching { file.writeText(text) }
+    }
+
+    /**
+     * What a new terminal session needs: the folder with the tools' commands, or null when there are
+     * none. Called for every session, so it only touches what changed.
+     */
+    fun prepareSession(context: Context): File? {
+        if (toolsDir(context).list().isNullOrEmpty() || abi(context) == null) return null
+        if (isInstalled(context)) writeDns(context)
+        refreshLinks(context)
+        OmLinuxLinks.start(context)
+        return binDir(context)
+    }
+
+    /**
+     * Every tool is a link with its name to libom_box.so. The library moves with every update of the
+     * app, so the links are made again when they point elsewhere.
+     */
+    internal fun refreshLinks(context: Context) {
+        val target = launcher(context).path
+        val bin = binDir(context).apply { mkdirs() }
+        val names = toolsDir(context).list().orEmpty().filterNot { it.startsWith(".") }.toMutableSet()
+        names.addAll(listOf("xdg-open", "termux-open-url"))
+        if (rootfs(context).isDirectory) names.add("om-linux")
+        for (old in bin.list().orEmpty()) if (old !in names) File(bin, old).delete()
+        for (name in names) {
+            val link = File(bin, name)
+            if (runCatching { Os.readlink(link.path) }.getOrNull() == target) continue
+            link.delete()
+            runCatching { Os.symlink(target, link.path) }
+        }
+    }
+
+    /** Runs [script] in Alpine and returns what it printed; throws with its last lines if it fails. */
+    suspend fun runScript(
+        context: Context,
+        script: String,
+        env: Map<String, String> = emptyMap(),
+        onLine: (String) -> Unit = {}
+    ): String {
+        writeDns(context)
+        return runProcess(
+            listOf(launcher(context).path, "om-linux", "sh", "-c", "set -eo pipefail\n$script"),
+            env + mapOf("OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb"),
+            dir(context), onLine
+        )
+    }
+
+    /** Runs an installed command of the terminal (`agy --version`). */
+    suspend fun runTool(context: Context, command: String): String = runProcess(
+        listOf("/system/bin/sh", "-c", command),
+        mapOf(
+            "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb",
+            "PATH" to "${binDir(context)}:${System.getenv("PATH") ?: "/system/bin"}"
+        ),
+        dir(context)
+    ) {}
+
+    private suspend fun runProcess(
+        command: List<String>, env: Map<String, String>, cwd: File?, onLine: (String) -> Unit
+    ): String = withContext(Dispatchers.IO) {
+        val process = ProcessBuilder(command).redirectErrorStream(true).apply {
+            environment().putAll(env)
+            if (cwd != null) directory(cwd)
+        }.start()
+        // Reading its output can not be interrupted: when cancelled, ending the process ends it.
+        val watcher = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                process.destroy()
+            }
+        }
+        try {
+            process.outputStream.close()
+            val output = readOutput(process, onLine)
+            val code = process.waitFor()
+            ensureActive()
+            if (code != 0) {
+                val tail = output.trim().lines().takeLast(4).joinToString("\n").takeLast(500)
+                throw IOException(tail.ifEmpty { "Exit code $code" })
+            }
+            output
+        } catch (e: IOException) {
+            ensureActive()
+            throw e
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    private fun readOutput(process: Process, onLine: (String) -> Unit): String {
+        val output = StringBuilder()
+        val line = StringBuilder()
+        fun flush() {
+            val text = cleanLine(line.toString())
+            line.setLength(0)
+            if (text.isBlank()) return
+            if (output.length > MAX_OUTPUT) output.delete(0, output.length - MAX_OUTPUT / 2)
+            output.append(text).append('\n')
+            onLine(text)
+        }
+        process.inputStream.reader(Charsets.UTF_8).use { reader ->
+            val buffer = CharArray(4096)
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                for (i in 0 until count) {
+                    // A progress bar rewrites its line with \r.
+                    if (buffer[i] == '\n' || buffer[i] == '\r') flush() else line.append(buffer[i])
+                }
+                if (line.length > MAX_OUTPUT) flush()
+            }
+        }
+        flush()
+        return output.toString()
+    }
+
+    private const val MAX_OUTPUT = 256 * 1024
+    private val ESCAPES = Regex("\u001B(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)|[@-Z\\\\-_])")
+
+    internal fun cleanLine(line: String): String =
+        ESCAPES.replace(line, "").filter { it == '\t' || !it.isISOControl() }.trim()
+
+    /** Whole to [target], checked: a wrong or cut file never stays. */
+    internal suspend fun download(
+        url: String, target: File, algorithm: String, checksum: String, onProgress: (Int) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            setRequestProperty("User-Agent", "OpenManager-Store")
+        }
+        val digest = MessageDigest.getInstance(algorithm)
+        try {
+            if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}: $url")
+            // HttpURLConnection follows redirects, but never from https to http.
+            if (connection.url.protocol != "https") throw IOException("Address not allowed: ${connection.url}")
+            val total = connection.contentLengthLong
+            var done = 0L
+            var shown = -1
+            connection.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        done += count
+                        val percent = if (total > 0) (done * 100 / total).toInt() else -1
+                        if (percent != shown) {
+                            shown = percent
+                            onProgress(percent)
+                        }
+                    }
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(checksum, ignoreCase = true)) throw IOException("Wrong checksum: $url")
+        } catch (e: Throwable) {
+            target.delete()
+            throw e
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Not `File.deleteRecursively()`: that one enters the links to folders, and a link to /sdcard made
+     * inside Alpine would delete the user's files. `rm` only deletes the link.
+     */
+    internal fun deleteTree(file: File) {
+        if (runCatching { Os.lstat(file.path) }.isFailure) return
+        runCatching { ProcessBuilder("/system/bin/rm", "-rf", file.path).start().waitFor() }
+    }
+
+    /** Bytes of [files] on disk, without entering links. */
+    internal fun size(files: List<File>): Long {
+        val seen = HashSet<Long>()
+        fun visit(file: File): Long {
+            val stat = runCatching { Os.lstat(file.path) }.getOrNull() ?: return 0L
+            if (!seen.add(stat.st_ino)) return 0L
+            val own = stat.st_blocks * 512
+            return if (android.system.OsConstants.S_ISDIR(stat.st_mode)) {
+                own + file.listFiles().orEmpty().sumOf { visit(it) }
+            } else {
+                own
+            }
+        }
+        return files.sumOf { visit(it) }
+    }
+
+    /** The file of the phone that Alpine sees as [path]. */
+    internal fun hostFile(context: Context, path: String): File = File(rootfs(context), path.removePrefix("/"))
+}

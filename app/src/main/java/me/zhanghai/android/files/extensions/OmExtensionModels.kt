@@ -31,8 +31,10 @@ object OmPermission {
 object OmActionType {
     const val FILE_ACTION = "file_action"
     const val EDITOR_SELECTION = "editor_selection"
+    /** On a folder: `{path}` and `{dir}` are the folder itself. */
+    const val FOLDER_ACTION = "folder_action"
 
-    val ALL = setOf(FILE_ACTION, EDITOR_SELECTION)
+    val ALL = setOf(FILE_ACTION, EDITOR_SELECTION, FOLDER_ACTION)
 }
 
 object OmRunnerKind {
@@ -131,8 +133,10 @@ object OmSettingType {
     const val BOOL = "bool"
     const val SELECT = "select"
     const val INT = "int"
+    /** A folder of the phone, chosen with the app's own picker. Empty: the one open in the panel. */
+    const val FOLDER = "folder"
 
-    val ALL = setOf(STRING, BOOL, SELECT, INT)
+    val ALL = setOf(STRING, BOOL, SELECT, INT, FOLDER)
 }
 
 data class OmPluginSetting(
@@ -141,7 +145,9 @@ data class OmPluginSetting(
     val type: String = OmSettingType.STRING,
     val defaultValue: String = "",
     val options: List<String> = emptyList(),
-    val description: String = ""
+    val description: String = "",
+    /** Of a plugin with a [OmTool]: a command that prints one value per line, offered as a list. */
+    val optionsCommand: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("key", key)
@@ -150,6 +156,7 @@ data class OmPluginSetting(
         put("defaultValue", defaultValue)
         if (options.isNotEmpty()) put("options", JSONArray(options))
         if (description.isNotEmpty()) put("description", description)
+        if (optionsCommand.isNotEmpty()) put("optionsCommand", optionsCommand)
     }
 
     companion object {
@@ -159,10 +166,95 @@ data class OmPluginSetting(
             type = json.stringOrNull("type") ?: OmSettingType.STRING,
             defaultValue = json.stringOrNull("defaultValue").orEmpty(),
             options = json.stringList("options"),
-            description = json.stringOrNull("description").orEmpty()
+            description = json.stringOrNull("description").orEmpty(),
+            optionsCommand = json.stringOrNull("optionsCommand").orEmpty()
         )
     }
 }
+
+/**
+ * A program that the plugin installs from its official site and that becomes a command of the
+ * terminal. See [me.zhanghai.android.files.linux.OmLinux] for how it runs without root.
+ */
+data class OmTool(
+    /** [LINUX]: inside the app's Alpine. [ANDROID]: a program built for Android, run directly. */
+    val runtime: String,
+    /** Names in the terminal and the program of each: absolute in Alpine, or a name in its folder. */
+    val commands: Map<String, String>,
+    /** The phones it works on, as Android names them (`arm64-v8a`). */
+    val abis: List<String>,
+    /** Roughly what will be downloaded, to say it before starting. */
+    val downloadMb: Int = 0,
+    /** [LINUX]: Alpine packages it needs. */
+    val packages: List<String> = emptyList(),
+    /** [LINUX]: the shell script that installs it, and updates it when run again. */
+    val install: String = "",
+    /** [LINUX]: what to delete when it is removed. */
+    val files: List<String> = emptyList(),
+    /** [ANDROID]: a JSON with the `version`, `url` and `sha512` of the newest version. */
+    val release: String = "",
+    /** The command that prints the version. */
+    val version: String = "",
+    val env: Map<String, String> = emptyMap(),
+    /** `uv`: the settings also manage Python packages. */
+    val packageManager: String = ""
+) {
+    val isAndroid: Boolean get() = runtime == ANDROID
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("runtime", runtime)
+        put("commands", JSONObject(commands))
+        put("abis", JSONArray(abis))
+        put("downloadMb", downloadMb)
+        if (packages.isNotEmpty()) put("packages", JSONArray(packages))
+        if (install.isNotEmpty()) put("install", install)
+        if (files.isNotEmpty()) put("files", JSONArray(files))
+        if (release.isNotEmpty()) put("release", release)
+        if (version.isNotEmpty()) put("version", version)
+        if (env.isNotEmpty()) put("env", JSONObject(env))
+        if (packageManager.isNotEmpty()) put("packageManager", packageManager)
+    }
+
+    companion object {
+        const val LINUX = "linux"
+        const val ANDROID = "android"
+        const val PACKAGE_MANAGER_UV = "uv"
+
+        fun fromJson(json: JSONObject) = OmTool(
+            runtime = json.requireString("runtime"),
+            commands = json.stringMap("commands"),
+            abis = json.stringList("abis"),
+            downloadMb = (json.longOrNull("downloadMb") ?: 0L).coerceIn(0L, 100_000L).toInt(),
+            packages = json.stringList("packages"),
+            install = json.stringOrNull("install").orEmpty(),
+            files = json.stringList("files"),
+            release = json.stringOrNull("release").orEmpty(),
+            version = json.stringOrNull("version").orEmpty(),
+            env = json.stringMap("env"),
+            packageManager = json.stringOrNull("packageManager").orEmpty()
+        )
+    }
+}
+
+/** Texts of the plugin in other languages: `{"es": {"description": "..."}}`. */
+internal fun JSONObject.localizedTexts(): Map<String, Map<String, String>> {
+    val json = opt("translations") as? JSONObject ?: return emptyMap()
+    val result = LinkedHashMap<String, Map<String, String>>()
+    for (language in json.keys()) {
+        if (json.opt(language) is JSONObject) result[language] = json.stringMap(language)
+    }
+    return result
+}
+
+internal fun Map<String, Map<String, String>>.toTranslationsJson(): JSONObject =
+    JSONObject().also { root -> forEach { (language, texts) -> root.put(language, JSONObject(texts)) } }
+
+/** [key] in the phone's language ("pt-BR", then "pt"), or null. */
+internal fun Map<String, Map<String, String>>.textFor(key: String, locale: Locale = Locale.getDefault()): String? =
+    if (isEmpty()) null else get(locale.toLanguageTag())?.get(key) ?: entries.firstOrNull { (language, texts) ->
+        // Locale knows that "in" and "id" are the same language.
+        Locale(language.substringBefore('-')).language == locale.language && key in texts
+    }?.value?.get(key)
 
 data class OmPluginManifest(
     val id: String,
@@ -177,12 +269,16 @@ data class OmPluginManifest(
     val category: String = "",
     val icon: String = "",
     val screenshots: List<String> = emptyList(),
-    val settings: List<OmPluginSetting> = emptyList()
+    val settings: List<OmPluginSetting> = emptyList(),
+    val tool: OmTool? = null,
+    val translations: Map<String, Map<String, String>> = emptyMap()
 ) {
+    val localizedDescription: String get() = translations.textFor("description") ?: description
+
     /** It translates, so the user can set an own service for it: see [OmTranslateApi]. */
     val isTranslator: Boolean get() = actions.any { it.runner.kind == OmRunnerKind.HTTP_TRANSLATE }
 
-    val isConfigurable: Boolean get() = settings.isNotEmpty() || isTranslator
+    val isConfigurable: Boolean get() = settings.isNotEmpty() || isTranslator || tool != null
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("format", format)
@@ -198,6 +294,8 @@ data class OmPluginManifest(
         if (icon.isNotEmpty()) put("icon", icon)
         if (screenshots.isNotEmpty()) put("screenshots", JSONArray(screenshots))
         if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
+        tool?.let { put("tool", it.toJson()) }
+        if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
     }
 
     companion object {
@@ -215,7 +313,9 @@ data class OmPluginManifest(
             category = json.stringOrNull("category").orEmpty(),
             icon = json.stringOrNull("icon").orEmpty(),
             screenshots = json.stringList("screenshots"),
-            settings = json.objectList("settings").map { OmPluginSetting.fromJson(it) }
+            settings = json.objectList("settings").map { OmPluginSetting.fromJson(it) },
+            tool = (json.opt("tool") as? JSONObject)?.let { OmTool.fromJson(it) },
+            translations = json.localizedTexts()
         )
 
         fun parse(text: String): OmPluginManifest = fromJson(OmJson.parseObject(text))
@@ -400,8 +500,13 @@ data class OmRegistryItem(
     val category: String = "",
     val iconUrl: String? = null,
     val screenshots: List<String> = emptyList(),
-    val settings: List<OmPluginSetting> = emptyList()
+    val settings: List<OmPluginSetting> = emptyList(),
+    /** The phones it works on (a plugin with a [OmTool]). Empty: any. */
+    val abis: List<String> = emptyList(),
+    val translations: Map<String, Map<String, String>> = emptyMap()
 ) {
+    val localizedDescription: String get() = translations.textFor("description") ?: description
+
     val isPlugin: Boolean get() = format == OM_FORMAT_PLUGIN
 
     val displayCategory: String
@@ -411,6 +516,7 @@ data class OmRegistryItem(
         val needle = query.trim()
         return needle.isEmpty() || name.contains(needle, true) || id.contains(needle, true) ||
             author.contains(needle, true) || description.contains(needle, true) ||
+            localizedDescription.contains(needle, true) ||
             displayCategory.contains(needle, true) ||
             tags.any { it.contains(needle, true) }
     }
@@ -431,6 +537,8 @@ data class OmRegistryItem(
         if (iconUrl != null) put("iconUrl", iconUrl)
         if (screenshots.isNotEmpty()) put("screenshots", JSONArray(screenshots))
         if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
+        if (abis.isNotEmpty()) put("abis", JSONArray(abis))
+        if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
     }
 
     companion object {
@@ -472,7 +580,9 @@ data class OmRegistryItem(
                 category = json.stringOrNull("category").orEmpty().trim().take(32),
                 iconUrl = iconUrl,
                 screenshots = screenshots,
-                settings = settings
+                settings = settings,
+                abis = json.stringList("abis").take(8),
+                translations = runCatching { json.localizedTexts() }.getOrDefault(emptyMap())
             )
         }
     }
@@ -504,12 +614,17 @@ data class OmRegistry(
                 throw OmFormatException("Unsupported schemaVersion $schemaVersion")
             }
             val array = json.opt("items") as? JSONArray ?: throw OmFormatException("Missing \"items\"")
+            // Plugins with a tool have their own list, so versions before 3.7.0, which cannot
+            // install them, do not offer them.
+            val tools = json.opt("tools") as? JSONArray
+            val total = array.length() + (tools?.length() ?: 0)
             val items = ArrayList<OmRegistryItem>()
             val seen = HashSet<String>()
-            val count = minOf(array.length(), MAX_ITEMS)
+            val count = minOf(total, MAX_ITEMS)
             for (i in 0 until count) {
                 val item = try {
-                    (array.opt(i) as? JSONObject)?.let { OmRegistryItem.fromJson(it) }
+                    val entry = if (i < array.length()) array.opt(i) else tools?.opt(i - array.length())
+                    (entry as? JSONObject)?.let { OmRegistryItem.fromJson(it) }
                 } catch (_: OmFormatException) {
                     null
                 }
@@ -520,7 +635,7 @@ data class OmRegistry(
                 description = json.stringOrNull("description").orEmpty(),
                 homepage = json.stringOrNull("homepage")?.takeIf { OmPackageSecurity.isSafeHttpsUrl(it) }.orEmpty(),
                 items = items,
-                skippedItems = array.length() - items.size,
+                skippedItems = total - items.size,
                 schemaVersion = schemaVersion
             )
         }

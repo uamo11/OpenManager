@@ -521,6 +521,11 @@ object OmPackageSecurity {
                 throw OmSecurityException("Action \"${action.id}\" needs the permission ${missing.joinToString()}")
             }
         }
+        manifest.tool?.let { tool ->
+            validateTool(tool)
+            val missing = setOf(OmPermission.TERMINAL_EXEC, OmPermission.NETWORK_HTTPS) - manifest.permissions.toSet()
+            if (missing.isNotEmpty()) throw OmSecurityException("The tool needs the permission ${missing.joinToString()}")
+        }
         if (manifest.settings.size > 24) throw OmFormatException("Too many plugin settings")
         val seenKeys = HashSet<String>()
         for (setting in manifest.settings) {
@@ -529,6 +534,11 @@ object OmPackageSecurity {
             if (setting.type !in OmSettingType.ALL) throw OmFormatException("Unknown setting type \"${setting.type}\"")
             checkText("title", setting.title, 80, required = true)
             checkText("description", setting.description, 300)
+            if (setting.optionsCommand.isNotEmpty() &&
+                (manifest.tool == null || setting.optionsCommand.length > 500 || setting.optionsCommand.any { it.isISOControl() })
+            ) {
+                throw OmFormatException("Invalid optionsCommand of \"${setting.key}\"")
+            }
             if (setting.type == OmSettingType.SELECT && setting.options.isEmpty()) {
                 throw OmFormatException("Select setting \"${setting.key}\" needs options")
             }
@@ -539,7 +549,59 @@ object OmPackageSecurity {
         for (shot in manifest.screenshots) {
             if (!isSafeHttpsUrl(shot)) throw OmSecurityException("Screenshot URL not allowed: $shot")
         }
+        if (manifest.translations.size > 40) throw OmFormatException("Too many translations")
+        for (texts in manifest.translations.values) {
+            texts["description"]?.let { checkText("description", it, 2_000) }
+        }
     }
+
+    private val COMMAND_NAME = Regex("^[a-z0-9][a-z0-9._-]{0,39}$")
+    private val ALPINE_PACKAGE = Regex("^[a-z0-9][a-z0-9._+-]{0,63}$")
+    private val ENV_NAME = Regex("^[A-Z][A-Z0-9_]{0,63}$")
+    /** Commands of the app itself: a plugin must not take their place. */
+    private val RESERVED_COMMANDS = setOf("om-linux", "om-box", "om-py", "xdg-open", "termux-open-url", "sh", "su")
+
+    private fun validateTool(tool: OmTool) {
+        if (tool.runtime != OmTool.LINUX && tool.runtime != OmTool.ANDROID) {
+            throw OmFormatException("Unknown tool runtime \"${tool.runtime}\"")
+        }
+        if (tool.commands.size !in 1..16) throw OmFormatException("A tool needs 1 to 16 commands")
+        for ((name, program) in tool.commands) {
+            if (!COMMAND_NAME.matches(name) || name in RESERVED_COMMANDS) {
+                throw OmSecurityException("Command name not allowed: $name")
+            }
+            val isValid = if (tool.isAndroid) COMMAND_NAME.matches(program) else isPathInside(program, "/")
+            if (!isValid) throw OmSecurityException("Invalid program of $name: $program")
+        }
+        if (tool.abis.isEmpty() || tool.abis.size > 8) throw OmFormatException("A tool needs its \"abis\"")
+        for (name in tool.packages) {
+            if (!ALPINE_PACKAGE.matches(name)) throw OmSecurityException("Invalid package \"$name\"")
+        }
+        // It is deleted with everything inside: never the folder that all the tools share.
+        for (file in tool.files) {
+            if (!isPathInside(file, "/root/")) throw OmSecurityException("A tool can only delete files of /root: $file")
+        }
+        if (tool.isAndroid) {
+            if (!isSafeHttpsUrl(tool.release)) throw OmSecurityException("Address not allowed: ${tool.release}")
+        } else if (tool.install.isBlank()) {
+            throw OmFormatException("Missing \"install\"")
+        }
+        if (tool.install.length > 4_000 || tool.install.any { it.isISOControl() && it != '\n' }) {
+            throw OmFormatException("Invalid \"install\"")
+        }
+        if (tool.version.length > 200 || tool.version.any { it.isISOControl() }) throw OmFormatException("Invalid \"version\"")
+        for ((name, value) in tool.env) {
+            if (!ENV_NAME.matches(name) || name.startsWith("LD_") || value.length > 500 || value.any { it.isISOControl() }) {
+                throw OmSecurityException("Variable not allowed: $name")
+            }
+        }
+        if (tool.packageManager.isNotEmpty() && tool.packageManager != OmTool.PACKAGE_MANAGER_UV) {
+            throw OmFormatException("Unknown packageManager \"${tool.packageManager}\"")
+        }
+    }
+
+    private fun isPathInside(path: String, parent: String): Boolean =
+        path.startsWith(parent) && path.length <= 200 && isSafeRelativePath(path.removePrefix(parent))
 
     fun requiredPermissions(action: OmPluginAction): Set<String> {
         val result = LinkedHashSet<String>()
@@ -567,8 +629,8 @@ object OmPackageSecurity {
         val runner = action.runner
         when (runner.kind) {
             OmRunnerKind.TERMINAL_COMMAND -> {
-                if (action.type != OmActionType.FILE_ACTION) {
-                    throw OmSecurityException("terminal_command only works in a file_action")
+                if (action.type == OmActionType.EDITOR_SELECTION) {
+                    throw OmSecurityException("terminal_command does not work in an editor_selection")
                 }
                 validateCommandTemplate(runner.commandTemplate ?: throw OmFormatException("Missing \"commandTemplate\""))
                 if (runner.cwd != null && !isValidWorkingDirectory(runner.cwd)) {
@@ -590,6 +652,9 @@ object OmPackageSecurity {
             OmRunnerKind.OPEN_URL ->
                 validateUrlTemplate(runner.urlTemplate ?: throw OmFormatException("Missing \"urlTemplate\""))
             else -> throw OmSecurityException("Unknown runner \"${runner.kind}\"")
+        }
+        if (action.type == OmActionType.FOLDER_ACTION && runner.kind != OmRunnerKind.TERMINAL_COMMAND) {
+            throw OmSecurityException("A folder_action needs a terminal_command")
         }
     }
 

@@ -43,7 +43,8 @@ object OmActionExecutor {
             ?: throw OmFormatException("Missing commandTemplate")
         val normalized = filePath.replace('\\', '/')
         val lastSlash = normalized.lastIndexOf('/')
-        val dir = if (lastSlash > 0) normalized.substring(0, lastSlash) else "/"
+        val dir = if (action.type == OmActionType.FOLDER_ACTION) normalized.trimEnd('/').ifEmpty { "/" }
+        else if (lastSlash > 0) normalized.substring(0, lastSlash) else "/"
         val name = if (lastSlash >= 0) normalized.substring(lastSlash + 1) else normalized
         val command = OmPackageSecurity.buildSafeCommand(template, normalized, dir, name, settings)
         val cwd = OmPackageSecurity.resolveWorkingDirectory(action.runner.cwd, dir)

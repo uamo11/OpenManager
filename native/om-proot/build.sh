@@ -42,10 +42,13 @@ if [ -n "$(arch HAS_POKEDATA_WORKAROUND)" ]; then
 fi
 
 i=0
+failed=0
 for f in $(find "$SRC" -name '*.c' ! -path '*/loader/*' | sort) "$HERE/talloc/talloc.c" $EXTRA; do
     i=$((i + 1))
-    "$CC" $FLAGS -fPIE -ffunction-sections -fdata-sections -c "$f" -o "$OBJ/$i.o"
+    # ashmem_memfd.c forgets string.h on Android.
+    "$CC" $FLAGS -include string.h -fPIE -ffunction-sections -fdata-sections -c "$f" -o "$OBJ/$i.o" || failed=1
 done
+[ $failed = 0 ]
 PAGES=
 if links -Wl,-z,max-page-size=16384; then PAGES=-Wl,-z,max-page-size=16384; fi
 "$CC" -pie -s -Wl,--gc-sections,-z,noexecstack $PAGES -o "$OUT/libom_proot.so" "$OBJ"/[0-9]*.o

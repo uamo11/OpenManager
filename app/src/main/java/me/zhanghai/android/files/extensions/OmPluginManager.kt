@@ -17,10 +17,11 @@ object OmPluginManager {
         val records: List<OmExtensionStorage.InstalledPluginRecord>,
         val byExtension: Map<String, List<Pair<OmPluginManifest, OmPluginAction>>>,
         val wildcardFileActions: List<Pair<OmPluginManifest, OmPluginAction>>,
-        val editorActions: List<Pair<OmPluginManifest, OmPluginAction>>
+        val editorActions: List<Pair<OmPluginManifest, OmPluginAction>>,
+        val folderActions: List<Pair<OmPluginManifest, OmPluginAction>>
     ) {
         companion object {
-            val EMPTY = Snapshot(emptyList(), emptyMap(), emptyList(), emptyList())
+            val EMPTY = Snapshot(emptyList(), emptyMap(), emptyList(), emptyList(), emptyList())
         }
     }
 
@@ -43,6 +44,7 @@ object OmPluginManager {
         val byExt = HashMap<String, MutableList<Pair<OmPluginManifest, OmPluginAction>>>()
         val wildcards = ArrayList<Pair<OmPluginManifest, OmPluginAction>>()
         val editors = ArrayList<Pair<OmPluginManifest, OmPluginAction>>()
+        val folders = ArrayList<Pair<OmPluginManifest, OmPluginAction>>()
         for (record in index.plugins) {
             if (!record.enabled) continue
             for (action in record.manifest.actions) {
@@ -58,10 +60,11 @@ object OmPluginManager {
                         }
                     }
                     OmActionType.EDITOR_SELECTION -> editors.add(entry)
+                    OmActionType.FOLDER_ACTION -> folders.add(entry)
                 }
             }
         }
-        snapshot = Snapshot(index.plugins, byExt, wildcards, editors)
+        snapshot = Snapshot(index.plugins, byExt, wildcards, editors, folders)
     }
 
     fun installedPlugins(): List<OmExtensionStorage.InstalledPluginRecord> = snapshot.records
@@ -105,6 +108,8 @@ object OmPluginManager {
     }
 
     fun editorSelectionActions(): List<Pair<OmPluginManifest, OmPluginAction>> = snapshot.editorActions
+
+    fun folderActions(): List<Pair<OmPluginManifest, OmPluginAction>> = snapshot.folderActions
 
     fun installFromBytes(
         filesDir: File,

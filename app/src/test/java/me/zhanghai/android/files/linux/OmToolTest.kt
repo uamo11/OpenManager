@@ -1,0 +1,143 @@
+/*
+ * Copyright (c) 2026 OpenManager
+ * All Rights Reserved.
+ */
+
+package me.zhanghai.android.files.linux
+
+import me.zhanghai.android.files.extensions.OmActionExecutor
+import me.zhanghai.android.files.extensions.OmFormatException
+import me.zhanghai.android.files.extensions.OmPackageSecurity
+import me.zhanghai.android.files.extensions.OmPluginManifest
+import me.zhanghai.android.files.extensions.OmRegistry
+import me.zhanghai.android.files.extensions.OmSecurityException
+import me.zhanghai.android.files.extensions.textFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+
+/** 3.7.0: plugins that bring a program (opencode, uv, Antigravity...) with them. */
+class OmToolTest {
+    private fun manifest(
+        tool: String = TOOL, permissions: String = "\"terminal.exec\", \"network.https\""
+    ) = OmPluginManifest.parse(
+        """
+        {"format": "omplugin", "schemaVersion": 1, "id": "org.test.ai", "name": "AI", "version": "1.0.0",
+         "permissions": [$permissions], "tool": $tool,
+         "description": "Hello", "translations": {"es": {"description": "Hola"}, "id": {"description": "Halo"}},
+         "settings": [{"key": "model", "title": "Model", "optionsCommand": "ai models"}],
+         "actions": [{"id": "open", "type": "folder_action", "title": "Open",
+                      "runner": {"kind": "terminal_command", "commandTemplate": "ai {setting.model} {path}"}}]}
+        """.trimIndent()
+    )
+
+    @Test
+    fun aToolSurvivesTheIndex() {
+        val original = manifest()
+        OmPackageSecurity.validatePluginManifest(original)
+        val again = OmPluginManifest.parse(original.toJson().toString())
+        assertEquals(original, again)
+        assertEquals("/root/.ai/bin/ai", again.tool!!.commands["ai"])
+        assertTrue(again.isConfigurable)
+    }
+
+    @Test
+    fun aToolCannotLeaveItsPlace() {
+        fun refuse(change: (String) -> String, permissions: String = "\"terminal.exec\", \"network.https\"") {
+            val changed = change(TOOL)
+            val e = runCatching { OmPackageSecurity.validatePluginManifest(manifest(changed, permissions)) }.exceptionOrNull()
+            assertTrue("$changed: $e", e is OmSecurityException || e is OmFormatException)
+        }
+        refuse({ it.replace("/root/.ai\"", "/root/../sdcard\"") })
+        refuse({ it.replace("/root/.ai\"", "/root/\"") })
+        refuse({ it.replace("/root/.ai\"", "/etc\"") })
+        refuse({ it.replace("{\"ai\":", "{\"su\":") })
+        refuse({ it.replace("{\"ai\":", "{\"../ai\":") })
+        refuse({ it.replace("\"bash\"", "\"bash; reboot\"") })
+        refuse({ it.replace("\"AI_X\"", "\"LD_PRELOAD\"") })
+        refuse({ it.replace("\"linux\"", "\"windows\"") })
+        refuse({ it }, "\"terminal.exec\"")
+    }
+
+    @Test
+    fun aFolderIsItsOwnWorkingFolder() {
+        val action = manifest().actions.single()
+        val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, "/sdcard/My app/", mapOf("model" to "a/b"))
+        assertEquals("/sdcard/My app", cwd)
+        assertEquals("ai 'a/b' '/sdcard/My app/'", command)
+    }
+
+    @Test
+    fun androidProgramsGoThroughTheLinker() {
+        val tool = manifest(
+            """{"runtime": "android", "commands": {"agy": "antigravity"}, "abis": ["arm64-v8a"],
+                "release": "https://example.com/release.json", "env": {"AI_X": "true"}}"""
+        ).also { OmPackageSecurity.validatePluginManifest(it) }.tool!!
+        val dir = File("/data/om")
+        assertEquals(
+            "runtime=android\nexec=/system/bin/linker64\narg=/data/om/antigravity\nenv=AI_X=true\n",
+            OmTools.definition(tool, "antigravity", dir, 35)
+        )
+        assertEquals(
+            "runtime=android\nexec=/data/om/antigravity\nenv=AI_X=true\n", OmTools.definition(tool, "antigravity", dir, 28)
+        )
+        assertEquals(
+            "runtime=linux\nexec=/root/.ai/bin/ai\nenv=AI_X=1\n",
+            OmTools.definition(manifest().tool!!, "/root/.ai/bin/ai", dir, 35)
+        )
+    }
+
+    @Test
+    fun olderVersionsDoNotSeeTheTools() {
+        fun item(id: String) = """{"format": "omplugin", "id": "$id", "name": "$id", "version": "1.0.0",
+            "downloadUrl": "https://example.com/$id.omplugin", "abis": ["arm64-v8a"]}"""
+        val registry = OmRegistry.parse("""{"schemaVersion": 1, "items": [${item("org.a.a")}], "tools": [${item("org.b.b")}, 3]}""")
+        assertEquals(listOf("org.a.a", "org.b.b"), registry.items.map { it.id })
+        assertEquals(1, registry.skippedItems)
+        assertEquals(listOf("arm64-v8a"), registry.items[1].abis)
+    }
+
+    @Test
+    fun descriptionsInTheLanguageOfThePhone() {
+        val texts = manifest().translations
+        assertEquals("Hola", texts.textFor("description", Locale("es", "MX")))
+        assertEquals("Halo", texts.textFor("description", Locale("in")))
+        assertNull(texts.textFor("description", Locale.FRENCH))
+    }
+
+    @Test
+    fun readsTheOutputOfInstallers() {
+        assertEquals("Downloading 42%", OmLinux.cleanLine("\u001B[2K\u001B[38;5;214mDownloading 42%\u001B[0m "))
+        assertEquals(42, OmTools.percentOf("■■■■ 42%"))
+        assertEquals(12, OmTools.percentOf("######    12.3%"))
+        assertEquals(-1, OmTools.percentOf("Installing"))
+    }
+
+    @Test
+    fun onlyPackageNamesReachTheShell() {
+        for (name in listOf("requests", "requests[socks]", "numpy==2.1.0", "flask>=3", "ruamel.yaml")) {
+            assertTrue(name, OmToolUi.PACKAGE.matches(name))
+        }
+        for (name in listOf("-r", "a;b", "a'b", "\$(x)", "../a", "a b", "git+https://x")) {
+            assertFalse(name, OmToolUi.PACKAGE.matches(name))
+        }
+    }
+
+    @Test
+    fun onlyWebAddressesReachTheBrowser() {
+        assertTrue(OmLinuxLinks.isWebAddress("https://a.b/c?d=e"))
+        for (url in listOf("intent://x", "file:///sdcard/x", "https://a b", "content://x")) {
+            assertFalse(url, OmLinuxLinks.isWebAddress(url))
+        }
+    }
+
+    private companion object {
+        const val TOOL = """{"runtime": "linux", "commands": {"ai": "/root/.ai/bin/ai"}, "abis": ["arm64-v8a"],
+            "packages": ["bash"], "install": "curl -fsSL https://example.com/install | bash", "files": ["/root/.ai"],
+            "version": "ai --version", "env": {"AI_X": "1"}}"""
+    }
+}
