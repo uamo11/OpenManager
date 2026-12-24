@@ -32,6 +32,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /** Installs, updates and removes the programs ([OmTool]) of the plugins. */
 object OmTools {
@@ -129,7 +130,8 @@ object OmTools {
                 OmLinux.runScript(context, "apk add -q --no-progress ${tool.packages.joinToString(" ")}")
             }
             show(R.string.om_tool_step_program)
-            OmLinux.runScript(context, tool.install, tool.env) { line ->
+            val settings = OmPluginManager.settingsFor(manifest.id).mapKeys { "SETTING_${it.key.uppercase(Locale.ROOT)}" }
+            OmLinux.runScript(context, tool.install, tool.env + settings) { line ->
                 show(R.string.om_tool_step_program, percentOf(line), if (percentOf(line) < 0) line else "")
             }
         }

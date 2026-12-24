@@ -147,7 +147,9 @@ data class OmPluginSetting(
     val options: List<String> = emptyList(),
     val description: String = "",
     /** Of a plugin with a [OmTool]: a command that prints one value per line, offered as a list. */
-    val optionsCommand: String = ""
+    val optionsCommand: String = "",
+    /** The [OmTool] is installed again when it changes; its script gets it as `$SETTING_KEY`. */
+    val reinstall: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("key", key)
@@ -157,6 +159,7 @@ data class OmPluginSetting(
         if (options.isNotEmpty()) put("options", JSONArray(options))
         if (description.isNotEmpty()) put("description", description)
         if (optionsCommand.isNotEmpty()) put("optionsCommand", optionsCommand)
+        if (reinstall) put("reinstall", true)
     }
 
     companion object {
@@ -167,7 +170,8 @@ data class OmPluginSetting(
             defaultValue = json.stringOrNull("defaultValue").orEmpty(),
             options = json.stringList("options"),
             description = json.stringOrNull("description").orEmpty(),
-            optionsCommand = json.stringOrNull("optionsCommand").orEmpty()
+            optionsCommand = json.stringOrNull("optionsCommand").orEmpty(),
+            reinstall = json.optBoolean("reinstall", false)
         )
     }
 }

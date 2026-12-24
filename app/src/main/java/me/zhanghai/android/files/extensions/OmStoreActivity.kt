@@ -1100,6 +1100,8 @@ class OmStoreActivity : AppActivity() {
             }
             toast(getString(R.string.om_ext_settings_saved))
             dialog.dismiss()
+            val isOutdated = m.settings.any { it.reinstall && saved[it.key] != current[it.key] }
+            if (isOutdated && OmTools.isReady(this, m)) OmToolUi.installNow(this, m) { render() }
         }
     }
 
