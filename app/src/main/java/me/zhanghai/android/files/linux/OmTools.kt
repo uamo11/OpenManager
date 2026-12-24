@@ -142,7 +142,7 @@ object OmTools {
         writeCommands(context, manifest, tool)
         val output = if (tool.version.isNotEmpty()) OmLinux.runTool(context, tool.version) else ""
         versionFile(context, manifest.id).apply { parentFile!!.mkdirs() }
-            .writeText(VERSION.find(output)?.value ?: output.lines().first().take(40))
+            .writeText(versionOf(output))
     }
 
     private suspend fun installAndroid(
@@ -234,6 +234,12 @@ object OmTools {
     suspend fun size(context: Context, manifest: OmPluginManifest): Long = withContext(Dispatchers.IO) {
         val tool = manifest.tool ?: return@withContext 0L
         OmLinux.size(if (isLast(context, manifest)) listOf(OmLinux.dir(context)) else filesOf(context, manifest, tool))
+    }
+
+    /** From the last line: some programs write notices, with the time, before it. */
+    internal fun versionOf(output: String): String {
+        val line = output.trim().lines().last()
+        return VERSION.find(line)?.value ?: line.take(40)
     }
 
     internal fun percentOf(line: String): Int =

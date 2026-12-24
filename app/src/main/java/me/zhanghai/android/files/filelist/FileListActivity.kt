@@ -525,12 +525,19 @@ class FileListActivity : AppActivity() {
         handleApktoolIntent(intent)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // The plugin store opens its programs in the folder the user came from.
+        if (this::fragmentA.isInitialized) me.zhanghai.android.files.linux.OmToolUi.panelFolder = panelFolder()
+    }
+
+    private fun panelFolder(): String? =
+        runCatching { activeFragment.currentPath }.getOrNull()?.takeIf { it.isLinuxPath }?.toFile()?.path
+
     private fun updateDrawerPluginTools() {
         me.zhanghai.android.files.linux.OmToolUi.fillDrawer(
             this, findViewById(R.id.drawerPluginTools) ?: return,
-            folder = {
-                runCatching { activeFragment.currentPath }.getOrNull()?.takeIf { it.isLinuxPath }?.toFile()?.path
-            },
+            folder = ::panelFolder,
             onOpen = { drawerLayout.closeDrawer(GravityCompat.START) }
         )
     }

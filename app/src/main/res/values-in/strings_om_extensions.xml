@@ -66,7 +66,7 @@
     <string name="om_tool_step_check">Memeriksa apakah bisa berjalan</string>
     <string name="om_tool_ready_format">%1$s %2$s siap</string>
     <string name="om_tool_failed">Tidak dapat dipasang</string>
-    <string name="om_tool_background">Lanjutkan di latar belakang</string>
+    <string name="om_tool_background">Sembunyikan</string>
     <string name="om_tool_unsupported">Membutuhkan ponsel 64-bit (arm64) dengan Android 7 atau lebih baru.</string>
     <string name="om_tool_first_time_format">%1$s akan diunduh dari situs resminya (sekitar %2$d MB). Berfungsi tanpa root dan tanpa Termux.</string>
     <string name="om_tool_status_format">Versi %1$s · %2$s di ponsel</string>

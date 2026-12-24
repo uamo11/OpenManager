@@ -51,6 +51,10 @@ import java.io.File
 object OmToolUi {
     const val SETTING_START_DIR = "start_dir"
 
+    /** The folder open in the active panel, for the screens that are not the explorer. */
+    @Volatile
+    var panelFolder: String? = null
+
     private fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -92,7 +96,7 @@ object OmToolUi {
         }
         val settings = OmPluginManager.settingsFor(manifest.id)
         val own = settings[SETTING_START_DIR]?.takeIf { it.isNotBlank() && !isFolderChosen }
-        val target = sequenceOf(own, folder, @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().path)
+        val target = sequenceOf(own, folder ?: panelFolder, @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().path)
             .filterNotNull().firstOrNull { it != "/" && File(it).isDirectory } ?: "/"
         if (own != null && target != own) activity.toast(activity.getString(R.string.om_tool_folder_missing_format, own))
         runCatching {

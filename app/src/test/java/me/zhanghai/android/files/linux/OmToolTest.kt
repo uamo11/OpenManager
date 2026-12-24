@@ -115,6 +115,8 @@ class OmToolTest {
         assertEquals(42, OmTools.percentOf("■■■■ 42%"))
         assertEquals(12, OmTools.percentOf("######    12.3%"))
         assertEquals(-1, OmTools.percentOf("Installing"))
+        assertEquals("1.6.4", OmTools.versionOf("E1224 02:03:34.762692 notice\n1.6.4\n"))
+        assertEquals("2.1.358", OmTools.versionOf("2.1.358 (Claude Code)"))
     }
 
     @Test
