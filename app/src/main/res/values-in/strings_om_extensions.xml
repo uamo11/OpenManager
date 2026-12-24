@@ -103,6 +103,7 @@
     <string name="om_term_enter_to_close">Enter untuk menutup</string>
     <string name="om_tool_opening_format">Membuka %1$s…</string>
     <string name="om_ext_verified">Diverifikasi oleh OpenManager</string>
+    <string name="om_ext_credit_format">Dibuat dengan %1$s, karya %2$s</string>
     <string name="om_ext_remove_confirm">Hapus dari OpenManager?</string>
     <string name="om_proxy_title">Periksa proxy</string>
     <string name="om_proxy_website">Situs yang diperiksa</string>

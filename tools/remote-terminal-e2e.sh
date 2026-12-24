@@ -11147,6 +11147,11 @@ if tool_plugin netvex; then
     demo_bg tool_proxies
     tool_out=$(tool_wait "proxies done=" 90)
     sleep 1; shot 53c_netvex
+    if find_contains "drag-team" >/dev/null; then
+        pass "the screen of NetVex says whose engine it is"
+    else
+        fail "the screen of NetVex does not credit its author"
+    fi
     log "      $tool_out"
     log "      the proxy was asked for: $(sort "$OUT/proxy_asked.txt" | uniq -c | tr -s ' ' | tr '\n' ';')"
     if [ "$tool_out" = "proxies done=3/3 working=10.0.2.2:8899=http,10.0.2.2:8899=http error=null" ]; then

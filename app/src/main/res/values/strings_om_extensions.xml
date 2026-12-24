@@ -103,6 +103,7 @@
     <string name="om_term_enter_to_close">Enter to close</string>
     <string name="om_tool_opening_format">Opening %1$s…</string>
     <string name="om_ext_verified">Verified by OpenManager</string>
+    <string name="om_ext_credit_format">Made with %1$s, by %2$s</string>
     <string name="om_ext_remove_confirm">Remove it from OpenManager?</string>
     <string name="om_proxy_title">Check proxies</string>
     <string name="om_proxy_website">Website to check</string>

@@ -103,6 +103,7 @@
     <string name="om_term_enter_to_close">Nhấn Enter để đóng</string>
     <string name="om_tool_opening_format">Đang mở %1$s…</string>
     <string name="om_ext_verified">Đã được OpenManager xác minh</string>
+    <string name="om_ext_credit_format">Dùng %1$s của %2$s</string>
     <string name="om_ext_remove_confirm">Gỡ khỏi OpenManager?</string>
     <string name="om_proxy_title">Kiểm tra proxy</string>
     <string name="om_proxy_website">Trang web cần kiểm tra</string>

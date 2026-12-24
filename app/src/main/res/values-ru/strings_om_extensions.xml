@@ -103,6 +103,7 @@
     <string name="om_term_enter_to_close">Enter — закрыть</string>
     <string name="om_tool_opening_format">Открывается %1$s…</string>
     <string name="om_ext_verified">Проверено OpenManager</string>
+    <string name="om_ext_credit_format">На основе %1$s от %2$s</string>
     <string name="om_ext_remove_confirm">Удалить из OpenManager?</string>
     <string name="om_proxy_title">Проверка прокси</string>
     <string name="om_proxy_website">Проверяемый сайт</string>

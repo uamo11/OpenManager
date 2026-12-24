@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.linux
 
 import me.zhanghai.android.files.extensions.OmActionExecutor
+import me.zhanghai.android.files.extensions.OmCredit
 import me.zhanghai.android.files.extensions.OmFormatException
 import me.zhanghai.android.files.extensions.OmPackageSecurity
 import me.zhanghai.android.files.extensions.OmPluginManifest
@@ -17,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
@@ -43,6 +45,23 @@ class OmToolTest {
         assertEquals(original, again)
         assertEquals("/root/.ai/bin/ai", again.tool!!.commands["ai"])
         assertTrue(again.isConfigurable)
+    }
+
+    @Test
+    fun theCreditIsKeptAndOnlyLinksToTheWeb() {
+        fun credit(url: String) = OmCredit.fromJson(
+            JSONObject("""{"name": "NetVex", "author": "drag-team", "license": "Apache-2.0", "url": "$url"}""")
+        )
+        val good = credit("https://github.com/drag-team/netvex-go")!!
+        assertTrue(good.isGitHub)
+        val original = manifest().copy(credit = good)
+        assertEquals(original, OmPluginManifest.parse(original.toJson().toString()))
+        assertFalse(credit("https://github.com.example.org/netvex")!!.isGitHub)
+        for (url in listOf("", "http://github.com/a/b", "intent://x", "file:///sdcard/x", "https://a@github.com/b")) {
+            assertNull(url, credit(url))
+        }
+        assertNull(OmCredit.fromJson(null))
+        assertNull(manifest().credit)
     }
 
     @Test

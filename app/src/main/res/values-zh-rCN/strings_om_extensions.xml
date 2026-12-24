@@ -103,6 +103,7 @@
     <string name="om_term_enter_to_close">按 Enter 关闭</string>
     <string name="om_tool_opening_format">正在打开 %1$s…</string>
     <string name="om_ext_verified">OpenManager 已验证</string>
+    <string name="om_ext_credit_format">基于 %2$s 的 %1$s</string>
     <string name="om_ext_remove_confirm">要从 OpenManager 中移除吗？</string>
     <string name="om_proxy_title">检查代理</string>
     <string name="om_proxy_website">要检查的网站</string>

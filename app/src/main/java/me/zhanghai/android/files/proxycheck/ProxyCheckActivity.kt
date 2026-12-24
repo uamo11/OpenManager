@@ -23,6 +23,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -52,6 +53,8 @@ import me.zhanghai.android.files.linux.OmTools
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.util.createViewIntent
+import me.zhanghai.android.files.util.startActivitySafe
 import kotlin.math.roundToInt
 
 /**
@@ -114,7 +117,17 @@ class ProxyCheckActivity : AppActivity() {
     private fun buildUi(savedWebsite: String) {
         val toolbar = MaterialToolbar(this).apply {
             setTitle(R.string.om_proxy_title)
-            subtitle = "NetVex"
+            // The engine is not ours: whose it is, always in sight.
+            subtitle = "NetVex · drag-team"
+            menu.add("GitHub: drag-team/netvex-go").apply {
+                setIcon(R.drawable.github_icon_white_24dp)
+                icon?.mutate()?.setTint(palette.iconTint)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                setOnMenuItemClickListener {
+                    startActivitySafe(Uri.parse(ENGINE_URL).createViewIntent())
+                    true
+                }
+            }
             setBackgroundColor(palette.toolbarBg)
             setTitleTextColor(palette.textPrimary)
             setSubtitleTextColor(palette.textSecondary)
@@ -542,6 +555,7 @@ class ProxyCheckActivity : AppActivity() {
         private const val KEY_MEASUREMENTS = "measurements"
         private const val KEY_LOCAL = "allow_local"
         private const val KEY_PROXY_RESOLVES = "proxy_resolves"
+        private const val ENGINE_URL = "https://github.com/drag-team/netvex-go"
         private const val DEFAULT_WEBSITE = "https://example.com/"
         private const val MAX_FILE_BYTES = 8 * 1024 * 1024
         /** EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, ignored before Android 8. */

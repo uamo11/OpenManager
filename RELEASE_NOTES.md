@@ -1,3 +1,10 @@
+# OpenManager v3.8.1: Créditos al autor de NetVex
+
+### 🤝 Cada uno con su nombre
+- El motor de **NetVex** es de [drag-team](https://github.com/drag-team/netvex-go) (Apache-2.0), y ahora se ve: su nombre sale en la Tienda, en la ficha del plugin y en la pantalla de comprobar proxies, con el **icono de GitHub** que abre su repositorio.
+- La insignia de verificado sigue diciendo solo quién publica el plugin, no quién hizo lo que lleva dentro.
+- Cualquier plugin puede dar créditos así, con el campo `credit` de su `manifest.json`.
+
 # OpenManager v3.8.0: Comprobador de proxies NetVex con interfaz propia y encerrado, tienda con iconos nuevos y plugins verificados
 
 ### 🛡️ NetVex: qué proxies funcionan de verdad

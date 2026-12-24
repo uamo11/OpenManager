@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -57,6 +58,8 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.util.createViewIntent
+import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.update.UpdateChecker
 import java.io.File
 
@@ -352,6 +355,17 @@ class OmStoreActivity : AppActivity() {
         text = SpannableStringBuilder(text).append("\u00A0\u00A0").apply {
             setSpan(ImageSpan(icon, iconAlignment), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+    }
+
+    /** The badge is for who packs the plugin; this, for who made what it has inside. */
+    private fun makeCredit(credit: OmCredit, size: Float): TextView = TextView(this).apply {
+        val words = getString(R.string.om_ext_credit_format, credit.name, credit.author) +
+            if (credit.license.isNotEmpty()) " · ${credit.license}" else ""
+        text = if (credit.isGitHub) withLeadingIcon(words, R.drawable.github_icon_white_24dp, palette.textPrimary) else words
+        contentDescription = if (credit.isGitHub) "GitHub: $words" else words
+        textSize = size
+        setTextColor(palette.textPrimary)
+        setPadding(0, 0, 0, dp(2))
     }
 
     private fun isOfficial(item: OmRegistryItem): Boolean =
@@ -761,6 +775,7 @@ class OmStoreActivity : AppActivity() {
                 setPadding(0, dp(1), 0, dp(2))
                 withVerified(isOfficial(item))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            item.credit?.let { info.addView(makeCredit(it, 11.5f)) }
             info.addView(TextView(this).apply {
                 text = item.localizedDescription
                 textSize = 12.5f
@@ -843,6 +858,7 @@ class OmStoreActivity : AppActivity() {
             title = item.name,
             subtitle = "v${item.version} · ${item.displayCategory} · ${item.author}",
             isVerified = isOfficial(item),
+            credit = item.credit,
             description = item.localizedDescription,
             permissionsText = perms,
             sha256 = item.sha256,
@@ -871,6 +887,7 @@ class OmStoreActivity : AppActivity() {
             title = m.name,
             subtitle = "v${m.version} · ${m.category.ifBlank { "Plugins" }} · ${m.author}",
             isVerified = isOfficial(m.id, true, rec.sha256),
+            credit = m.credit ?: catalogItem?.credit,
             description = m.localizedDescription,
             permissionsText = perms,
             sha256 = rec.sha256,
@@ -907,6 +924,7 @@ class OmStoreActivity : AppActivity() {
             title = m.name,
             subtitle = "v${m.version} · ${m.author} · ${getString(R.string.om_ext_theme_icons_format, m.mode, m.icons.size)}",
             isVerified = isOfficial(m.id, false, rec.sha256),
+            credit = null,
             description = m.description,
             permissionsText = getString(R.string.om_ext_no_permissions),
             sha256 = rec.sha256,
@@ -937,6 +955,7 @@ class OmStoreActivity : AppActivity() {
         title: String,
         subtitle: String,
         isVerified: Boolean,
+        credit: OmCredit?,
         description: String,
         permissionsText: String,
         sha256: String?,
@@ -986,6 +1005,13 @@ class OmStoreActivity : AppActivity() {
             ?.let { makeSettingsGearButton {} }
         gear?.let { header.addView(it) }
         body.addView(header)
+        if (credit != null) {
+            body.addView(makeCredit(credit, 13f).apply {
+                setPadding(0, dp(12), 0, dp(4))
+                paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                setOnClickListener { startActivitySafe(Uri.parse(credit.url).createViewIntent()) }
+            })
+        }
 
         body.addView(TextView(this).apply {
             text = description

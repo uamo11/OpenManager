@@ -1,0 +1,1 @@
+• NetVex 现已标明其作者 drag-team：商店和插件界面均显示名称与 GitHub 链接

@@ -251,6 +251,35 @@ data class OmTool(
     }
 }
 
+/** Whose work the plugin is made with, when that is not its author: shown with a link to it. */
+data class OmCredit(
+    val name: String,
+    val author: String,
+    val url: String,
+    val license: String = ""
+) {
+    val isGitHub: Boolean get() = url.startsWith("https://github.com/")
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("name", name)
+        put("author", author)
+        put("url", url)
+        if (license.isNotEmpty()) put("license", license)
+    }
+
+    companion object {
+        /** Null without one, and also if it is not valid: a plugin works the same without it. */
+        fun fromJson(json: JSONObject?): OmCredit? {
+            fun text(key: String) = json?.stringOrNull(key).orEmpty().trim()
+                .takeIf { it.length <= 60 && it.none { char -> char.isISOControl() } }.orEmpty()
+            val credit = OmCredit(text("name"), text("author"), json?.stringOrNull("url").orEmpty(), text("license"))
+            return credit.takeIf {
+                it.name.isNotEmpty() && it.author.isNotEmpty() && OmPackageSecurity.isSafeHttpsUrl(it.url)
+            }
+        }
+    }
+}
+
 /** Texts of the plugin in other languages: `{"es": {"description": "..."}}`. */
 internal fun JSONObject.localizedTexts(): Map<String, Map<String, String>> {
     val json = opt("translations") as? JSONObject ?: return emptyMap()
@@ -286,7 +315,8 @@ data class OmPluginManifest(
     val screenshots: List<String> = emptyList(),
     val settings: List<OmPluginSetting> = emptyList(),
     val tool: OmTool? = null,
-    val translations: Map<String, Map<String, String>> = emptyMap()
+    val translations: Map<String, Map<String, String>> = emptyMap(),
+    val credit: OmCredit? = null
 ) {
     val localizedDescription: String get() = translations.textFor("description") ?: description
 
@@ -311,6 +341,7 @@ data class OmPluginManifest(
         if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
         tool?.let { put("tool", it.toJson()) }
         if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
+        credit?.let { put("credit", it.toJson()) }
     }
 
     companion object {
@@ -330,7 +361,8 @@ data class OmPluginManifest(
             screenshots = json.stringList("screenshots"),
             settings = json.objectList("settings").map { OmPluginSetting.fromJson(it) },
             tool = (json.opt("tool") as? JSONObject)?.let { OmTool.fromJson(it) },
-            translations = json.localizedTexts()
+            translations = json.localizedTexts(),
+            credit = OmCredit.fromJson(json.opt("credit") as? JSONObject)
         )
 
         fun parse(text: String): OmPluginManifest = fromJson(OmJson.parseObject(text))
@@ -518,7 +550,8 @@ data class OmRegistryItem(
     val settings: List<OmPluginSetting> = emptyList(),
     /** The phones it works on (a plugin with a [OmTool]). Empty: any. */
     val abis: List<String> = emptyList(),
-    val translations: Map<String, Map<String, String>> = emptyMap()
+    val translations: Map<String, Map<String, String>> = emptyMap(),
+    val credit: OmCredit? = null
 ) {
     val localizedDescription: String get() = translations.textFor("description") ?: description
 
@@ -554,6 +587,7 @@ data class OmRegistryItem(
         if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
         if (abis.isNotEmpty()) put("abis", JSONArray(abis))
         if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
+        credit?.let { put("credit", it.toJson()) }
     }
 
     companion object {
@@ -597,7 +631,8 @@ data class OmRegistryItem(
                 screenshots = screenshots,
                 settings = settings,
                 abis = json.stringList("abis").take(8),
-                translations = runCatching { json.localizedTexts() }.getOrDefault(emptyMap())
+                translations = runCatching { json.localizedTexts() }.getOrDefault(emptyMap()),
+                credit = OmCredit.fromJson(json.opt("credit") as? JSONObject)
             )
         }
     }
