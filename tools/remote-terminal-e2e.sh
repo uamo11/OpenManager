@@ -222,7 +222,10 @@ cpos=""
 for _ in $(seq 1 25); do
     if cpos=$(find_text "Check for updates" "Buscar actualizaciones"); then
         # Found under the navigation bar (last row of the list): the hold would land on the bar.
-        [ "${cpos#* }" -lt $((th * 85 / 100)) ] && break
+        if [ "${cpos#* }" -lt $((th * 85 / 100)) ]; then
+            # The list may still be moving: its place once it stops.
+            sleep 1; cpos=$(find_text "Check for updates" "Buscar actualizaciones") && break
+        fi
         cpos=""
         timeout 10 adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 2)) 400; sleep 1
         continue

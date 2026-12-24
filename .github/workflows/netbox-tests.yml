@@ -19,3 +19,32 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - run: sh native/om-box/tests/netbox-tests.sh
+
+  android:
+    name: om-netbox on Android (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first with a 64-bit phone in OmLinux, the one that forbids downloaded programs, a new one.
+        api: [ 24, 29, 34 ]
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build om-box for the emulator
+      run: |
+        rustup target add x86_64-linux-android
+        export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android24-clang"
+        cd native/om-box && cargo build --release --locked --target x86_64-linux-android
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ matrix.api }}
+        target: default
+        arch: x86_64
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
+        script: sh native/om-box/tests/netbox-android.sh native/om-box/target/x86_64-linux-android/release/om-box
