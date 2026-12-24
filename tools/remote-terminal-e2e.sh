@@ -11155,6 +11155,12 @@ if tool_plugin opencode; then
             "install ready=true version="*"error=null") pass "Claude Code installs with its official installer and starts" ;;
             *) fail "Claude Code did not install (${tool_ready:-timeout})" ;;
         esac
+        # Its first screen, before any sign-in: also the store's sample picture.
+        demo_bg tool_open; sleep 20
+        adb shell input keyevent KEYCODE_BACK; sleep 2
+        shot 53b_claude_first_screen
+        adb shell am force-stop $PKG; sleep 1
+        adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
     fi
     adb logcat -c
     demo_bg tool_remove
