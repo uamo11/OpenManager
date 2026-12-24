@@ -823,6 +823,11 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.accentColor)
         })
         header.addView(titleCol)
+        // Not a third button of the dialog: they were stacked and the last one cut off.
+        val gear = settingsRecord
+            ?.takeIf { it.manifest.isConfigurable && primaryLabel != getString(R.string.om_ext_plugin_settings) }
+            ?.let { makeSettingsGearButton {} }
+        gear?.let { header.addView(it) }
         body.addView(header)
 
         body.addView(TextView(this).apply {
@@ -906,12 +911,11 @@ class OmStoreActivity : AppActivity() {
         if (primaryLabel != null && onPrimary != null) {
             builder.setPositiveButton(primaryLabel) { _, _ -> onPrimary() }
         }
-        if (settingsRecord != null && settingsRecord.manifest.isConfigurable && primaryLabel != getString(R.string.om_ext_plugin_settings)) {
-            builder.setNeutralButton(R.string.om_ext_plugin_settings) { _, _ ->
-                showPluginSettingsDialog(settingsRecord)
-            }
+        val dialog = builder.show()
+        gear?.setOnClickListener {
+            dialog.dismiss()
+            settingsRecord?.let { showPluginSettingsDialog(it) }
         }
-        builder.show()
     }
 
     private fun showFullscreenImage(title: String, bitmap: Bitmap) {
