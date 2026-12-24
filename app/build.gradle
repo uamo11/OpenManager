@@ -475,10 +475,13 @@ dependencies {
 
     // Java of a DEX, and DEX to JAR: dex2jar makes the class files and CFR decompiles them.
     implementation('de.femtopedia.dex2jar:dex-translator:2.4.39') {
-        // Only for its command line and its tests; it has another copy of ASM inside.
+        // A copy of ASM and of the old dx, and what only its command line and its tests need.
         exclude group: 'de.femtopedia.dex2jar', module: 'd2j-external'
         exclude group: 'de.femtopedia.dex2jar', module: 'd2j-base-cmd'
+        exclude group: 'org.ow2.asm', module: 'asm-util'
     }
+    // dex2jar leaves it out, for its copy.
+    implementation 'org.ow2.asm:asm:9.11.1'
     implementation 'org.benf:cfr:0.152'
     // JAR to DEX: D8. Only what it needs is left in the APK (see proguard-rules.pro).
     implementation 'com.android.tools:r8:8.13.19'
