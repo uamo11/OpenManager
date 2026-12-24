@@ -11139,6 +11139,11 @@ if tool_plugin netvex; then
         "install ready=true version=1."*"error=null") pass "NetVex installs and starts behind its lock" ;;
         *) fail "NetVex did not install (${tool_ready:-timeout})"; adb logcat -d | grep -iE "OMTools|avc: denied.*netvex" | tail -8 | tee -a "$REPORT" ;;
     esac
+    if [ "$(tool_wait "newer=" 30)" = "newer=false" ]; then
+        pass "NetVex, just installed, is not offered an update"
+    else
+        fail "an update is offered for the newest NetVex"
+    fi
     : > "$OUT/proxy_asked.txt"
     python3 tools/connect-proxy.py 8899 120 "$OUT/proxy_asked.txt" & proxy_pid=$!
     printf '10.0.2.2:8899\nann:secret@10.0.2.2:8899\n10.0.2.2:8898\nauto://bad\n' > "$OUT/proxies.txt"
@@ -11214,11 +11219,47 @@ if tool_plugin opencode; then
         adb shell am force-stop $PKG; sleep 1
         adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
     fi
-    adb logcat -c
-    demo_bg tool_remove
-    log "      $(tool_wait "remove left=" 90)"
 else
     fail "the plugin OpenCode could not be downloaded"
+fi
+# Uninstalling, one by one: each takes its own things and leaves the others working.
+tool_removed() {
+    tool_out=""
+    tool_plugin "$1" || return 1
+    demo_bg tool_remove
+    tool_out=$(tool_wait "remove org.openmanager.$1 " 180)
+    log "      ${tool_out:-$1: no answer}"
+    [[ "$tool_out" == *" error=null "* ]]
+}
+adb logcat -c
+if tool_removed claude-code && [[ "${tool_out#*left=}" != *claude* ]] && [[ "$tool_out" == *opencode* ]]; then
+    pass "uninstalling Claude Code leaves nothing of it and does not touch the others"
+else
+    fail "Claude Code was not uninstalled well"
+fi
+if tool_plugin opencode; then
+    demo_bg tool_open; sleep 20
+    oc_before=$(adb shell "ps -A -o ARGS" | grep -c "/root/.opencode/bin/opencode")
+    adb shell input keyevent KEYCODE_HOME; sleep 1
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
+    tool_removed opencode; oc_ok=$?
+    sleep 2; oc_after=$(adb shell "ps -A -o ARGS" | grep -c "/root/.opencode/bin/opencode")
+    log "      OpenCode processes: $oc_before before, $oc_after after"
+    if [ $oc_ok = 0 ] && [ "$oc_before" -gt 0 ] && [ "$oc_after" = 0 ] && [[ "${tool_out#*left=}" != *opencode* ]]; then
+        pass "uninstalling OpenCode while it is open ends it and leaves nothing of it"
+    else
+        fail "OpenCode was not uninstalled well"
+    fi
+fi
+if tool_removed pip-uv && [[ "$tool_out" == *"left=true alpine=false programs=[org.openmanager.netvex] commands=[] android=[org.openmanager.netvex]"* ]]; then
+    pass "the last program of Alpine takes Alpine with it, and NetVex stays"
+else
+    fail "Pip (uv) was not uninstalled well"
+fi
+if tool_removed netvex && [[ "$tool_out" == *"left=false "* ]]; then
+    pass "uninstalling the last program leaves nothing on the phone"
+else
+    fail "NetVex was not uninstalled well"
 fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_tool

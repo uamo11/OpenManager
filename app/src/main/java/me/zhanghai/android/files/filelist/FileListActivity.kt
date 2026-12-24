@@ -875,6 +875,7 @@ class FileListActivity : AppActivity() {
                     tools.progress.first { it[manifest.id]?.isRunning == false }.getValue(manifest.id).let {
                         log("install ready=${tools.isReady(this@FileListActivity, manifest)} version=${tools.version(this@FileListActivity, manifest.id)} error=${it.error}")
                     }
+                    log("newer=${tools.hasUpdate(this@FileListActivity, manifest)}")
                 }
                 "tool_run" -> {
                     val command = java.io.File(dir, "command.txt").readText().trim()
@@ -899,9 +900,14 @@ class FileListActivity : AppActivity() {
                 }
                 "tool_open" -> me.zhanghai.android.files.linux.OmToolUi.open(this@FileListActivity, manifest, dir.path)
                 "tool_remove" -> {
-                    tools.remove(this@FileListActivity, manifest)
-                    plugins.uninstall(this@FileListActivity, manifest.id)
-                    log("remove left=${me.zhanghai.android.files.linux.OmLinux.dir(this@FileListActivity).exists()}")
+                    val error = runCatching { tools.remove(this@FileListActivity, manifest) }.exceptionOrNull()
+                    if (error == null) plugins.uninstall(this@FileListActivity, manifest.id)
+                    val root = me.zhanghai.android.files.linux.OmLinux.dir(this@FileListActivity)
+                    fun list(path: String) = java.io.File(root, path).list().orEmpty().sorted().joinToString(",")
+                    log(
+                        "remove ${manifest.id} error=$error left=${root.exists()} alpine=${java.io.File(root, "rootfs").exists()} " +
+                            "programs=[${list("versions")}] commands=[${list("tools")}] android=[${list("android")}] home=[${list("rootfs/root")}]"
+                    )
                 }
             }
         }

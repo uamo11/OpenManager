@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +105,15 @@ object ProxyCheck {
     fun stop() {
         job?.cancel()
     }
+
+    /** The plugin is removed: neither its options nor the last results stay. */
+    suspend fun clear(context: Context) {
+        job?.cancelAndJoin()
+        _state.value = State()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    internal const val PREFS = "om_proxy_check"
 
     private suspend fun buildInput(context: Context, entries: List<ProxyEntry>, options: Options): ByteArray {
         val host = URL(options.website).host.removeSurrounding("[", "]")

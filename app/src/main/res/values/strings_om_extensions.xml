@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">Version %1$s · %2$s on this phone</string>
     <string name="om_tool_not_installed">The program is not downloaded yet</string>
     <string name="om_tool_update">Update</string>
-    <string name="om_tool_remove_format">%1$s will be deleted from this phone (%2$s).</string>
+    <string name="om_tool_remove_format">%1$s will be deleted from this phone, with everything it saved (%2$s).</string>
+    <string name="om_tool_removing">Deleting…</string>
+    <string name="om_tool_newest">up to date</string>
     <string name="om_tool_remove_last">It is the last program of this kind: the settings, sessions and packages saved by all of them are deleted too. Your own files are not touched.</string>
     <string name="om_tool_folder_missing_format">Folder not found: %1$s</string>
     <string name="om_tool_choose">Choose</string>

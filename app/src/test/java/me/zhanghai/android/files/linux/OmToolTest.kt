@@ -65,6 +65,28 @@ class OmToolTest {
     }
 
     @Test
+    fun anUpdateIsOnlyAnotherVersion() {
+        assertTrue(OmTools.isSameVersion("1.0.2", "1.0.2"))
+        assertTrue(OmTools.isSameVersion("1.0.2", "1.0.2.1"))
+        assertFalse(OmTools.isSameVersion("1.0.2", "1.0.20"))
+        assertFalse(OmTools.isSameVersion("1.0.2", "1.0.3"))
+        assertFalse(OmTools.isSameVersion("", "1.0.3"))
+    }
+
+    @Test
+    fun onlyTheProgramsBeingRemovedAreEnded() {
+        val root = "/data/user/0/com.y.om/no_backup/om-linux"
+        fun line(path: String) = "7f00-7f10 r-xp 00000000 fd:00 123 /data/data/com.y.om/no_backup/om-linux$path"
+        val opencode = listOf(File("$root/rootfs/root/.opencode"))
+        assertTrue(OmLinux.usesAny("0-1 r-xp 0 0:0 0\n" + line("/rootfs/root/.opencode/bin/opencode"), opencode))
+        assertTrue(OmLinux.usesAny(line("/rootfs/root/.opencode (deleted)"), opencode))
+        assertFalse(OmLinux.usesAny(line("/rootfs/root/.opencode2/bin/x"), opencode))
+        assertFalse(OmLinux.usesAny(line("/rootfs/root/.local/bin/uv"), opencode))
+        assertTrue(OmLinux.usesAny(line("/rootfs/root/.local/bin/uv"), listOf(File(root))))
+        assertFalse(OmLinux.usesAny("7f00-7f10 r-xp 0 fd:00 1 /data/app/com.y.om/lib/libom_box.so", listOf(File(root))))
+    }
+
+    @Test
     fun aToolCannotLeaveItsPlace() {
         fun refuse(change: (String) -> String, permissions: String = "\"terminal.exec\", \"network.https\"") {
             val changed = change(TOOL)

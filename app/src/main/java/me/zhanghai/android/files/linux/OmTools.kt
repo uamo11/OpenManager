@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -28,6 +30,7 @@ import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmPluginManifest
 import me.zhanghai.android.files.extensions.OmTool
 import me.zhanghai.android.files.extensions.requireString
+import me.zhanghai.android.files.proxycheck.ProxyCheck
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -66,7 +69,7 @@ object OmTools {
     private fun exists(context: Context, pluginId: String, tool: OmTool, program: String): Boolean {
         val file = if (tool.isAndroid) File(androidDir(context, pluginId), program) else OmLinux.hostFile(context, program)
         // A link of Alpine points to a place that only exists inside it.
-        return runCatching { android.system.Os.lstat(file.path) }.isSuccess
+        return OmLinux.exists(file)
     }
 
     /** The program of a tool with its own screen, or null if it is not installed. */
@@ -80,6 +83,31 @@ object OmTools {
 
     fun version(context: Context, pluginId: String): String =
         runCatching { versionFile(context, pluginId).readText() }.getOrDefault("")
+
+    /** The checksum of the installed package of a [OmTool.ANDROID] one. */
+    private fun releaseFile(context: Context, pluginId: String) = File(OmLinux.dir(context), "releases/$pluginId")
+
+    /**
+     * Whether its site has another version than the installed one. Null: not known, without a
+     * connection or for the programs of Alpine, whose own installer looks for it.
+     */
+    suspend fun hasUpdate(context: Context, manifest: OmPluginManifest): Boolean? = withContext(Dispatchers.IO) {
+        val tool = manifest.tool?.takeIf { it.isAndroid && isReady(context, manifest) } ?: return@withContext null
+        try {
+            val release = readRelease(context, tool)
+            val installed = runCatching { releaseFile(context, manifest.id).readText() }.getOrNull()
+            if (installed != null) !installed.equals(release.requireString("sha512"), true)
+            // Installed before 3.8.1, which is the first that writes it down.
+            else !isSameVersion(version(context, manifest.id), release.requireString("version"))
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not look for a new ${manifest.id}: $e")
+            null
+        }
+    }
+
+    /** A package may add a number to the version of its program: 1.0.2 and 1.0.2.1. */
+    internal fun isSameVersion(installed: String, released: String): Boolean = installed.isNotEmpty() &&
+        released.startsWith(installed) && released.getOrNull(installed.length)?.isDigit() != true
 
     /** Installs it or, if it is there, brings the newest version. */
     fun install(context: Context, manifest: OmPluginManifest) {
@@ -158,8 +186,7 @@ object OmTools {
     private suspend fun installAndroid(
         context: Context, manifest: OmPluginManifest, tool: OmTool, onProgress: (Int) -> Unit
     ) {
-        val address = tool.release.replace("{abi}", OmLinux.abi(context).orEmpty())
-        val release = OmJson.parseObject(withContext(Dispatchers.IO) { readText(address) })
+        val release = withContext(Dispatchers.IO) { readRelease(context, tool) }
         val url = release.requireString("url")
         if (!OmPackageSecurity.isSafeHttpsUrl(url)) throw OmFormatException("Address not allowed: $url")
         val dir = androidDir(context, manifest.id)
@@ -168,18 +195,23 @@ object OmTools {
         try {
             OmLinux.deleteTree(staging)
             staging.mkdirs()
-            OmLinux.download(url, archive, "SHA-512", release.requireString("sha512"), onProgress)
+            val sha512 = release.requireString("sha512")
+            OmLinux.download(url, archive, "SHA-512", sha512, onProgress)
             onProgress(-1)
             OmLinux.extract(context, archive, staging)
             tool.commands.values.forEach { File(staging, it).setExecutable(true, true) }
             OmLinux.deleteTree(dir)
             if (!staging.renameTo(dir)) throw IOException("Cannot create $dir")
+            releaseFile(context, manifest.id).apply { parentFile!!.mkdirs() }.writeText(sha512)
             File(OmLinux.dir(context), "home").mkdirs()
         } finally {
             archive.delete()
             OmLinux.deleteTree(staging)
         }
     }
+
+    private fun readRelease(context: Context, tool: OmTool) =
+        OmJson.parseObject(readText(tool.release.replace("{abi}", OmLinux.abi(context).orEmpty())))
 
     private fun readText(address: String): String {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
@@ -219,32 +251,65 @@ object OmTools {
         for ((name, value) in tool.env) append("env=").append(name).append('=').append(value).append('\n')
     }
 
-    /** Whether removing [manifest] also removes Alpine, with the settings and sessions of the tools. */
-    fun isLast(context: Context, manifest: OmPluginManifest): Boolean = OmPluginManager.installedPlugins()
-        .none { it.manifest.id != manifest.id && it.manifest.tool != null && versionFile(context, it.manifest.id).isFile }
+    private fun othersInstalled(context: Context, manifest: OmPluginManifest): List<OmTool> =
+        OmPluginManager.installedPlugins().map { it.manifest }
+            .filter { it.id != manifest.id && versionFile(context, it.id).isFile }.mapNotNull { it.tool }
 
-    suspend fun remove(context: Context, manifest: OmPluginManifest) = withContext(Dispatchers.IO) {
-        val tool = manifest.tool ?: return@withContext
-        cancel(manifest.id)
+    /** Whether removing [manifest] also removes Alpine, with what all the programs saved there. */
+    fun isLast(context: Context, manifest: OmPluginManifest): Boolean = OmLinux.isInstalled(context) &&
+        OmLinux.rootfs(context).let { rootfs -> filesOf(context, manifest).any { rootfs.startsWith(it) } }
+
+    /**
+     * Ends the program and deletes it with all it saved. It goes on if the screen is closed, and
+     * throws if something is left.
+     */
+    suspend fun remove(context: Context, manifest: OmPluginManifest) {
+        val app = context.applicationContext
+        scope.async { doRemove(app, manifest) }.await()
+    }
+
+    private suspend fun doRemove(context: Context, manifest: OmPluginManifest) {
+        val tool = manifest.tool ?: return
+        val installation = synchronized(jobs) { jobs[manifest.id] }
+        installation?.cancelAndJoin()
+        if (tool.ui == OmTool.UI_PROXY_CHECK) ProxyCheck.clear(context)
         lock.withLock {
-            if (isLast(context, manifest)) {
-                OmLinux.deleteTree(OmLinux.dir(context))
-            } else {
+            val files = filesOf(context, manifest)
+            val hadAlpine = OmLinux.isInstalled(context)
+            OmLinux.stopProcesses(files)
+            for (file in files) OmLinux.deleteTree(file)
+            if (OmLinux.dir(context).isDirectory) {
+                if (hadAlpine && !OmLinux.isInstalled(context)) {
+                    for (name in SHARED_COMMANDS) File(OmLinux.toolsDir(context), name).delete()
+                }
                 for (name in tool.commands.keys) File(OmLinux.toolsDir(context), name).delete()
-                for (file in filesOf(context, manifest, tool)) OmLinux.deleteTree(file)
-                versionFile(context, manifest.id).delete()
                 OmLinux.refreshLinks(context)
             }
+            files.firstOrNull { OmLinux.exists(it) }?.let { throw IOException("Could not delete $it") }
+            versionFile(context, manifest.id).delete()
+            releaseFile(context, manifest.id).delete()
         }
         _progress.update { it - manifest.id }
     }
 
-    private fun filesOf(context: Context, manifest: OmPluginManifest, tool: OmTool): List<File> =
-        if (tool.isAndroid) listOf(androidDir(context, manifest.id)) else tool.files.map { OmLinux.hostFile(context, it) }
+    /** What removing [manifest] deletes: what nobody else uses goes with it. */
+    private fun filesOf(context: Context, manifest: OmPluginManifest): List<File> {
+        val tool = manifest.tool ?: return emptyList()
+        val others = othersInstalled(context, manifest)
+        return when {
+            others.isEmpty() -> listOf(OmLinux.dir(context))
+            tool.isAndroid -> listOfNotNull(
+                androidDir(context, manifest.id),
+                // Shared by them; a locked one saves nothing.
+                File(OmLinux.dir(context), "home").takeIf { !tool.isLocked && others.none { it.isAndroid && !it.isLocked } }
+            )
+            others.all { it.isAndroid } -> listOf(OmLinux.rootfs(context))
+            else -> (tool.files + SAVED_FILES[manifest.id].orEmpty()).map { OmLinux.hostFile(context, it) }
+        }
+    }
 
     suspend fun size(context: Context, manifest: OmPluginManifest): Long = withContext(Dispatchers.IO) {
-        val tool = manifest.tool ?: return@withContext 0L
-        OmLinux.size(if (isLast(context, manifest)) listOf(OmLinux.dir(context)) else filesOf(context, manifest, tool))
+        OmLinux.size(filesOf(context, manifest))
     }
 
     /** From the last line: some programs write notices, with the time, before it. */
@@ -257,6 +322,15 @@ object OmTools {
         PERCENT.findAll(line).lastOrNull()?.groupValues?.get(1)?.toDoubleOrNull()?.toInt()?.takeIf { it in 0..100 } ?: -1
 
     private const val TAG = "OMTools"
+    /** Settings, sessions and sign-ins that the first versions of these plugins do not list. */
+    private val SAVED_FILES = mapOf(
+        "org.openmanager.opencode" to listOf(
+            "/root/.config/opencode", "/root/.local/share/opencode", "/root/.local/state/opencode", "/root/.cache/opencode"
+        ),
+        "org.openmanager.claude-code" to listOf(
+            "/root/.claude", "/root/.claude.json", "/root/.claude.json.backup", "/root/.local/state/claude", "/root/.cache/claude"
+        )
+    )
     private val VERSION = Regex("\\d+(?:\\.\\d+)+")
     private val PERCENT = Regex("(\\d{1,3}(?:\\.\\d+)?)\\s?%")
     private val SHARED_COMMANDS_DIRS = mapOf("git" to "/usr/bin", "apk" to "/sbin")

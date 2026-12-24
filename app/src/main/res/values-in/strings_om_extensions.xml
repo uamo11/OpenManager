@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">Versi %1$s · %2$s di ponsel</string>
     <string name="om_tool_not_installed">Program belum diunduh</string>
     <string name="om_tool_update">Perbarui</string>
-    <string name="om_tool_remove_format">%1$s akan dihapus dari ponsel (%2$s).</string>
+    <string name="om_tool_remove_format">%1$s akan dihapus dari ponsel beserta semua yang disimpannya (%2$s).</string>
+    <string name="om_tool_removing">Menghapus…</string>
+    <string name="om_tool_newest">versi terbaru</string>
     <string name="om_tool_remove_last">Ini program terakhir dari jenis ini: setelan, sesi, dan paket yang disimpan semuanya juga dihapus. File Anda tidak tersentuh.</string>
     <string name="om_tool_folder_missing_format">Folder tidak ditemukan: %1$s</string>
     <string name="om_tool_choose">Pilih</string>

@@ -1,9 +1,16 @@
-# OpenManager v3.8.1: Créditos al autor de NetVex
+# OpenManager v3.8.1: Los programas de los plugins se actualizan y se desinstalan bien
 
-### 🤝 Cada uno con su nombre
-- El motor de **NetVex** es de [drag-team](https://github.com/drag-team/netvex-go) (Apache-2.0), y ahora se ve: su nombre sale en la Tienda, en la ficha del plugin y en la pantalla de comprobar proxies, con el **icono de GitHub** que abre su repositorio.
-- La insignia de verificado sigue diciendo solo quién publica el plugin, no quién hizo lo que lleva dentro.
-- Cualquier plugin puede dar créditos así, con el campo `credit` de su `manifest.json`.
+### 🔄 Actualizar
+- En **⚙** de NetVex y Antigravity, **Actualizar** solo aparece si hay una versión nueva. Si no, pone que está al día. Antes salía siempre y volvía a descargar lo mismo.
+- Al actualizar uno de estos plugins también se actualiza su programa, si trae uno nuevo.
+
+### 🗑️ Desinstalar
+- Quitar un plugin cierra su programa si está abierto y borra **todo lo que guardó**: ajustes, sesiones e inicio de sesión. Antes, los de OpenCode y Claude Code se quedaban si había otro programa instalado.
+- Al quitar el último programa que usa Alpine Linux se borra también Alpine, aunque sigan NetVex o Antigravity.
+- Se ve que está borrando, continúa aunque cierres la pantalla, y si algo no se puede borrar te lo dice.
+
+### 🤝 NetVex
+- Su motor es de [drag-team](https://github.com/drag-team/netvex-go) (Apache-2.0): ahora lo dice, con un enlace a su GitHub, en la ficha del plugin y en su pantalla.
 
 # OpenManager v3.8.0: Comprobador de proxies NetVex con interfaz propia y encerrado, tienda con iconos nuevos y plugins verificados
 

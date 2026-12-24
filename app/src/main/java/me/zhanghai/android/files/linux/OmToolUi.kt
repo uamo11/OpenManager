@@ -244,14 +244,21 @@ object OmToolUi {
             MaterialAlertDialogBuilder(activity)
                 .setTitle(manifest.name)
                 .setMessage(text)
-                .setPositiveButton(R.string.remove) { _, _ ->
-                    activity.lifecycleScope.launch {
-                        OmTools.remove(activity, manifest)
-                        onRemoved()
-                    }
-                }
+                .setPositiveButton(R.string.remove) { _, _ -> removeNow(activity, manifest, onRemoved) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+        }
+    }
+
+    private fun removeNow(activity: AppCompatActivity, manifest: OmPluginManifest, onRemoved: () -> Unit) {
+        val waiting = MaterialAlertDialogBuilder(activity).setTitle(manifest.name).setMessage(R.string.om_tool_removing)
+            .setCancelable(false).show()
+        activity.lifecycleScope.launch {
+            val result = runCatching { OmTools.remove(activity, manifest) }
+            waiting.dismiss()
+            (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+            // With something left the plugin stays, to try it again.
+            result.onSuccess { onRemoved() }.onFailure { activity.toast(it.message ?: it.toString()) }
         }
     }
 
@@ -271,12 +278,6 @@ object OmToolUi {
             else activity.getString(R.string.om_tool_not_installed)
         }
         form.addView(status)
-        if (isReady) {
-            activity.lifecycleScope.launch {
-                val size = Formatter.formatShortFileSize(activity, OmTools.size(activity, manifest))
-                status.text = activity.getString(R.string.om_tool_status_format, OmTools.version(activity, manifest.id), size)
-            }
-        }
         val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         fun button(label: Int, isMain: Boolean, onClick: () -> Unit) {
             row.addView(pill(activity, palette, activity.getString(label), isMain) {
@@ -286,13 +287,25 @@ object OmToolUi {
                 if (row.childCount > 0) marginStart = activity.dp(8)
             })
         }
+        if (isReady) {
+            activity.lifecycleScope.launch {
+                val size = Formatter.formatShortFileSize(activity, OmTools.size(activity, manifest))
+                status.text = activity.getString(R.string.om_tool_status_format, OmTools.version(activity, manifest.id), size)
+                // Only offered when there is something to bring.
+                when (OmTools.hasUpdate(activity, manifest)) {
+                    true -> button(R.string.om_tool_update, true) { installNow(activity, manifest) {} }
+                    false -> status.append(" · " + activity.getString(R.string.om_tool_newest))
+                    null -> {}
+                }
+            }
+        }
         if (!isReady) {
             button(R.string.install, true) { confirmInstall(activity, manifest) {} }
         } else {
             if (manifest.tool?.packageManager == OmTool.PACKAGE_MANAGER_UV) {
                 button(R.string.om_pip_title, true) { showPackages(activity, manifest) }
             }
-            button(R.string.om_tool_update, false) { installNow(activity, manifest) {} }
+            if (manifest.tool?.isAndroid != true) button(R.string.om_tool_update, false) { installNow(activity, manifest) {} }
         }
         form.addView(row)
     }

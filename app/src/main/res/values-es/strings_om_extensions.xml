@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">Versión %1$s · %2$s en el teléfono</string>
     <string name="om_tool_not_installed">El programa aún no está descargado</string>
     <string name="om_tool_update">Actualizar</string>
-    <string name="om_tool_remove_format">Se borrará %1$s del teléfono (%2$s).</string>
+    <string name="om_tool_remove_format">Se borrará %1$s del teléfono, con todo lo que guardó (%2$s).</string>
+    <string name="om_tool_removing">Borrando…</string>
+    <string name="om_tool_newest">al día</string>
     <string name="om_tool_remove_last">Es el último programa de este tipo: también se borran los ajustes, sesiones y paquetes que guardaron todos ellos. Tus archivos no se tocan.</string>
     <string name="om_tool_folder_missing_format">No existe la carpeta: %1$s</string>
     <string name="om_tool_choose">Elegir</string>

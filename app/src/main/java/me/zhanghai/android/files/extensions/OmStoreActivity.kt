@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -358,14 +357,14 @@ class OmStoreActivity : AppActivity() {
     }
 
     /** The badge is for who packs the plugin; this, for who made what it has inside. */
-    private fun makeCredit(credit: OmCredit, size: Float): TextView = TextView(this).apply {
-        val words = getString(R.string.om_ext_credit_format, credit.name, credit.author) +
-            if (credit.license.isNotEmpty()) " · ${credit.license}" else ""
-        text = if (credit.isGitHub) withLeadingIcon(words, R.drawable.github_icon_white_24dp, palette.textPrimary) else words
+    private fun makeCredit(credit: OmCredit): TextView = TextView(this).apply {
+        val words = getString(R.string.om_ext_credit_format, credit.name, credit.author)
+        text = if (credit.isGitHub) withLeadingIcon(words, R.drawable.github_icon_white_24dp, palette.textSecondary) else words
         contentDescription = if (credit.isGitHub) "GitHub: $words" else words
-        textSize = size
-        setTextColor(palette.textPrimary)
-        setPadding(0, 0, 0, dp(2))
+        textSize = 12f
+        setTextColor(palette.textSecondary)
+        setPadding(0, dp(10), 0, 0)
+        setOnClickListener { startActivitySafe(Uri.parse(credit.url).createViewIntent()) }
     }
 
     private fun isOfficial(item: OmRegistryItem): Boolean =
@@ -775,7 +774,6 @@ class OmStoreActivity : AppActivity() {
                 setPadding(0, dp(1), 0, dp(2))
                 withVerified(isOfficial(item))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            item.credit?.let { info.addView(makeCredit(it, 11.5f)) }
             info.addView(TextView(this).apply {
                 text = item.localizedDescription
                 textSize = 12.5f
@@ -1006,11 +1004,7 @@ class OmStoreActivity : AppActivity() {
         gear?.let { header.addView(it) }
         body.addView(header)
         if (credit != null) {
-            body.addView(makeCredit(credit, 13f).apply {
-                setPadding(0, dp(12), 0, dp(4))
-                paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
-                setOnClickListener { startActivitySafe(Uri.parse(credit.url).createViewIntent()) }
-            })
+            body.addView(makeCredit(credit))
         }
 
         body.addView(TextView(this).apply {
@@ -1498,6 +1492,13 @@ class OmStoreActivity : AppActivity() {
         val manifest = OmPluginManager.installedPlugins().firstOrNull { it.manifest.id == pluginId }?.manifest ?: return
         if (manifest.tool != null && !OmTools.isReady(this, manifest)) {
             OmToolUi.confirmInstall(this, manifest) { render() }
+        } else if (manifest.tool != null) {
+            // The new plugin may bring a new program with it.
+            lifecycleScope.launch {
+                if (OmTools.hasUpdate(this@OmStoreActivity, manifest) == true && isUiAlive) {
+                    OmToolUi.installNow(this@OmStoreActivity, manifest) { render() }
+                }
+            }
         }
     }
 

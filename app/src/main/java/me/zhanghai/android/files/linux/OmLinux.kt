@@ -8,7 +8,9 @@ package me.zhanghai.android.files.linux
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
+import android.os.Process
 import android.system.Os
+import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
@@ -345,8 +347,55 @@ object OmLinux {
      * inside Alpine would delete the user's files. `rm` only deletes the link.
      */
     internal fun deleteTree(file: File) {
-        if (runCatching { Os.lstat(file.path) }.isFailure) return
-        runCatching { ProcessBuilder("/system/bin/rm", "-rf", file.path).start().waitFor() }
+        if (!exists(file)) return
+        rm(file)
+        if (!exists(file)) return
+        // What is left is in folders that a program made read-only: Alpine's root does not mind.
+        fun unlock(dir: File) {
+            val stat = runCatching { Os.lstat(dir.path) }.getOrNull() ?: return
+            if (!OsConstants.S_ISDIR(stat.st_mode)) return
+            runCatching { Os.chmod(dir.path, 0x1C0) } // 0700
+            dir.listFiles()?.forEach { unlock(it) }
+        }
+        unlock(file)
+        rm(file)
+    }
+
+    private fun rm(file: File) {
+        runCatching {
+            val process = ProcessBuilder("/system/bin/rm", "-rf", file.path).redirectErrorStream(true).start()
+            // Without anyone reading it, a long list of errors would block it forever.
+            process.inputStream.use { while (it.read() >= 0) Unit }
+            process.waitFor()
+        }
+    }
+
+    /** Also for a link to nowhere. */
+    internal fun exists(file: File): Boolean = runCatching { Os.lstat(file.path) }.isSuccess
+
+    /**
+     * Ends the programs that are running from [files], which would write them again while they are
+     * deleted. By their memory: under proot, and with linker64, `exe` is another file.
+     */
+    internal fun stopProcesses(files: List<File>) {
+        val own = Process.myPid()
+        for (dir in File("/proc").listFiles().orEmpty()) {
+            val pid = dir.name.toIntOrNull()?.takeIf { it != own } ?: continue
+            // Only this app's processes can be read.
+            val maps = runCatching { File(dir, "maps").readText() }.getOrNull() ?: continue
+            if (usesAny(maps, files)) Process.killProcess(pid)
+        }
+    }
+
+    /** [maps]: /proc/PID/maps. The kernel may call /data/user/0 /data/data, so from no_backup on. */
+    internal fun usesAny(maps: String, files: List<File>): Boolean {
+        val places = files.map { "/no_backup/" + it.path.substringAfter("/no_backup/") }
+        return maps.lineSequence().any { line ->
+            places.any { place ->
+                val end = line.indexOf(place).takeIf { it >= 0 }?.plus(place.length)
+                end != null && (end == line.length || line[end] == '/' || line[end] == ' ')
+            }
+        }
     }
 
     /** Bytes of [files] on disk, without entering links. */
@@ -356,7 +405,7 @@ object OmLinux {
             val stat = runCatching { Os.lstat(file.path) }.getOrNull() ?: return 0L
             if (!seen.add(stat.st_ino)) return 0L
             val own = stat.st_blocks * 512
-            return if (android.system.OsConstants.S_ISDIR(stat.st_mode)) {
+            return if (OsConstants.S_ISDIR(stat.st_mode)) {
                 own + file.listFiles().orEmpty().sumOf { visit(it) }
             } else {
                 own

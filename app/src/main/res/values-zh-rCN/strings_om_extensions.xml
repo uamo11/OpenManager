@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">版本 %1$s · 占用 %2$s</string>
     <string name="om_tool_not_installed">程序尚未下载</string>
     <string name="om_tool_update">更新</string>
-    <string name="om_tool_remove_format">将从手机中删除 %1$s（%2$s）。</string>
+    <string name="om_tool_remove_format">将从手机中删除 %1$s 及其保存的所有内容（%2$s）。</string>
+    <string name="om_tool_removing">正在删除…</string>
+    <string name="om_tool_newest">已是最新</string>
     <string name="om_tool_remove_last">这是最后一个此类程序：所有这类程序保存的设置、会话和软件包也会被删除。您自己的文件不受影响。</string>
     <string name="om_tool_folder_missing_format">找不到文件夹：%1$s</string>
     <string name="om_tool_choose">选择</string>

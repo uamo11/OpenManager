@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">Версия %1$s · занимает %2$s</string>
     <string name="om_tool_not_installed">Программа ещё не загружена</string>
     <string name="om_tool_update">Обновить</string>
-    <string name="om_tool_remove_format">%1$s будет удалён с телефона (%2$s).</string>
+    <string name="om_tool_remove_format">%1$s будет удалён с телефона вместе со всем, что он сохранил (%2$s).</string>
+    <string name="om_tool_removing">Удаление…</string>
+    <string name="om_tool_newest">последняя версия</string>
     <string name="om_tool_remove_last">Это последняя программа такого типа: настройки, сеансы и пакеты, сохранённые всеми ими, тоже будут удалены. Ваши файлы не затрагиваются.</string>
     <string name="om_tool_folder_missing_format">Папка не найдена: %1$s</string>
     <string name="om_tool_choose">Выбрать</string>

@@ -91,7 +91,7 @@ class ProxyCheckActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         palette = OpenManagerPalette.from(this)
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val prefs = getSharedPreferences(ProxyCheck.PREFS, MODE_PRIVATE)
         protocol = prefs.getString(KEY_PROTOCOL, null)?.takeIf { it in ProxyList.PROTOCOLS } ?: "auto"
         measurements = prefs.getInt(KEY_MEASUREMENTS, 1).takeIf { it in MODES } ?: 1
         allowLocal = prefs.getBoolean(KEY_LOCAL, false)
@@ -102,7 +102,7 @@ class ProxyCheckActivity : AppActivity() {
 
     override fun onPause() {
         super.onPause()
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+        getSharedPreferences(ProxyCheck.PREFS, MODE_PRIVATE).edit()
             .putString(KEY_WEBSITE, website.text.toString().trim()).putString(KEY_PROTOCOL, protocol)
             .putInt(KEY_MEASUREMENTS, measurements).putBoolean(KEY_LOCAL, allowLocal)
             .putBoolean(KEY_PROXY_RESOLVES, proxyResolves).apply()
@@ -117,11 +117,11 @@ class ProxyCheckActivity : AppActivity() {
     private fun buildUi(savedWebsite: String) {
         val toolbar = MaterialToolbar(this).apply {
             setTitle(R.string.om_proxy_title)
-            // The engine is not ours: whose it is, always in sight.
+            // The engine is not ours.
             subtitle = "NetVex · drag-team"
             menu.add("GitHub: drag-team/netvex-go").apply {
                 setIcon(R.drawable.github_icon_white_24dp)
-                icon?.mutate()?.setTint(palette.iconTint)
+                icon?.mutate()?.setTint(palette.textSecondary)
                 setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
                 setOnMenuItemClickListener {
                     startActivitySafe(Uri.parse(ENGINE_URL).createViewIntent())
@@ -549,7 +549,6 @@ class ProxyCheckActivity : AppActivity() {
 
     companion object {
         private const val EXTRA_PLUGIN = "me.zhanghai.android.files.proxycheck.extra.PLUGIN"
-        private const val PREFS = "om_proxy_check"
         private const val KEY_WEBSITE = "website"
         private const val KEY_PROTOCOL = "protocol"
         private const val KEY_MEASUREMENTS = "measurements"

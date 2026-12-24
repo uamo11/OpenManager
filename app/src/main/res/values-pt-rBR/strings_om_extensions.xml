@@ -72,7 +72,9 @@
     <string name="om_tool_status_format">Versão %1$s · %2$s no celular</string>
     <string name="om_tool_not_installed">O programa ainda não foi baixado</string>
     <string name="om_tool_update">Atualizar</string>
-    <string name="om_tool_remove_format">%1$s será apagado do celular (%2$s).</string>
+    <string name="om_tool_remove_format">%1$s será apagado do celular, com tudo o que salvou (%2$s).</string>
+    <string name="om_tool_removing">Apagando…</string>
+    <string name="om_tool_newest">atualizado</string>
     <string name="om_tool_remove_last">É o último programa deste tipo: as configurações, sessões e pacotes salvos por todos eles também serão apagados. Seus arquivos não são alterados.</string>
     <string name="om_tool_folder_missing_format">Pasta não encontrada: %1$s</string>
     <string name="om_tool_choose">Escolher</string>
