@@ -39,6 +39,7 @@ MOVED = {
     '=== Vault: hidden entries': 1,
     '=== Video thumbnails on disk outside Ultra RAM': 1,
     '=== Vault: the thumbnail is the frame at 60 s': 1,
+    '=== Vault: vertical videos in one row': 1,
     '=== Text editor: floating menu': 2,
     '=== Monkey: 4,000 random taps': 3,
     '=== Programs of the plugins': 2,

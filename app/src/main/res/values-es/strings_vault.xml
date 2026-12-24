@@ -79,5 +79,6 @@
     <string name="om_vault_view_grid">Miniaturas</string>
     <string name="om_vault_view_large">Miniaturas grandes</string>
     <string name="om_vault_view_list">Lista</string>
+    <string name="om_vault_shorts">Shorts · %1$d</string>
     <string name="om_pick_multiple_hint">Mantén pulsado un archivo para elegir varios</string>
 </resources>

@@ -1,0 +1,3 @@
+Vault, thumbnail views: vertical videos are together in a Shorts row on top that scrolls left and right.
+Their thumbnails are now vertical and sharp; those already in the vault are redone by themselves.
+Videos recorded with the phone upright are recognized as vertical.

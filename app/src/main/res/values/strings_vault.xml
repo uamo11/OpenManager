@@ -79,5 +79,6 @@
     <string name="om_vault_view_grid">Thumbnails</string>
     <string name="om_vault_view_large">Large thumbnails</string>
     <string name="om_vault_view_list">List</string>
+    <string name="om_vault_shorts">Shorts · %1$d</string>
     <string name="om_pick_multiple_hint">Long-press a file to pick several</string>
 </resources>

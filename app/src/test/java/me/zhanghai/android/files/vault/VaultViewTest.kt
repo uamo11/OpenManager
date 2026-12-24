@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.vault
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,23 +34,51 @@ class VaultViewTest {
     }
 
     @Test
-    fun thumbnailsAreSharpSixteenByNineCuts() {
-        // Rule 3 (3.5.4): 960×540; older thumbnails (320 px, rule 2) are taken again.
-        assertEquals(3, VaultImporter.THUMB_RULE)
+    fun thumbnailsAreSharpCutsOfTheMiddle() {
+        // Rule 4 (3.8.2): 960×540, and 540×960 for a vertical video.
+        assertEquals(4, VaultImporter.THUMB_RULE)
         assertEquals(960, VaultImporter.THUMB_WIDTH)
         assertEquals(540, VaultImporter.THUMB_HEIGHT)
-        // A Short (1080×1920) decodes at 960 wide, so its 16:9 middle is still 960×540.
-        assertEquals(960 to 1707, VaultImporter.decodeSizeFor(1080, 1920))
+        // A Short keeps its whole vertical picture.
+        assertEquals(540 to 960, VaultImporter.decodeSizeFor(1080, 1920))
+        assertEquals(540 to 960, VaultImporter.decodeSizeFor(720, 1280))
         // 4K landscape decodes at 540 high (not 33 MB), 1080p at 960×540; small ones whole.
         assertEquals(960 to 540, VaultImporter.decodeSizeFor(3840, 2160))
         assertEquals(960 to 540, VaultImporter.decodeSizeFor(1920, 1080))
-        assertNull(VaultImporter.decodeSizeFor(720, 1280))
+        assertNull(VaultImporter.decodeSizeFor(360, 640))
+        assertNull(VaultImporter.decodeSizeFor(640, 360))
         assertNull(VaultImporter.decodeSizeFor(0, 0))
-        // The cut is the middle, 16:9, of any frame.
-        assertEquals(listOf(0, 656, 1080, 607), VaultImporter.cut169(1080, 1920).toList())
-        assertEquals(listOf(0, 0, 1920, 1080), VaultImporter.cut169(1920, 1080).toList())
-        assertEquals(listOf(400, 0, 1440, 810), VaultImporter.cut169(2240, 810).toList())
-        assertEquals(listOf(0, 437, 720, 405), VaultImporter.cut169(720, 1280).toList())
+        // The cut is the middle: 16:9, or 9:16 of a vertical frame (the same, turned).
+        assertEquals(listOf(0, 0, 1920, 1080), VaultImporter.thumbCut(1920, 1080).toList())
+        assertEquals(listOf(400, 0, 1440, 810), VaultImporter.thumbCut(2240, 810).toList())
+        assertEquals(listOf(0, 218, 1000, 562), VaultImporter.thumbCut(1000, 999).toList())
+        assertEquals(listOf(0, 0, 1080, 1920), VaultImporter.thumbCut(1080, 1920).toList())
+        assertEquals(listOf(0, 400, 810, 1440), VaultImporter.thumbCut(810, 2240).toList())
+        assertEquals(listOf(218, 0, 563, 1001), VaultImporter.thumbCut(1000, 1001).toList())
+    }
+
+    @Test
+    fun aVideoRecordedWithThePhoneUprightIsAShort() {
+        // Stored 1920×1080 and turned 90° (or 270°) by the player.
+        for (rotation in listOf(90, 270)) {
+            assertEquals(1080 to 1920, VaultImporter.shownSize(1920, 1080, rotation))
+        }
+        for (rotation in listOf(0, 180)) {
+            assertEquals(1920 to 1080, VaultImporter.shownSize(1920, 1080, rotation))
+        }
+        assertTrue(VaultMeta(name = "short.mp4", width = 1080, height = 1920).isShort)
+        assertFalse(VaultMeta(name = "film.mp4", width = 1920, height = 1080).isShort)
+        assertFalse(VaultMeta(name = "square.mp4", width = 1080, height = 1080).isShort)
+        assertFalse(VaultMeta(name = "unknown.mp4").isShort)
+    }
+
+    @Test
+    fun theShortsRowShowsThatItGoesOn() {
+        // 2.4 cells on a 360 dp phone, 3.4 on a 411 dp one, 6.4 on a tablet.
+        assertEquals(450, VaultConfig.shortCellPx(1080, 360))
+        assertEquals(317, VaultConfig.shortCellPx(1080, 411))
+        assertEquals(250, VaultConfig.shortCellPx(1600, 800))
+        assertTrue(VaultConfig.shortCellPx(300, 100) in 1..300)
     }
 
     @Test

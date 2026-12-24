@@ -43,10 +43,11 @@ object VaultDemo {
         }.start()
     }
 
+    /** [paths]: one video, or several separated by commas. */
     fun importFile(
         context: Context,
         password: String,
-        path: String,
+        paths: String,
         forceHevc: Boolean,
         smoothBelow: Int = 0,
         skipAfterMs: Int = 0
@@ -72,7 +73,7 @@ object VaultDemo {
                     val importer = VaultImporter(app)
                     // E2E: the "Skip" button, pressed this long after the re-encode started.
                     var reencodeStarted = 0L
-                    importer.importAll(listOf(Uri.fromFile(File(path))), true) { _, step ->
+                    importer.importAll(paths.split(',').map { Uri.fromFile(File(it)) }, true) { _, step ->
                         val reencoding = step is VaultImporter.Step.Smoothing || step is VaultImporter.Step.Compressing
                         if (skipAfterMs > 0 && reencoding) {
                             val now = android.os.SystemClock.elapsedRealtime()
@@ -88,7 +89,7 @@ object VaultDemo {
                 VaultSession.lock()
                 Log.i(
                     TAG,
-                    "import file=${File(path).name} imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
+                    "import file=${File(paths).name} imported=${result.imported} failed=${result.failed} saved=${result.savedBytes} " +
                         "notDeleted=${result.originalsNotDeleted} hwHevc=${VaultImporter.hasHardwareHevcEncoder} " +
                         "anyHevc=${VaultImporter.hasAnyHevcEncoder}"
                 )
@@ -101,7 +102,8 @@ object VaultDemo {
     /**
      * E2E (owner, 3.5.3): imports [path] (a clip black for its first 58 s, with a key frame only at
      * the start; vertical since 3.5.4) and logs how bright and how big its thumbnail is; then makes it look like a video of an older
-     * vault (black thumbnail, no rule) and takes its thumbnail again as the vault list does.
+     * vault (black thumbnail, no rule, its size before the rotation) and takes its thumbnail again
+     * as the vault list does.
      */
     fun thumbCheck(context: Context, password: String, path: String) {
         if (!BuildConfig.DEBUG) return
@@ -133,7 +135,7 @@ object VaultDemo {
                     val room = VaultSession.thumbRoom(file)
                     val rewrite = VaultSession.rewriteThumb(file, blackJpeg)
                     val meta = VaultSession.open(file).let { ref -> try { ref.meta } finally { ref.close() } }
-                    VaultSession.rewriteMeta(file, meta.copy(thumbRule = 0).toJson())
+                    VaultSession.rewriteMeta(file, meta.copy(thumbRule = 0, width = meta.height, height = meta.width).toJson())
                     val old = brightPercent(file)
                     val retaken = VaultImporter.retakeThumbnail(file)
                     val after = brightPercent(file)
@@ -142,6 +144,7 @@ object VaultDemo {
                         TAG,
                         "thumb imported=$imported% importRule=${meta.thumbRule} room=$room rewrite=$rewrite old=$old% " +
                             "retaken=${retaken?.second != null} after=$after% rule=$rule size=${thumbSize(file)} " +
+                            "shown=${retaken?.first?.let { "${it.width}x${it.height}" }} " +
                             "outside=${VaultConfig.thumbFile(file).exists()}"
                     )
                 } finally {

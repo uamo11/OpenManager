@@ -15,6 +15,7 @@
     android:padding="4dp">
 
     <me.zhanghai.android.files.ui.AspectRatioFrameLayout
+        android:id="@+id/picture"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="#22000000"

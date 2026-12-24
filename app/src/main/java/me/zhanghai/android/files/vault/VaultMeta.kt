@@ -16,6 +16,7 @@ data class VaultMeta(
     /** Size of the file that was imported. */
     val originalSize: Long = 0,
     val durationMs: Long = 0,
+    /** As shown, rotation applied (since thumbnail rule 4; before, a phone's vertical video was 1920×1080). */
     val width: Int = 0,
     val height: Int = 0,
     /** "hevc" when OpenManager re-encoded it, else the original codec. */
@@ -25,6 +26,9 @@ data class VaultMeta(
     /** Which rule took the thumbnail ([VaultImporter.THUMB_RULE]); older ones are taken again. */
     val thumbRule: Int = 0
 ) {
+    /** A vertical video: the thumbnail views show it in the Shorts row. */
+    val isShort: Boolean get() = width in 1 until height
+
     fun toJson(): String {
         val o = JSONObject()
             .put("name", name.take(MAX_NAME))

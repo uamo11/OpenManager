@@ -195,6 +195,13 @@ object VaultConfig {
     /** The next mode of the toolbar button: list, thumbnails, large thumbnails, list. */
     fun nextViewMode(mode: Int): Int = (mode + 1) % 3
 
+    /**
+     * Width of a cell of the Shorts row: the last one always shows cut by the edge (2.4 cells on a
+     * 360 dp phone, 3.4 from 390 dp), so the row is seen to go on.
+     */
+    fun shortCellPx(widthPx: Int, widthDp: Int): Int =
+        widthPx * 10 / ((widthDp / 130).coerceAtLeast(1) * 10 + 4)
+
     /** The badge of the large thumbnails, from the short side of the picture. */
     fun qualityLabel(width: Int, height: Int): String? {
         val side = minOf(width, height)

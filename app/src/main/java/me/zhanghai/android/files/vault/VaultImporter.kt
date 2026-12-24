@@ -79,7 +79,9 @@ class VaultImporter(private val context: Context) {
         val width: Int,
         val height: Int,
         val bitrate: Long,
-        val fps: Float
+        val fps: Float,
+        /** Degrees the player turns the picture: 90 or 270 in a video recorded with the phone upright. */
+        val rotation: Int = 0
     )
 
     private fun probe(uri: Uri, size: Long): Probe? {
@@ -99,7 +101,8 @@ class VaultImporter(private val context: Context) {
                     if (f.containsKey(MediaFormat.KEY_WIDTH)) f.getInteger(MediaFormat.KEY_WIDTH) else 0,
                     if (f.containsKey(MediaFormat.KEY_HEIGHT)) f.getInteger(MediaFormat.KEY_HEIGHT) else 0,
                     bitrate,
-                    frameRate(f)
+                    frameRate(f),
+                    if (f.containsKey(KEY_ROTATION)) f.getInteger(KEY_ROTATION) else 0
                 )
             }
             null
@@ -353,14 +356,16 @@ class VaultImporter(private val context: Context) {
                             tmp = null
                         }
                     }
+                    // Re-encoding keeps the way it is shown, so the source's rotation still tells it.
+                    val (shownWidth, shownHeight) = shownSize(width, height, probe?.rotation ?: 0)
                     val meta = VaultMeta(
                         name = name,
                         mime = if (reencoded) "video/mp4" else (context.contentResolver.getType(uri) ?: "video/mp4"),
                         size = storedSize,
                         originalSize = size,
                         durationMs = probe?.durationMs ?: 0,
-                        width = width,
-                        height = height,
+                        width = shownWidth,
+                        height = shownHeight,
                         codec = codec,
                         reencoded = reencoded,
                         addedMs = System.currentTimeMillis(),
@@ -393,7 +398,12 @@ class VaultImporter(private val context: Context) {
 
     companion object {
         private const val TAG = "OMVault"
-        /** The thumbnail: 16:9 like every vault cell, this big at most (never scaled up). */
+        /** `MediaFormat.KEY_ROTATION`. */
+        private const val KEY_ROTATION = "rotation-degrees"
+        /**
+         * The thumbnail: 16:9 like the vault's cells, this big at most (never scaled up). A
+         * vertical video's is 9:16, the same turned: [THUMB_HEIGHT]×[THUMB_WIDTH].
+         */
         const val THUMB_WIDTH = 960
         const val THUMB_HEIGHT = 540
         private const val THUMB_QUALITY = 88
@@ -404,8 +414,15 @@ class VaultImporter(private val context: Context) {
          * 2: the frame at 60 s ([thumbnailTimesMs]), 320 px wide.
          * 3 (owner, 3.5.4): 960×540, cut 16:9 from a frame decoded big enough, so vertical videos
          * (Shorts) are sharp too; a bigger one than the old room goes next to the file.
+         * 4 (owner, 3.8.2): a vertical video keeps its vertical picture (9:16) for the Shorts row,
+         * and the meta its size as shown. The others keep the picture rule 3 took.
          */
-        const val THUMB_RULE = 3
+        const val THUMB_RULE = 4
+        private const val THUMB_RULE_169 = 3
+
+        /** A [width]×[height] video as it is shown once turned [rotation] degrees. */
+        fun shownSize(width: Int, height: Int, rotation: Int): Pair<Int, Int> =
+            if (rotation % 180 != 0) height to width else width to height
 
         /**
          * When to take the thumbnail, best first (owner's rule): the frame at 60 s, or the start
@@ -435,7 +452,7 @@ class VaultImporter(private val context: Context) {
         }
 
         /**
-         * The frame decoded just big enough for its 16:9 cut to be [THUMB_WIDTH]×[THUMB_HEIGHT]
+         * The frame decoded just big enough for its cut to be [THUMB_WIDTH]×[THUMB_HEIGHT]
          * (a 4K frame is not decoded whole: 33 MB); the whole frame when the size is unknown or
          * smaller, or before Android 8.1.
          */
@@ -447,20 +464,25 @@ class VaultImporter(private val context: Context) {
         }
 
         /** The size to decode frames at ([decodeSizeFor]), from the video's size and rotation. */
-        private fun decodeSize(retriever: MediaMetadataRetriever): Pair<Int, Int>? {
+        private fun decodeSize(retriever: MediaMetadataRetriever): Pair<Int, Int>? =
+            shownSize(retriever)?.let { (w, h) -> decodeSizeFor(w, h) }
+
+        /** The video's size as shown, or null when the retriever does not know it. */
+        private fun shownSize(retriever: MediaMetadataRetriever): Pair<Int, Int>? {
             val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return null
             val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return null
             val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            return if (rotation % 180 != 0) decodeSizeFor(h, w) else decodeSizeFor(w, h)
+            return if (w > 0 && h > 0) shownSize(w, h, rotation) else null
         }
 
         /**
-         * The smallest size of a [width]×[height] frame (as shown) whose 16:9 center cut is still
-         * [THUMB_WIDTH]×[THUMB_HEIGHT]: a vertical 1080×1920 video decodes at 960×1707, its cut
-         * 960×540. Null when the frame is already that small (decoded whole, never scaled up).
+         * The smallest size of a [width]×[height] frame (as shown) whose center cut ([thumbCut])
+         * is still [THUMB_WIDTH]×[THUMB_HEIGHT]; a vertical 1080×1920 video decodes at 540×960.
+         * Null when the frame is already that small (decoded whole, never scaled up).
          */
         fun decodeSizeFor(width: Int, height: Int): Pair<Int, Int>? {
             if (width <= 0 || height <= 0) return null
+            if (height > width) return decodeSizeFor(height, width)?.let { (h, w) -> w to h }
             val scale = if (width * 9L > height * 16L) {
                 THUMB_HEIGHT.toDouble() / height
             } else {
@@ -470,9 +492,12 @@ class VaultImporter(private val context: Context) {
             return Math.ceil(width * scale).toInt() to Math.ceil(height * scale).toInt()
         }
 
-        /** The 16:9 center cut of a [width]×[height] frame: left, top, width, height. */
-        fun cut169(width: Int, height: Int): IntArray =
-            if (width * 9L > height * 16L) {
+        /** The center cut of a [width]×[height] frame, 9:16 if vertical, else 16:9: left, top, width, height. */
+        fun thumbCut(width: Int, height: Int): IntArray =
+            if (height > width) {
+                val (top, left, h, w) = thumbCut(height, width)
+                intArrayOf(left, top, w, h)
+            } else if (width * 9L > height * 16L) {
                 val w = (height * 16L / 9).toInt().coerceIn(1, width)
                 intArrayOf((width - w) / 2, 0, w, height)
             } else {
@@ -481,12 +506,12 @@ class VaultImporter(private val context: Context) {
             }
 
         /**
-         * [frame] as the thumbnail's JPEG: its 16:9 center cut (what the vault's cells show with
-         * centerCrop), at most [THUMB_WIDTH]×[THUMB_HEIGHT], quality [THUMB_QUALITY].
+         * [frame] as the thumbnail's JPEG: its center cut ([thumbCut]), at most
+         * [THUMB_WIDTH]×[THUMB_HEIGHT] (turned if vertical), quality [THUMB_QUALITY].
          */
         fun encodeThumbnail(frame: Bitmap): ByteArray? {
-            val (x, y, w, h) = cut169(frame.width, frame.height).toList()
-            val scale = minOf(1f, THUMB_WIDTH.toFloat() / w)
+            val (x, y, w, h) = thumbCut(frame.width, frame.height)
+            val scale = minOf(1f, THUMB_WIDTH.toFloat() / maxOf(w, h))
             val outW = (w * scale).toInt().coerceAtLeast(1)
             val outH = (h * scale).toInt().coerceAtLeast(1)
             val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
@@ -506,18 +531,23 @@ class VaultImporter(private val context: Context) {
          * Takes the thumbnail of a video already in the vault again with [THUMB_RULE], decrypted
          * in memory only, and writes it encrypted in place of the old one. Returns the new meta
          * and picture, or null when the file has no thumbnail or the vault is locked. A video
-         * whose frame cannot be decoded keeps its thumbnail and is not tried again.
+         * whose frame cannot be decoded keeps its thumbnail and is not tried again; so does one that
+         * is not vertical and has the picture of rule 3, which is still right (no frame is decoded).
          */
         fun retakeThumbnail(file: java.io.File): Pair<VaultMeta, ByteArray?>? {
             val ref = VaultSession.open(file)
             try {
                 val retriever = MediaMetadataRetriever()
+                var shown: Pair<Int, Int>? = null
                 val jpeg = try {
                     retriever.setDataSource(VaultMediaDataSource(ref))
+                    shown = shownSize(retriever)
+                    val keep = ref.meta.thumbRule >= THUMB_RULE_169 && shown?.let { (w, h) -> w >= h } == true &&
+                        ref.thumbnail()?.also { it.fill(0) } != null
                     val durationMs = ref.meta.durationMs.takeIf { it > 0 }
                         ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                         ?: 0L
-                    thumbnailFrame(retriever, durationMs)?.let { frame ->
+                    if (keep) null else thumbnailFrame(retriever, durationMs)?.let { frame ->
                         encodeThumbnail(frame).also { frame.recycle() }
                     }
                 } catch (e: Exception) {
@@ -527,7 +557,11 @@ class VaultImporter(private val context: Context) {
                     runCatching { retriever.release() }
                 }
                 if (jpeg != null && VaultSession.rewriteThumb(file, jpeg) != OmVaultNative.Code.OK) return null
-                val meta = ref.meta.copy(thumbRule = THUMB_RULE)
+                val meta = ref.meta.copy(
+                    width = shown?.first ?: ref.meta.width,
+                    height = shown?.second ?: ref.meta.height,
+                    thumbRule = THUMB_RULE
+                )
                 if (VaultSession.rewriteMeta(file, meta.toJson()) != OmVaultNative.Code.OK) return null
                 return meta to jpeg
             } finally {

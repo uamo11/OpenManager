@@ -1,3 +1,10 @@
+# OpenManager v3.8.2: Los Shorts de la Bóveda, en una fila que se desliza
+
+### 🔒 Bóveda
+- En **Miniaturas** y **Miniaturas grandes**, los vídeos verticales van juntos en una fila **Shorts** arriba, que se desliza a derecha e izquierda. Los demás siguen debajo, en su cuadrícula.
+- Los Shorts se ven **verticales y nítidos**, no un trozo del centro. Las miniaturas de los que ya tenías se rehacen solas la primera vez que abres la Bóveda.
+- También se reconocen los grabados con el móvil en vertical, que antes salían con el ancho y el alto cambiados.
+
 # OpenManager v3.8.1: Los programas de los plugins se actualizan y se desinstalan bien
 
 ### 🔄 Actualizar

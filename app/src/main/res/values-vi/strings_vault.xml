@@ -79,5 +79,6 @@
     <string name="om_vault_view_grid">Hình thu nhỏ</string>
     <string name="om_vault_view_large">Hình thu nhỏ lớn</string>
     <string name="om_vault_view_list">Danh sách</string>
+    <string name="om_vault_shorts">Shorts · %1$d</string>
     <string name="om_pick_multiple_hint">Nhấn giữ một tệp để chọn nhiều tệp</string>
 </resources>

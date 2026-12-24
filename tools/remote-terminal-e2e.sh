@@ -10382,7 +10382,8 @@ adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
 log "=== Vault: the thumbnail is the frame at 60 s, also for videos imported before (owner, 3.5.3) ==="
 # 75 s black for its first 58 s, with its only key frame at 0 s: the frame 30 s in (the old rule),
 # or the key frame nearest 60 s, is black; the frame at 60 s is the colored test pattern.
-# Vertical 720x1280 (a Short): the thumbnail is its sharp 16:9 middle, 720x405 (3.5.4: rule 3).
+# Vertical 720x1280 (a Short): the thumbnail is vertical too, 540x960 (3.8.2: rule 4), and the size
+# an older version kept without the rotation (1280x720 here) is put right.
 if [ -f /tmp/om_vault_black58.mp4 ]; then
     adb logcat -c
     adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS >/dev/null 2>&1
@@ -10402,21 +10403,26 @@ if [ -f /tmp/om_vault_black58.mp4 ]; then
     va=$(printf '%s' "$vthumb" | sed -n 's/.* after=\([0-9-]*\)%.*/\1/p')
     vw=$(printf '%s' "$vthumb" | sed -n 's/.* size=\([0-9]*\)x\([0-9]*\).*/\1/p')
     vh=$(printf '%s' "$vthumb" | sed -n 's/.* size=\([0-9]*\)x\([0-9]*\).*/\2/p')
-    if [ -n "$vi" ] && [ "$vi" -ge 30 ] && printf '%s' "$vthumb" | grep -q "importRule=3"; then
+    if [ -n "$vi" ] && [ "$vi" -ge 30 ] && printf '%s' "$vthumb" | grep -q "importRule=4"; then
         pass "an imported video's thumbnail is the frame at 60 s, not its black opening ($vi % bright)"
     else
         fail "the imported video's thumbnail is not the frame at 60 s: '$vthumb'"
     fi
-    if [ "$vo" = "0" ] && [ -n "$va" ] && [ "$va" -ge 30 ] && printf '%s' "$vthumb" | grep -q "rewrite=0 .*retaken=true .*rule=3"; then
+    if [ "$vo" = "0" ] && [ -n "$va" ] && [ "$va" -ge 30 ] && printf '%s' "$vthumb" | grep -q "rewrite=0 .*retaken=true .*rule=4"; then
         pass "a video imported before gets its thumbnail taken again at 60 s ($vo % -> $va % bright)"
     else
         fail "the old video's black thumbnail was not taken again: '$vthumb'"
     fi
-    # 16:9 within a pixel, and sharp: 720 px wide from a 720 px wide video (was 320).
-    if [ -n "$vw" ] && [ "$vw" -ge 640 ] && [ $((vw * 9 / 16 - vh)) -ge -1 ] && [ $((vw * 9 / 16 - vh)) -le 1 ]; then
-        pass "a vertical video's thumbnail is its sharp 16:9 middle (${vw}x${vh})"
+    # 9:16 within a pixel, and sharp.
+    if [ -n "$vh" ] && [ "$vh" -ge 900 ] && [ $((vh * 9 / 16 - vw)) -ge -1 ] && [ $((vh * 9 / 16 - vw)) -le 1 ]; then
+        pass "a vertical video's thumbnail is vertical and sharp (${vw}x${vh})"
     else
-        fail "the vertical video's thumbnail is small or not 16:9: '$vthumb'"
+        fail "the vertical video's thumbnail is small or not 9:16: '$vthumb'"
+    fi
+    if printf '%s' "$vthumb" | grep -q "shown=720x1280"; then
+        pass "a video stored without its rotation by an older version is now known to be vertical"
+    else
+        fail "the old video's size was not put right: '$vthumb'"
     fi
     adb logcat -d > "$OUT/logcat_vault_thumb.txt" 2>/dev/null || true
     if app_crashed "$OUT/logcat_vault_thumb.txt"; then fail "crash while taking vault thumbnails"; fi
@@ -10425,6 +10431,110 @@ if [ -f /tmp/om_vault_black58.mp4 ]; then
     adb shell run-as $PKG rm -f shared_prefs/om_vault.xml
 else
     fail "no black-opening clip for the vault thumbnail check"
+fi
+
+log "=== Vault: vertical videos in one row that scrolls sideways, in the thumbnail views (owner, 3.8.2) ==="
+# vbounds <label>: "x1 y1 x2 y2" of the label in the last dump, or nothing.
+vbounds() {
+    python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for node in re.findall(r"<node [^>]*>", xml):
+    if ' text="%s"' % sys.argv[2] in node or ' content-desc="%s"' % sys.argv[2] in node:
+        print(*re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        break
+PY
+}
+if [ -f /tmp/om_short_turned.mp4 ] && [ -f /tmp/om_vault_h264.mp4 ]; then
+    adb shell am force-stop $PKG; sleep 1
+    # Debug builds only: the vault's screen may be captured, to look at the row.
+    adb shell run-as $PKG touch files/om_debug_vault_screens
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_setup --es VAULT_PASSWORD $VPASS >/dev/null 2>&1
+    for _ in $(seq 1 60); do adb logcat -d -s OMVaultE2E | grep -q "setup code=" && break; sleep 1; done
+    adb push /tmp/om_vault_h264.mp4 /sdcard/Download/om_film.mp4 >/dev/null
+    vfiles=/sdcard/Download/om_film.mp4
+    for i in 1 2 3 4 5 turned; do
+        adb push /tmp/om_short_$i.mp4 /sdcard/Download/om_short_$i.mp4 >/dev/null
+        vfiles=$vfiles,/sdcard/Download/om_short_$i.mp4
+    done
+    adb logcat -c
+    adb shell am start -n "$MAIN" --es SHOW_DEMO_DIALOG vault_import --es VAULT_PASSWORD $VPASS --es DEMO_FILE "$vfiles" >/dev/null 2>&1
+    vimp=""
+    for _ in $(seq 1 180); do
+        vimp=$(adb logcat -d -s OMVaultE2E | grep -m1 "import file=" | tr -d '\r'); [ -n "$vimp" ] && break; sleep 1
+    done
+    log "      ${vimp#*: }"
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
+    if pos=$(node_center_by_id btnBottomAdd); then adb shell input swipe $pos $pos 3300; sleep 2; fi
+    vault_unlock_wait 15; vault_type_password $VPASS
+    vlist=""
+    for _ in $(seq 1 30); do
+        vlist=$(adb logcat -d -s OMVault | grep -m1 "list items=" | tr -d '\r'); [ -n "$vlist" ] && break; sleep 1
+    done
+    # The one recorded with the phone upright counts too: it is stored 1280x720.
+    if printf '%s' "$vlist" | grep -q "items=7 .*shorts=6"; then
+        pass "six of the seven videos are vertical, the one stored lying down included"
+    else
+        fail "vertical videos not recognized: '${vlist#*: }' after '${vimp#*: }'"
+    fi
+    wait_text 5 "om_film.mp4" "om_short_turned.mp4" >/dev/null
+    if grep -q "Shorts · " "$OUT/ui.xml"; then fail "the list view has a Shorts row"; else pass "the list view stays as it was, without the row"; fi
+    if vpos=$(find_text "Thumbnails"); then adb shell input tap $vpos; sleep 4; fi
+    shot 99_vault_shorts_grid
+    find_text "Shorts · 6" >/dev/null; cp "$OUT/ui.xml" "$OUT/ui_vault_shorts.xml"
+    read -r _ ty1 _ ty2 <<< "$(vbounds "Shorts · 6")"
+    read -r ax1 ay1 ax2 _ <<< "$(vbounds om_short_turned.mp4)"
+    read -r bx1 by1 _ _ <<< "$(vbounds om_short_5.mp4)"
+    read -r _ fy1 _ _ <<< "$(vbounds om_film.mp4)"
+    log "      title y=$ty1 newest x=$ax1 y=$ay1 next x=$bx1 y=$by1 film y=$fy1"
+    if [ -n "$ty1" ] && [ -n "$ax1" ] && [ -n "$bx1" ] && [ "$ay1" = "$by1" ] && [ "$bx1" -ge "$ax2" ] && [ "$ay1" -gt "$ty2" ]; then
+        pass "thumbnails: the vertical videos are side by side in one row titled Shorts, the newest first"
+    else
+        fail "thumbnails: no row of vertical videos (see 99_vault_shorts_grid)"
+    fi
+    if [ -n "$fy1" ] && [ -n "$ay1" ] && [ "$fy1" -gt "$ay1" ]; then
+        pass "the other videos stay in their grid, under the row"
+    else
+        fail "the horizontal video is not under the Shorts row (y=$fy1)"
+    fi
+    # The rest of the row comes in from the right, and goes back.
+    vy=$((${ay1:-900} - 150))
+    if [ -z "$(vbounds om_short_1.mp4)" ]; then
+        adb shell input swipe 950 $vy 120 $vy 300; sleep 1; adb shell input swipe 950 $vy 120 $vy 300; sleep 2
+        shot 99_vault_shorts_end
+        if find_text "om_short_1.mp4" >/dev/null && [ -z "$(vbounds om_short_turned.mp4)" ] && [ -n "$(vbounds om_film.mp4)" ]; then
+            pass "swiping left moves only the row: its last video is on screen, the grid has not moved"
+        else
+            fail "swiping left did not reach the row's last video (see 99_vault_shorts_end)"
+        fi
+        adb shell input swipe 120 $vy 950 $vy 300; sleep 1; adb shell input swipe 120 $vy 950 $vy 300; sleep 2
+        if vpos=$(find_text "om_short_turned.mp4"); then pass "swiping right brings the first ones back"; else fail "swiping right did not come back"; fi
+    else
+        fail "all the vertical videos fit on screen: the row could not be swiped"
+    fi
+    if vpos=$(find_text "Large thumbnails"); then adb shell input tap $vpos; sleep 4; fi
+    shot 99_vault_shorts_large
+    if find_text "Shorts · 6" >/dev/null && ! grep -q ' text="om_short_' "$OUT/ui.xml" && [ -n "$(vbounds om_short_turned.mp4)" ]; then
+        pass "large thumbnails have the row too, with only the pictures and their quality"
+    else
+        fail "large thumbnails: no Shorts row, or it shows names (see 99_vault_shorts_large)"
+    fi
+    # Played from the row.
+    adb logcat -c
+    if vpos=$(find_text "om_short_turned.mp4"); then adb shell input tap $vpos; fi
+    vready=""
+    for _ in $(seq 1 20); do vready=$(adb logcat -d -s OMVault | grep -m1 "player ready"); [ -n "$vready" ] && break; sleep 1; done
+    if [ -n "$vready" ]; then pass "a tap in the row plays that video"; else fail "a tap in the row did not open the player"; fi
+    adb logcat -d > "$OUT/logcat_vault_shorts.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_vault_shorts.txt"; then fail "crash in the vault's Shorts row"; fi
+    adb shell am force-stop $PKG; sleep 1
+    adb shell rm -rf /sdcard/Android/.omdata "/sdcard/Download/om_short_*" /sdcard/Download/om_film.mp4
+    adb shell run-as $PKG rm -f shared_prefs/om_vault.xml files/om_debug_vault_screens
+else
+    fail "no vertical clips for the vault's Shorts row"
 fi
 
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="

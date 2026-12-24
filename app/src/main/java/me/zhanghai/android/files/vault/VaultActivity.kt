@@ -50,6 +50,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import android.util.LruCache
 import me.zhanghai.android.files.settings.PerformanceModeManager
+import me.zhanghai.android.files.ui.AspectRatioFrameLayout
 
 /**
  * The vault: its videos with their real names and thumbnails (decrypted in memory only), + to
@@ -69,7 +70,13 @@ class VaultActivity : VaultBaseActivity() {
     private lateinit var skipButton: View
 
     private val items = mutableListOf<Item>()
+    /** [items] as shown ([splitItems]): the vertical ones in the Shorts row, the rest below it. */
+    private var shorts = emptyList<Item>()
+    private var rows = emptyList<Item>()
     private val adapter = Adapter()
+    private val shortsAdapter = ShortsAdapter()
+    /** The Shorts row's list, once it has been created. */
+    private var shortsView: RecyclerView? = null
     private var authorizing = false
     private var pendingImport: List<Uri>? = null
     private val loadGeneration = AtomicInteger()
@@ -121,19 +128,19 @@ class VaultActivity : VaultBaseActivity() {
             skipButton.isEnabled = false
         }
         applyViewMode()
-        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    ensureVisibleThumbnailsLoaded()
-                }
-            }
-        })
+        recyclerView.addOnScrollListener(loadWhenIdle)
         fab.setOnClickListener {
             // More videos may join an import that is running (it goes on in the background).
             pickVideos.launch(Unit)
         }
         VaultSession.addLockListener(onLocked)
         VaultImports.addListener(importListener)
+    }
+
+    private val loadWhenIdle = object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            if (newState == RecyclerView.SCROLL_STATE_IDLE) ensureVisibleThumbnailsLoaded()
+        }
     }
 
     override fun onDestroy() {
@@ -177,7 +184,8 @@ class VaultActivity : VaultBaseActivity() {
 
     /**
      * List, a grid of thumbnails (2 columns on a phone, more on wider screens), or large thumbnails
-     * (1 column on a phone) with nothing but the picture and its quality badge.
+     * (1 column on a phone) with nothing but the picture and its quality badge. Both thumbnail
+     * modes have the vertical videos in one row on top that scrolls sideways (owner, 3.8.2).
      */
     private fun applyViewMode() {
         val widthDp = resources.configuration.screenWidthDp
@@ -186,7 +194,18 @@ class VaultActivity : VaultBaseActivity() {
             VaultConfig.VIEW_GRID -> GridLayoutManager(this, (widthDp / 180).coerceIn(2, 6))
             VaultConfig.VIEW_LARGE -> GridLayoutManager(this, (widthDp / 400).coerceIn(1, 4))
             else -> LinearLayoutManager(this)
+        }.also { manager ->
+            if (manager is GridLayoutManager) {
+                manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int =
+                        if (adapter.isShortsRow(position)) manager.spanCount else 1
+                }
+            }
         }
+        // The other mode's Shorts row goes with its cells.
+        shortsView?.adapter = null
+        shortsView = null
+        splitItems()
         recyclerView.adapter = adapter
         // Thumbnails are decoded for the cells' width: those of the other mode are dropped.
         val widthPx = resources.displayMetrics.widthPixels
@@ -195,12 +214,30 @@ class VaultActivity : VaultBaseActivity() {
             VaultConfig.VIEW_LARGE -> widthPx / (widthDp / 400).coerceIn(1, 4)
             else -> (96 * resources.displayMetrics.density).toInt()
         }
+        shortCellPx = VaultConfig.shortCellPx(widthPx, widthDp)
         thumbCache.evictAll()
         if (BuildConfig.DEBUG) Log.i(TAG, "view mode=${viewName(viewMode)}")
     }
 
     private var viewMode = VaultConfig.VIEW_LIST
     private var thumbCellPx = 0
+    private var shortCellPx = 0
+
+    private fun cellPxOf(item: Item): Int =
+        if (viewMode != VaultConfig.VIEW_LIST && item.meta.isShort) shortCellPx else thumbCellPx
+
+    /** Which videos go to the Shorts row (thumbnail modes only), in the same order. */
+    private fun splitItems() {
+        val (vertical, others) = items.partition { viewMode != VaultConfig.VIEW_LIST && it.meta.isShort }
+        shorts = vertical
+        rows = others
+    }
+
+    private fun showItems() {
+        splitItems()
+        adapter.notifyDataSetChanged()
+        shortsAdapter.notifyDataSetChanged()
+    }
 
     private fun viewName(mode: Int) = when (mode) {
         VaultConfig.VIEW_GRID -> "grid"
@@ -255,7 +292,7 @@ class VaultActivity : VaultBaseActivity() {
         retakingKeys.clear()
         items.clear()
         stableIds.clear()
-        adapter.notifyDataSetChanged()
+        showItems()
     }
 
     /** The list at once (meta only: 1 KB a video); thumbnails come as their rows are shown. */
@@ -286,10 +323,12 @@ class VaultActivity : VaultBaseActivity() {
             if (generation != loadGeneration.get() || !VaultSession.isUnlocked) return@background
             items.clear()
             items += loaded
-            adapter.notifyDataSetChanged()
+            showItems()
             emptyView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
             val stale = loaded.filter { it.meta.thumbRule < VaultImporter.THUMB_RULE }
-            if (BuildConfig.DEBUG) Log.i(TAG, "list items=${items.size} staleThumbs=${stale.size}")
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "list items=${items.size} staleThumbs=${stale.size} shorts=${items.count { it.meta.isShort }}")
+            }
             retakeOldThumbnails(generation, stale)
         }
     }
@@ -337,7 +376,7 @@ class VaultActivity : VaultBaseActivity() {
                     try {
                         val bytes = ref.thumbnail()
                         if (bytes != null) {
-                            bitmap = decodeThumbnail(bytes, thumbCellPx)
+                            bitmap = decodeThumbnail(bytes, cellPxOf(req.payload))
                             bytes.fill(0)
                         } else {
                             missingThumb = true
@@ -387,18 +426,21 @@ class VaultActivity : VaultBaseActivity() {
         }
     }
 
-    private fun ensureVisibleThumbnailsLoaded() {
-        for (i in 0 until recyclerView.childCount) {
-            val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? Holder ?: continue
-            syncHolderThumbnail(holder)
+    private fun ensureVisibleThumbnailsLoaded() = forEachHolder(::syncHolderThumbnail)
+
+    /** The videos on screen, those of the Shorts row included. */
+    private inline fun forEachHolder(action: (Holder) -> Unit) {
+        for (list in listOfNotNull(recyclerView, shortsView)) {
+            for (i in 0 until list.childCount) {
+                (list.getChildViewHolder(list.getChildAt(i)) as? Holder)?.let(action)
+            }
         }
     }
 
     /** Keeps [bitmap] as [key]'s thumbnail and puts it in the row showing it, if any. */
     private fun showThumbnail(key: String, bitmap: Bitmap) {
         thumbCache.put(key, bitmap)
-        for (i in 0 until recyclerView.childCount) {
-            val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? Holder ?: continue
+        forEachHolder { holder ->
             if (holder.boundName == key) {
                 holder.thumbnail.setImageBitmap(bitmap)
                 holder.shownBitmap = bitmap
@@ -411,7 +453,7 @@ class VaultActivity : VaultBaseActivity() {
 
     /**
      * Thumbnails taken by an older rule (a frame from the wrong time, 320 px), or none at all, are
-     * taken again (960×540, see [VaultImporter.THUMB_RULE]) one video at a time at min priority,
+     * taken again (960×540, vertical 540×960, see [VaultImporter.THUMB_RULE]) one video at a time at min priority,
      * and each row is updated as its new picture is written.
      */
     private fun retakeOldThumbnails(generation: Int, stale: List<Item>) {
@@ -423,7 +465,6 @@ class VaultActivity : VaultBaseActivity() {
     private fun enqueueRetakeThumbnail(generation: Int, item: Item) {
         val key = item.file.name
         if (!retakingKeys.add(key)) return
-        val cellPx = thumbCellPx
         thumbRetaker.execute {
             try {
                 if (generation != loadGeneration.get() || !VaultSession.isUnlocked) return@execute
@@ -433,7 +474,7 @@ class VaultActivity : VaultBaseActivity() {
                     Log.w(TAG, "thumbnail of $key not taken again: $e")
                     return@execute
                 }
-                val thumb = jpeg?.let { decodeThumbnail(it, cellPx).also { _ -> it.fill(0) } }
+                val thumb = jpeg?.let { decodeThumbnail(it, cellPxOf(item.copy(meta = meta))).also { _ -> it.fill(0) } }
                 if (BuildConfig.DEBUG) {
                     Log.i(TAG, "thumbnail retaken $key new=${thumb != null} size=${thumb?.width}x${thumb?.height}")
                 }
@@ -441,7 +482,10 @@ class VaultActivity : VaultBaseActivity() {
                     if (generation != loadGeneration.get()) return@runOnUiThread
                     val index = items.indexOfFirst { it.file == item.file }
                     if (index < 0) return@runOnUiThread
+                    // Rotated ones are only now known to be vertical: they move to the Shorts row.
+                    val moved = items[index].meta.isShort != meta.isShort
                     items[index] = items[index].copy(meta = meta)
+                    if (moved) showItems() else splitItems()
                     if (thumb != null) showThumbnail(key, thumb)
                 }
             } finally {
@@ -658,63 +702,131 @@ class VaultActivity : VaultBaseActivity() {
     /** A stable id per video (its file name), so a refreshed list rebinds rows in place. */
     private val stableIds = HashMap<String, Long>()
 
-    private inner class Adapter : RecyclerView.Adapter<Holder>() {
+    private fun stableId(item: Item): Long = stableIds.getOrPut(item.file.name) { stableIds.size.toLong() }
+
+    private fun bindItem(holder: Holder, item: Item) {
+        holder.name?.text = item.meta.name
+        holder.details?.let { details ->
+            val parts = mutableListOf(formatBinaryFileSize(item.meta.size, short = true))
+            if (item.meta.width > 0 && item.meta.height > 0) parts += "${item.meta.width}×${item.meta.height}"
+            if (item.meta.codec.isNotEmpty()) parts += item.meta.codec.uppercase()
+            details.text = parts.joinToString(" · ")
+        }
+        holder.duration?.text = formatDuration(item.meta.durationMs)
+        holder.duration?.visibility = if (item.meta.durationMs > 0) View.VISIBLE else View.GONE
+        holder.quality?.let { badge ->
+            val label = VaultConfig.qualityLabel(item.meta.width, item.meta.height)
+            badge.text = label
+            badge.visibility = if (label != null) View.VISIBLE else View.GONE
+        }
+        // Large thumbnails show no name: TalkBack still reads it.
+        if (holder.name == null) holder.itemView.contentDescription = item.meta.name
+        bindThumbnail(holder, item)
+        holder.itemView.setOnClickListener { play(item) }
+        holder.itemView.setOnLongClickListener {
+            showActions(item)
+            true
+        }
+    }
+
+    private fun recycleItem(holder: Holder) {
+        cancelThumbnail(holder)
+        holder.boundName = null
+        holder.shownBitmap = null
+    }
+
+    /** The videos, under the Shorts row when there is one (position 0, all the columns). */
+    private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         init {
             setHasStableIds(true)
         }
 
-        override fun getItemCount(): Int = items.size
+        private val shortsRows: Int get() = if (shorts.isEmpty()) 0 else 1
+
+        fun isShortsRow(position: Int): Boolean = position < shortsRows
+
+        override fun getItemCount(): Int = shortsRows + rows.size
 
         override fun getItemId(position: Int): Long =
-            stableIds.getOrPut(items[position].file.name) { stableIds.size.toLong() }
+            if (isShortsRow(position)) SHORTS_ROW_ID else stableId(rows[position - shortsRows])
+
+        override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+            super.onViewAttachedToWindow(holder)
+            // Back on screen: thumbnails that arrived meanwhile.
+            if (holder is Holder) syncHolderThumbnail(holder) else ensureVisibleThumbnailsLoaded()
+        }
+
+        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+            if (holder is Holder) recycleItem(holder)
+        }
+
+        override fun getItemViewType(position: Int): Int = if (isShortsRow(position)) TYPE_SHORTS_ROW else viewMode
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val layout = when (viewType) {
+                TYPE_SHORTS_ROW -> R.layout.vault_shorts_row
+                VaultConfig.VIEW_GRID -> R.layout.vault_grid_item
+                VaultConfig.VIEW_LARGE -> R.layout.vault_large_item
+                else -> R.layout.vault_item
+            }
+            val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+            return if (viewType == TYPE_SHORTS_ROW) ShortsHolder(view) else Holder(view)
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            if (holder is Holder) {
+                bindItem(holder, rows[position - shortsRows])
+            } else if (holder is ShortsHolder) {
+                // The videos of the row are its own adapter's: it keeps where it was scrolled to.
+                holder.title.text = getString(R.string.om_vault_shorts, shorts.size)
+            }
+        }
+    }
+
+    /** The Shorts row: a title and the list that scrolls sideways (only one is alive). */
+    private inner class ShortsHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val title: TextView = view.findViewById(R.id.shortsTitle)
+
+        init {
+            shortsView?.adapter = null
+            shortsView = view.findViewById<RecyclerView>(R.id.shortsList).also { list ->
+                list.layoutManager = LinearLayoutManager(view.context, LinearLayoutManager.HORIZONTAL, false)
+                (list.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
+                list.addOnScrollListener(loadWhenIdle)
+                list.adapter = shortsAdapter
+            }
+        }
+    }
+
+    private inner class ShortsAdapter : RecyclerView.Adapter<Holder>() {
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemCount(): Int = shorts.size
+
+        override fun getItemId(position: Int): Long = stableId(shorts[position])
 
         override fun onViewAttachedToWindow(holder: Holder) {
             super.onViewAttachedToWindow(holder)
             syncHolderThumbnail(holder)
         }
 
-        override fun onViewRecycled(holder: Holder) {
-            cancelThumbnail(holder)
-            holder.boundName = null
-            holder.shownBitmap = null
-        }
+        override fun onViewRecycled(holder: Holder) = recycleItem(holder)
 
         override fun getItemViewType(position: Int): Int = viewMode
 
+        /** Like the cells below: name, size and length, or only the picture and its quality badge. */
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val layout = when (viewType) {
-                VaultConfig.VIEW_GRID -> R.layout.vault_grid_item
-                VaultConfig.VIEW_LARGE -> R.layout.vault_large_item
-                else -> R.layout.vault_item
-            }
-            return Holder(LayoutInflater.from(parent.context).inflate(layout, parent, false))
+            val large = viewType == VaultConfig.VIEW_LARGE
+            val layout = if (large) R.layout.vault_large_item else R.layout.vault_grid_item
+            val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+            view.layoutParams.width = shortCellPx
+            view.findViewById<AspectRatioFrameLayout>(R.id.picture).setRatio(9f, 16f)
+            return Holder(view)
         }
 
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val item = items[position]
-            holder.name?.text = item.meta.name
-            holder.details?.let { details ->
-                val parts = mutableListOf(formatBinaryFileSize(item.meta.size, short = true))
-                if (item.meta.width > 0 && item.meta.height > 0) parts += "${item.meta.width}×${item.meta.height}"
-                if (item.meta.codec.isNotEmpty()) parts += item.meta.codec.uppercase()
-                details.text = parts.joinToString(" · ")
-            }
-            holder.duration?.text = formatDuration(item.meta.durationMs)
-            holder.duration?.visibility = if (item.meta.durationMs > 0) View.VISIBLE else View.GONE
-            holder.quality?.let { badge ->
-                val label = VaultConfig.qualityLabel(item.meta.width, item.meta.height)
-                badge.text = label
-                badge.visibility = if (label != null) View.VISIBLE else View.GONE
-            }
-            // Large thumbnails show no name: TalkBack still reads it.
-            if (holder.name == null) holder.itemView.contentDescription = item.meta.name
-            bindThumbnail(holder, item)
-            holder.itemView.setOnClickListener { play(item) }
-            holder.itemView.setOnLongClickListener {
-                showActions(item)
-                true
-            }
-        }
+        override fun onBindViewHolder(holder: Holder, position: Int) = bindItem(holder, shorts[position])
     }
 
     private class Holder(view: View) : RecyclerView.ViewHolder(view) {
@@ -749,6 +861,9 @@ class VaultActivity : VaultBaseActivity() {
         private const val MENU_LOCK = 1
         private const val MENU_SETTINGS = 2
         private const val MENU_VIEW = 3
+        /** Next to the view modes, which are the other cells' types. */
+        private const val TYPE_SHORTS_ROW = 100
+        private const val SHORTS_ROW_ID = -2L
 
         fun formatDuration(ms: Long): String {
             val s = ms / 1000
