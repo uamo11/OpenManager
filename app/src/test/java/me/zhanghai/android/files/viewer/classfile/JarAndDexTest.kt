@@ -159,14 +159,15 @@ class JarAndDexTest {
     @Test
     fun theBytecodeHasColors() {
         val theme = EditorTheme.ONE_DARK
-        val text = "L5:     ldc \"a ; b\" ; note\n    invokevirtual Method java/A append (Ljava/lang/String;)V\n    .stack same\n"
+        val text = "L5:     ldc \"a ; b\" ; note\n    invokevirtual Method java/A append (Ljava/lang/String;)V\n    .stack same\n.end code\n"
         val tokens = FastSyntaxScanner.scan(text, SyntaxLanguage.detectFromFileName("A.j"), theme)
             .map { text.substring(it.start, it.end) to it.color }
         assertEquals(
             listOf(
                 "L5:" to theme.operatorColor, "ldc" to theme.annotationColor, "\"a ; b\"" to theme.stringColor,
                 "; note" to theme.commentColor, "invokevirtual" to theme.annotationColor, "Method" to theme.tagColor,
-                "(Ljava/lang/String;)V" to theme.typeColor, ".stack" to theme.keywordColor, "same" to theme.keywordColor
+                "(Ljava/lang/String;)V" to theme.typeColor, ".stack" to theme.keywordColor, "same" to theme.keywordColor,
+                ".end code" to theme.keywordColor
             ),
             tokens
         )

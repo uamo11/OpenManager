@@ -22,8 +22,12 @@ object JavaBytecodeSyntaxScanner {
         "public", "private", "protected", "static", "final", "super", "synchronized", "volatile", "bridge",
         "transient", "varargs", "native", "interface", "abstract", "strict", "strictfp", "synthetic",
         "annotation", "enum", "module", "mandated", "open", "transitive",
-        "stack", "locals", "long", "from", "to", "using", "is", "default",
-        "same", "same_extended", "stack_1", "stack_1_extended", "chop", "append", "full"
+        "stack", "locals", "long", "from", "to", "using", "is", "default"
+    )
+
+    /** Only after `.stack`: `append` is also the method of a StringBuilder. */
+    private val FRAMES = setOf(
+        "same", "same_extended", "stack_1", "stack_1_extended", "chop", "append", "full", "stack", "locals"
     )
 
     private val CONSTANTS = setOf(
@@ -50,6 +54,8 @@ object JavaBytecodeSyntaxScanner {
         var i = from
         // Until the directive or the instruction of the line.
         var first = true
+        // The words that are keywords in this line: none after an instruction, only names.
+        var keywords = emptySet<String>()
         while (true) {
             while (i < end && text[i].isWhitespace()) i++
             if (i >= end) return
@@ -67,18 +73,24 @@ object JavaBytecodeSyntaxScanner {
             }
             while (i < end && !text[i].isWhitespace()) i++
             val word = text.subSequence(start, i).toString()
+            if (first && word == ".end") {
+                // `.end method`: both words.
+                while (i < end && text[i].isWhitespace()) i++
+                while (i < end && !text[i].isWhitespace()) i++
+            }
             if (isLabel(word)) {
                 out.add(SyntaxToken(start, i, theme.operatorColor))
                 // `L12: iload_0`: the instruction comes next.
                 if (!word.endsWith(":")) first = false
                 continue
             }
+            if (first && c == '.') keywords = if (word == ".stack") FRAMES else KEYWORDS
             val color = when {
                 c == '.' -> theme.keywordColor
                 c.isDigit() || ((c == '-' || c == '+') && word.length > 1) -> theme.numberColor
                 first -> theme.annotationColor
                 word in CONSTANTS -> theme.tagColor
-                word in KEYWORDS -> theme.keywordColor
+                word in keywords -> theme.keywordColor
                 isDescriptor(word) -> theme.typeColor
                 c == '[' -> theme.numberColor
                 else -> 0
