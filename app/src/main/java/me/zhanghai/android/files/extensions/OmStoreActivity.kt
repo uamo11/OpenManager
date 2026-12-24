@@ -315,13 +315,15 @@ class OmStoreActivity : AppActivity() {
         compoundDrawablePadding = dp(6)
     }
 
+    private val iconAlignment =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ImageSpan.ALIGN_CENTER else ImageSpan.ALIGN_BOTTOM
+
     private fun withLeadingIcon(text: CharSequence, iconRes: Int, color: Int): CharSequence {
         val icon = AppCompatResources.getDrawable(this, iconRes)?.mutate() ?: return text
         icon.setTint(color)
         icon.setBounds(0, 0, dp(16), dp(16))
         return SpannableStringBuilder("  ").append(text).apply {
-            val align = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ImageSpan.ALIGN_CENTER else ImageSpan.ALIGN_BOTTOM
-            setSpan(ImageSpan(icon, align), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ImageSpan(icon, iconAlignment), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
@@ -340,8 +342,13 @@ class OmStoreActivity : AppActivity() {
      */
     private fun TextView.withVerified(isVerified: Boolean): TextView = apply {
         if (!isVerified) return@apply
-        withEndIcon(R.drawable.om_store_verified, 15)
         contentDescription = "$text, ${getString(R.string.om_ext_verified)}"
+        // Part of the text: it follows the last word also when the name takes two lines.
+        val icon = AppCompatResources.getDrawable(context, R.drawable.om_store_verified) ?: return@apply
+        icon.setBounds(0, 0, dp(15), dp(15))
+        text = SpannableStringBuilder(text).append("\u00A0\u00A0").apply {
+            setSpan(ImageSpan(icon, iconAlignment), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     private fun isOfficial(item: OmRegistryItem): Boolean =
@@ -771,15 +778,24 @@ class OmStoreActivity : AppActivity() {
             val verified = if (item.sha256 != null) "SHA-256" else ""
             val metaText = listOfNotNull(
                 kb.ifEmpty { null },
-                verified.ifEmpty { null },
-                if (item.screenshots.isNotEmpty()) getString(R.string.om_ext_has_screenshots) else null
+                verified.ifEmpty { null }
             ).joinToString(" · ")
             row.addView(TextView(this).apply {
                 text = metaText
                 textSize = 11f
                 setTextColor(palette.textSecondary)
-                if (item.screenshots.isNotEmpty()) withEndIcon(R.drawable.om_store_preview, 16)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            if (item.screenshots.isNotEmpty()) {
+                // The drawing alone: with its word too there was no room for the buttons.
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.om_store_preview)
+                    contentDescription = getString(R.string.om_ext_has_screenshots)
+                    setOnClickListener { showStoreItemDetailDialog(item, installedPlugin, installedVer) }
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                }, LinearLayout.LayoutParams(dp(36), dp(32)))
+            }
             row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             if (installedPlugin != null && installedPlugin.manifest.isConfigurable) {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
