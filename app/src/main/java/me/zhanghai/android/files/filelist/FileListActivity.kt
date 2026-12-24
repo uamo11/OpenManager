@@ -879,8 +879,9 @@ class FileListActivity : AppActivity() {
                 "tool_run" -> {
                     val command = java.io.File(dir, "command.txt").readText().trim()
                     val result = runCatching { me.zhanghai.android.files.linux.OmLinux.runTool(this@FileListActivity, command) }
-                    log("run ${result.getOrElse { "error=$it" }.trim()}")
-                    log("run end")
+                    // The number tells this run from the ones before it: logcat -c may leave lines.
+                    val id = java.io.File(dir, "id.txt").readText().trim()
+                    log("run begin $id\n${result.getOrElse { "error=$it" }.trim()}\nrun end $id")
                 }
                 "tool_open" -> me.zhanghai.android.files.linux.OmToolUi.open(this@FileListActivity, manifest, dir.path)
                 "tool_remove" -> {
@@ -1316,8 +1317,8 @@ class FileListActivity : AppActivity() {
                         }
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
-                    "tool_install", "tool_run", "tool_open", "tool_remove" -> handleToolDemo(action)
                     "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
+                    "tool_install", "tool_run", "tool_open", "tool_remove" -> handleToolDemo(action)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
                         me.zhanghai.android.files.terminal.Terminal.open(

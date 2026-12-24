@@ -11087,10 +11087,12 @@ tool_wait() {
 tool_run() {
     printf '%s' "$1" > "$OUT/command.txt"
     adb push "$OUT/command.txt" /sdcard/om_tool/command.txt >/dev/null
-    adb logcat -c
+    local id=$RANDOM$RANDOM
+    adb shell "echo $id > /sdcard/om_tool/id.txt"
     demo_bg tool_run
-    tool_wait "run end" "${2:-90}" >/dev/null
-    adb logcat -d -s OMToolE2E:I 2>/dev/null | sed -n 's/.*OMToolE2E *: //p' | tr -d '\r' | grep -v "^run end"
+    tool_wait "run end $id" "${2:-90}" >/dev/null
+    adb logcat -d -s OMToolE2E:I 2>/dev/null | sed -n 's/.*OMToolE2E *: //p' | tr -d '\r' |
+        sed -n "/^run begin $id\$/,/^run end $id\$/p" | sed '1d;$d'
 }
 adb shell am force-stop $PKG; sleep 1
 adb shell "rm -rf /sdcard/om_tool; mkdir -p /sdcard/om_tool"
