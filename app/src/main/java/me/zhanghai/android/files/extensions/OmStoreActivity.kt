@@ -111,8 +111,11 @@ class OmStoreActivity : AppActivity() {
         buildUi()
         render()
         // Without this an update was only seen after tapping Refresh.
-        val age = System.currentTimeMillis() - OmExtensionStorage.catalogCacheTime(filesDir)
-        if (age !in 0 until CATALOG_FRESH_MS) refreshAllRepos(isQuiet = true)
+        val readAt = OmExtensionStorage.catalogCacheTime(filesDir)
+        val age = System.currentTimeMillis() - readAt
+        // A catalog read by the previous version lacks the plugins that only this one can install.
+        val updatedAt = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        if (age !in 0 until CATALOG_FRESH_MS || readAt < updatedAt) refreshAllRepos(isQuiet = true)
 
         // A program that ends installing (also one left in the background) gets its Open button.
         lifecycleScope.launch {
