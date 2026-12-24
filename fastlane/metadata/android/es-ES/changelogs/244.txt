@@ -1,0 +1,4 @@
+• Nuevo plugin NetVex: comprueba qué proxies funcionan y lo rápidos que son, con su propia pantalla (HTTP, HTTPS, SOCKS4, SOCKS5)
+• Va encerrado: solo se conecta a tus proxies y, a través de ellos, a la web que elijas
+• Tienda de plugins: insignia de verificado, iconos nuevos y confirmación antes de quitar
+• La tienda vuelve a leer el catálogo tras una actualización

@@ -1,0 +1,6 @@
+Icons of the plugin store, from Flaticon (free with attribution, https://www.flaticon.com/)
+
+om_store_verified.webp  icon 7595571
+om_store_preview.webp   icon 3677242
+om_store_remove.webp    icon 3807871
+om_store_update_24dp    drawn after icon 9205302

@@ -68,6 +68,7 @@ class ProxyCheckActivity : AppActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var status: TextView
     private lateinit var actions: View
+    private lateinit var recycler: RecyclerView
     private val results = ResultAdapter()
 
     private var protocol = "auto"
@@ -199,12 +200,13 @@ class ProxyCheckActivity : AppActivity() {
                 })
             }
         }
-        val recycler = RecyclerView(this).apply {
+        recycler = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = ConcatAdapter(HeaderAdapter(header), results)
             itemAnimator = null
             clipToPadding = false
-            setPadding(dp(12), 0, dp(12), dp(24))
+            // Room to take the button to the top also with few results.
+            setPadding(dp(12), 0, dp(12), dp(240))
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -396,6 +398,11 @@ class ProxyCheckActivity : AppActivity() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(list.windowToken, 0)
         list.clearFocus()
         ProxyCheck.start(this, program, entries, ProxyCheck.Options(address, measurements, allowLocal, proxyResolves))
+        // The button to the top: below it there is room to see the results arrive.
+        start.post {
+            val top = IntArray(2).also { start.getLocationInWindow(it) }[1] - IntArray(2).also { recycler.getLocationInWindow(it) }[1]
+            recycler.smoothScrollBy(0, top - dp(10))
+        }
     }
 
     private fun show(state: ProxyCheck.State) {

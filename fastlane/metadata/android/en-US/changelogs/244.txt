@@ -1,0 +1,4 @@
+• New NetVex plugin: check which proxies work and how fast, with its own screen (HTTP, HTTPS, SOCKS4, SOCKS5)
+• It is locked: it only connects to your proxies and, through them, to the website you choose
+• Plugin store: verified badge, new icons, and a question before removing
+• The store reads the catalog again after an update

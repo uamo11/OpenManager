@@ -1,3 +1,16 @@
+# OpenManager v3.8.0: Comprobador de proxies NetVex con interfaz propia y encerrado, tienda con iconos nuevos y plugins verificados
+
+### 🛡️ NetVex: qué proxies funcionan de verdad
+- Plugin nuevo con **su propia pantalla**, sin terminal: pega la lista o ábrela de un archivo, elige la web y mira cómo aparecen los que funcionan, **el más rápido primero**. Se copian o guardan con un toque.
+- **HTTP, HTTPS, SOCKS4 y SOCKS5**, con detección automática del tipo, usuario y contraseña, y 1, 3 o 5 mediciones de cada uno (tiempo, variación y puntuación).
+- **Con lo justo:** se compila desde el código de [NetVex](https://github.com/drag-team/netvex-go) (Apache-2.0) en [un repositorio aparte](https://github.com/uamo11/OpenManager-NetVex), solo con su motor. Solo se conecta a los proxies de tu lista y, a través de ellos, a la web elegida. Un filtro del kernel le impide crear procesos, escribir archivos, escuchar puertos y usar UDP o sockets locales.
+- La lista nunca se guarda sola, porque puede llevar contraseñas. Los proxies de tu red local solo se prueban si lo activas.
+
+### 🛍️ Tienda de plugins
+- **Insignia de verificado** en los plugins publicados por OpenManager. Se comprueba de dónde viene el plugin y su huella, no el nombre del autor.
+- Iconos nuevos para instalar, actualizar, ver capturas y quitar. Quitar pide confirmación.
+- Tras actualizar la app, la tienda vuelve a leer el catálogo al abrirse, y la ficha de un plugin ya instalado muestra **Abrir**.
+
 # OpenManager v3.7.0: IAs en la terminal (OpenCode, Antigravity y Claude Code) y Python de verdad con Pip (uv), sin root ni Termux
 
 ### 🤖 IAs como plugins
