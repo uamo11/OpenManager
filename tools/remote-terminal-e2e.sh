@@ -1075,8 +1075,8 @@ for rec in re.split(r"\n\s*NotificationRecord\(", text)[1:]:
             *ConnectionsActivity) pass "Server list leaves the dead session for the list of servers" ;;
             *) fail "Server list opened $top instead of the servers" ;;
         esac
-    elif find_contains "Connection closed - press Enter" >/dev/null; then
-        fail "the dead SSH session still shows a frozen '[Connection closed - press Enter]'"
+    elif find_contains "Connection closed · Enter to close" >/dev/null; then
+        fail "the dead SSH session still shows a frozen 'Connection closed · Enter to close'"
     else
         fail "no 'Connection lost' notice after the SSH session died in the background"
     fi

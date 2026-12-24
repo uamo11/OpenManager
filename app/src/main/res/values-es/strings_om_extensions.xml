@@ -94,4 +94,12 @@
     <string name="om_pip_working">Trabajando…</string>
     <string name="om_pip_count_format">Paquetes instalados: %1$d</string>
     <string name="om_pip_remove">Tus scripts dejarán de poder usar este paquete.</string>
+    <string name="om_remote_status_reconnecting">Reconectando a %1$s…</string>
+    <string name="om_remote_status_retrying">Reconectando a %1$s · intento %2$d</string>
+    <string name="om_term_ended">Terminado</string>
+    <string name="om_term_ended_code">Terminó con código %1$d</string>
+    <string name="om_term_ended_signal">Detenido (señal %1$d)</string>
+    <string name="om_term_ended_remote">Conexión cerrada</string>
+    <string name="om_term_enter_to_close">Enter para cerrar</string>
+    <string name="om_tool_opening_format">Abriendo %1$s…</string>
 </resources>

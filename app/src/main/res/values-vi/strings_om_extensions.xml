@@ -94,4 +94,12 @@
     <string name="om_pip_working">Đang xử lý…</string>
     <string name="om_pip_count_format">Số gói đã cài: %1$d</string>
     <string name="om_pip_remove">Script của bạn sẽ không dùng được gói này nữa.</string>
+    <string name="om_remote_status_reconnecting">Đang kết nối lại với %1$s…</string>
+    <string name="om_remote_status_retrying">Đang kết nối lại với %1$s · lần %2$d</string>
+    <string name="om_term_ended">Đã kết thúc</string>
+    <string name="om_term_ended_code">Kết thúc với mã %1$d</string>
+    <string name="om_term_ended_signal">Đã dừng (tín hiệu %1$d)</string>
+    <string name="om_term_ended_remote">Đã đóng kết nối</string>
+    <string name="om_term_enter_to_close">Nhấn Enter để đóng</string>
+    <string name="om_tool_opening_format">Đang mở %1$s…</string>
 </resources>

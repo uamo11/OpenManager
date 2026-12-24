@@ -94,4 +94,12 @@
     <string name="om_pip_working">处理中…</string>
     <string name="om_pip_count_format">已安装的软件包：%1$d</string>
     <string name="om_pip_remove">您的脚本将无法再使用此软件包。</string>
+    <string name="om_remote_status_reconnecting">正在重新连接 %1$s…</string>
+    <string name="om_remote_status_retrying">正在重新连接 %1$s · 第 %2$d 次</string>
+    <string name="om_term_ended">已结束</string>
+    <string name="om_term_ended_code">已结束，代码 %1$d</string>
+    <string name="om_term_ended_signal">已停止（信号 %1$d）</string>
+    <string name="om_term_ended_remote">连接已关闭</string>
+    <string name="om_term_enter_to_close">按 Enter 关闭</string>
+    <string name="om_tool_opening_format">正在打开 %1$s…</string>
 </resources>

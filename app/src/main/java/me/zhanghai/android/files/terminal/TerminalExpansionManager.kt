@@ -379,7 +379,7 @@ object TerminalExpansionManager {
                     }
                 fi
 
-                export -f _om_is_root _om_policy_on _om_guard _om_outside_user rm rmdir unlink find dd mv cp install chmod chown chgrp chcon ln truncate mount insmod modprobe rmmod busybox toybox mkfs mke2fs make_ext4fs wipefs blkdiscard flash_image 2>/dev/null || true
+                export -f _om_say _om_is_root _om_policy_on _om_guard _om_outside_user rm rmdir unlink find dd mv cp install chmod chown chgrp chcon ln truncate mount insmod modprobe rmmod busybox toybox mkfs mke2fs make_ext4fs wipefs blkdiscard flash_image 2>/dev/null || true
             """.trimIndent() + "\n"
             if (!initFile.exists() || initFile.readText() != rcContent) {
                 initFile.writeText(rcContent)
@@ -391,6 +391,12 @@ object TerminalExpansionManager {
                 # The app answers through ${'$'}OM_GUARD_DIR (see CommandGuardServer); nothing is printed unless
                 # something is blocked. Without root Android already protects the system, so only recursive
                 # deletions (which can wipe the user's own files) are looked at, and nothing else waits.
+                # In the terminal, with the same mark as the app's own lines (TerminalStatus.kt).
+                _om_say() {
+                    if [ -t 2 ]; then printf '\033[1;31m✘\033[0m [OpenManager] %s\n' "${'$'}*" >&2
+                    else echo "[OpenManager] ${'$'}*" >&2; fi
+                }
+
                 # Asked once per shell (not exported: a root shell started from a user one must re-check).
                 _om_is_root() {
                     [ "${'$'}{OM_GUARD_SIM_ROOT:-0}" = "1" ] && return 0
@@ -438,7 +444,7 @@ object TerminalExpansionManager {
                             command rm -f "${'$'}OM_GUARD_DIR/req.${'$'}_om_id" 2>/dev/null
                             # Root and a script's own rule fail closed; otherwise only user files are at stake.
                             ! _om_is_root && ! _om_policy_on && return 0
-                            echo "[OpenManager] Protection unavailable, blocked: ${'$'}*" >&2
+                            _om_say "Protection unavailable, blocked: ${'$'}*"
                             return 1
                         fi
                         [ "${'$'}_om_t" -ge 2400 ] && break
@@ -450,7 +456,7 @@ object TerminalExpansionManager {
                     case "${'$'}_om_ans" in
                         allow*) return 0 ;;
                     esac
-                    echo "[OpenManager] Blocked: ${'$'}* -- ${'$'}{_om_ans#block }" >&2
+                    _om_say "Blocked: ${'$'}* -- ${'$'}{_om_ans#block }"
                     return 1
                 }
 

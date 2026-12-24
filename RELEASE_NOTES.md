@@ -16,6 +16,7 @@
 - `om-linux` abre ese Alpine, y `apk add` instala más programas. Tus archivos están en `/sdcard`.
 
 ### 🖥️ Terminal
+- **Mensajes nuevos y animados:** conectar y reconectar por SSH o Telnet es ahora una sola línea que se mueve y acaba en `✔` o `✘`, con el número de intento, en vez de una lista de textos fijos. Los túneles, los avisos y el final de cada sesión usan el mismo estilo, y el final ya sale en tu idioma. Animaciones de [CLI kit](https://github.com/benjilx/cli-kit) (MIT).
 - **Tocar una dirección web** ofrece abrirla o copiarla, también si ocupa varias líneas.
 - **Corregido:** el `tar` integrado daba error con los archivos que empiezan por `./`, y volver a abrir un comando ya terminado no lo iniciaba de nuevo.
 

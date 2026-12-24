@@ -259,6 +259,9 @@ class TerminalActivity : AppActivity() {
             }
         }
 
+        override fun describeExit(session: TerminalSession, exitCode: Int): String =
+            TerminalStatus.ending(appContext, session.isRemote, exitCode)
+
         override fun onSessionFinished(finishedSession: TerminalSession) {
             // An SSH/Telnet link that died while the user was elsewhere: on return, a clear choice
             // instead of a frozen "[Connection closed - press Enter]" screen.

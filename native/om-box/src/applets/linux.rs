@@ -17,6 +17,14 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 pub const DIR_VAR: &str = "OM_LINUX_DIR";
+/// An error, with the same mark as the app's own lines (TerminalStatus.kt) when a person reads it.
+macro_rules! say {
+    ($($arg:tt)*) => {{
+        let mark = if unsafe { libc::isatty(2) } == 1 { "\x1b[1;31m✘\x1b[0m " } else { "" };
+        eprintln!("{mark}{}", format!($($arg)*));
+    }};
+}
+
 const LINUX_PATH: &str = "/root/.local/bin:/root/.venv/bin:/root/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const STORAGE: &str = "/storage/emulated/0";
 
@@ -108,7 +116,7 @@ fn run_android(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
 fn run_linux(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
     let Some(dir) = dir() else { return no_dir() };
     if !dir.join("rootfs/bin/busybox").exists() {
-        eprintln!("om-linux: not installed yet. Install a tool from Plugins and Themes > Store.");
+        say!("om-linux: not installed yet. Install a tool from Plugins and Themes > Store.");
         return 127;
     }
     if is_root() {
@@ -116,11 +124,11 @@ fn run_linux(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
     }
     if tracer_pid() != 0 {
         // proot and om-sentinel both need ptrace, and a process can have only one tracer.
-        eprintln!("om-linux: this session is supervised (Dead Man, DFRoot or a protected run), and Linux tools cannot start inside it. Open a normal terminal tab without root.");
+        say!("om-linux: this session is supervised (Dead Man, DFRoot or a protected run), and Linux tools cannot start inside it. Open a normal terminal tab without root.");
         return 126;
     }
     let Some(libs) = std::fs::read_link("/proc/self/exe").ok().and_then(|p| p.parent().map(Path::to_path_buf)) else {
-        eprintln!("om-linux: cannot find proot");
+        say!("om-linux: cannot find proot");
         return 127;
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
@@ -275,7 +283,7 @@ pub fn main_open(args: &[OsString]) -> i32 {
 }
 
 fn no_dir() -> i32 {
-    eprintln!("om-linux: only works in OpenManager's terminal without root.");
+    say!("om-linux: only works in OpenManager's terminal without root.");
     127
 }
 
@@ -285,7 +293,7 @@ fn is_root() -> bool {
 
 fn root_refused() -> i32 {
     // Its files would end up owned by root, and the app could not use or delete them.
-    eprintln!("om-linux: this is a root session. These tools run without root: open a normal terminal tab.");
+    say!("om-linux: this is a root session. These tools run without root: open a normal terminal tab.");
     126
 }
 
@@ -321,7 +329,7 @@ fn exec(argv: &[OsString], vars: BTreeMap<OsString, OsString>) -> i32 {
         })
         .collect();
     let Some(args) = args else {
-        eprintln!("om-linux: invalid argument");
+        say!("om-linux: invalid argument");
         return 126;
     };
     let mut argp: Vec<*const libc::c_char> = args.iter().map(|a| a.as_ptr()).collect();
@@ -330,7 +338,7 @@ fn exec(argv: &[OsString], vars: BTreeMap<OsString, OsString>) -> i32 {
     envp.push(std::ptr::null());
     unsafe { libc::execve(argp[0], argp.as_ptr(), envp.as_ptr()) };
     let e = std::io::Error::last_os_error();
-    eprintln!("om-linux: {}: {e}", argv[0].to_string_lossy());
+    say!("om-linux: {}: {e}", argv[0].to_string_lossy());
     if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 }
 }
 

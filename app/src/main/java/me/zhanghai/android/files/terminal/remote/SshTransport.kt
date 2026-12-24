@@ -9,6 +9,7 @@ import android.content.Context
 import com.termux.terminal.RemoteTransport
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
+import me.zhanghai.android.files.terminal.TerminalStatus
 import net.schmizz.keepalive.KeepAliveProvider
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
@@ -116,15 +117,33 @@ class SshTransport(
         cellHeightPixels: Int,
         sink: RemoteTransport.StatusSink
     ) {
+        val status = TerminalStatus.create(appContext, sink::print)
+        try {
+            connect(columns, rows, cellWidthPixels, cellHeightPixels, status)
+        } finally {
+            // An error is written in its place.
+            status.clear()
+        }
+    }
+
+    private fun connect(
+        columns: Int, rows: Int, cellWidthPixels: Int, cellHeightPixels: Int, status: TerminalStatus
+    ) {
         SecurityProviderHelper.ensureInitialized()
-        sink.print(status(appContext.getString(R.string.om_remote_status_connecting, profile.endpoint)))
+        status.wait(
+            if (reconnecting) TerminalStatus.Motion.RETRYING else TerminalStatus.Motion.CONNECTING,
+            appContext.getString(
+                if (reconnecting) R.string.om_remote_status_reconnecting else R.string.om_remote_status_connecting,
+                profile.endpoint
+            )
+        )
 
         // An automatic reconnect starts as soon as the phone has a network again, but the first
         // packets often still fail for a few seconds (Wi-Fi back on: "refused", no route, DNS not
         // ready): it keeps trying for about half a minute instead of ending the tab at once.
         val backoff = if (reconnecting) ReconnectBackoff() else null
         var attempt = 0
-        var sshClient = newClient(sink)
+        var sshClient = newClient(status)
         while (true) {
             try {
                 sshClient.connect(host, profile.port)
@@ -136,15 +155,18 @@ class SshTransport(
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.i("OMReconnect", "Connect attempt ${attempt + 1} failed (${rootMessage(e)}), retrying")
                     }
-                    sink.print(status(appContext.getString(R.string.om_remote_waiting_network)))
                     attempt++
+                    status.wait(
+                        TerminalStatus.Motion.RETRYING,
+                        appContext.getString(R.string.om_remote_status_retrying, profile.endpoint, attempt + 1)
+                    )
                     try {
                         Thread.sleep(wait)
                     } catch (interrupted: InterruptedException) {
                         throw IOException(appContext.getString(R.string.om_remote_error_cancelled), e)
                     }
                     if (closed) throw IOException(appContext.getString(R.string.om_remote_error_cancelled), e)
-                    sshClient = newClient(sink)
+                    sshClient = newClient(status)
                     continue
                 }
                 throw IOException(describeConnectError(e), e)
@@ -157,8 +179,8 @@ class SshTransport(
             sshClient.connection.keepAlive.keepAliveInterval = profile.keepAliveSeconds
         }
 
-        authenticate(sshClient, sink)
-        startForwards(sshClient, sink)
+        authenticate(sshClient, status)
+        startForwards(sshClient, status)
 
         val sshSession = sshClient.startSession()
         session = sshSession
@@ -168,7 +190,7 @@ class SshTransport(
         shell = sshSession.startShell()
         connectedAtMs = System.currentTimeMillis()
         localAddress = runCatching { sshClient.socket?.localAddress }.getOrNull()
-        sink.print(status(appContext.getString(R.string.om_remote_status_connected, profile.endpoint)))
+        status.done(TerminalStatus.Mark.DONE, appContext.getString(R.string.om_remote_status_connected, profile.endpoint))
     }
 
     /** Listening sockets of the -L tunnels, closed with the session. */
@@ -182,7 +204,7 @@ class SshTransport(
      * Opens the profile's tunnels on the logged-in connection. A tunnel that cannot open (port in
      * use, refused by the server) is reported in the terminal and skipped; the shell still opens.
      */
-    private fun startForwards(sshClient: SSHClient, sink: RemoteTransport.StatusSink) {
+    private fun startForwards(sshClient: SSHClient, status: TerminalStatus) {
         val forwards = PortForward.parseAll(profile.portForwards)
         if (forwards.isEmpty()) return
         val opened = mutableListOf<PortForward>()
@@ -215,13 +237,15 @@ class SshTransport(
                     }, "OMForward-${forward.bindPort}").apply { isDaemon = true }.start()
                 }
                 opened += forward
-                sink.print(status(appContext.getString(R.string.om_remote_status_forward_open, forward.label)))
+                status.line(
+                    TerminalStatus.Mark.DONE, appContext.getString(R.string.om_remote_status_forward_open, forward.label)
+                )
             } catch (e: Exception) {
                 android.util.Log.w("OMForward", "Tunnel ${forward.label} failed", e)
-                sink.print(
-                    "\u001b[1;33m» " + appContext.getString(
+                status.line(
+                    TerminalStatus.Mark.WARN, appContext.getString(
                         R.string.om_remote_status_forward_failed, forward.label, e.message ?: e.javaClass.simpleName
-                    ) + "\u001b[0m\r\n"
+                    )
                 )
             }
         }
@@ -231,7 +255,7 @@ class SshTransport(
         }
     }
 
-    private fun authenticate(sshClient: SSHClient, sink: RemoteTransport.StatusSink) {
+    private fun authenticate(sshClient: SSHClient, status: TerminalStatus) {
         val methods = mutableListOf<AuthMethod>()
         if (profile.authType == RemoteAuthType.PRIVATE_KEY && !profile.privateKey.isNullOrBlank()) {
             methods += AuthPublickey(createKeyProvider(profile.privateKey))
@@ -265,7 +289,7 @@ class SshTransport(
             RemoteProfileStore.get(appContext, profile.id)?.let {
                 RemoteProfileStore.save(appContext, it.copy(password = password))
             }
-            sink.print(status(appContext.getString(R.string.om_remote_status_password_saved)))
+            status.line(TerminalStatus.Mark.DONE, appContext.getString(R.string.om_remote_status_password_saved))
         }
     }
 
@@ -416,7 +440,7 @@ class SshTransport(
     }
 
     /** A fresh client for one connect attempt (a client whose connect failed is not reused). */
-    private fun newClient(sink: RemoteTransport.StatusSink): SSHClient {
+    private fun newClient(status: TerminalStatus): SSHClient {
         val config = DefaultConfig().apply {
             // Detects dead links (Wi-Fi/mobile switch) instead of hanging forever.
             keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
@@ -429,7 +453,7 @@ class SshTransport(
         client = sshClient
         if (closed) throw IOException(appContext.getString(R.string.om_remote_error_cancelled))
         sshClient.connectTimeout = CONNECT_TIMEOUT_MS
-        sshClient.addHostKeyVerifier(StrictHostKeyVerifier(sink))
+        sshClient.addHostKeyVerifier(StrictHostKeyVerifier(status))
         sshClient.transport.addAlgorithmsVerifier { algorithms ->
             negotiated = algorithms
             true
@@ -450,7 +474,7 @@ class SshTransport(
     }
 
     private inner class StrictHostKeyVerifier(
-        private val sink: RemoteTransport.StatusSink
+        private val status: TerminalStatus
     ) : HostKeyVerifier {
         override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
             val keyType = KeyType.fromKey(key).toString()
@@ -466,10 +490,9 @@ class SshTransport(
                 KnownHostsStore.Verdict.Unknown, is KnownHostsStore.Verdict.Changed -> {
                     val previous = (verdict as? KnownHostsStore.Verdict.Changed)?.previousFingerprint
                     if (previous != null) {
-                        sink.print(
-                            "\r\n\u001b[1;31m" +
-                                appContext.getString(R.string.om_remote_status_hostkey_changed) +
-                                "\u001b[0m\r\n"
+                        status.line(
+                            TerminalStatus.Mark.WARN,
+                            "\u001b[1;31m${appContext.getString(R.string.om_remote_status_hostkey_changed)}\u001b[0m"
                         )
                     }
                     when (RemotePrompter.confirmHostKey(profile.endpoint, keyType, fingerprint, previous)) {
@@ -548,7 +571,5 @@ class SshTransport(
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val MAX_ATTEMPTS = 3
         private val KEY_PROVIDER_FACTORIES by lazy { DefaultConfig().fileKeyProviderFactories }
-
-        fun status(text: String): String = "\u001b[2;36m» $text\u001b[0m\r\n"
     }
 }

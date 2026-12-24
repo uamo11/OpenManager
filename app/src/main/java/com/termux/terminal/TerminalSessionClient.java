@@ -26,6 +26,12 @@ public interface TerminalSessionClient {
 
     void onTerminalCursorStateChange(boolean state);
 
+    /** The line written when a session ends; [exitCode] is negative for a signal. */
+    @NonNull
+    default String describeExit(@NonNull TerminalSession session, int exitCode) {
+        return "\r\n[Ended" + (exitCode == 0 ? "" : " (" + exitCode + ")") + "]";
+    }
+
     default void onTerminalDataReceived(@NonNull TerminalSession session, @NonNull byte[] data, int offset, int length) {}
 
     void setTerminalShellPid(@NonNull TerminalSession session, int pid);

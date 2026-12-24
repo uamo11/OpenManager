@@ -8,6 +8,7 @@ package me.zhanghai.android.files.terminal.remote
 import android.content.Context
 import com.termux.terminal.RemoteTransport
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.terminal.TerminalStatus
 import org.apache.commons.net.telnet.EchoOptionHandler
 import org.apache.commons.net.telnet.SuppressGAOptionHandler
 import org.apache.commons.net.telnet.TelnetClient
@@ -72,7 +73,21 @@ class TelnetTransport(
         cellHeightPixels: Int,
         sink: RemoteTransport.StatusSink
     ) {
-        sink.print(SshTransport.status(appContext.getString(R.string.om_remote_status_connecting, profile.endpoint)))
+        val status = TerminalStatus.create(appContext, sink::print)
+        status.wait(
+            TerminalStatus.Motion.CONNECTING, appContext.getString(R.string.om_remote_status_connecting, profile.endpoint)
+        )
+        try {
+            connect(columns, rows)
+        } finally {
+            // An error is written in its place.
+            status.clear()
+        }
+        status.line(TerminalStatus.Mark.DONE, appContext.getString(R.string.om_remote_status_connected, profile.endpoint))
+        status.line(TerminalStatus.Mark.WARN, appContext.getString(R.string.om_remote_status_telnet_plaintext))
+    }
+
+    private fun connect(columns: Int, rows: Int) {
         telnet.addOptionHandler(TerminalTypeOptionHandler(SshTransport.TERMINAL_TYPE, false, false, true, false))
         telnet.addOptionHandler(EchoOptionHandler(false, false, false, true))
         telnet.addOptionHandler(SuppressGAOptionHandler(true, true, true, true))
@@ -103,11 +118,6 @@ class TelnetTransport(
         input = AutoLoginInputStream(
             telnet.inputStream, out, profile.username.trim(), profile.password, profile.startupInput(),
             System.currentTimeMillis() + AUTO_LOGIN_WINDOW_MS
-        )
-        sink.print(
-            SshTransport.status(appContext.getString(R.string.om_remote_status_connected, profile.endpoint)) +
-                "\u001b[2;33m» " + appContext.getString(R.string.om_remote_status_telnet_plaintext) +
-                "\u001b[0m\r\n"
         )
     }
 

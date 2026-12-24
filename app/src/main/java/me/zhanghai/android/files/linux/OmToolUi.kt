@@ -45,8 +45,10 @@ import me.zhanghai.android.files.extensions.OmPluginSetting
 import me.zhanghai.android.files.extensions.OmTool
 import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
+import me.zhanghai.android.files.terminal.TerminalStatus
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.util.escapeShellArg
 import java.io.File
 
 /** Everything the user sees of the plugins' programs: installing, opening, packages, side bar. */
@@ -102,7 +104,12 @@ object OmToolUi {
             .filterNotNull().firstOrNull { it != "/" && File(it).isDirectory } ?: "/"
         if (own != null && target != own) activity.toast(activity.getString(R.string.om_tool_folder_missing_format, own))
         runCatching {
-            val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, target, settings)
+            val (run, cwd) = OmActionExecutor.buildTerminalInvocation(action, target, settings)
+            // They take a couple of seconds to draw their screen.
+            val opening = TerminalStatus.format(
+                TerminalStatus.Mark.INFO, activity.getString(R.string.om_tool_opening_format, manifest.name)
+            ).trimEnd()
+            val command = "echo ${opening.escapeShellArg()}; $run"
             // One session per folder: the one that is still open is shown again.
             val running = ScriptExecutionManager.sessions.lastOrNull {
                 it.isRunning && it.command == command && it.scriptPath == cwd

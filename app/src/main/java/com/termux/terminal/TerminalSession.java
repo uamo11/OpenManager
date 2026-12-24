@@ -231,7 +231,7 @@ public final class TerminalSession extends TerminalOutput {
                 } catch (Throwable e) {
                     String message = e.getMessage();
                     if (message == null || message.isEmpty()) message = e.getClass().getSimpleName();
-                    printLocal("\r\n\u001b[1;31m\u2716 " + message + "\u001b[0m\r\n");
+                    printLocal("\r\u001b[2K\u001b[1;31m\u2718\u001b[0m " + message + "\r\n");
                     remote.close();
                     mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, 255));
                     return;
@@ -518,15 +518,7 @@ public final class TerminalSession extends TerminalOutput {
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
 
-                String exitDescription = mRemote != null ? "\r\n[Connection closed" : "\r\n[Process completed";
-                if (exitCode > 0) {
-                    // Non-zero process exit.
-                    exitDescription += " (code " + exitCode + ")";
-                } else if (exitCode < 0) {
-                    // Negated signal.
-                    exitDescription += " (signal " + (-exitCode) + ")";
-                }
-                exitDescription += " - press Enter]";
+                String exitDescription = mClient.describeExit(TerminalSession.this, exitCode);
 
                 byte[] bytesToWrite = exitDescription.getBytes(StandardCharsets.UTF_8);
                 mEmulator.append(bytesToWrite, bytesToWrite.length);

@@ -94,4 +94,12 @@
     <string name="om_pip_working">Выполняется…</string>
     <string name="om_pip_count_format">Установлено пакетов: %1$d</string>
     <string name="om_pip_remove">Ваши скрипты больше не смогут использовать этот пакет.</string>
+    <string name="om_remote_status_reconnecting">Переподключение к %1$s…</string>
+    <string name="om_remote_status_retrying">Переподключение к %1$s · попытка %2$d</string>
+    <string name="om_term_ended">Готово</string>
+    <string name="om_term_ended_code">Завершено с кодом %1$d</string>
+    <string name="om_term_ended_signal">Остановлено (сигнал %1$d)</string>
+    <string name="om_term_ended_remote">Соединение закрыто</string>
+    <string name="om_term_enter_to_close">Enter — закрыть</string>
+    <string name="om_tool_opening_format">Открывается %1$s…</string>
 </resources>

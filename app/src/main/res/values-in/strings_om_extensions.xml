@@ -94,4 +94,12 @@
     <string name="om_pip_working">Memproses…</string>
     <string name="om_pip_count_format">Paket terpasang: %1$d</string>
     <string name="om_pip_remove">Skrip Anda tidak akan bisa lagi memakai paket ini.</string>
+    <string name="om_remote_status_reconnecting">Menyambung kembali ke %1$s…</string>
+    <string name="om_remote_status_retrying">Menyambung kembali ke %1$s · percobaan %2$d</string>
+    <string name="om_term_ended">Selesai</string>
+    <string name="om_term_ended_code">Berakhir dengan kode %1$d</string>
+    <string name="om_term_ended_signal">Dihentikan (sinyal %1$d)</string>
+    <string name="om_term_ended_remote">Koneksi ditutup</string>
+    <string name="om_term_enter_to_close">Enter untuk menutup</string>
+    <string name="om_tool_opening_format">Membuka %1$s…</string>
 </resources>
