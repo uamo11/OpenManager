@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">PREVIEW</string>
     <string name="om_ext_permissions_header">PERMISSIONS</string>
     <string name="om_ext_has_screenshots">Preview</string>
+    <string name="om_ext_update_to_format">Update to v%1$s</string>
+    <string name="om_ext_api_service">Translation service</string>
+    <string name="om_ext_api_default">Default (free, no key)</string>
+    <string name="om_ext_api_url">Service address</string>
+    <string name="om_ext_api_key">API key</string>
+    <string name="om_ext_api_key_optional">API key (optional)</string>
+    <string name="om_ext_api_model">Model</string>
+    <string name="om_ext_api_region">Region (optional)</string>
+    <string name="om_ext_api_test">Test</string>
+    <string name="om_ext_api_note">The key is encrypted on this phone and only sent to this service. The selected text is sent to it to be translated.</string>
+    <string name="om_ext_api_check_field">Check this field</string>
+    <string name="om_ext_api_not_saved">The key could not be saved securely on this phone.</string>
+    <string name="om_ext_api_incomplete">The translation service is not set up. Open Plugins &amp; Themes, tap the plugin\'s gear and check the key.</string>
+    <string name="om_ext_translate_too_long_format">Text too long: up to %1$d characters</string>
 </resources>

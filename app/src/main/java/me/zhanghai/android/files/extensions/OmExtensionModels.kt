@@ -179,6 +179,11 @@ data class OmPluginManifest(
     val screenshots: List<String> = emptyList(),
     val settings: List<OmPluginSetting> = emptyList()
 ) {
+    /** It translates, so the user can set an own service for it: see [OmTranslateApi]. */
+    val isTranslator: Boolean get() = actions.any { it.runner.kind == OmRunnerKind.HTTP_TRANSLATE }
+
+    val isConfigurable: Boolean get() = settings.isNotEmpty() || isTranslator
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("format", format)
         put("schemaVersion", schemaVersion)

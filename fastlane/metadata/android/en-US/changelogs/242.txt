@@ -1,0 +1,4 @@
+• Translator plugin: use your own service from its gear (DeepL, Google Cloud, Microsoft, LibreTranslate, OpenAI-compatible or Ollama). The key is stored encrypted
+• Plugins and themes: "Update to vX" in Installed, checked when the store opens
+• Sharp plugin icons that no longer stay outdated, and full screenshots
+• Translating a long selection no longer cuts it at 4000 characters

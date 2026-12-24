@@ -161,6 +161,7 @@ object OmPluginManager {
         val updated = OmExtensionStorage.updateIndex(context.filesDir) { idx ->
             idx.copy(plugins = idx.plugins.filterNot { it.manifest.id == pluginId })
         }
+        OmTranslateApi.clear(context, pluginId)
         rebuildFrom(updated)
     }
 }

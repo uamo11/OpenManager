@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.extensions
 
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Typeface
@@ -47,6 +48,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.update.UpdateChecker
 import java.io.File
 
 /**
@@ -75,6 +77,7 @@ class OmStoreActivity : AppActivity() {
     private var repos: MutableList<String> = mutableListOf()
     private var catalogs: MutableMap<String, OmRegistry> = mutableMapOf()
     private var isBusy = false
+    private var isRefreshing = false
 
     private val importPicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -92,6 +95,9 @@ class OmStoreActivity : AppActivity() {
 
         buildUi()
         render()
+        // Without this an update was only seen after tapping Refresh.
+        val age = System.currentTimeMillis() - OmExtensionStorage.catalogCacheTime(filesDir)
+        if (age !in 0 until CATALOG_FRESH_MS) refreshAllRepos(isQuiet = true)
 
         intent.getStringExtra(EXTRA_INSTALL_PATH)?.let { path ->
             val file = File(path)
@@ -100,6 +106,8 @@ class OmStoreActivity : AppActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     private fun buildUi() {
         toolbar = MaterialToolbar(this).apply {
@@ -155,7 +163,7 @@ class OmStoreActivity : AppActivity() {
             activeTab = TAB_STORE
             updateTabs()
             render()
-            if (catalogs.isEmpty() && !isBusy) refreshAllRepos()
+            if (catalogs.isEmpty()) refreshAllRepos()
         }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) }
         tabRepos = makePill(getString(R.string.om_ext_tab_repos), false) {
             activeTab = TAB_REPOS
@@ -282,6 +290,9 @@ class OmStoreActivity : AppActivity() {
     }
 
     private fun updateTabs() {
+        val updates = OmPluginManager.installedPlugins().count { updateFor(it.manifest.id, true, it.manifest.version) != null } +
+            OmThemeManager.installedThemes().count { updateFor(it.manifest.id, false, it.manifest.version) != null }
+        tabInstalled.text = getString(R.string.om_ext_tab_installed) + if (updates > 0) " · ↑$updates" else ""
         stylePill(tabInstalled, activeTab == TAB_INSTALLED)
         stylePill(tabStore, activeTab == TAB_STORE)
         stylePill(tabRepos, activeTab == TAB_REPOS)
@@ -325,21 +336,22 @@ class OmStoreActivity : AppActivity() {
         }
         val localBmp = localFile?.let { OmMediaCache.loadLocal(it, px * 2) }
         if (localBmp != null) {
-            iv.setPadding(0, 0, 0, 0)
-            iv.clearColorFilter()
-            iv.setImageBitmap(localBmp)
+            showIcon(iv, localBmp)
         } else if (remoteUrl != null) {
             iv.tag = remoteUrl
             lifecycleScope.launch {
                 val bmp = OmMediaCache.loadRemote(this@OmStoreActivity, remoteUrl, px * 2)
-                if (bmp != null && isUiAlive && iv.tag == remoteUrl) {
-                    iv.setPadding(0, 0, 0, 0)
-                    iv.clearColorFilter()
-                    iv.setImageBitmap(bmp)
-                }
+                if (bmp != null && isUiAlive && iv.tag == remoteUrl) showIcon(iv, bmp)
             }
         }
         return iv
+    }
+
+    private fun showIcon(view: ImageView, icon: Bitmap) {
+        view.setPadding(0, 0, 0, 0)
+        view.clearColorFilter()
+        (view.background as? GradientDrawable)?.setColor(OmIconTile.colorFor(icon, palette.screenBg))
+        view.setImageBitmap(icon)
     }
 
     private fun makeSettingsGearButton(onClick: () -> Unit): ImageButton = ImageButton(this).apply {
@@ -379,6 +391,7 @@ class OmStoreActivity : AppActivity() {
     }
 
     private fun render() {
+        updateTabs()
         listContainer.removeAllViews()
         when (activeTab) {
             TAB_INSTALLED -> renderInstalled()
@@ -453,7 +466,7 @@ class OmStoreActivity : AppActivity() {
         })
         top.addView(iconView)
         top.addView(info)
-        if (m.settings.isNotEmpty()) {
+        if (m.isConfigurable) {
             top.addView(makeSettingsGearButton { showPluginSettingsDialog(rec) })
         }
         top.addView(SwitchCompat(this).apply {
@@ -477,11 +490,12 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
+        updateFor(m.id, true, m.version)?.let { meta.addView(makeUpdatePill(it)) }
         meta.addView(makePill(getString(R.string.remove), false) {
             OmPluginManager.uninstall(this, m.id)
             setResult(RESULT_OK)
             render()
-        })
+        }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
         card.addView(meta)
         return card
     }
@@ -541,6 +555,9 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.textSecondary)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
+        updateFor(m.id, false, m.version)?.let { item ->
+            row.addView(makeUpdatePill(item).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6) })
+        }
         row.addView(makePill(
             if (isActive) getString(R.string.om_ext_active) else getString(R.string.om_ext_apply),
             !isActive
@@ -588,7 +605,9 @@ class OmStoreActivity : AppActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val localIcon = installedPlugin?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
+            // The installed icon is the one of its version: the store shows the published one.
+            val localIcon = if (installedVer != item.version) null
+            else installedPlugin?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
                 ?: installedTheme?.let {
                     File(OmExtensionStorage.themeDir(filesDir, it.manifest.id), "icon.png").takeIf { f -> f.isFile }
                 }
@@ -598,11 +617,11 @@ class OmStoreActivity : AppActivity() {
                 item.iconUrl,
                 palette.screenBg,
                 if (item.isPlugin) R.drawable.ic_perf_bolt_24dp else R.drawable.ic_apps_white_24dp
-            ).apply { setOnClickListener { showStoreItemDetailDialog(item, installedPlugin) } }
+            ).apply { setOnClickListener { showStoreItemDetailDialog(item, installedPlugin, installedVer) } }
             val info = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener { showStoreItemDetailDialog(item, installedPlugin) }
+                setOnClickListener { showStoreItemDetailDialog(item, installedPlugin, installedVer) }
             }
             info.addView(TextView(this).apply {
                 text = "${item.name}  v${item.version}"
@@ -645,15 +664,11 @@ class OmStoreActivity : AppActivity() {
                 setTextColor(palette.textSecondary)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            if (installedPlugin != null && installedPlugin.manifest.settings.isNotEmpty()) {
+            if (installedPlugin != null && installedPlugin.manifest.isConfigurable) {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
             }
-            val label = when {
-                installedVer == null -> getString(R.string.install)
-                installedVer == item.version -> getString(R.string.om_ext_reinstall)
-                else -> getString(R.string.om_ext_update)
-            }
-            row.addView(makePill(label, installedVer != item.version) {
+            val isUpdate = installedVer != null && UpdateChecker.isVersionNewer(item.version, installedVer)
+            row.addView(makePill(installLabel(item, installedVer), installedVer == null || isUpdate) {
                 confirmAndInstallRemoteItem(item)
             })
             card.addView(row)
@@ -661,11 +676,19 @@ class OmStoreActivity : AppActivity() {
         }
     }
 
+    private fun installLabel(item: OmRegistryItem, installedVersion: String?): String = when {
+        installedVersion == null -> getString(R.string.install)
+        UpdateChecker.isVersionNewer(item.version, installedVersion) -> getString(R.string.om_ext_update)
+        else -> getString(R.string.om_ext_reinstall)
+    }
+
     private fun showStoreItemDetailDialog(
         item: OmRegistryItem,
-        installedPlugin: OmExtensionStorage.InstalledPluginRecord?
+        installedPlugin: OmExtensionStorage.InstalledPluginRecord?,
+        installedVersion: String?
     ) {
-        val localIcon = installedPlugin?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
+        val localIcon = installedPlugin?.takeIf { installedVersion == item.version }
+            ?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
         val perms = if (item.permissions.isEmpty()) getString(R.string.om_ext_no_permissions)
         else item.permissions.joinToString("\n• ", prefix = "• ")
         showDetailDialog(
@@ -680,7 +703,7 @@ class OmStoreActivity : AppActivity() {
             screenshots = item.screenshots,
             isPlugin = item.isPlugin,
             settingsRecord = installedPlugin,
-            primaryLabel = if (installedPlugin != null) getString(R.string.om_ext_reinstall) else getString(R.string.install),
+            primaryLabel = installLabel(item, installedVersion),
             onPrimary = { confirmAndInstallRemoteItem(item) }
         )
     }
@@ -692,7 +715,9 @@ class OmStoreActivity : AppActivity() {
         val m = rec.manifest
         val perms = if (m.permissions.isEmpty()) getString(R.string.om_ext_no_permissions)
         else m.permissions.joinToString("\n• ", prefix = "• ")
-        val shots = (m.screenshots + catalogItem?.screenshots.orEmpty()).distinct()
+        // The published ones are the newest; the plugin's own are for one installed from a file.
+        val shots = catalogItem?.screenshots.orEmpty().ifEmpty { m.screenshots }
+        val update = updateFor(m.id, true, m.version)
         showDetailDialog(
             title = m.name,
             subtitle = "v${m.version} · ${m.author} · ${m.category.ifBlank { "Plugins" }}",
@@ -705,8 +730,16 @@ class OmStoreActivity : AppActivity() {
             screenshots = shots,
             isPlugin = true,
             settingsRecord = rec,
-            primaryLabel = if (m.settings.isNotEmpty()) getString(R.string.om_ext_plugin_settings) else null,
-            onPrimary = if (m.settings.isNotEmpty()) ({ showPluginSettingsDialog(rec) }) else null
+            primaryLabel = when {
+                update != null -> getString(R.string.om_ext_update_to_format, update.version)
+                m.isConfigurable -> getString(R.string.om_ext_plugin_settings)
+                else -> null
+            },
+            onPrimary = when {
+                update != null -> ({ confirmAndInstallRemoteItem(update) })
+                m.isConfigurable -> ({ showPluginSettingsDialog(rec) })
+                else -> null
+            }
         )
     }
 
@@ -717,6 +750,7 @@ class OmStoreActivity : AppActivity() {
         val m = rec.manifest
         val themeIcon = File(OmExtensionStorage.themeDir(filesDir, m.id), "icon.png").takeIf { it.isFile }
         val isActive = OmThemeManager.activeThemeId == m.id
+        val update = updateFor(m.id, false, m.version)
         showDetailDialog(
             title = m.name,
             subtitle = "v${m.version} · ${m.author} · ${getString(R.string.om_ext_theme_icons_format, m.mode, m.icons.size)}",
@@ -729,12 +763,20 @@ class OmStoreActivity : AppActivity() {
             screenshots = catalogItem?.screenshots.orEmpty(),
             isPlugin = false,
             settingsRecord = null,
-            primaryLabel = if (isActive) null else getString(R.string.om_ext_apply),
-            onPrimary = if (isActive) null else ({
-                val ms = OmThemeManager.applyTheme(this, m.id)
-                toast(getString(R.string.om_ext_theme_applied_ms, m.name, ms))
-                recreateWithResult()
-            })
+            primaryLabel = when {
+                update != null -> getString(R.string.om_ext_update_to_format, update.version)
+                isActive -> null
+                else -> getString(R.string.om_ext_apply)
+            },
+            onPrimary = when {
+                update != null -> ({ confirmAndInstallRemoteItem(update) })
+                isActive -> null
+                else -> ({
+                    val ms = OmThemeManager.applyTheme(this, m.id)
+                    toast(getString(R.string.om_ext_theme_applied_ms, m.name, ms))
+                    recreateWithResult()
+                })
+            }
         )
     }
 
@@ -798,7 +840,7 @@ class OmStoreActivity : AppActivity() {
             val galleryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (shotUrl in screenshots) {
                 val frame = FrameLayout(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(240), dp(150)).apply { marginEnd = dp(10) }
+                    layoutParams = LinearLayout.LayoutParams(dp(150), dp(300)).apply { marginEnd = dp(10) }
                     background = GradientDrawable().apply {
                         setColor(palette.screenBg)
                         cornerRadius = dp(12).toFloat()
@@ -823,6 +865,12 @@ class OmStoreActivity : AppActivity() {
                     if (!isUiAlive) return@launch
                     spinner.isVisible = false
                     if (bmp != null) {
+                        // Whole, whatever its shape: a phone's screen is tall, a banner is wide.
+                        val scale = minOf(dp(300f / bmp.height), dp(260f / bmp.width))
+                        frame.layoutParams = frame.layoutParams.apply {
+                            width = (bmp.width * scale).toInt()
+                            height = (bmp.height * scale).toInt()
+                        }
                         img.setImageBitmap(bmp)
                         frame.setOnClickListener { showFullscreenImage(title, bmp) }
                     }
@@ -860,7 +908,7 @@ class OmStoreActivity : AppActivity() {
         if (primaryLabel != null && onPrimary != null) {
             builder.setPositiveButton(primaryLabel) { _, _ -> onPrimary() }
         }
-        if (settingsRecord != null && settingsRecord.manifest.settings.isNotEmpty() && primaryLabel != getString(R.string.om_ext_plugin_settings)) {
+        if (settingsRecord != null && settingsRecord.manifest.isConfigurable && primaryLabel != getString(R.string.om_ext_plugin_settings)) {
             builder.setNeutralButton(R.string.om_ext_plugin_settings) { _, _ ->
                 showPluginSettingsDialog(settingsRecord)
             }
@@ -884,13 +932,14 @@ class OmStoreActivity : AppActivity() {
 
     private fun showPluginSettingsDialog(rec: OmExtensionStorage.InstalledPluginRecord) {
         val m = rec.manifest
-        if (m.settings.isEmpty()) return
+        if (!m.isConfigurable) return
         val current = OmPluginManager.settingsFor(m.id).toMutableMap()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(4))
         }
         val readers = LinkedHashMap<String, () -> String>()
+        val service = if (m.isTranslator) TranslateServiceForm(rec, form) else null
         for (def in m.settings) {
             val label = TextView(this).apply {
                 text = def.title
@@ -922,7 +971,7 @@ class OmStoreActivity : AppActivity() {
                     for (opt in def.options) {
                         val rb = RadioButton(this).apply {
                             id = View.generateViewId()
-                            text = opt
+                            text = if (m.isTranslator && def.key == "default_lang") OmTranslateLanguages.displayName(opt) else opt
                             setTextColor(palette.textPrimary)
                             isChecked = (opt == value)
                         }
@@ -947,29 +996,185 @@ class OmStoreActivity : AppActivity() {
                 }
             }
         }
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("${m.name} · ${getString(R.string.om_ext_plugin_settings)}")
             .setView(ScrollView(this).apply { addView(form) })
-            .setPositiveButton(R.string.save) { _, _ ->
-                val saved = readers.mapValues { (_, getter) -> getter() }
-                OmPluginManager.saveSettings(this, m.id, saved)
-                if (m.actions.any { it.runner.kind == OmRunnerKind.HTTP_TRANSLATE }) {
-                    saved["default_lang"]?.takeIf { it.isNotBlank() }?.let { OmTranslateLanguages.save(this, it) }
-                }
-                toast(getString(R.string.om_ext_settings_saved))
-            }
+            .setPositiveButton(R.string.save, null)
             .setNeutralButton(getString(R.string.om_ext_settings_reset)) { _, _ ->
                 OmPluginManager.saveSettings(this, m.id, emptyMap())
+                OmTranslateApi.clear(this, m.id)
                 toast(getString(R.string.om_ext_settings_saved))
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        // Set here so that a service with something missing keeps the dialog open.
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            if (service != null && !service.save()) return@setOnClickListener
+            val saved = readers.mapValues { (_, getter) -> getter() }
+            OmPluginManager.saveSettings(this, m.id, saved)
+            if (m.isTranslator) {
+                saved["default_lang"]?.takeIf { it.isNotBlank() }?.let { OmTranslateLanguages.save(this, it) }
+            }
+            toast(getString(R.string.om_ext_settings_saved))
+            dialog.dismiss()
+        }
     }
 
+    /** The user's own translation service: which one, its address and key, and a button to try it. */
+    private inner class TranslateServiceForm(
+        private val rec: OmExtensionStorage.InstalledPluginRecord,
+        form: LinearLayout
+    ) {
+        private val saved = OmTranslateApi.load(this@OmStoreActivity, rec.manifest.id)
+        private var provider = saved.provider
+        /** What was typed for each service: the key of one is never offered to another. */
+        private val drafts = hashMapOf(saved.provider to saved)
+
+        private val url = field(R.string.om_ext_api_url, InputType.TYPE_TEXT_VARIATION_URI)
+        private val key = field(R.string.om_ext_api_key, InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        private val model = field(R.string.om_ext_api_model, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        private val region = field(R.string.om_ext_api_region, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        private val note = TextView(this@OmStoreActivity).apply {
+            setText(R.string.om_ext_api_note)
+            textSize = 12f
+            setTextColor(palette.textSecondary)
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        private val status = TextView(this@OmStoreActivity).apply {
+            textSize = 13f
+            setPadding(0, dp(6), 0, 0)
+            isVisible = false
+        }
+        private val test = makePill(getString(R.string.om_ext_api_test), false) { runTest() }
+
+        init {
+            form.addView(TextView(this@OmStoreActivity).apply {
+                setText(R.string.om_ext_api_service)
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(palette.textPrimary)
+                setPadding(0, dp(10), 0, dp(2))
+            })
+            val group = RadioGroup(this@OmStoreActivity)
+            val ids = HashMap<Int, OmTranslateApi.Provider>()
+            for (option in OmTranslateApi.Provider.entries) {
+                val button = RadioButton(this@OmStoreActivity).apply {
+                    id = View.generateViewId()
+                    text = option.label ?: getString(R.string.om_ext_api_default)
+                    setTextColor(palette.textPrimary)
+                }
+                ids[button.id] = option
+                group.addView(button)
+                // Once in the group, or it does not know which one to uncheck.
+                button.isChecked = option == provider
+            }
+            group.setOnCheckedChangeListener { _, id ->
+                drafts[provider] = read()
+                provider = ids[id] ?: OmTranslateApi.Provider.PLUGIN
+                show()
+            }
+            form.addView(group)
+            listOf(url, key, model, region, note, test, status).forEach { form.addView(it) }
+            show()
+        }
+
+        private fun field(hintRes: Int, variation: Int): EditText = EditText(this@OmStoreActivity).apply {
+            setHint(hintRes)
+            inputType = InputType.TYPE_CLASS_TEXT or variation
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textSecondary)
+        }
+
+        private fun show() {
+            val config = drafts[provider] ?: OmTranslateApi.Config(provider)
+            val isOwn = provider != OmTranslateApi.Provider.PLUGIN
+            url.setText(config.url)
+            url.hint = getString(R.string.om_ext_api_url) + provider.urlHint?.let { " ($it)" }.orEmpty()
+            key.setText(config.key)
+            key.setHint(if (provider.isKeyRequired) R.string.om_ext_api_key else R.string.om_ext_api_key_optional)
+            model.setText(config.model)
+            region.setText(config.region)
+            url.isVisible = provider.needsUrl
+            key.isVisible = isOwn
+            model.isVisible = provider.hasModel
+            region.isVisible = provider.hasRegion
+            note.isVisible = isOwn
+            test.isVisible = isOwn
+            status.isVisible = false
+        }
+
+        private fun read() = OmTranslateApi.Config(
+            provider,
+            url = if (provider.needsUrl) url.text.toString().trim() else "",
+            key = key.text.toString().trim(),
+            model = if (provider.hasModel) model.text.toString().trim() else "",
+            region = if (provider.hasRegion) region.text.toString().trim() else ""
+        )
+
+        private fun showStatus(text: String, isError: Boolean) {
+            status.text = text
+            status.setTextColor(if (isError) 0xFFE5534B.toInt() else palette.accentColor)
+            status.isVisible = true
+        }
+
+        /** What is typed, or null after marking the field that has to be filled in. */
+        private fun readValid(): OmTranslateApi.Config? {
+            val config = read()
+            val field = when (config.problem()) {
+                null -> return config
+                OmTranslateApi.Field.URL -> url
+                OmTranslateApi.Field.KEY -> key
+                OmTranslateApi.Field.MODEL -> model
+            }
+            field.error = getString(R.string.om_ext_api_check_field)
+            field.requestFocus()
+            return null
+        }
+
+        private fun runTest() {
+            val config = readValid() ?: return
+            val action = rec.manifest.actions.first { it.runner.kind == OmRunnerKind.HTTP_TRANSLATE }
+            val language = OmTranslateLanguages.load(this@OmStoreActivity, action.runner.defaultTargetLang)
+            test.isEnabled = false
+            showStatus("…", false)
+            lifecycleScope.launch {
+                val sample = if (language == "en") "Buenos días" else "Good morning"
+                val result = runCatching {
+                    OmActionExecutor.translate(this@OmStoreActivity, action, config, sample, language)
+                }
+                if (!isUiAlive) return@launch
+                test.isEnabled = true
+                // Another service was picked meanwhile: this answer is not about it.
+                if (provider != config.provider) return@launch
+                result.onSuccess { showStatus("✓ $sample → $it", false) }.onFailure {
+                    showStatus(getString(R.string.om_ext_translate_error_format, it.message ?: it.toString()), true)
+                }
+            }
+        }
+
+        fun save(): Boolean {
+            val config = readValid() ?: return false
+            if (OmTranslateApi.save(this@OmStoreActivity, rec.manifest.id, config)) return true
+            showStatus(getString(R.string.om_ext_api_not_saved), true)
+            return false
+        }
+    }
+
+    /** In the order of the Repos tab: a repository added later can not take over an extension's id. */
     private fun findCatalogItem(id: String, isPlugin: Boolean): OmRegistryItem? =
-        catalogs.values.asSequence()
+        repos.asSequence()
+            .mapNotNull { catalogs[it] }
             .flatMap { it.items.asSequence() }
             .firstOrNull { it.id == id && it.isPlugin == isPlugin }
+
+    /** The published version of an installed extension, if it is newer. */
+    private fun updateFor(id: String, isPlugin: Boolean, installedVersion: String): OmRegistryItem? =
+        findCatalogItem(id, isPlugin)?.takeIf { UpdateChecker.isVersionNewer(it.version, installedVersion) }
+
+    private fun makeUpdatePill(item: OmRegistryItem): TextView =
+        makePill(getString(R.string.om_ext_update_to_format, item.version), true) { confirmAndInstallRemoteItem(item) }
 
     private fun renderRepos() {
         listContainer.addView(makePill(getString(R.string.om_ext_add_repo), true) {
@@ -1019,16 +1224,24 @@ class OmStoreActivity : AppActivity() {
     }
 
     private fun confirmAndInstallRemoteItem(item: OmRegistryItem) {
+        val installedVersion = if (item.isPlugin) {
+            OmPluginManager.installedPlugins().firstOrNull { it.manifest.id == item.id }?.manifest?.version
+        } else {
+            OmThemeManager.installedThemes().firstOrNull { it.manifest.id == item.id }?.manifest?.version
+        }
         val perms = if (item.permissions.isEmpty()) getString(R.string.om_ext_no_permissions)
         else item.permissions.joinToString("\n• ", prefix = "• ")
         val shaNote = if (item.sha256 != null) "\n\nSHA-256: ${item.sha256.take(16)}…" else ""
         MaterialAlertDialogBuilder(this)
             .setTitle(item.name)
             .setMessage(getString(R.string.om_ext_install_confirm_format, item.version, item.author, perms) + shaNote)
-            .setPositiveButton(R.string.install) { _, _ ->
+            .setPositiveButton(installLabel(item, installedVersion)) { _, _ ->
                 setBusy(true)
                 lifecycleScope.launch {
-                    val result = OmStoreClient.downloadAndInstall(this@OmStoreActivity, item, autoApplyTheme = true)
+                    val result = OmStoreClient.downloadAndInstall(
+                        // Updating a theme that is not in use must not switch to it.
+                        this@OmStoreActivity, item, autoApplyTheme = installedVersion == null
+                    )
                     if (!isUiAlive) return@launch
                     setBusy(false)
                     result.onSuccess { ms ->
@@ -1144,20 +1357,36 @@ class OmStoreActivity : AppActivity() {
             .show()
     }
 
-    private fun refreshAllRepos() {
-        setBusy(true)
+    /** [isQuiet]: started by the screen itself, so it neither covers the list nor reports errors. */
+    private fun refreshAllRepos(isQuiet: Boolean = false) {
+        if (isRefreshing) {
+            // The user does not want to wait for the quiet one blindly.
+            if (!isQuiet) setBusy(true)
+            return
+        }
+        isRefreshing = true
+        if (!isQuiet) setBusy(true)
         lifecycleScope.launch {
             var errors = 0
-            for (repoUrl in repos.toList()) {
+            val before = catalogs.toMap()
+            val asked = repos.toList()
+            for (repoUrl in asked) {
                 val res = OmStoreClient.fetchRegistry(repoUrl)
+                // Removed meanwhile: it must not come back.
+                if (repoUrl !in repos) continue
                 res.onSuccess { reg -> catalogs[repoUrl] = reg }.onFailure { errors++ }
             }
-            OmExtensionStorage.saveCatalogCache(filesDir, catalogs)
+            isRefreshing = false
+            // Its date tells when to look again, so a failed one does not count.
+            if (errors < asked.size) OmExtensionStorage.saveCatalogCache(filesDir, catalogs)
             if (!isUiAlive) return@launch
+            val isWaiting = isBusy
             setBusy(false)
-            tvStatus.isVisible = errors > 0
+            tvStatus.isVisible = errors > 0 && isWaiting
             if (errors > 0) tvStatus.text = getString(R.string.om_ext_repo_errors_format, errors)
-            render()
+            // A repository added while this one was running.
+            if (repos.any { it !in asked }) refreshAllRepos(isQuiet = !isWaiting)
+            if (isWaiting || catalogs != before) render()
         }
     }
 
@@ -1197,6 +1426,7 @@ class OmStoreActivity : AppActivity() {
         private const val TAB_STORE = 1
         private const val TAB_REPOS = 2
         private const val CATEGORY_ALL = "__all__"
+        private const val CATALOG_FRESH_MS = 30L * 60 * 1000
         private const val MENU_IMPORT = 1
         private const val MENU_ADD_REPO = 2
         private const val MENU_REFRESH = 3

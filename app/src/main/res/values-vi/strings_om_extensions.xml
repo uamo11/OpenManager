@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">XEM TRƯỚC</string>
     <string name="om_ext_permissions_header">QUYỀN</string>
     <string name="om_ext_has_screenshots">Ảnh chụp</string>
+    <string name="om_ext_update_to_format">Cập nhật lên v%1$s</string>
+    <string name="om_ext_api_service">Dịch vụ dịch thuật</string>
+    <string name="om_ext_api_default">Mặc định (miễn phí, không cần khóa)</string>
+    <string name="om_ext_api_url">Địa chỉ dịch vụ</string>
+    <string name="om_ext_api_key">Khóa API</string>
+    <string name="om_ext_api_key_optional">Khóa API (không bắt buộc)</string>
+    <string name="om_ext_api_model">Mô hình</string>
+    <string name="om_ext_api_region">Vùng (không bắt buộc)</string>
+    <string name="om_ext_api_test">Thử</string>
+    <string name="om_ext_api_note">Khóa được mã hóa trên điện thoại này và chỉ gửi đến dịch vụ này. Văn bản đã chọn được gửi đến đó để dịch.</string>
+    <string name="om_ext_api_check_field">Hãy kiểm tra mục này</string>
+    <string name="om_ext_api_not_saved">Không thể lưu khóa an toàn trên điện thoại này.</string>
+    <string name="om_ext_api_incomplete">Dịch vụ dịch thuật chưa được thiết lập. Mở Plugin &amp; Giao diện, chạm vào bánh răng của plugin rồi kiểm tra khóa.</string>
+    <string name="om_ext_translate_too_long_format">Văn bản quá dài: tối đa %1$d ký tự</string>
 </resources>

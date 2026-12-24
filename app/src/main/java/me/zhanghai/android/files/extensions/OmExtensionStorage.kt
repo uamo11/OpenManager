@@ -161,6 +161,9 @@ object OmExtensionStorage {
         }.getOrDefault(emptyMap())
     }
 
+    /** When the repositories were last read, or 0. */
+    fun catalogCacheTime(filesDir: File): Long = File(rootDir(filesDir), CATALOG_CACHE_FILE).lastModified()
+
     fun saveCatalogCache(filesDir: File, cache: Map<String, OmRegistry>) {
         val dir = rootDir(filesDir).apply { mkdirs() }
         val obj = JSONObject().apply {

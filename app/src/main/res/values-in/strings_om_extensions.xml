@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">PRATINJAU</string>
     <string name="om_ext_permissions_header">IZIN</string>
     <string name="om_ext_has_screenshots">Cuplikan</string>
+    <string name="om_ext_update_to_format">Perbarui ke v%1$s</string>
+    <string name="om_ext_api_service">Layanan terjemahan</string>
+    <string name="om_ext_api_default">Bawaan (gratis, tanpa kunci)</string>
+    <string name="om_ext_api_url">Alamat layanan</string>
+    <string name="om_ext_api_key">Kunci API</string>
+    <string name="om_ext_api_key_optional">Kunci API (opsional)</string>
+    <string name="om_ext_api_model">Model</string>
+    <string name="om_ext_api_region">Wilayah (opsional)</string>
+    <string name="om_ext_api_test">Uji</string>
+    <string name="om_ext_api_note">Kunci disimpan terenkripsi di ponsel ini dan hanya dikirim ke layanan ini. Teks yang dipilih dikirim ke sana untuk diterjemahkan.</string>
+    <string name="om_ext_api_check_field">Periksa kolom ini</string>
+    <string name="om_ext_api_not_saved">Kunci tidak dapat disimpan dengan aman di ponsel ini.</string>
+    <string name="om_ext_api_incomplete">Layanan terjemahan belum diatur. Buka Plugin &amp; Tema, ketuk ikon roda gigi plugin, lalu periksa kuncinya.</string>
+    <string name="om_ext_translate_too_long_format">Teks terlalu panjang: maksimal %1$d karakter</string>
 </resources>

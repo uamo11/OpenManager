@@ -11,7 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.R
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -25,6 +27,12 @@ import java.net.URLEncoder
  */
 object OmActionExecutor {
     private const val MAX_RESPONSE_BYTES = 128 * 1024
+    /** Percent-encoded length: with the rest of the address it stays under [OmPackageSecurity]'s limit. */
+    private const val MAX_URL_TEXT = 5_000
+    private const val MAX_BODY_TEXT = 4_000
+    private const val API_CONNECT_TIMEOUT_MS = 10_000
+    /** A model on the user's own computer can take its time. */
+    private const val API_READ_TIMEOUT_MS = 60_000
 
     fun buildTerminalInvocation(
         action: OmPluginAction,
@@ -58,15 +66,16 @@ object OmActionExecutor {
         context: Context,
         action: OmPluginAction,
         selectedText: String,
-        targetLangOverride: String? = null
+        targetLangOverride: String? = null,
+        /** The plugin whose own translation service, if the user set one, is used. */
+        pluginId: String? = null
     ): Result<String> = runCatching {
         when (action.runner.kind) {
             OmRunnerKind.HTTP_TRANSLATE -> {
-                val endpoint = action.runner.endpoint ?: throw OmFormatException("Missing endpoint")
                 val targetLang = (targetLangOverride ?: action.runner.defaultTargetLang ?: "en").trim()
-                val timeout = action.runner.timeoutMs
                 withContext(Dispatchers.IO) {
-                    translateHttps(endpoint, selectedText, targetLang, timeout)
+                    val api = pluginId?.let { OmTranslateApi.load(context, it) } ?: OmTranslateApi.Config()
+                    translate(context, action, api, selectedText, targetLang)
                 }
             }
             OmRunnerKind.COPY_TRANSFORMED -> {
@@ -88,6 +97,72 @@ object OmActionExecutor {
         }
     }
 
+    /** [text] whole, in as many requests as it takes: it can be written over the original. */
+    suspend fun translate(
+        context: Context,
+        action: OmPluginAction,
+        api: OmTranslateApi.Config,
+        text: String,
+        targetLang: String
+    ): String = withContext(Dispatchers.IO) {
+        if (text.length > OmTranslateApi.MAX_TEXT_CHARS) {
+            throw OmFormatException(
+                context.getString(R.string.om_ext_translate_too_long_format, OmTranslateApi.MAX_TEXT_CHARS)
+            )
+        }
+        val isPluginService = api.provider == OmTranslateApi.Provider.PLUGIN
+        if (api.problem() != null) throw OmFormatException(context.getString(R.string.om_ext_api_incomplete))
+        val pieces = if (isPluginService) {
+            OmTranslateApi.split(text, MAX_URL_TEXT, OmTranslateApi::urlCost)
+        } else {
+            OmTranslateApi.split(text, MAX_BODY_TEXT)
+        }
+        val result = StringBuilder()
+        for (piece in pieces) {
+            ensureActive()
+            result.append(OmTranslateApi.keepingBlanks(piece) {
+                if (isPluginService) {
+                    val endpoint = action.runner.endpoint ?: throw OmFormatException("Missing endpoint")
+                    translateHttps(endpoint, it, targetLang, action.runner.timeoutMs)
+                } else {
+                    translateWithApi(api, it, targetLang)
+                }
+            })
+        }
+        result.toString()
+    }
+
+    internal fun translateWithApi(api: OmTranslateApi.Config, text: String, targetLang: String): String {
+        val request = OmTranslateApi.buildRequest(api, text, targetLang)
+        val url = URL(request.url)
+        if (!OmTranslateApi.isTransportAllowed(request.url, InetAddress.getAllByName(url.host).toList())) {
+            throw OmSecurityException("http:// is only allowed inside your own network. Use https://")
+        }
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            // The key must not follow a redirect to another host.
+            instanceFollowRedirects = false
+            connectTimeout = API_CONNECT_TIMEOUT_MS
+            readTimeout = API_READ_TIMEOUT_MS
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "OpenManager-Plugin")
+            request.headers.forEach { (name, value) -> setRequestProperty(name, value) }
+        }
+        try {
+            conn.outputStream.use { it.write(request.body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val body = runCatching { conn.errorStream?.let { readBoundedUtf8(it, MAX_RESPONSE_BYTES) } }.getOrNull()
+                throw OmFormatException(OmTranslateApi.errorMessage(code, body.orEmpty(), api.key))
+            }
+            return OmTranslateApi.parseResponse(api.provider, readBoundedUtf8(conn.inputStream, MAX_RESPONSE_BYTES))
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun translateHttps(
         endpoint: String,
         text: String,
@@ -95,7 +170,7 @@ object OmActionExecutor {
         timeoutMs: Int
     ): String {
         val query = "client=gtx&sl=auto&tl=${URLEncoder.encode(targetLang, "UTF-8")}" +
-            "&dt=t&q=${URLEncoder.encode(text.take(4000), "UTF-8")}"
+            "&dt=t&q=${URLEncoder.encode(text, "UTF-8")}"
         val fullUrl = if ('?' in endpoint) "$endpoint&$query" else "$endpoint?$query"
         if (!OmPackageSecurity.isSafeHttpsUrl(fullUrl)) {
             throw OmSecurityException("Blocked unsafe translation URL")

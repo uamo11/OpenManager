@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">PRÉVIA</string>
     <string name="om_ext_permissions_header">PERMISSÕES</string>
     <string name="om_ext_has_screenshots">Capturas</string>
+    <string name="om_ext_update_to_format">Atualizar para v%1$s</string>
+    <string name="om_ext_api_service">Serviço de tradução</string>
+    <string name="om_ext_api_default">Padrão (grátis, sem chave)</string>
+    <string name="om_ext_api_url">Endereço do serviço</string>
+    <string name="om_ext_api_key">Chave de API</string>
+    <string name="om_ext_api_key_optional">Chave de API (opcional)</string>
+    <string name="om_ext_api_model">Modelo</string>
+    <string name="om_ext_api_region">Região (opcional)</string>
+    <string name="om_ext_api_test">Testar</string>
+    <string name="om_ext_api_note">A chave fica criptografada neste telefone e só é enviada a este serviço. O texto selecionado é enviado a ele para ser traduzido.</string>
+    <string name="om_ext_api_check_field">Verifique este campo</string>
+    <string name="om_ext_api_not_saved">Não foi possível salvar a chave com segurança neste telefone.</string>
+    <string name="om_ext_api_incomplete">O serviço de tradução não está configurado. Abra Plugins e Temas, toque na engrenagem do plugin e verifique a chave.</string>
+    <string name="om_ext_translate_too_long_format">Texto longo demais: até %1$d caracteres</string>
 </resources>

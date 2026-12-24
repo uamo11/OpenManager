@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">预览截图</string>
     <string name="om_ext_permissions_header">权限</string>
     <string name="om_ext_has_screenshots">含截图</string>
+    <string name="om_ext_update_to_format">更新到 v%1$s</string>
+    <string name="om_ext_api_service">翻译服务</string>
+    <string name="om_ext_api_default">默认（免费，无需密钥）</string>
+    <string name="om_ext_api_url">服务地址</string>
+    <string name="om_ext_api_key">API 密钥</string>
+    <string name="om_ext_api_key_optional">API 密钥（可选）</string>
+    <string name="om_ext_api_model">模型</string>
+    <string name="om_ext_api_region">区域（可选）</string>
+    <string name="om_ext_api_test">测试</string>
+    <string name="om_ext_api_note">密钥加密保存在本机，只会发送给该服务。所选文本会发送给该服务进行翻译。</string>
+    <string name="om_ext_api_check_field">请检查此项</string>
+    <string name="om_ext_api_not_saved">无法在本机安全保存密钥。</string>
+    <string name="om_ext_api_incomplete">翻译服务尚未配置。请打开“插件与主题”，点按该插件的齿轮并检查密钥。</string>
+    <string name="om_ext_translate_too_long_format">文本过长：最多 %1$d 个字符</string>
 </resources>

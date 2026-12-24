@@ -43,4 +43,18 @@
     <string name="om_ext_screenshots_title">СКРИНШОТЫ</string>
     <string name="om_ext_permissions_header">РАЗРЕШЕНИЯ</string>
     <string name="om_ext_has_screenshots">Скриншоты</string>
+    <string name="om_ext_update_to_format">Обновить до v%1$s</string>
+    <string name="om_ext_api_service">Сервис перевода</string>
+    <string name="om_ext_api_default">По умолчанию (бесплатно, без ключа)</string>
+    <string name="om_ext_api_url">Адрес сервиса</string>
+    <string name="om_ext_api_key">Ключ API</string>
+    <string name="om_ext_api_key_optional">Ключ API (необязательно)</string>
+    <string name="om_ext_api_model">Модель</string>
+    <string name="om_ext_api_region">Регион (необязательно)</string>
+    <string name="om_ext_api_test">Проверить</string>
+    <string name="om_ext_api_note">Ключ хранится на этом телефоне в зашифрованном виде и отправляется только этому сервису. Выделенный текст отправляется ему для перевода.</string>
+    <string name="om_ext_api_check_field">Проверьте это поле</string>
+    <string name="om_ext_api_not_saved">Не удалось безопасно сохранить ключ на этом телефоне.</string>
+    <string name="om_ext_api_incomplete">Сервис перевода не настроен. Откройте раздел плагинов и тем, нажмите шестерёнку плагина и проверьте ключ.</string>
+    <string name="om_ext_translate_too_long_format">Слишком длинный текст: не более %1$d символов</string>
 </resources>

@@ -2842,7 +2842,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         editor.text.replace(selLeftLine, selLeftCol, selRightLine, selRightCol, output)
                     }
                 }
-                showPluginTranslation(action, text, replaceSelection.takeIf { hadSelection })
+                showPluginTranslation(plugin, action, text, replaceSelection.takeIf { hadSelection })
                 return
             }
             showToast("${action.title}…")
@@ -2884,6 +2884,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
      * [onReplace] is null when the text can not be written back.
      */
     private fun showPluginTranslation(
+        plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
         action: me.zhanghai.android.files.extensions.OmPluginAction,
         source: String,
         onReplace: ((String) -> Unit)?
@@ -2927,6 +2928,15 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             addView(pill, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ))
+            // Which service gets the text, when it is the user's own.
+            me.zhanghai.android.files.extensions.OmTranslateApi.providerOf(ctx, plugin.id).label?.let { service ->
+                addView(TextView(ctx).apply {
+                    text = service
+                    textSize = 12f
+                    alpha = 0.7f
+                    setPadding(0, dp(8), 0, 0)
+                })
+            }
             // The weight only shrinks it: a long translation scrolls and the pill stays in place.
             addView(android.widget.ScrollView(ctx).apply { addView(result) }, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -2968,7 +2978,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             showResult(result.text.toString().ifEmpty { "…" }, false)
             job = viewLifecycleOwner.lifecycleScope.launch {
                 val outcome = me.zhanghai.android.files.extensions.OmActionExecutor
-                    .runEditorSelectionAction(ctx, action, source, code)
+                    .runEditorSelectionAction(ctx, action, source, code, plugin.id)
                 // Another language was picked meanwhile, or the dialog is gone.
                 if (!isActive || !dialog.isShowing) return@launch
                 outcome.onSuccess {

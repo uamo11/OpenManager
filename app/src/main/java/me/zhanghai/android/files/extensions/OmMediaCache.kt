@@ -26,6 +26,9 @@ object OmMediaCache {
     private const val MAX_MEMORY_BYTES = 4 * 1024 * 1024
     private const val MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
     private const val TIMEOUT_MS = 7_000
+    /** A repository can change an image without changing its address: ask again after a day. */
+    private const val FRESH_MS = 24L * 60 * 60 * 1000
+    private const val UNUSED_MS = 30L * FRESH_MS
 
     private val memory = object : LruCache<String, Bitmap>(MAX_MEMORY_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
@@ -48,17 +51,24 @@ object OmMediaCache {
             runCatching {
                 val cacheDir = File(context.cacheDir, DIR).apply { mkdirs() }
                 val cacheFile = File(cacheDir, "${key.substringAfter("url:").replace(':', '_')}.img")
-                val bytes = if (cacheFile.isFile && cacheFile.length() in 1..MAX_DOWNLOAD_BYTES) {
+                val isCached = cacheFile.isFile && cacheFile.length() in 1..MAX_DOWNLOAD_BYTES
+                val now = System.currentTimeMillis()
+                val bytes = if (isCached && isFresh(cacheFile.lastModified(), now)) {
                     cacheFile.readBytes()
                 } else {
-                    val downloaded = downloadHttpsImage(url)
-                    runCatching { cacheFile.writeBytes(downloaded) }
-                    downloaded
+                    val downloaded = runCatching { downloadHttpsImage(url) }
+                    downloaded.onSuccess { runCatching { cacheFile.writeBytes(it) } }
+                    cacheDir.listFiles()?.forEach { if (now - it.lastModified() > UNUSED_MS) it.delete() }
+                    // Without a connection the old image is better than none.
+                    downloaded.getOrElse { if (isCached) cacheFile.readBytes() else throw it }
                 }
                 decodeDownsampled(bytes, maxPx)?.also { memory.put(key, it) }
             }.getOrNull()
         }
     }
+
+    /** A date in the future (the clock was changed) is not fresh, or it would never be asked again. */
+    internal fun isFresh(savedAtMs: Long, nowMs: Long): Boolean = nowMs - savedAtMs in 0 until FRESH_MS
 
     private fun downloadHttpsImage(urlStr: String): ByteArray {
         val url = URL(urlStr)

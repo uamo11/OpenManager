@@ -1,0 +1,4 @@
+• Plugin traductor: usa tu propio servicio desde su engranaje (DeepL, Google Cloud, Microsoft, LibreTranslate, compatibles con OpenAI u Ollama). La clave se guarda cifrada
+• Plugins y temas: "Actualizar a vX" en Instalados, se comprueba al abrir la tienda
+• Iconos nítidos que ya no se quedan anticuados y capturas completas
+• Traducir una selección larga ya no la corta a 4000 caracteres

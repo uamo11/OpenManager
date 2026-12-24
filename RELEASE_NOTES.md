@@ -1,3 +1,20 @@
+# OpenManager v3.6.23: API propia en el plugin traductor, aviso para actualizar plugins, iconos corregidos y capturas reales
+
+### 🌐 Tu propia API en el plugin traductor
+- En **Plugins y Temas → ⚙ del traductor** se puede elegir el servicio: **DeepL** (gratis o Pro, se detecta por la clave), **Google Cloud Translation**, **Microsoft Translator**, **LibreTranslate** o cualquier API **compatible con OpenAI** (OpenAI, Groq, OpenRouter, Ollama…). El predeterminado sigue siendo gratis y sin clave.
+- Botón **Probar** para comprobar la clave antes de guardar; si el servicio falla, se muestra su mensaje.
+- La clave se guarda **cifrada con Android Keystore** y solo se envía al servicio elegido: ningún plugin puede leerla. `http://` solo se admite dentro de tu red local (por ejemplo, un LibreTranslate u Ollama en tu PC).
+- **Corregido:** una selección de más de 4000 caracteres se traducía cortada, y con **Reemplazar** se perdía el resto. Ahora se traduce entera por partes, hasta 20 000 caracteres.
+
+### ⬆️ Actualizar plugins y temas
+- Cuando hay una versión nueva aparece **Actualizar a vX** en **Instalados** y en la ficha, y la pestaña indica cuántas hay. Los ajustes del plugin se conservan.
+- La tienda consulta los repos al abrirse (como mucho cada 30 minutos); antes solo lo hacía al pulsar Actualizar.
+- Actualizar un tema que no está en uso ya no lo activa.
+
+### 🖼️ Iconos y capturas
+- Los iconos de la tienda se guardaban para siempre y seguían saliendo los antiguos. Ahora se renuevan, y los logos sin fondo reciben un cuadro que contrasta con el tema.
+- La vista previa muestra las capturas enteras, también las verticales.
+
 # OpenManager v3.6.22: Motor nativo Python 3 integrado (`om-py` / PocketPy v2.2.1, ~470 KB, sin root ni Termux)
 
 ### 🐍 Python 3 nativo ultrarrápido sin instalar nada externo
