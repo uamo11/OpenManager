@@ -153,7 +153,15 @@ object OmToolUi {
         }
         MaterialAlertDialogBuilder(activity)
             .setTitle(manifest.name)
-            .setMessage(activity.getString(R.string.om_tool_first_time_format, manifest.name, tool.downloadMb))
+            .setMessage(
+                OmTools.sizeToInstall(activity, manifest)?.let {
+                    activity.getString(
+                        R.string.om_tool_first_time_size_format, manifest.name,
+                        Formatter.formatShortFileSize(activity, it.downloadBytes),
+                        Formatter.formatShortFileSize(activity, it.installedBytes)
+                    )
+                } ?: activity.getString(R.string.om_tool_first_time_format, manifest.name, tool.downloadMb)
+            )
             .setPositiveButton(R.string.install) { _, _ -> installNow(activity, manifest, onReady) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

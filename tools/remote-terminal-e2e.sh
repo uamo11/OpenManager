@@ -11210,6 +11210,26 @@ tool_run() {
 adb shell am force-stop $PKG; sleep 1
 adb shell "rm -rf /sdcard/om_tool; mkdir -p /sdcard/om_tool"
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+# The store: a program's weight is what it downloads and takes up, not the KB of its plugin (3.8.3).
+demo_bg store; sleep 6
+if st=$(find_text "Store"); then adb shell input tap $st; sleep 3; fi
+store_sizes=""
+for i in 1 2 3 4 5 6; do
+    find_contains "takes up" >/dev/null || true
+    [ "$i" = 3 ] && shot 53d_store_sizes
+    store_sizes="$store_sizes
+$(python3 -c "import html,re,sys; print('\n'.join(t for t in map(html.unescape, re.findall(r' text=\"([^\"]*)\"', open(sys.argv[1], encoding='utf-8', errors='replace').read())) if 'takes up' in t))" "$OUT/ui.xml")"
+    adb shell input swipe 540 1700 540 900 300; sleep 1
+done
+log "      weights in the store: $(echo "$store_sizes" | sort -u | tr '\n' ';')"
+# Claude Code and OpenCode: over 100 MB to download and over 250 MB on the phone, with Alpine.
+if [ "$(echo "$store_sizes" | sort -u | grep -cE "^Download 1[0-9]{2}([.,][0-9]+)? MB · takes up (2[5-9]|3[0-9]|4[0-9])[0-9]([.,][0-9]+)? MB")" -ge 2 ]; then
+    pass "the store says what the programs really download and take up"
+else
+    fail "the store does not show the weight of the programs"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 if tool_plugin pip-uv; then
     adb logcat -c
     demo_bg tool_install

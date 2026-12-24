@@ -5,6 +5,11 @@
 - Android exige que lo permitas tú: OpenManager te lo explica **una sola vez**, abre la pantalla del sistema y sigue con lo que estabas haciendo. Si eliges una carpeta en vez de la tarjeta, te lo dice.
 - También funciona al cambiar un ZIP o un APK que está en la tarjeta, al editar DEX y textos, y al unir, firmar o modificar un APK: el resultado queda en la tarjeta, junto al original.
 
+### 🧩 Peso real de los plugins
+- La tienda dice lo que de verdad **se descarga y ocupa** cada programa. Antes ponía «7 KB» en Claude Code, que es solo el plugin: descarga unos 130 MB y ocupa unos 350.
+- Los tamaños están **medidos instalando cada programa**, no calculados a ojo. La primera vez suman Alpine Linux, que después comparten todos.
+- El aviso antes de instalar también dice las dos cifras.
+
 # OpenManager v3.8.2: Los Shorts de la Bóveda, en una fila que se desliza
 
 ### 🔒 Bóveda

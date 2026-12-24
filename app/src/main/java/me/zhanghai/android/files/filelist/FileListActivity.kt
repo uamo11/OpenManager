@@ -1369,6 +1369,7 @@ class FileListActivity : AppActivity() {
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
                     "tool_install", "tool_run", "tool_open", "tool_remove", "tool_proxies" -> handleToolDemo(action)
+                    "store" -> me.zhanghai.android.files.extensions.OmStoreActivity.start(this)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
                         me.zhanghai.android.files.terminal.Terminal.open(

@@ -10,7 +10,9 @@ import me.zhanghai.android.files.extensions.OmCredit
 import me.zhanghai.android.files.extensions.OmFormatException
 import me.zhanghai.android.files.extensions.OmPackageSecurity
 import me.zhanghai.android.files.extensions.OmPluginManifest
+import me.zhanghai.android.files.extensions.OmProgramSize
 import me.zhanghai.android.files.extensions.OmRegistry
+import me.zhanghai.android.files.extensions.OmRegistryItem
 import me.zhanghai.android.files.extensions.OmSecurityException
 import me.zhanghai.android.files.extensions.textFor
 import org.junit.Assert.assertEquals
@@ -191,6 +193,25 @@ class OmToolTest {
         assertEquals(-1, OmTools.percentOf("Installing"))
         assertEquals("1.6.4", OmTools.versionOf("E1224 02:03:34.762692 notice\n1.6.4\n"))
         assertEquals("2.1.358", OmTools.versionOf("2.1.358 (Claude Code)"))
+    }
+
+    @Test
+    fun theCatalogSaysTheWeightOfTheProgram() {
+        fun item(sizes: String) = OmRegistry.parse(
+            """{"schemaVersion": 1, "items": [], "tools": [{"format": "omplugin", "id": "org.a.b", "name": "A", "version": "1.0.0",
+            "downloadUrl": "https://example.com/a.omplugin", "sizeBytes": 7583, "runtime": "linux", "programSizes": $sizes}]}"""
+        ).items.single()
+        val good = item("""{"arm64-v8a": {"downloadBytes": 130529652, "installedBytes": 352870066}}""")
+        assertEquals(OmProgramSize(130_529_652, 352_870_066), good.programSizes["arm64-v8a"])
+        assertEquals(good, OmRegistryItem.fromJson(good.toJson()))
+        assertEquals(
+            OmProgramSize(144_619_453, 379_533_032),
+            good.programSizes.getValue("arm64-v8a") + OmLinux.baseSize("arm64-v8a")
+        )
+        // An older or broken catalog: nothing is said instead of something false.
+        for (sizes in listOf("null", "7", """{"arm64-v8a": 3}""", """{"arm64-v8a": {"downloadBytes": 0, "installedBytes": 5}}""")) {
+            assertTrue(sizes, item(sizes).programSizes.isEmpty())
+        }
     }
 
     @Test

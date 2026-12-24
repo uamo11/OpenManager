@@ -20,6 +20,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.format.Formatter
 import android.text.style.ImageSpan
 import android.view.Gravity
 import android.view.Menu
@@ -790,19 +791,17 @@ class OmStoreActivity : AppActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, 0)
             }
-            val kb = if (item.sizeBytes > 0) "${"%.1f".format(item.sizeBytes / 1024.0)} KB" else ""
+            val size = sizeText(item, installedPlugin?.manifest)
             val verified = if (item.sha256 != null) "SHA-256" else ""
             val metaText = listOfNotNull(
-                kb.ifEmpty { null },
+                size.ifEmpty { null },
                 verified.ifEmpty { null }
             ).joinToString(" · ")
             row.addView(TextView(this).apply {
                 text = metaText
                 textSize = 11f
                 setTextColor(palette.textSecondary)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (item.screenshots.isNotEmpty()) {
                 // The drawing alone: with its word too there was no room for the buttons.
                 row.addView(ImageView(this).apply {
@@ -812,7 +811,6 @@ class OmStoreActivity : AppActivity() {
                     setPadding(dp(8), dp(6), dp(8), dp(6))
                 }, LinearLayout.LayoutParams(dp(36), dp(32)))
             }
-            row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             if (installedPlugin != null && installedPlugin.manifest.isConfigurable) {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
             }
@@ -833,6 +831,16 @@ class OmStoreActivity : AppActivity() {
             card.addView(row)
             listContainer.addView(card)
         }
+    }
+
+    /** With its program, which is nearly all of it: the plugin itself is some KB. */
+    private fun sizeText(item: OmRegistryItem, installed: OmPluginManifest?): String {
+        val program = OmTools.sizeToInstall(this, item)
+        if (program == null) return if (item.sizeBytes > 0) Formatter.formatShortFileSize(this, item.sizeBytes) else ""
+        val total = program + OmProgramSize(item.sizeBytes, item.sizeBytes)
+        val uses = Formatter.formatShortFileSize(this, total.installedBytes)
+        return if (installed?.tool != null && OmTools.isReady(this, installed)) getString(R.string.om_ext_size_uses_format, uses)
+        else getString(R.string.om_ext_size_format, Formatter.formatShortFileSize(this, total.downloadBytes), uses)
     }
 
     private fun installLabel(item: OmRegistryItem, installedVersion: String?): String = when {
@@ -860,7 +868,7 @@ class OmStoreActivity : AppActivity() {
             description = item.localizedDescription,
             permissionsText = perms,
             sha256 = item.sha256,
-            sizeBytes = item.sizeBytes,
+            sizeText = sizeText(item, installedPlugin?.manifest),
             localIcon = localIcon,
             iconUrl = item.iconUrl,
             screenshots = item.screenshots,
@@ -889,7 +897,7 @@ class OmStoreActivity : AppActivity() {
             description = m.localizedDescription,
             permissionsText = perms,
             sha256 = rec.sha256,
-            sizeBytes = catalogItem?.sizeBytes ?: 0L,
+            sizeText = catalogItem?.let { sizeText(it, m) }.orEmpty(),
             localIcon = OmPluginManager.localIconFile(this, m.id),
             iconUrl = catalogItem?.iconUrl,
             screenshots = shots,
@@ -926,7 +934,7 @@ class OmStoreActivity : AppActivity() {
             description = m.description,
             permissionsText = getString(R.string.om_ext_no_permissions),
             sha256 = rec.sha256,
-            sizeBytes = catalogItem?.sizeBytes ?: 0L,
+            sizeText = catalogItem?.let { sizeText(it, null) }.orEmpty(),
             localIcon = themeIcon,
             iconUrl = catalogItem?.iconUrl,
             screenshots = catalogItem?.screenshots.orEmpty(),
@@ -957,7 +965,7 @@ class OmStoreActivity : AppActivity() {
         description: String,
         permissionsText: String,
         sha256: String?,
-        sizeBytes: Long,
+        sizeText: String,
         localIcon: File?,
         iconUrl: String?,
         screenshots: List<String>,
@@ -1072,7 +1080,7 @@ class OmStoreActivity : AppActivity() {
         })
 
         val extra = buildList {
-            if (sizeBytes > 0) add("${"%.1f".format(sizeBytes / 1024.0)} KB")
+            if (sizeText.isNotEmpty()) add(sizeText)
             if (!sha256.isNullOrBlank()) add("SHA-256: $sha256")
         }.joinToString("\n")
         if (extra.isNotEmpty()) {

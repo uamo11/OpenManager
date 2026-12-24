@@ -177,6 +177,30 @@ data class OmPluginSetting(
     }
 }
 
+/** Measured by installing it, not an estimate; without Alpine, which several programs share. */
+data class OmProgramSize(val downloadBytes: Long, val installedBytes: Long) {
+    operator fun plus(other: OmProgramSize) =
+        OmProgramSize(downloadBytes + other.downloadBytes, installedBytes + other.installedBytes)
+
+    companion object {
+        /** By phone, as Android names them (`arm64-v8a`). */
+        fun mapFromJson(json: JSONObject?): Map<String, OmProgramSize> = buildMap {
+            for (abi in json?.keys() ?: return@buildMap) {
+                val size = json.opt(abi) as? JSONObject ?: continue
+                val download = size.longOrNull("downloadBytes") ?: continue
+                val installed = size.longOrNull("installedBytes") ?: continue
+                if (download > 0 && installed > 0) put(abi, OmProgramSize(download, installed))
+            }
+        }
+
+        fun mapToJson(sizes: Map<String, OmProgramSize>) = JSONObject().apply {
+            for ((abi, size) in sizes) {
+                put(abi, JSONObject().put("downloadBytes", size.downloadBytes).put("installedBytes", size.installedBytes))
+            }
+        }
+    }
+}
+
 /**
  * A program that the plugin installs from its official site and that becomes a command of the
  * terminal. See [me.zhanghai.android.files.linux.OmLinux] for how it runs without root.
@@ -188,7 +212,7 @@ data class OmTool(
     val commands: Map<String, String>,
     /** The phones it works on, as Android names them (`arm64-v8a`). */
     val abis: List<String>,
-    /** Roughly what will be downloaded, to say it before starting. */
+    /** Roughly what will be downloaded, for when the catalog does not have [OmRegistryItem.programSizes]. */
     val downloadMb: Int = 0,
     /** [LINUX]: Alpine packages it needs. */
     val packages: List<String> = emptyList(),
@@ -550,6 +574,9 @@ data class OmRegistryItem(
     val settings: List<OmPluginSetting> = emptyList(),
     /** The phones it works on (a plugin with a [OmTool]). Empty: any. */
     val abis: List<String> = emptyList(),
+    /** [OmTool.runtime] and the weight of its program, which [sizeBytes] does not count. */
+    val runtime: String = "",
+    val programSizes: Map<String, OmProgramSize> = emptyMap(),
     val translations: Map<String, Map<String, String>> = emptyMap(),
     val credit: OmCredit? = null
 ) {
@@ -586,6 +613,8 @@ data class OmRegistryItem(
         if (screenshots.isNotEmpty()) put("screenshots", JSONArray(screenshots))
         if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
         if (abis.isNotEmpty()) put("abis", JSONArray(abis))
+        if (runtime.isNotEmpty()) put("runtime", runtime)
+        if (programSizes.isNotEmpty()) put("programSizes", OmProgramSize.mapToJson(programSizes))
         if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
         credit?.let { put("credit", it.toJson()) }
     }
@@ -631,6 +660,8 @@ data class OmRegistryItem(
                 screenshots = screenshots,
                 settings = settings,
                 abis = json.stringList("abis").take(8),
+                runtime = json.stringOrNull("runtime").orEmpty(),
+                programSizes = OmProgramSize.mapFromJson(json.opt("programSizes") as? JSONObject),
                 translations = runCatching { json.localizedTexts() }.getOrDefault(emptyMap()),
                 credit = OmCredit.fromJson(json.opt("credit") as? JSONObject)
             )

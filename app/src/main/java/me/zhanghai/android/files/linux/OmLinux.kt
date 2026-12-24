@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.extensions.OmFormatException
+import me.zhanghai.android.files.extensions.OmProgramSize
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -38,11 +39,12 @@ object OmLinux {
     /** What every tool can count on. */
     private val BASE_PACKAGES = listOf("ca-certificates", "curl", "git", "tzdata")
 
-    private class Base(val arch: String, val sha256: String)
+    /** [size]: with [BASE_PACKAGES], from scripts/measure_sizes.py of OpenManager-Plugins. */
+    private class Base(val arch: String, val sha256: String, val size: OmProgramSize)
 
     private val BASES = mapOf(
-        "arm64-v8a" to Base("aarch64", "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964"),
-        "x86_64" to Base("x86_64", "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53")
+        "arm64-v8a" to Base("aarch64", "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964", OmProgramSize(14_089_801, 26_662_966)),
+        "x86_64" to Base("x86_64", "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53", OmProgramSize(13_723_379, 25_880_854))
     )
 
     /** Not in filesDir: hundreds of MB that can be downloaded again do not belong in a backup. */
@@ -61,6 +63,8 @@ object OmLinux {
         if (!File(nativeDir, "libom_proot.so").isFile) return null
         return Build.SUPPORTED_64_BIT_ABIS.firstOrNull { it in BASES }
     }
+
+    internal fun baseSize(abi: String): OmProgramSize = BASES.getValue(abi).size
 
     fun isInstalled(context: Context): Boolean = File(rootfs(context), READY_NAME).isFile
 

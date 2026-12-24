@@ -23,11 +23,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.extensions.OmExtensionStorage
 import me.zhanghai.android.files.extensions.OmFormatException
 import me.zhanghai.android.files.extensions.OmJson
 import me.zhanghai.android.files.extensions.OmPackageSecurity
 import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmPluginManifest
+import me.zhanghai.android.files.extensions.OmProgramSize
+import me.zhanghai.android.files.extensions.OmRegistryItem
 import me.zhanghai.android.files.extensions.OmTool
 import me.zhanghai.android.files.extensions.requireString
 import me.zhanghai.android.files.proxycheck.ProxyCheck
@@ -307,6 +310,21 @@ object OmTools {
             else -> (tool.files + SAVED_FILES[manifest.id].orEmpty()).map { OmLinux.hostFile(context, it) }
         }
     }
+
+    /**
+     * What installing the program of [item] downloads and takes up on this phone: Alpine too if it
+     * is not there yet, since that comes with the first one. Null if the catalog does not say it.
+     */
+    fun sizeToInstall(context: Context, item: OmRegistryItem): OmProgramSize? {
+        val abi = OmLinux.abi(context) ?: return null
+        val size = item.programSizes[abi] ?: return null
+        return if (item.runtime == OmTool.LINUX && !OmLinux.isInstalled(context)) size + OmLinux.baseSize(abi) else size
+    }
+
+    /** The same for an installed plugin, from the last catalog read. */
+    fun sizeToInstall(context: Context, manifest: OmPluginManifest): OmProgramSize? =
+        OmExtensionStorage.loadCatalogCache(context.filesDir).values.asSequence().flatMap { it.items }
+            .firstOrNull { it.id == manifest.id && it.programSizes.isNotEmpty() }?.let { sizeToInstall(context, it) }
 
     suspend fun size(context: Context, manifest: OmPluginManifest): Long = withContext(Dispatchers.IO) {
         OmLinux.size(filesOf(context, manifest))

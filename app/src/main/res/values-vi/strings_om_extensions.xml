@@ -69,6 +69,9 @@
     <string name="om_tool_background">Ẩn</string>
     <string name="om_tool_unsupported">Cần điện thoại 64-bit (arm64) chạy Android 7 trở lên.</string>
     <string name="om_tool_first_time_format">%1$s sẽ được tải từ trang chính thức (khoảng %2$d MB). Hoạt động không cần root hay Termux.</string>
+    <string name="om_tool_first_time_size_format">%1$s sẽ được tải từ trang chính thức: %2$s, và chiếm %3$s sau khi cài. Hoạt động không cần root hay Termux.</string>
+    <string name="om_ext_size_format">Tải %1$s · chiếm %2$s</string>
+    <string name="om_ext_size_uses_format">Chiếm %1$s</string>
     <string name="om_tool_status_format">Phiên bản %1$s · chiếm %2$s</string>
     <string name="om_tool_not_installed">Chương trình chưa được tải về</string>
     <string name="om_tool_update">Cập nhật</string>

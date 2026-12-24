@@ -69,6 +69,9 @@
     <string name="om_tool_background">Скрыть</string>
     <string name="om_tool_unsupported">Нужен 64-битный телефон (arm64) с Android 7 или новее.</string>
     <string name="om_tool_first_time_format">%1$s будет загружен с официального сайта (около %2$d МБ). Работает без root и без Termux.</string>
+    <string name="om_tool_first_time_size_format">%1$s будет загружен с официального сайта: %2$s, после установки займёт %3$s. Работает без root и без Termux.</string>
+    <string name="om_ext_size_format">Загрузка %1$s · займёт %2$s</string>
+    <string name="om_ext_size_uses_format">Занимает %1$s</string>
     <string name="om_tool_status_format">Версия %1$s · занимает %2$s</string>
     <string name="om_tool_not_installed">Программа ещё не загружена</string>
     <string name="om_tool_update">Обновить</string>

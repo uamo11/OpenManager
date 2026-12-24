@@ -69,6 +69,9 @@
     <string name="om_tool_background">Hide</string>
     <string name="om_tool_unsupported">It needs a 64-bit phone (arm64) with Android 7 or later.</string>
     <string name="om_tool_first_time_format">%1$s will be downloaded from its official site (about %2$d MB). It works without root and without Termux.</string>
+    <string name="om_tool_first_time_size_format">%1$s will be downloaded from its official site: %2$s, and it takes up %3$s once installed. It works without root and without Termux.</string>
+    <string name="om_ext_size_format">Download %1$s · takes up %2$s</string>
+    <string name="om_ext_size_uses_format">Takes up %1$s</string>
     <string name="om_tool_status_format">Version %1$s · %2$s on this phone</string>
     <string name="om_tool_not_installed">The program is not downloaded yet</string>
     <string name="om_tool_update">Update</string>
