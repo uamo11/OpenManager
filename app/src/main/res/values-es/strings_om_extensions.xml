@@ -67,7 +67,7 @@
     <string name="om_tool_ready_format">%1$s %2$s está listo</string>
     <string name="om_tool_failed">No se pudo instalar</string>
     <string name="om_tool_background">Seguir en segundo plano</string>
-    <string name="om_tool_unsupported">Necesita un teléfono de 64 bits (arm64).</string>
+    <string name="om_tool_unsupported">Necesita un teléfono de 64 bits (arm64) con Android 7 o posterior.</string>
     <string name="om_tool_first_time_format">Se descargará %1$s de su web oficial (unos %2$d MB). Funciona sin root y sin Termux.</string>
     <string name="om_tool_status_format">Versión %1$s · %2$s en el teléfono</string>
     <string name="om_tool_not_installed">El programa aún no está descargado</string>

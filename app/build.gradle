@@ -318,7 +318,8 @@ tasks.register('buildOmProot') {
         def ndk = omSentinelNdk.get().asFile
         def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
         def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
-        def api = android.defaultConfig.minSdk
+        // proot needs getifaddrs(), new in Android 7: OmLinux does not offer the tools before.
+        def api = 24
         abis.each { abi, clangPrefix ->
             omSentinelServices.execOps.exec {
                 commandLine 'sh', new File(srcDir, 'build.sh').path,

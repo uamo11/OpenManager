@@ -67,7 +67,7 @@
     <string name="om_tool_ready_format">%1$s %2$s đã sẵn sàng</string>
     <string name="om_tool_failed">Không thể cài đặt</string>
     <string name="om_tool_background">Tiếp tục trong nền</string>
-    <string name="om_tool_unsupported">Cần điện thoại 64-bit (arm64).</string>
+    <string name="om_tool_unsupported">Cần điện thoại 64-bit (arm64) chạy Android 7 trở lên.</string>
     <string name="om_tool_first_time_format">%1$s sẽ được tải từ trang chính thức (khoảng %2$d MB). Hoạt động không cần root hay Termux.</string>
     <string name="om_tool_status_format">Phiên bản %1$s · chiếm %2$s</string>
     <string name="om_tool_not_installed">Chương trình chưa được tải về</string>

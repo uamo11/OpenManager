@@ -9,6 +9,7 @@ install (opencode, uv, Claude Code...) without root and without Termux.
   64-bit.
 - `talloc/`: `talloc.c` and `talloc.h` as published, LGPL-3.0-or-later. `replace.h` is ours and
   stands in for Samba's portability library.
+- Built for Android 7 (API 24) or later: it needs `getifaddrs()`.
 - `build.sh`: builds `libom_proot.so` and `libom_proot_loader.so` for one ABI with a single compiler
   call per file. `./build.sh gcc readelf /tmp/out` works on any Linux computer.
 

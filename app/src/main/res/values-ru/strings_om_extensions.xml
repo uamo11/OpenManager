@@ -67,7 +67,7 @@
     <string name="om_tool_ready_format">%1$s %2$s готов</string>
     <string name="om_tool_failed">Не удалось установить</string>
     <string name="om_tool_background">Продолжить в фоне</string>
-    <string name="om_tool_unsupported">Нужен 64-битный телефон (arm64).</string>
+    <string name="om_tool_unsupported">Нужен 64-битный телефон (arm64) с Android 7 или новее.</string>
     <string name="om_tool_first_time_format">%1$s будет загружен с официального сайта (около %2$d МБ). Работает без root и без Termux.</string>
     <string name="om_tool_status_format">Версия %1$s · занимает %2$s</string>
     <string name="om_tool_not_installed">Программа ещё не загружена</string>

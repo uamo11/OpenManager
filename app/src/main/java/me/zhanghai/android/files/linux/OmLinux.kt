@@ -55,6 +55,7 @@ object OmLinux {
 
     /** `arm64-v8a` or `x86_64` if this phone and this installation can run the tools, or null. */
     fun abi(context: Context): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
         val nativeDir = context.applicationInfo?.nativeLibraryDir ?: return null
         if (!File(nativeDir, "libom_proot.so").isFile) return null
         return Build.SUPPORTED_64_BIT_ABIS.firstOrNull { it in BASES }
