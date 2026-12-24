@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.extensions
 
+import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import org.json.JSONArray
 import org.json.JSONException
@@ -612,7 +613,7 @@ data class OmRegistry(
     companion object {
         const val MAX_ITEMS = 1_000
 
-        fun fromJson(json: JSONObject): OmRegistry {
+        fun fromJson(json: JSONObject, versionCode: Int = BuildConfig.VERSION_CODE): OmRegistry {
             val schemaVersion = json.requireInt("schemaVersion")
             if (schemaVersion != OM_SCHEMA_VERSION) {
                 throw OmFormatException("Unsupported schemaVersion $schemaVersion")
@@ -625,10 +626,16 @@ data class OmRegistry(
             val items = ArrayList<OmRegistryItem>()
             val seen = HashSet<String>()
             val count = minOf(total, MAX_ITEMS)
+            var newer = 0
             for (i in 0 until count) {
                 val item = try {
                     val entry = if (i < array.length()) array.opt(i) else tools?.opt(i - array.length())
-                    (entry as? JSONObject)?.let { OmRegistryItem.fromJson(it) }
+                    (entry as? JSONObject)?.takeIf {
+                        // Made for a later version of the app: not offered, and not an error either.
+                        val isSupported = (it.longOrNull("minVersionCode") ?: 0L) <= versionCode
+                        if (!isSupported) newer++
+                        isSupported
+                    }?.let { OmRegistryItem.fromJson(it) }
                 } catch (_: OmFormatException) {
                     null
                 }
@@ -639,12 +646,13 @@ data class OmRegistry(
                 description = json.stringOrNull("description").orEmpty(),
                 homepage = json.stringOrNull("homepage")?.takeIf { OmPackageSecurity.isSafeHttpsUrl(it) }.orEmpty(),
                 items = items,
-                skippedItems = total - items.size,
+                skippedItems = total - items.size - newer,
                 schemaVersion = schemaVersion
             )
         }
 
-        fun parse(text: String): OmRegistry = fromJson(OmJson.parseObject(text))
+        fun parse(text: String, versionCode: Int = BuildConfig.VERSION_CODE): OmRegistry =
+            fromJson(OmJson.parseObject(text), versionCode)
     }
 }
 

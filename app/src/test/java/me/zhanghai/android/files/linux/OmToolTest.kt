@@ -102,6 +102,14 @@ class OmToolTest {
     }
 
     @Test
+    fun pluginsForALaterVersionAreNotOffered() {
+        val text = """{"schemaVersion": 1, "items": [], "tools": [{"format": "omplugin", "id": "org.a.a", "name": "A",
+            "version": "1.0.0", "downloadUrl": "https://example.com/a.omplugin", "minVersionCode": 300}]}"""
+        assertEquals(0, OmRegistry.parse(text, 299).run { items.size + skippedItems })
+        assertEquals(1, OmRegistry.parse(text, 300).items.size)
+    }
+
+    @Test
     fun descriptionsInTheLanguageOfThePhone() {
         val texts = manifest().translations
         assertEquals("Hola", texts.textFor("description", Locale("es", "MX")))
