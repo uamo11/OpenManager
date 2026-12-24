@@ -5,6 +5,7 @@ pub mod grep;
 pub mod head;
 pub mod linux;
 pub mod ls;
+pub mod netbox;
 pub mod sha256sum;
 pub mod stat;
 pub mod tail;

@@ -26,6 +26,7 @@ pub const APPLETS: &[(&str, fn(&[OsString]) -> i32)] = &[
     ("unzstd", applets::zstd::main_unzstd),
     ("zstdcat", applets::zstd::main_zstdcat),
     ("om-linux", applets::linux::main),
+    ("om-netbox", applets::netbox::main),
     ("xdg-open", applets::linux::main_open),
     ("termux-open-url", applets::linux::main_open),
 ];

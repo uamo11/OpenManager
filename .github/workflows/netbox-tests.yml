@@ -1,0 +1,21 @@
+name: Network lock tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'feature/**', 'lock/**' ]
+    paths: [ 'native/om-box/**', '.github/workflows/netbox-tests.yml' ]
+
+jobs:
+  netbox:
+    name: Breaking out of om-netbox (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The filter is made for each processor: phones are arm64.
+        os: [ ubuntu-24.04, ubuntu-24.04-arm ]
+    steps:
+    - uses: actions/checkout@v4
+    - run: sh native/om-box/tests/netbox-tests.sh
