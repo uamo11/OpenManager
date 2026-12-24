@@ -300,12 +300,42 @@ tasks.register('buildOmPy') {
         }
     }
 }
+// om-proot (native/om-proot, PRoot from Termux + talloc, GPL-2.0+/LGPL-3.0+): ~350 KB that run the
+// Linux tools of the plugins (Alpine, opencode, uv...) without root. Android 10+ only runs programs
+// from nativeLibraryDir, so proot and its loader are packaged as lib/<abi>/libom_proot*.so.
+def omProotOut = layout.buildDirectory.dir('generated/omProot/jniLibs')
+android.sourceSets.main.jniLibs.srcDirs += omProotOut
+tasks.register('buildOmProot') {
+    def srcDir = rootProject.file('native/om-proot')
+    inputs.dir(srcDir)
+    outputs.dir(omProotOut)
+    doLast {
+        // 64-bit only, like the tools.
+        def abis = [
+                'arm64-v8a': 'aarch64-linux-android',
+                'x86_64'   : 'x86_64-linux-android',
+        ]
+        def ndk = omSentinelNdk.get().asFile
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
+        def api = android.defaultConfig.minSdk
+        abis.each { abi, clangPrefix ->
+            omSentinelServices.execOps.exec {
+                commandLine 'sh', new File(srcDir, 'build.sh').path,
+                        new File(bin, "${clangPrefix}${api}-clang").path,
+                        new File(bin, 'llvm-readelf').path,
+                        omProotOut.get().dir(abi).asFile.path
+            }
+        }
+    }
+}
 // Only the APK needs them (unit tests do not): before the native libraries are merged.
 tasks.configureEach { task ->
     if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
         task.dependsOn 'buildOmSentinel'
         task.dependsOn 'buildOmExtract'
         task.dependsOn 'buildOmPy'
+        task.dependsOn 'buildOmProot'
     }
 }
 

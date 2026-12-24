@@ -25,6 +25,9 @@ pub const APPLETS: &[(&str, fn(&[OsString]) -> i32)] = &[
     ("zstd", applets::zstd::main),
     ("unzstd", applets::zstd::main_unzstd),
     ("zstdcat", applets::zstd::main_zstdcat),
+    ("om-linux", applets::linux::main),
+    ("xdg-open", applets::linux::main_open),
+    ("termux-open-url", applets::linux::main_open),
 ];
 
 fn find_applet(name: &str) -> Option<fn(&[OsString]) -> i32> {
@@ -50,6 +53,10 @@ pub fn run_args(args: &[OsString]) -> i32 {
         .unwrap_or(argv0);
     if let Some(applet) = find_applet(&name) {
         return applet(args);
+    }
+    // A program installed by a plugin (opencode, uv...).
+    if let Some(tool) = applets::linux::find_tool(&name) {
+        return applets::linux::run_tool(tool, args.get(1..).unwrap_or_default());
     }
     // Called as om-box / libom_box.so: the tool is the first argument.
     match args.get(1).map(|a| a.to_string_lossy().into_owned()) {

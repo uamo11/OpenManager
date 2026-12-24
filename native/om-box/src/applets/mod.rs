@@ -3,6 +3,7 @@ pub mod cat;
 pub mod find;
 pub mod grep;
 pub mod head;
+pub mod linux;
 pub mod ls;
 pub mod sha256sum;
 pub mod stat;
