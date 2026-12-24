@@ -25,6 +25,12 @@ object OmIconTile {
         return colorFor(pixels, background)
     }
 
+    fun hasNoBackground(icon: Bitmap): Boolean {
+        if (!icon.hasAlpha()) return false
+        val small = Bitmap.createScaledBitmap(icon, SAMPLE, SAMPLE, true)
+        return hasNoBackground(IntArray(SAMPLE * SAMPLE).also { small.getPixels(it, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) })
+    }
+
     /** Whether the corners are see-through and much of the square with them: a logo on its own. */
     fun hasNoBackground(pixels: IntArray): Boolean = pixels.count { it ushr 24 < 128 } * 4 > pixels.size
 

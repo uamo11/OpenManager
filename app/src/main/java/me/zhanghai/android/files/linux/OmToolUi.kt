@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.extensions.OmActionExecutor
 import me.zhanghai.android.files.extensions.OmActionType
+import me.zhanghai.android.files.extensions.OmIconTile
 import me.zhanghai.android.files.extensions.OmMediaCache
 import me.zhanghai.android.files.extensions.OmPluginAction
 import me.zhanghai.android.files.extensions.OmPluginManager
@@ -511,7 +512,7 @@ object OmToolUi {
         }
         if (bitmap != null) {
             setImageBitmap(bitmap)
-            val inset = context.dp(if (bitmap.hasAlpha()) sizeDp / 5 else 0)
+            val inset = context.dp(if (OmIconTile.hasNoBackground(bitmap)) sizeDp / 6 else 0)
             setPadding(inset, inset, inset, inset)
         } else {
             setImageResource(R.drawable.terminal_icon_white_24dp)

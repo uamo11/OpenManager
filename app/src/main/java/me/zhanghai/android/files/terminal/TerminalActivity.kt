@@ -724,6 +724,32 @@ class TerminalActivity : AppActivity() {
         btnShowExtraKeys?.isVisible = extraKeysView.deckMode == TerminalExtraKeysView.DeckMode.HIDDEN
     }
 
+    /** A tap on a web address: to open it or copy it, as the pages to sign in ask for. */
+    private fun offerLinkAt(event: MotionEvent): Boolean {
+        val emulator = terminalView.mEmulator ?: return false
+        val buffer = emulator.screen
+        val (column, row) = terminalView.getColumnAndRow(event, true)
+        val rows = -buffer.activeTranscriptRows until emulator.mRows
+        val link = TerminalLinks.linkAt(row, column.coerceAtLeast(0), emulator.mColumns) {
+            if (it in rows) buffer.getSelectedText(0, it, emulator.mColumns, it) else null
+        } ?: return false
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_editor_action_open_link)
+            .setMessage(link)
+            .setPositiveButton(R.string.om_action_open) { _, _ ->
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure { Toast.makeText(this, it.message ?: it.toString(), Toast.LENGTH_LONG).show() }
+            }
+            .setNeutralButton(R.string.copy) { _, _ ->
+                (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+                    ?.setPrimaryClip(ClipData.newPlainText("url", link))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        return true
+    }
+
     private fun toggleSoftKeyboard() {
         terminalView.requestFocus()
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
@@ -1025,6 +1051,7 @@ class TerminalActivity : AppActivity() {
             }
 
             override fun onSingleTapUp(e: MotionEvent?) {
+                if (e != null && offerLinkAt(e)) return
                 terminalView.requestFocus()
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                 imm?.showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
