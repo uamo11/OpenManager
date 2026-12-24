@@ -151,6 +151,7 @@ class EmptyFolderDrawable(context: Context, val style: Int) : Drawable(), Animat
                 if (fraction >= 1f) logCost("landed")
             }
         }
+        if (BuildConfig.DEBUG) Log.d(TAG, "started style=$style")
         animator?.start()
     }
 

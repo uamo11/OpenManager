@@ -239,7 +239,14 @@ if [ -n "$cpos" ]; then
     adb logcat -c
     read -r cx cy <<< "$cpos"
     adb shell input swipe $cx $cy $cx $cy 1200; sleep 2
-    if fpos=$(wait_text 10 "Every 2 days" "Cada 2 días"); then
+    fpos=$(wait_text 10 "Every 2 days" "Cada 2 días") || {
+        # The list moved under the finger: once more, where the row is now.
+        timeout 10 adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 2)) 400; sleep 2
+        read -r cx cy <<< "$(find_text "Check for updates" "Buscar actualizaciones")"
+        [ -n "${cx:-}" ] && adb shell input swipe $cx $cy $cx $cy 1200; sleep 2
+        fpos=$(wait_text 10 "Every 2 days" "Cada 2 días") || fpos=""
+    }
+    if [ -n "$fpos" ]; then
         shot 00d_update_frequency
         adb shell input tap $fpos; sleep 2
         freq=$(adb logcat -d -s OMUpdateFreq | grep -m1 "frequency=" | sed 's/.*OMUpdateFreq *: //' | tr -d '\r')
@@ -9669,7 +9676,9 @@ still=$(empty_folder still)
 adb shell settings put global animator_duration_scale 1; sleep 2
 jump_to /sdcard/
 empty_satin=$(empty_folder satin)
-demo icon_style_0; sleep 1; jump_to /sdcard/
+# Out of the empty folder first: the new style would start to float, and uiautomator cannot read a
+# screen that moves (the next folder was not opened, and one that had already landed was measured).
+jump_to /sdcard/; demo icon_style_0; sleep 1
 empty_classic=$(empty_folder classic)
 demo icon_style_7; sleep 1
 adb shell am force-stop $PKG; sleep 1
