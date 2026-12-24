@@ -97,7 +97,7 @@
     <string name="om_remote_status_reconnecting">Reconnecting to %1$s…</string>
     <string name="om_remote_status_retrying">Reconnecting to %1$s · attempt %2$d</string>
     <string name="om_term_ended">Finished</string>
-    <string name="om_term_ended_code">Ended with code %1$d</string>
+    <string name="om_term_ended_code">Exit code %1$d</string>
     <string name="om_term_ended_signal">Stopped (signal %1$d)</string>
     <string name="om_term_ended_remote">Connection closed</string>
     <string name="om_term_enter_to_close">Enter to close</string>

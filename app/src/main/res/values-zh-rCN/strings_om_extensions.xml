@@ -97,7 +97,7 @@
     <string name="om_remote_status_reconnecting">正在重新连接 %1$s…</string>
     <string name="om_remote_status_retrying">正在重新连接 %1$s · 第 %2$d 次</string>
     <string name="om_term_ended">已结束</string>
-    <string name="om_term_ended_code">已结束，代码 %1$d</string>
+    <string name="om_term_ended_code">退出代码 %1$d</string>
     <string name="om_term_ended_signal">已停止（信号 %1$d）</string>
     <string name="om_term_ended_remote">连接已关闭</string>
     <string name="om_term_enter_to_close">按 Enter 关闭</string>
