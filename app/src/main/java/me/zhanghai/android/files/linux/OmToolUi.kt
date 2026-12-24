@@ -7,6 +7,7 @@ package me.zhanghai.android.files.linux
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Environment
@@ -484,7 +485,8 @@ object OmToolUi {
                 addView(TextView(activity).apply {
                     text = manifest.name
                     textSize = 14.5f
-                    setTextColor(palette.textPrimary)
+                    // White like the rows of the layout: the side bar recolors them for the theme.
+                    setTextColor(Color.WHITE)
                     setSingleLine()
                     ellipsize = TextUtils.TruncateAt.END
                     setPaddingRelative(activity.dp(14), 0, 0, 0)

@@ -535,11 +535,13 @@ class FileListActivity : AppActivity() {
         runCatching { activeFragment.currentPath }.getOrNull()?.takeIf { it.isLinuxPath }?.toFile()?.path
 
     private fun updateDrawerPluginTools() {
+        val rows = findViewById<LinearLayout>(R.id.drawerPluginTools) ?: return
         me.zhanghai.android.files.linux.OmToolUi.fillDrawer(
-            this, findViewById(R.id.drawerPluginTools) ?: return,
+            this, rows,
             folder = ::panelFolder,
             onOpen = { drawerLayout.closeDrawer(GravityCompat.START) }
         )
+        applyPaletteToDrawerTree(rows, OpenManagerPalette.from(this))
     }
 
     private fun refreshRootStatusOnResume() {
