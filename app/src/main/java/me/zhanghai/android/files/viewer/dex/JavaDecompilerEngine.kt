@@ -294,7 +294,10 @@ object JavaDecompilerEngine {
 
     private const val HEAP_PER_THREAD = 80L * 1024 * 1024
 
-    /** Decompiles all the classes of a DEX or an APK into a ZIP of Java sources. */
+    /**
+     * Decompiles all the classes of a DEX or an APK into a ZIP of Java sources. No ZIP is left when
+     * it is cancelled or fails.
+     */
     fun decompileToZip(
         inputFile: File,
         outputZipFile: File,
@@ -308,16 +311,22 @@ object JavaDecompilerEngine {
         isCancelled: (() -> Boolean)? = null,
         onProgress: ((current: Int, total: Int, currentClass: String) -> Unit)? = null
     ): File {
-        withWorkFolder(outputZipFile.parentFile ?: File(".")) { folder ->
-            val used = HashSet<String>()
-            ZipOutputStream(FileOutputStream(outputZipFile).buffered()).use { zip ->
-                decompileAll(inputFiles, folder, isCancelled, onProgress) { path, source ->
-                    // Two names can become the same one once their odd characters are gone.
-                    zip.putNextEntry(ZipEntry(uniquePath(path, used)))
-                    zip.write(source.toByteArray())
-                    zip.closeEntry()
+        var finished = false
+        try {
+            withWorkFolder(outputZipFile.parentFile ?: File(".")) { folder ->
+                val used = HashSet<String>()
+                ZipOutputStream(FileOutputStream(outputZipFile).buffered()).use { zip ->
+                    decompileAll(inputFiles, folder, isCancelled, onProgress) { path, source ->
+                        // Two names can become the same one once their odd characters are gone.
+                        zip.putNextEntry(ZipEntry(uniquePath(path, used)))
+                        zip.write(source.toByteArray())
+                        zip.closeEntry()
+                    }
                 }
             }
+            finished = true
+        } finally {
+            if (!finished) outputZipFile.delete()
         }
         return outputZipFile
     }

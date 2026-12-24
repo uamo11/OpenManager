@@ -9179,6 +9179,57 @@ else
     fail "Dex2Jar: '$made', output '$got' and not '$want' (see 95c_dex_menu, 95d_dex_to_jar)"
 fi
 pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos; sleep 2
+# A library of a real size (Kotlin's, some 1,700 classes): to DEX on the device, and all its Java.
+big=$(find ~/.gradle/caches/modules-2 -name "kotlin-stdlib-[0-9]*.jar" ! -name "*sources*" -size +1000k 2>/dev/null | sort | tail -1)
+if [ -n "$big" ]; then
+    adb shell mkdir -p /sdcard/om_jar/big; adb push "$big" /sdcard/om_jar/big/lib.jar >/dev/null
+    adb logcat -c; jump_to /sdcard/om_jar/big/
+    if pos=$(wait_text 15 "lib.jar"); then adb shell input tap $pos; sleep 2; fi
+    if pos=$(find_text "Convert to DEX (Jar2Dex)" "Convertir a DEX (Jar2Dex)"); then adb shell input tap $pos; fi
+    t0=$SECONDS; made=$(class_log "Converted to" 240); t1=$((SECONDS - t0)); sleep 1
+    pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos; sleep 2
+    # export_java: from the DEX's menu, all the classes to a ZIP.
+    export_java() {
+        jump_to /sdcard/om_jar/big/
+        if pos=$(wait_text 15 "lib.dex"); then adb shell input tap $pos; sleep 3; fi
+        if pos=$(find_text "Decompile to Java" "Descompilar a Java"); then adb shell input tap $pos; sleep 2; fi
+        if pos=$(find_text "Export all classes to a .zip of Java sources" "Exportar todas las clases a un .zip de fuentes Java"); then adb shell input tap $pos; fi
+    }
+    export_java; sleep 12
+    shot 95j_java_export_progress
+    adb shell input keyevent KEYCODE_BACK; sleep 6
+    left_zip=$(adb shell ls -A /sdcard/om_jar/big | tr -d '\r' | grep -v "^lib\.\(jar\|dex\)$" | paste -sd, -)
+    adb logcat -c; export_java; t0=$SECONDS; peak=0
+    for _ in $(seq 1 150); do
+        kb=$(adb shell dumpsys meminfo $PKG 2>/dev/null | tr -d '\r' | awk '/TOTAL/{print $2; exit}')
+        [ "${kb:-0}" -gt "$peak" ] 2>/dev/null && peak=$kb
+        adb logcat -d -s OMClass 2>/dev/null | grep -q "Java sources in" && break
+        sleep 3
+    done
+    t2=$((SECONDS - t0)); sleep 3
+    shot 95k_java_export
+    adb pull /sdcard/om_jar/big/lib_java_sources.zip "$OUT/jar/lib_java.zip" >/dev/null 2>&1
+    sources=$(python3 - "$OUT/jar/lib_java.zip" <<'PY2'
+import sys, zipfile
+try:
+    z = zipfile.ZipFile(sys.argv[1])
+    texts = [z.read(n).decode("utf-8", "replace") for n in z.namelist()]
+    print(len(texts), sum(t.startswith("// ") for t in texts), sum(t.count("failed to decompile") for t in texts))
+except Exception as e:
+    print("0 0 0")
+PY2
+)
+    read -r n_java n_smali n_failed <<< "$sources"
+    log "      $(basename "$big"): Jar2Dex in $t1 s (${made##* : }) · Java in $t2 s, peak $((peak / 1024)) MB: $n_java sources, $n_smali only in smali, $n_failed methods not decompiled · left after cancelling: ${left_zip:-nothing}"
+    if [ "${n_java:-0}" -ge 500 ] && [ "$n_smali" -le $((n_java / 100)) ] && [ -z "$left_zip" ]; then
+        pass "a library of a real size becomes DEX and Java on the device; cancelling leaves nothing behind"
+    else
+        fail "the big library: $made, $n_java sources, $n_smali in smali, left after cancelling '$left_zip' (see 95j_java_export_progress, 95k_java_export)"
+    fi
+    pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos; sleep 2
+else
+    log "      no big library at hand on this machine"
+fi
 # open_class <item in English> <in Spanish>: of the class inside the JAR.
 open_class() {
     jump_to /sdcard/om_jar/

@@ -288,6 +288,9 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                     }
                     zipFile
                 }
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.i("OMClass", "Java sources in ${outZip.name}")
+                }
 
                 if (hostActivity.isUiAlive) {
                     hostActivity.showSafeDialog {
