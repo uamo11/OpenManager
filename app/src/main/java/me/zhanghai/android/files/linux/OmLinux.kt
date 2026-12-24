@@ -8,7 +8,6 @@ package me.zhanghai.android.files.linux
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
-import android.os.Process
 import android.system.Os
 import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
@@ -378,12 +377,12 @@ object OmLinux {
      * deleted. By their memory: under proot, and with linker64, `exe` is another file.
      */
     internal fun stopProcesses(files: List<File>) {
-        val own = Process.myPid()
+        val own = android.os.Process.myPid()
         for (dir in File("/proc").listFiles().orEmpty()) {
             val pid = dir.name.toIntOrNull()?.takeIf { it != own } ?: continue
             // Only this app's processes can be read.
             val maps = runCatching { File(dir, "maps").readText() }.getOrNull() ?: continue
-            if (usesAny(maps, files)) Process.killProcess(pid)
+            if (usesAny(maps, files)) android.os.Process.killProcess(pid)
         }
     }
 
