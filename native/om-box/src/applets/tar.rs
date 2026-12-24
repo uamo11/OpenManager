@@ -258,6 +258,10 @@ fn read_archive(archive: &str, codec: Codec, dir: Option<&Path>, list: bool, ver
             }
             continue;
         }
+        // "tar c ." begins with "./": the destination itself, which is already there.
+        if path.components().all(|c| c == Component::CurDir) {
+            continue;
+        }
         let Some(target) = safe_join(&dest, &path) else {
             eprintln!("tar: {}: unsafe path skipped", path.display());
             status = 2;
@@ -384,6 +388,22 @@ mod tests {
         assert_eq!(safe_join(d, Path::new("/etc/passwd")), Some(PathBuf::from("/tmp/x/etc/passwd")));
         assert_eq!(safe_join(d, Path::new("a/../../b")), None);
         assert_eq!(safe_join(d, Path::new("./")), None);
+    }
+
+    #[test]
+    fn an_archive_of_the_current_folder() {
+        let root = std::env::temp_dir().join(format!("ombox_tar_dot_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/a.txt"), b"alpha").unwrap();
+        let archive = root.join("dot.tar");
+        let mut builder = tar::Builder::new(File::create(&archive).unwrap());
+        builder.append_dir_all("./", root.join("src")).unwrap();
+        builder.finish().unwrap();
+        let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&root.join("out")), false, false, &[]).unwrap();
+        assert_eq!(status, 0);
+        assert_eq!(std::fs::read(root.join("out/a.txt")).unwrap(), b"alpha");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
