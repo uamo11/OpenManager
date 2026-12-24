@@ -744,13 +744,13 @@
     <string name="antisplit_merging_progress">Đang ghép các APK split thành một APK…</string>
     <string name="antisplit_success">Đã tạo APK ghép: %1$s</string>
     <string name="antisplit_dialog_prompt">Ghép %1$d APK split đã chọn thành một APK?</string>
-    <string name="dex_tab_java">Java (JADX)</string>
-    <string name="dex_decompile_java">Dịch ngược sang Java (JADX)</string>
-    <string name="dex_mode_decompile_java">Dịch ngược bằng JADX</string>
+    <string name="dex_tab_java">Java</string>
+    <string name="dex_decompile_java">Dịch ngược sang Java</string>
+    <string name="dex_mode_decompile_java">Dịch ngược sang Java</string>
     <string name="dex_mode_decompile_java_desc">Dịch ngược các lớp thành mã nguồn Java gọn gàng</string>
     <string name="dex_export_java_sources">Xuất mã nguồn Java (.zip)</string>
     <string name="dex_export_java_file">Lưu tệp .java</string>
-    <string name="dex_decompile_progress">Đang dịch ngược bằng JADX…</string>
+    <string name="dex_decompile_progress">Đang dịch ngược sang Java…</string>
     <string name="dex_decompile_success">Đã xuất mã nguồn Java: %1$s</string>
     <string name="dex_copy_java">Sao chép Java</string>
     <string name="dex_java_copied">Đã sao chép mã Java</string>
@@ -851,7 +851,7 @@
     <string name="apktool_cancel">Hủy</string>
     <string name="apktool_hide">Ẩn</string>
     <string name="apktool_decompile_apk">Dịch ngược APK (Apktool)</string>
-    <string name="apktool_decompile_java">Dịch ngược sang Java (JADX)</string>
+    <string name="apktool_decompile_java">Dịch ngược sang Java</string>
     <string name="apktool_recompile_apk">Biên dịch lại APK (Apktool)</string>
     <string name="apktool_cancelled">Đã hủy thao tác</string>
     <string name="apktool_completed">Đã hoàn tất thao tác</string>
@@ -1142,7 +1142,7 @@
     <string name="om_app_locate_data_desc">Mở thư mục dữ liệu (/data/data hoặc Android/data)</string>
     <string name="om_app_view_manifest">Xem AndroidManifest.xml</string>
     <string name="om_app_view_manifest_desc">Kiểm tra manifest APK đã giải mã</string>
-    <string name="om_app_decompile_jadx">Dịch ngược sang Java (JADX)</string>
+    <string name="om_app_decompile_jadx">Dịch ngược sang Java</string>
     <string name="om_app_decompile_jadx_desc">Chuyển mã DEX của ứng dụng thành Java có thể duyệt</string>
     <string name="om_app_quick_edit">Sửa nhanh</string>
     <string name="om_app_quick_edit_desc">Sửa phiên bản, tên gói hoặc biểu tượng APK</string>
@@ -1576,7 +1576,7 @@
     <string name="om_apk_sig_unsigned">Chưa ký</string>
     <string name="om_apk_install_shizuku">Cài bằng Shizuku</string>
     <string name="om_apk_antisplit">AntiSplit (ghép split)</string>
-    <string name="om_apk_decompile_jadx">Dịch ngược APK sang Java (JADX)</string>
+    <string name="om_apk_decompile_jadx">Dịch ngược APK sang Java</string>
     <string name="om_apk_decompile_apktool">Dịch ngược APK (Apktool)</string>
     <string name="om_apk_generate_keystore">Tạo KeyStore (.jks)</string>
     <string name="om_apk_copy_pkg_name">Sao chép tên gói</string>
@@ -1751,7 +1751,7 @@
     <string name="om_script_env_android_sh">Shell Android native (/system/bin/sh)</string>
     <string name="om_apktool_already_running">Đã có tác vụ Apktool đang chạy</string>
     <string name="om_apktool_project_local_only">Thư mục dự án phải nằm trên bộ nhớ có thể truy cập</string>
-    <string name="om_apktool_jadx_error_title">Lỗi trình dịch ngược Java (JADX)</string>
+    <string name="om_apktool_jadx_error_title">Lỗi trình dịch ngược Java</string>
     <string name="om_apktool_recompile_error_title">Lỗi khi biên dịch lại APK</string>
     <string name="om_error_copied_clipboard">Đã sao chép lỗi</string>
     <string name="om_apktool_pick_decompile">Chọn APK để dịch ngược</string>
@@ -1768,7 +1768,7 @@
     <string name="om_apktool_err_oom">Không đủ bộ nhớ để xử lý ứng dụng</string>
     <string name="om_apktool_err_generic">Lỗi khi chạy Apktool</string>
     <string name="om_apktool_err_status">Lỗi khi hoàn tất tác vụ</string>
-    <string name="om_apktool_jadx_init">Đang khởi tạo JADX…</string>
+    <string name="om_apktool_jadx_init">Đang đọc các lớp…</string>
     <string name="om_apktool_jadx_progress_format">Đang dịch ngược lớp Java (%1$d%%)</string>
     <string name="om_apktool_notif_completed_format">%1$s đã xong</string>
     <string name="om_apktool_notif_saved_format">Đã lưu vào: %1$s</string>
@@ -1866,8 +1866,8 @@
     <string name="om_dex_subtitle_format">%1$d lớp  •  %2$d chuỗi</string>
     <string name="om_dex_load_error_format">Lỗi tải DEX: %1$s</string>
     <string name="om_dex_not_exists">Tệp DEX không tồn tại</string>
-    <string name="om_dex_export_confirm_format">Dịch ngược và xuất toàn bộ lớp (%1$d) thành mã nguồn Java (.zip) bằng JADX?</string>
-    <string name="om_dex_decompile_starting">Đang bắt đầu dịch ngược JADX…</string>
+    <string name="om_dex_export_confirm_format">Dịch ngược và xuất toàn bộ lớp (%1$d) thành mã nguồn Java (.zip)?</string>
+    <string name="om_dex_decompile_starting">Đang đọc các lớp…</string>
     <string name="om_dex_decompile_class_format">Đang dịch ngược lớp %1$d/%2$d\n%3$s</string>
     <string name="om_dex_decompile_error_format">Lỗi dịch ngược: %1$s</string>
     <string name="om_dex_no_file_loaded">Chưa tải tệp nào</string>
@@ -3292,4 +3292,19 @@
     <string name="om_share_preparing_archive">Đang chuẩn bị tệp trong gói nén để chia sẻ…</string>
     <string name="om_share_no_files_in_archive">Không tìm thấy tệp nào để chia sẻ trong mục đã chọn</string>
     <string name="om_share_archive_failed_format">Không thể chuẩn bị tệp nén để chia sẻ: %1$s</string>
+
+    <!-- Java classes, JAR and DEX -->
+    <string name="om_class_view_java">Xem Java</string>
+    <string name="om_class_edit_bytecode">Sửa bytecode</string>
+    <string name="om_jar_browse">Xem</string>
+    <string name="om_jar_to_dex">Chuyển sang DEX (Jar2Dex)</string>
+    <string name="om_dex_to_jar">Chuyển sang JAR (Dex2Jar)</string>
+    <string name="om_dex_to_jar_desc">Tệp .class của Java, dùng được với mọi công cụ Java</string>
+    <string name="om_jar_to_dex_needs_android_8">Chuyển sang DEX cần Android 8 trở lên</string>
+    <string name="om_convert_done_format">Đã lưu:\n%1$s</string>
+    <string name="om_class_java_only_to_read">Mã Java này được tạo từ lớp và chỉ để đọc. Để thay đổi, hãy chọn “Sửa bytecode”.</string>
+    <string name="om_jar_signature_removed_format">%1$s đã được ký. Chữ ký không còn khớp nên đã bị gỡ bỏ.</string>
+    <plurals name="om_convert_failed_methods_format">
+        <item quantity="other">%d phần không chuyển được: sẽ báo lỗi nếu chạy đến.</item>
+    </plurals>
 </resources>

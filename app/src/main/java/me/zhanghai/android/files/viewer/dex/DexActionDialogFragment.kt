@@ -18,6 +18,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Files
 import java8.nio.file.Path
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,7 +30,6 @@ import me.zhanghai.android.files.databinding.DialogDexOpenChoiceBinding
 import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.SdCardAccess
-import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.ui.runWithProgressDialog
 import me.zhanghai.android.files.ui.showSafeDialog
@@ -126,7 +127,7 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
             launchEditorWithOptionalMultiSelect(0)
         }
 
-        // 2. Descompilar con JADX
+        // 2. Descompilar con Java
         binding.btnModeDecompileJava.setOnClickListener {
             val hostActivity = activity as? FragmentActivity ?: return@setOnClickListener
             dialog.dismiss()
@@ -148,6 +149,13 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                     }
                 }
             }
+        }
+
+        // Convertir a JAR (Dex2Jar)
+        binding.btnModeToJar.setOnClickListener {
+            val hostActivity = activity as? FragmentActivity ?: return@setOnClickListener
+            dialog.dismiss()
+            me.zhanghai.android.files.viewer.classfile.ClassFileActions.dexToJar(hostActivity, path)
         }
 
         // 3. Editor de Cadenas (String Pool)
@@ -260,17 +268,19 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
     private fun exportJavaZip(hostActivity: FragmentActivity, path: Path) {
         hostActivity.runWithProgressDialog(
             title = hostActivity.getString(R.string.dex_decompile_progress),
-            initialMessage = hostActivity.getString(R.string.loading)
+            initialMessage = hostActivity.getString(R.string.loading),
+            cancelButton = true
         ) { updateMessage ->
             try {
+                val job = kotlin.coroutines.coroutineContext
                 val outZip = withContext(Dispatchers.IO) {
                     val prepared = DexEngine.prepareLocalDexFile(hostActivity, path)
                     val baseName = path.fileName.toString().removeSuffix(".dex")
-                    val parentDir = if (path.isLinuxPath) path.toFile().parentFile ?: hostActivity.cacheDir else hostActivity.cacheDir
+                    val parentDir = me.zhanghai.android.files.viewer.classfile.ClassFileActions.outputFolder(path)
                     val zipFile = File(parentDir, "${baseName}_java_sources.zip")
 
                     SdCardAccess.writing(zipFile) { output ->
-                        JadxDecompilerEngine.decompileToZip(prepared, output) { current, total, clsName ->
+                        JavaDecompilerEngine.decompileToZip(prepared, output, { !job.isActive }) { current, total, clsName ->
                             if (current % 15 == 0 || current == total) {
                                 updateMessage(hostActivity.getString(R.string.om_dex_decompile_class_format, current, total, clsName))
                             }
@@ -282,13 +292,14 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                 if (hostActivity.isUiAlive) {
                     hostActivity.showSafeDialog {
                         setTitle(R.string.dex_export_java_sources)
-                        setMessage(hostActivity.getString(R.string.dex_decompile_success, outZip.name))
+                        setMessage(hostActivity.getString(R.string.dex_decompile_success, outZip.path))
                         setPositiveButton(android.R.string.ok, null)
                     }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
+                kotlin.coroutines.coroutineContext.ensureActive()
                 e.printStackTrace()
                 if (hostActivity.isUiAlive) {
                     Toast.makeText(

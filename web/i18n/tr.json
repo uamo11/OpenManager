@@ -45,7 +45,7 @@
 "fv_t": "Özel kasa",
 "fv_d": "Gizli bir hareket ve şifrenin arkasında .om4 olarak şifrelenmiş videolar, kalitesini (4K, FHD) gösteren büyük küçük resimler ve engellenen ekran görüntüleri.",
 "f5_t": "Tersine mühendislik",
-"f5_d": "DEX/Smali düzenleyici, JADX derleyici çözücü, veri denetçili HEX düzenleyici, ARSC ve AXML, Apktool ve dosya karşılaştırma.",
+"f5_d": "DEX/Smali düzenleyici, Java derleyici çözücü, veri denetçili HEX düzenleyici, ARSC ve AXML, Apktool ve dosya karşılaştırma.",
 "f6_t": "APK araçları",
 "f6_d": "APK ve split yükleme, AntiSplit, V1/V2/V3 ile imzalama, anahtar oluşturma, ad, simge ve paketi hızlı düzenleme. 1 GB'lık APK'lar anında açılır.",
 "fs_t": "SQLite veritabanları",

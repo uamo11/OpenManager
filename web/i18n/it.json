@@ -45,7 +45,7 @@
 "fv_t": "Cassaforte privata",
 "fv_d": "Video cifrati in .om4 dietro un gesto segreto e la tua password, grandi miniature con la loro qualità (4K, FHD) e screenshot bloccati.",
 "f5_t": "Reverse engineering",
-"f5_d": "Editor DEX/Smali, decompilatore JADX, editor HEX con ispettore dati, ARSC e AXML, Apktool e confronto di file.",
+"f5_d": "Editor DEX/Smali, decompilatore Java, editor HEX con ispettore dati, ARSC e AXML, Apktool e confronto di file.",
 "f6_t": "Strumenti APK",
 "f6_d": "Installa APK e split, AntiSplit, firma con V1/V2/V3, genera chiavi, modifica rapida di nome, icona e pacchetto. Gli APK da 1 GB si aprono subito.",
 "fs_t": "Database SQLite",

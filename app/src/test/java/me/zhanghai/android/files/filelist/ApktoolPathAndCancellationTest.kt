@@ -7,7 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import com.android.tools.smali.smali.Smali
 import com.android.tools.smali.smali.SmaliOptions
-import me.zhanghai.android.files.viewer.dex.JadxDecompilerEngine
+import me.zhanghai.android.files.viewer.dex.JavaDecompilerEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -86,7 +86,7 @@ class ApktoolPathAndCancellationTest {
 
             // Test successful directory extraction
             var progressNotified = false
-            JadxDecompilerEngine.decompileToDirectory(dexFile, outDir, isCancelled = { false }) { cur, total, cls ->
+            JavaDecompilerEngine.decompileToDirectory(dexFile, outDir, isCancelled = { false }) { cur, total, cls ->
                 progressNotified = true
                 assertTrue(cur > 0)
                 assertTrue(total > 0)
@@ -105,7 +105,7 @@ class ApktoolPathAndCancellationTest {
             var threwCancellation = false
             val cancelledDir = File(tempDir, "cancelled_run")
             try {
-                JadxDecompilerEngine.decompileToDirectory(dexFile, cancelledDir, isCancelled = { cancelSignal.get() })
+                JavaDecompilerEngine.decompileToDirectory(dexFile, cancelledDir, isCancelled = { cancelSignal.get() })
             } catch (ie: InterruptedException) {
                 threwCancellation = true
             }
@@ -120,7 +120,7 @@ class ApktoolPathAndCancellationTest {
     fun testApktoolTaskStateTransitions() {
         val initial = ApktoolExecutionService.TaskState(
             taskType = ApktoolExecutionService.TASK_TYPE_DECOMPILE_JAVA,
-            title = "Descompilar a Java (JADX)",
+            title = "Descompilar a Java",
             packageName = "com.test.company",
             inputPath = "/test/app.apk",
             outputPath = "/test/decomp_java",

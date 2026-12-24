@@ -97,7 +97,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Item 1b: Descompilar APK a Java (JADX) -->
+    <!-- Item 1b: Descompilar APK a Java -->
     <LinearLayout
         android:id="@+id/itemDecompileJava"
         android:layout_width="match_parent"

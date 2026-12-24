@@ -45,7 +45,7 @@
 "fv_t": "Coffre privé",
 "fv_d": "Vidéos chiffrées en .om4 derrière un geste secret et votre mot de passe, grandes miniatures avec leur qualité (4K, FHD), et captures d'écran bloquées.",
 "f5_t": "Rétro-ingénierie",
-"f5_d": "Éditeur DEX/Smali, décompilateur JADX, éditeur HEX avec inspecteur de données, ARSC et AXML, Apktool et comparaison de fichiers.",
+"f5_d": "Éditeur DEX/Smali, décompilateur Java, éditeur HEX avec inspecteur de données, ARSC et AXML, Apktool et comparaison de fichiers.",
 "f6_t": "Outils APK",
 "f6_d": "Installer des APK et des splits, AntiSplit, signer en V1/V2/V3, générer des clés, modifier rapidement le nom, l'icône et le paquet. Les APK de 1 Go s'ouvrent d'un coup.",
 "fs_t": "Bases de données SQLite",

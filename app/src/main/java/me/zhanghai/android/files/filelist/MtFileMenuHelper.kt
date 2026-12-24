@@ -675,7 +675,7 @@ object MtFileMenuHelper {
             toolDecompileApk.isVisible = false
         }
 
-        // Descompilar a Java (JADX)
+        // Descompilar a Java
         val toolDecompileJava = view.findViewById<LinearLayout>(R.id.toolDecompileJava)
         if (isApk && isSingleFile) {
             toolDecompileJava?.isVisible = true

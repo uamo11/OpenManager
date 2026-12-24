@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 249
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.5'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 250
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.6'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -110,6 +110,11 @@ android {
                     '/META-INF/DEPENDENCIES',
                     '/META-INF/INDEX.LIST',
                     'META-INF/*.version',
+                    // D8's own list of what each Android version has (6.5 MB), only for warnings.
+                    'resources/api_database.ser',
+                    'resources/*.api.txt',
+                    'resources/*.jar.txt',
+                    'r8-version.properties',
             ]
             pickFirsts += [
                     '**/*.txt',
@@ -197,6 +202,7 @@ tasks.register('buildOmExtract') {
     def crateDir = rootProject.file('native/om-extract')
     def vaultDir = rootProject.file('native/om-vault')
     def boxDir = rootProject.file('native/om-box')
+    def krakatauDir = rootProject.file('native/krakatau2')
     def launcherSrc = rootProject.file('native/om-launcher/om_launcher.c')
     def attrsTxt = rootProject.file('app/src/main/resources/me/zhanghai/android/files/file/android_attrs.txt')
     inputs.dir(new File(crateDir, 'src'))
@@ -206,6 +212,8 @@ tasks.register('buildOmExtract') {
     inputs.file(new File(vaultDir, 'Cargo.toml'))
     inputs.dir(new File(boxDir, 'src'))
     inputs.file(new File(boxDir, 'Cargo.toml'))
+    inputs.dir(new File(krakatauDir, 'src'))
+    inputs.file(new File(krakatauDir, 'Cargo.toml'))
     inputs.file(launcherSrc)
     inputs.file(attrsTxt)
     outputs.dir(omExtractOut)
@@ -465,21 +473,15 @@ dependencies {
     // QR codes of the FTP server address (Nayuki's encoder: one small class, no Android deps).
     implementation 'io.nayuki:qrcodegen:1.8.0'
 
-    // JADX Java Decompiler
-    def jadx_version = '1.4.7'
-    implementation("io.github.skylot:jadx-core:$jadx_version") {
-        exclude group: 'com.google.guava', module: 'guava'
+    // Java of a DEX, and DEX to JAR: dex2jar makes the class files and CFR decompiles them.
+    implementation('de.femtopedia.dex2jar:dex-translator:2.4.39') {
+        // Only for its command line and its tests; it has another copy of ASM inside.
+        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-external'
+        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-base-cmd'
     }
-    implementation("io.github.skylot:jadx-plugins-api:$jadx_version") {
-        exclude group: 'com.google.guava', module: 'guava'
-    }
-    implementation("io.github.skylot:jadx-dex-input:$jadx_version") {
-        exclude group: 'com.google.guava', module: 'guava'
-        exclude group: 'com.beust', module: 'jcommander'
-    }
-    implementation("io.github.skylot:jadx-java-input:$jadx_version") {
-        exclude group: 'com.google.guava', module: 'guava'
-    }
+    implementation 'org.benf:cfr:0.152'
+    // JAR to DEX: D8. Only what it needs is left in the APK (see proguard-rules.pro).
+    implementation 'com.android.tools:r8:8.13.19'
 
     // Dex Editor Plus: smali-dexlib2, smali-baksmali, and smali
     def smali_version = '3.0.9'

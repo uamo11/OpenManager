@@ -181,6 +181,7 @@ object FastSyntaxScanner {
     fun scanPart(text: CharSequence, language: SyntaxLanguage, theme: EditorTheme = currentTheme): List<SyntaxToken> {
         if (language == SyntaxLanguage.PLAIN_TEXT) return emptyList()
         if (language == SyntaxLanguage.SMALI) return SmaliSyntaxScanner.scan(text, theme)
+        if (language == SyntaxLanguage.JAVA_BYTECODE) return JavaBytecodeSyntaxScanner.scan(text, theme)
         val tokens = ArrayList<SyntaxToken>(kotlin.math.min(text.length / 10, 15_000))
         scanInto(text, language, theme, tokens, null)
         return tokens
@@ -308,8 +309,10 @@ object FastSyntaxScanner {
      */
     fun safeLineStarts(text: CharSequence, language: SyntaxLanguage, everyChars: Int): IntArray {
         val starts = LineStarts(text, everyChars)
-        // Smali has no token over two lines: every line start is between tokens.
-        if (language == SyntaxLanguage.SMALI || language == SyntaxLanguage.PLAIN_TEXT) {
+        // Smali and Java bytecode have no token over two lines: every line start is between tokens.
+        if (language == SyntaxLanguage.SMALI || language == SyntaxLanguage.JAVA_BYTECODE ||
+            language == SyntaxLanguage.PLAIN_TEXT
+        ) {
             for (i in 1 until text.length) {
                 val c = text[i - 1]
                 if (c == '\n' || (c == '\r' && text[i] != '\n')) starts.offer(i)

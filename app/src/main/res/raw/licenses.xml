@@ -265,4 +265,39 @@
         <copyright>Copyright 2003 The Apache Software Foundation</copyright>
         <license>Apache Software License 2.0</license>
     </notice>
+
+    <notice>
+        <name>Krakatau</name>
+        <url>https://github.com/Storyyeller/Krakatau</url>
+        <copyright>Copyright Robert Grosse</copyright>
+        <license>MIT License</license>
+    </notice>
+
+    <notice>
+        <name>dex2jar</name>
+        <url>https://github.com/ThexXTURBOXx/dex2jar</url>
+        <copyright>Copyright 2009 Panxiaobo and contributors</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
+        <name>CFR</name>
+        <url>https://www.benf.org/other/cfr/</url>
+        <copyright>Copyright 2011 Lee Benfield</copyright>
+        <license>MIT License</license>
+    </notice>
+
+    <notice>
+        <name>ASM</name>
+        <url>https://asm.ow2.io/</url>
+        <copyright>Copyright 2000 INRIA, France Telecom</copyright>
+        <license>BSD 3-Clause License</license>
+    </notice>
+
+    <notice>
+        <name>D8 and R8</name>
+        <url>https://r8.googlesource.com/r8</url>
+        <copyright>Copyright 2016 the R8 project authors</copyright>
+        <license>BSD 3-Clause License</license>
+    </notice>
 </notices>

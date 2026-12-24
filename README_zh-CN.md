@@ -67,7 +67,7 @@
   <tr>
     <td align="center" width="25%">
       <img src="screenshots/05_app_manager_apk_tools.jpg" alt="应用管理器与 APK 逆向操作" /><br>
-      <sub><b>APK 工具、JADX 与反编译</b></sub>
+      <sub><b>APK 工具、Java 与反编译</b></sub>
     </td>
     <td align="center" width="25%">
       <img src="screenshots/06_running_apps_ram.jpg" alt="内存与进程监控" /><br>
@@ -99,7 +99,7 @@
   * 基于 Baksmali/Smali 实现实时的 Smali 代码反汇编与汇编。
   * 树状浏览包名、类、方法、字段以及全局字符串池 (`string_ids`)。
   * 原子性保存并直接回写 `.dex` 文件。
-* **集成 JADX 反编译器：** 快速将 APK / DEX 反编译为易读的 Java 源代码并直接查阅。
+* **集成 Java 反编译器：** 快速将 APK / DEX 反编译为易读的 Java 源代码并直接查阅。
 * **高性能虚拟化 HEX 编辑器：**
   * 每行 16 字节极速滚动，包含偏移量、十六进制与 ASCII。
   * **实时数据检查器（Data Inspector）：** 自动解析 Int8、Int16 LE、Int32 LE、Float32、二进制与 ASCII。
@@ -111,7 +111,7 @@
 
 ### 📦 3. APK 综合工具箱、签名与 AntiSplit
 * **应用管理快速操作：**
-  * 提取 APK/APKS、在面板中定位、直达数据目录 (`/data/data`)、查看四大组件与权限、查看 decodes `AndroidManifest.xml`、快速编辑（Quick Edit）、Java 源码查看（JADX）与一键分享。
+  * 提取 APK/APKS、在面板中定位、直达数据目录 (`/data/data`)、查看四大组件与权限、查看 decodes `AndroidManifest.xml`、快速编辑（Quick Edit）、Java 源码查看与一键分享。
 * **AntiSplit 拆分包合并引擎：**
   * 将 Split APKs（`APKS`、`.xapk` 或分离安装包）一键融合成单个独立运行、自动签名的通用 APK。
 * **全方案数字签名：** 支持 **V1 (Jar 签名)**、**V2 (APK Signature Scheme v2)** 与 **V3 (APK Signature Scheme v3)**，带证书详细信息查看。
@@ -163,7 +163,7 @@
 | **广告与追踪** | 包含广告与追踪组件 | **完全无广告 / 零隐私收集** |
 | **双面板文件管理** | ✅ | ✅ |
 | **DEX / Smali 编辑** | 需开通 VIP 会员 | **完全免费** |
-| **JADX 源码查看** | 需开通 VIP 会员 | **完全免费** |
+| **Java 源码查看** | 需开通 VIP 会员 | **完全免费** |
 | **HEX 虚拟化编辑器** | ✅ | ✅ |
 | **ARSC & AXML 编辑** | 需开通 VIP 会员 | **完全免费** |
 | **AntiSplit 拆分包合并** | ✅ | ✅ |

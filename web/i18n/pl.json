@@ -45,7 +45,7 @@
 "fv_t": "Prywatny sejf",
 "fv_d": "Filmy zaszyfrowane jako .om4 za tajnym gestem i Twoim hasłem, duże miniatury z jakością (4K, FHD) i blokada zrzutów ekranu.",
 "f5_t": "Inżynieria wsteczna",
-"f5_d": "Edytor DEX/Smali, dekompilator JADX, edytor HEX z inspektorem danych, ARSC i AXML, Apktool i porównywanie plików.",
+"f5_d": "Edytor DEX/Smali, dekompilator Java, edytor HEX z inspektorem danych, ARSC i AXML, Apktool i porównywanie plików.",
 "f6_t": "Narzędzia APK",
 "f6_d": "Instalowanie APK i splitów, AntiSplit, podpisywanie V1/V2/V3, generowanie kluczy, szybka edycja nazwy, ikony i pakietu. APK o rozmiarze 1 GB otwierają się od razu.",
 "fs_t": "Bazy danych SQLite",

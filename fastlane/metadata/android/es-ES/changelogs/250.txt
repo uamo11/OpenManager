@@ -1,0 +1,3 @@
+Archivos JAR: toca un .class de dentro para leerlo en Java, o edita su bytecode y guárdalo en el JAR.
+Convierte JAR a DEX (Android 8 o posterior) y DEX a JAR.
+Descompilar un APK o un DEX da ahora Java de verdad, con el contenido de los métodos.

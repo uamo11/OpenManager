@@ -101,6 +101,11 @@ enum class SyntaxLanguage(
         types = setOf("V", "Z", "B", "S", "C", "I", "J", "F", "D", "Ljava/lang/String;", "Ljava/lang/Object;"),
         commentLine = "#"
     ),
+    JAVA_BYTECODE(
+        "Java bytecode",
+        listOf("j"),
+        commentLine = ";"
+    ),
     PHP(
         "PHP",
         listOf("php", "phtml", "php3", "php4", "php5", "phps"),

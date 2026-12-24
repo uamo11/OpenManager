@@ -45,7 +45,7 @@
 "fv_t": "Privater Tresor",
 "fv_d": "Videos als .om4 verschlüsselt hinter einer geheimen Geste und deinem Passwort, große Vorschaubilder mit ihrer Qualität (4K, FHD) und gesperrte Screenshots.",
 "f5_t": "Reverse Engineering",
-"f5_d": "DEX/Smali-Editor, JADX-Decompiler, HEX-Editor mit Daten-Inspektor, ARSC und AXML, Apktool und Dateivergleich.",
+"f5_d": "DEX/Smali-Editor, Java-Decompiler, HEX-Editor mit Daten-Inspektor, ARSC und AXML, Apktool und Dateivergleich.",
 "f6_t": "APK-Werkzeuge",
 "f6_d": "APKs und Splits installieren, AntiSplit, mit V1/V2/V3 signieren, Schlüssel erzeugen, Name, Icon und Paket schnell bearbeiten. APKs mit 1 GB öffnen sofort.",
 "fs_t": "SQLite-Datenbanken",

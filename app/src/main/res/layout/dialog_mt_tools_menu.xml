@@ -503,7 +503,7 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- Descompilar a Java (JADX) -->
+            <!-- Descompilar a Java -->
             <LinearLayout
                 android:id="@+id/toolDecompileJava"
                 android:layout_width="match_parent"

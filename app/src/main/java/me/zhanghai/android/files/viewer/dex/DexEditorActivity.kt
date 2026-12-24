@@ -31,6 +31,7 @@ import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +49,8 @@ import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.ui.runWithProgressDialog
+import me.zhanghai.android.files.ui.showSafeDialog
 import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.extraPathList
@@ -1002,49 +1005,41 @@ class DexEditorActivity : AppActivity() {
             .setMessage(getString(R.string.om_dex_export_confirm_format, allClasses.size))
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val baseName = primaryEntry.displayName.removeSuffix(".dex").removeSuffix(".apk")
-                val parentDir = if (primaryEntry.originalPath.isLinuxPath) {
-                    primaryEntry.originalPath.toFile().parentFile ?: cacheDir
-                } else {
-                    cacheDir
-                }
+                val parentDir = me.zhanghai.android.files.viewer.classfile.ClassFileActions
+                    .outputFolder(primaryEntry.originalPath)
                 val outZip = File(parentDir, "${baseName}_java_sources.zip")
 
-                binding.progressBar.visibility = View.VISIBLE
-                val progressDialog = MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.dex_decompile_progress)
-                    .setMessage(R.string.om_dex_decompile_starting)
-                    .setCancelable(false)
-                    .create()
-                progressDialog.show()
-
-                lifecycleScope.launch(Dispatchers.IO) {
-                    try {
-                        SdCardAccess.writing(outZip) { output ->
-                            JadxDecompilerEngine.decompileToZip(dex, output) { current, total, clsName ->
-                                if (current % 15 == 0 || current == total) {
-                                    lifecycleScope.launch(Dispatchers.Main) {
-                                        progressDialog.setMessage(getString(R.string.om_dex_decompile_class_format, current, total, clsName))
+                val dexFiles = dexEntries.map { it.localFile }
+                runWithProgressDialog(
+                    title = getString(R.string.dex_decompile_progress),
+                    initialMessage = getString(R.string.om_dex_decompile_starting),
+                    cancelButton = true
+                ) { updateMessage ->
+                    val context = kotlin.coroutines.coroutineContext
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            SdCardAccess.writing(outZip) { output ->
+                                JavaDecompilerEngine.decompileToZip(dexFiles, output, { !context.isActive }) { current, total, name ->
+                                    if (current % 15 == 0 || current == total) {
+                                        updateMessage(getString(R.string.om_dex_decompile_class_format, current, total, name))
                                     }
                                 }
                             }
                         }
-
-                        withContext(Dispatchers.Main) {
-                            progressDialog.dismiss()
-                            binding.progressBar.visibility = View.GONE
-                            MaterialAlertDialogBuilder(this@DexEditorActivity)
-                                .setTitle(R.string.dex_export_java_sources)
-                                .setMessage(getString(R.string.dex_decompile_success, outZip.name))
-                                .setPositiveButton(android.R.string.ok, null)
-                                .show()
+                    }
+                    context.ensureActive()
+                    result.onSuccess {
+                        showSafeDialog {
+                            setTitle(R.string.dex_export_java_sources)
+                            setMessage(getString(R.string.dex_decompile_success, outZip.path))
+                            setPositiveButton(android.R.string.ok, null)
                         }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        withContext(Dispatchers.Main) {
-                            progressDialog.dismiss()
-                            binding.progressBar.visibility = View.GONE
-                            Toast.makeText(this@DexEditorActivity, getString(R.string.om_dex_decompile_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
-                        }
+                    }.onFailure { e ->
+                        Toast.makeText(
+                            this@DexEditorActivity,
+                            getString(R.string.om_dex_decompile_error_format, e.message ?: ""),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             }

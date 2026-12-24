@@ -745,13 +745,13 @@
     <string name="antisplit_merging_progress">正在将拆分 APK 合并为独立 APK…</string>
     <string name="antisplit_success">合并的 APK 已成功创建：%1$s</string>
     <string name="antisplit_dialog_prompt">是否将所选的 %1$d 个拆分 APK 合并为一个 APK？</string>
-    <string name="dex_tab_java">Java (JADX)</string>
-    <string name="dex_decompile_java">反编译为 Java (JADX)</string>
-    <string name="dex_mode_decompile_java">使用 JADX 反编译</string>
+    <string name="dex_tab_java">Java</string>
+    <string name="dex_decompile_java">反编译为 Java</string>
+    <string name="dex_mode_decompile_java">反编译为 Java</string>
     <string name="dex_mode_decompile_java_desc">将类反编译为整洁的 Java 源代码</string>
     <string name="dex_export_java_sources">导出 Java 源代码 (.zip)</string>
     <string name="dex_export_java_file">保存 .java 文件</string>
-    <string name="dex_decompile_progress">正在使用 JADX 反编译…</string>
+    <string name="dex_decompile_progress">正在反编译为 Java…</string>
     <string name="dex_decompile_success">Java 源代码导出成功：%1$s</string>
     <string name="dex_copy_java">复制 Java</string>
     <string name="dex_java_copied">Java 代码已复制到剪贴板</string>
@@ -852,7 +852,7 @@
     <string name="apktool_cancel">取消</string>
     <string name="apktool_hide">隐藏</string>
     <string name="apktool_decompile_apk">反编译 APK (Apktool)</string>
-    <string name="apktool_decompile_java">反编译为 Java (JADX)</string>
+    <string name="apktool_decompile_java">反编译为 Java</string>
     <string name="apktool_recompile_apk">回编译 APK (Apktool)</string>
     <string name="apktool_cancelled">操作已取消</string>
     <string name="apktool_completed">操作成功完成</string>
@@ -1143,7 +1143,7 @@
     <string name="om_app_locate_data_desc">打开数据文件夹（/data/data 或 Android/data）</string>
     <string name="om_app_view_manifest">查看 AndroidManifest.xml</string>
     <string name="om_app_view_manifest_desc">检查解码后的 APK 清单</string>
-    <string name="om_app_decompile_jadx">反编译为 Java (JADX)</string>
+    <string name="om_app_decompile_jadx">反编译为 Java</string>
     <string name="om_app_decompile_jadx_desc">将应用 DEX 代码转换为可浏览的 Java</string>
     <string name="om_app_quick_edit">快速编辑</string>
     <string name="om_app_quick_edit_desc">修改 APK 版本、包名或图标</string>
@@ -1578,7 +1578,7 @@
     <string name="om_apk_sig_unsigned">未签名</string>
     <string name="om_apk_install_shizuku">使用 Shizuku 安装</string>
     <string name="om_apk_antisplit">AntiSplit（合并拆分包）</string>
-    <string name="om_apk_decompile_jadx">将 APK 反编译为 Java (JADX)</string>
+    <string name="om_apk_decompile_jadx">将 APK 反编译为 Java</string>
     <string name="om_apk_decompile_apktool">反编译 APK (Apktool)</string>
     <string name="om_apk_generate_keystore">生成 KeyStore (.jks)</string>
     <string name="om_apk_copy_pkg_name">复制包名</string>
@@ -1753,7 +1753,7 @@
     <string name="om_script_env_android_sh">原生 Android Shell (/system/bin/sh)</string>
     <string name="om_apktool_already_running">已有一个 Apktool 任务在运行</string>
     <string name="om_apktool_project_local_only">项目文件夹必须位于可访问的存储中</string>
-    <string name="om_apktool_jadx_error_title">Java 反编译器 (JADX) 错误</string>
+    <string name="om_apktool_jadx_error_title">Java 反编译器错误</string>
     <string name="om_apktool_recompile_error_title">回编译 APK 出错</string>
     <string name="om_error_copied_clipboard">错误已复制到剪贴板</string>
     <string name="om_apktool_pick_decompile">选择要反编译的 APK</string>
@@ -1770,7 +1770,7 @@
     <string name="om_apktool_err_oom">内存不足，无法处理该应用</string>
     <string name="om_apktool_err_generic">Apktool 执行出错</string>
     <string name="om_apktool_err_status">完成任务时出错</string>
-    <string name="om_apktool_jadx_init">正在初始化 JADX 引擎…</string>
+    <string name="om_apktool_jadx_init">正在读取类…</string>
     <string name="om_apktool_jadx_progress_format">正在反编译 Java 类 (%1$d%%)</string>
     <string name="om_apktool_notif_completed_format">%1$s 已完成</string>
     <string name="om_apktool_notif_saved_format">已保存到：%1$s</string>
@@ -1868,8 +1868,8 @@
     <string name="om_dex_subtitle_format">%1$d 个类  •  %2$d 个字符串</string>
     <string name="om_dex_load_error_format">加载 DEX 出错：%1$s</string>
     <string name="om_dex_not_exists">DEX 文件不存在</string>
-    <string name="om_dex_export_confirm_format">是否使用 JADX 将所有类 (%1$d) 反编译并导出为 Java 源代码 (.zip)？</string>
-    <string name="om_dex_decompile_starting">正在开始 JADX 反编译…</string>
+    <string name="om_dex_export_confirm_format">是否将所有类 (%1$d) 反编译并导出为 Java 源代码 (.zip)？</string>
+    <string name="om_dex_decompile_starting">正在读取类…</string>
     <string name="om_dex_decompile_class_format">正在反编译类 %1$d/%2$d\n%3$s</string>
     <string name="om_dex_decompile_error_format">反编译出错：%1$s</string>
     <string name="om_dex_no_file_loaded">未加载文件</string>
@@ -3197,4 +3197,19 @@
     <string name="om_share_preparing_archive">正在准备压缩包中的文件以便分享…</string>
     <string name="om_share_no_files_in_archive">所选内容中没有可分享的文件</string>
     <string name="om_share_archive_failed_format">无法准备压缩包中的分享文件：%1$s</string>
+
+    <!-- Java classes, JAR and DEX -->
+    <string name="om_class_view_java">查看 Java</string>
+    <string name="om_class_edit_bytecode">编辑字节码</string>
+    <string name="om_jar_browse">查看</string>
+    <string name="om_jar_to_dex">转换为 DEX (Jar2Dex)</string>
+    <string name="om_dex_to_jar">转换为 JAR (Dex2Jar)</string>
+    <string name="om_dex_to_jar_desc">生成 Java .class 文件，可用于任何 Java 工具</string>
+    <string name="om_jar_to_dex_needs_android_8">转换为 DEX 需要 Android 8 或更高版本</string>
+    <string name="om_convert_done_format">已保存：\n%1$s</string>
+    <string name="om_class_java_only_to_read">此 Java 由类文件生成，仅供阅读。如需修改，请选择“编辑字节码”。</string>
+    <string name="om_jar_signature_removed_format">%1$s 原有签名已不匹配，已被移除。</string>
+    <plurals name="om_convert_failed_methods_format">
+        <item quantity="other">有 %d 处无法转换，运行到该处会报错。</item>
+    </plurals>
 </resources>

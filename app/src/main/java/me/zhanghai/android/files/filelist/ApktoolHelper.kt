@@ -112,7 +112,7 @@ object ApktoolHelper {
     }
 
     /**
-     * Decompiles an APK directly to Java source files using JADX into:
+     * Decompiles an APK directly to Java source files using Java into:
      * OM2/ApkTool/<packageName>/decomp_java
      */
     fun decompileJava(
@@ -207,7 +207,7 @@ object ApktoolHelper {
     }
 
     /**
-     * Shows or restores the active Apktool / JADX progress dialog.
+     * Shows or restores the active Apktool / Java progress dialog.
      * Features:
      * - Cancel button: immediately aborts task, cleans up incomplete output, dismisses dialog.
      * - Hide button: dismisses dialog while task continues executing in foreground service.
@@ -387,7 +387,7 @@ object ApktoolHelper {
             }
         }
 
-        // 1b. Descompilar APK a Java (JADX)
+        // 1b. Descompilar APK a Java
         view.findViewById<LinearLayout>(R.id.itemDecompileJava).setOnClickListener {
             dialog.dismiss()
             pickApkInDirectory(activity, currentPath, activity.getString(R.string.om_apktool_pick_java)) { selectedApk ->

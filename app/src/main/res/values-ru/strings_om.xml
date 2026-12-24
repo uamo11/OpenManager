@@ -744,13 +744,13 @@
     <string name="antisplit_merging_progress">Объединение сплит-APK в один APK…</string>
     <string name="antisplit_success">Объединённый APK создан: %1$s</string>
     <string name="antisplit_dialog_prompt">Объединить %1$d выбранных сплит-APK в один APK?</string>
-    <string name="dex_tab_java">Java (JADX)</string>
-    <string name="dex_decompile_java">Декомпилировать в Java (JADX)</string>
-    <string name="dex_mode_decompile_java">Декомпилировать через JADX</string>
+    <string name="dex_tab_java">Java</string>
+    <string name="dex_decompile_java">Декомпилировать в Java</string>
+    <string name="dex_mode_decompile_java">Декомпилировать в Java</string>
     <string name="dex_mode_decompile_java_desc">Декомпиляция классов в чистый исходный код Java</string>
     <string name="dex_export_java_sources">Экспорт исходников Java (.zip)</string>
     <string name="dex_export_java_file">Сохранить файл .java</string>
-    <string name="dex_decompile_progress">Декомпиляция через JADX…</string>
+    <string name="dex_decompile_progress">Декомпиляция в Java…</string>
     <string name="dex_decompile_success">Исходники Java экспортированы: %1$s</string>
     <string name="dex_copy_java">Копировать Java</string>
     <string name="dex_java_copied">Код Java скопирован в буфер обмена</string>
@@ -851,7 +851,7 @@
     <string name="apktool_cancel">Отмена</string>
     <string name="apktool_hide">Скрыть</string>
     <string name="apktool_decompile_apk">Декомпилировать APK (Apktool)</string>
-    <string name="apktool_decompile_java">Декомпилировать в Java (JADX)</string>
+    <string name="apktool_decompile_java">Декомпилировать в Java</string>
     <string name="apktool_recompile_apk">Пересобрать APK (Apktool)</string>
     <string name="apktool_cancelled">Операция отменена</string>
     <string name="apktool_completed">Операция успешно завершена</string>
@@ -1142,7 +1142,7 @@
     <string name="om_app_locate_data_desc">Открыть папку данных (/data/data или Android/data)</string>
     <string name="om_app_view_manifest">Посмотреть AndroidManifest.xml</string>
     <string name="om_app_view_manifest_desc">Изучить декодированный манифест APK</string>
-    <string name="om_app_decompile_jadx">Декомпилировать в Java (JADX)</string>
+    <string name="om_app_decompile_jadx">Декомпилировать в Java</string>
     <string name="om_app_decompile_jadx_desc">Превратить DEX-код приложения в читаемый Java</string>
     <string name="om_app_quick_edit">Быстрое редактирование</string>
     <string name="om_app_quick_edit_desc">Изменить версию, имя пакета или значок APK</string>
@@ -1579,7 +1579,7 @@
     <string name="om_apk_sig_unsigned">Без подписи</string>
     <string name="om_apk_install_shizuku">Установить через Shizuku</string>
     <string name="om_apk_antisplit">AntiSplit (объединить сплиты)</string>
-    <string name="om_apk_decompile_jadx">Декомпилировать APK в Java (JADX)</string>
+    <string name="om_apk_decompile_jadx">Декомпилировать APK в Java</string>
     <string name="om_apk_decompile_apktool">Декомпилировать APK (Apktool)</string>
     <string name="om_apk_generate_keystore">Создать KeyStore (.jks)</string>
     <string name="om_apk_copy_pkg_name">Копировать имя пакета</string>
@@ -1754,7 +1754,7 @@
     <string name="om_script_env_android_sh">Нативная оболочка Android (/system/bin/sh)</string>
     <string name="om_apktool_already_running">Задача Apktool уже выполняется</string>
     <string name="om_apktool_project_local_only">Папка проекта должна находиться в доступном хранилище</string>
-    <string name="om_apktool_jadx_error_title">Ошибка декомпилятора Java (JADX)</string>
+    <string name="om_apktool_jadx_error_title">Ошибка декомпилятора Java</string>
     <string name="om_apktool_recompile_error_title">Ошибка пересборки APK</string>
     <string name="om_error_copied_clipboard">Ошибка скопирована в буфер обмена</string>
     <string name="om_apktool_pick_decompile">Выберите APK для декомпиляции</string>
@@ -1771,7 +1771,7 @@
     <string name="om_apktool_err_oom">Недостаточно памяти для обработки приложения</string>
     <string name="om_apktool_err_generic">Ошибка выполнения Apktool</string>
     <string name="om_apktool_err_status">Ошибка завершения задачи</string>
-    <string name="om_apktool_jadx_init">Инициализация движка JADX…</string>
+    <string name="om_apktool_jadx_init">Чтение классов…</string>
     <string name="om_apktool_jadx_progress_format">Декомпиляция классов Java (%1$d%%)</string>
     <string name="om_apktool_notif_completed_format">%1$s завершено</string>
     <string name="om_apktool_notif_saved_format">Сохранено в: %1$s</string>
@@ -1869,8 +1869,8 @@
     <string name="om_dex_subtitle_format">Классов: %1$d  •  строк: %2$d</string>
     <string name="om_dex_load_error_format">Ошибка загрузки DEX: %1$s</string>
     <string name="om_dex_not_exists">DEX-файл не существует</string>
-    <string name="om_dex_export_confirm_format">Декомпилировать и экспортировать все классы (%1$d) в исходный код Java (.zip) через JADX?</string>
-    <string name="om_dex_decompile_starting">Запуск декомпиляции JADX…</string>
+    <string name="om_dex_export_confirm_format">Декомпилировать и экспортировать все классы (%1$d) в исходный код Java (.zip)?</string>
+    <string name="om_dex_decompile_starting">Чтение классов…</string>
     <string name="om_dex_decompile_class_format">Декомпиляция класса %1$d/%2$d\n%3$s</string>
     <string name="om_dex_decompile_error_format">Ошибка декомпиляции: %1$s</string>
     <string name="om_dex_no_file_loaded">Файл не загружен</string>
@@ -3229,4 +3229,22 @@
     <string name="om_share_preparing_archive">Подготовка файлов из архива для отправки…</string>
     <string name="om_share_no_files_in_archive">В выбранных элементах нет файлов для отправки</string>
     <string name="om_share_archive_failed_format">Не удалось подготовить файлы архива для отправки: %1$s</string>
+
+    <!-- Java classes, JAR and DEX -->
+    <string name="om_class_view_java">Посмотреть Java</string>
+    <string name="om_class_edit_bytecode">Редактировать байт-код</string>
+    <string name="om_jar_browse">Просмотреть</string>
+    <string name="om_jar_to_dex">Преобразовать в DEX (Jar2Dex)</string>
+    <string name="om_dex_to_jar">Преобразовать в JAR (Dex2Jar)</string>
+    <string name="om_dex_to_jar_desc">Файлы Java .class для любых инструментов Java</string>
+    <string name="om_jar_to_dex_needs_android_8">Для преобразования в DEX нужен Android 8 или новее</string>
+    <string name="om_convert_done_format">Сохранено:\n%1$s</string>
+    <string name="om_class_java_only_to_read">Этот Java получен из класса и доступен только для чтения. Чтобы изменить класс, выберите «Редактировать байт-код».</string>
+    <string name="om_jar_signature_removed_format">Файл %1$s был подписан. Подпись больше не совпадала и удалена.</string>
+    <plurals name="om_convert_failed_methods_format">
+        <item quantity="one">Не удалось преобразовать %d часть: при запуске она выдаст ошибку.</item>
+        <item quantity="few">Не удалось преобразовать %d части: при запуске они выдадут ошибку.</item>
+        <item quantity="many">Не удалось преобразовать %d частей: при запуске они выдадут ошибку.</item>
+        <item quantity="other">Не удалось преобразовать %d части: при запуске они выдадут ошибку.</item>
+    </plurals>
 </resources>

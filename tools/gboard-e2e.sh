@@ -112,6 +112,8 @@ adb install -r -d -t apk-to-test/app-debug.apk
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || true
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell settings put secure show_ime_with_hard_keyboard 1
+# A launcher that stops responding on the slow emulator puts a dialog over the keys.
+adb shell settings put global hide_error_dialogs 1
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_THEME dark >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG
 IME=$(adb shell settings get secure default_input_method | tr -d '\r')

@@ -279,7 +279,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         currentFontSizeSp = TextEditorSettings.getFontSize(ctx)
         setFontSize(currentFontSizeSp, showIndicator = false)
 
-        isReadOnly = TextEditorSettings.isReadOnlyDefault(ctx)
+        isReadOnly = isOnlyToRead || TextEditorSettings.isReadOnlyDefault(ctx)
         setReadOnly(isReadOnly)
 
         applyEditingPreferences(ctx)
@@ -1730,7 +1730,15 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.isLineNumberEnabled = show
     }
 
+    /** The Java of a class: its bytecode is what can be edited. */
+    private val isOnlyToRead: Boolean
+        get() = args.intent.getBooleanExtra(TextEditorActivity.EXTRA_ONLY_TO_READ, false)
+
     private fun toggleReadOnly() {
+        if (isOnlyToRead) {
+            showToast(R.string.om_class_java_only_to_read)
+            return
+        }
         if (isReadOnly && refusePartialSave()) return
         setReadOnly(!isReadOnly)
         showToast(getString(if (isReadOnly) R.string.text_editor_read_only_mode_on else R.string.text_editor_edit_mode_on))
@@ -2691,6 +2699,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     if (!viewModel.isTextChanged.value) openPart(part)
                 }
                 val written = viewModel.lastArchiveWrite.value
+                if (written != null && written.signatureRemoved) {
+                    viewModel.lastArchiveWrite.value = null
+                    showToast(getString(R.string.om_jar_signature_removed_format, written.archive.name))
+                }
                 if (written != null && written.isApk) {
                     viewModel.lastArchiveWrite.value = null
                     // The APK changed: its signature no longer matches (MT Manager asks too).

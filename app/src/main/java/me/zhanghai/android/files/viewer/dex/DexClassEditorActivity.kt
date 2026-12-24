@@ -268,7 +268,7 @@ class DexClassEditorActivity : AppActivity() {
         binding.etJavaCode.setText(R.string.dex_decompile_progress)
 
         lifecycleScope.launch(Dispatchers.IO) {
-            val javaCode = JadxDecompilerEngine.decompileClass(dexFile, classDescriptor)
+            val javaCode = JavaDecompilerEngine.decompileClass(dexFile, classDescriptor)
             withContext(Dispatchers.Main) {
                 cachedJavaCode = javaCode
                 binding.etJavaCode.setText(javaCode)
@@ -280,7 +280,7 @@ class DexClassEditorActivity : AppActivity() {
 
     private fun exportJavaFile() {
         val code = cachedJavaCode ?: binding.etJavaCode.text.toString()
-        if (code.isBlank() || code.startsWith("// [JADX] Class not found") || code.startsWith("// [JADX] No se encontró")) {
+        if (code.isBlank() || code.startsWith("// Class '")) {
             Toast.makeText(this, R.string.om_dex_no_valid_java, Toast.LENGTH_SHORT).show()
             return
         }

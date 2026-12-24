@@ -103,14 +103,20 @@ fun FragmentActivity.runWithProgressDialog(
     initialMessage: CharSequence,
     cancelable: Boolean = false,
     onCancelled: (() -> Unit)? = null,
+    /** Cancelled with a button and with Back, but not by touching outside. */
+    cancelButton: Boolean = false,
     task: suspend (updateMessage: (CharSequence) -> Unit) -> Unit
 ): Job {
     val dialog = MaterialAlertDialogBuilder(this)
         .setTitle(title)
         .setMessage(initialMessage)
-        .setCancelable(cancelable)
+        .setCancelable(cancelable || cancelButton)
+        .apply {
+            if (cancelButton) setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
+        }
         .create()
         .bindToLifecycle(this)
+    if (cancelButton) dialog.setCanceledOnTouchOutside(false)
 
     if (isUiAlive) {
         dialog.show()
@@ -134,7 +140,7 @@ fun FragmentActivity.runWithProgressDialog(
         }
     }
 
-    if (cancelable) {
+    if (cancelable || cancelButton) {
         dialog.setOnCancelListener {
             job.cancel()
             onCancelled?.invoke()

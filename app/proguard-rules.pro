@@ -99,8 +99,6 @@
 -keep class rikka.shizuku.ShizukuProcessFactory { *; }
 # Reverse-engineering libraries: reflection, templates and classes named in strings.
 -keep class com.reandroid.** { *; }
--keep class jadx.** { *; }
--keep interface jadx.** { *; }
 -keep class com.android.tools.smali.** { *; }
 -keep class org.antlr.** { *; }
 -keep class org.stringtemplate.** { *; }
@@ -115,3 +113,12 @@
 # SSH: algorithms are created from factories that name them.
 -keep class net.schmizz.** { *; }
 -keep class com.hierynomus.sshj.** { *; }
+
+# D8 (JAR to DEX): what the app calls, and what it creates by its name.
+-keep class com.android.tools.r8.D8 { public static void run(com.android.tools.r8.D8Command); }
+-keep class com.android.tools.r8.threading.** { *; }
+-keepclassmembers enum com.android.tools.r8.** { public static **[] values(); public static ** valueOf(java.lang.String); }
+-dontwarn com.android.tools.r8.**
+-dontwarn com.googlecode.**
+-dontwarn org.benf.cfr.**
+-dontwarn org.objectweb.asm.**

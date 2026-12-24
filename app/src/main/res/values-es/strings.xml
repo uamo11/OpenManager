@@ -1509,14 +1509,14 @@
     <string name="antisplit_merging_progress">Fusionando APKs divididas en un APK autónomo…</string>
     <string name="antisplit_success">APK fusionado creado con éxito: %1$s</string>
     <string name="antisplit_dialog_prompt">¿Deseas fusionar los %1$d archivos APK seleccionados en un único archivo APK?</string>
-    <!-- JADX Java Decompiler -->
-    <string name="dex_tab_java">Java (JADX)</string>
-    <string name="dex_decompile_java">Descompilar a Java (JADX)</string>
-    <string name="dex_mode_decompile_java">Descompilar con JADX</string>
+    <!-- Java decompiler -->
+    <string name="dex_tab_java">Java</string>
+    <string name="dex_decompile_java">Descompilar a Java</string>
+    <string name="dex_mode_decompile_java">Descompilar a Java</string>
     <string name="dex_mode_decompile_java_desc">Descompilar clases a código fuente Java limpio</string>
     <string name="dex_export_java_sources">Exportar fuentes Java (.zip)</string>
     <string name="dex_export_java_file">Guardar archivo .java</string>
-    <string name="dex_decompile_progress">Descompilando con JADX…</string>
+    <string name="dex_decompile_progress">Descompilando a Java…</string>
     <string name="dex_decompile_success">Fuentes Java exportadas con éxito: %1$s</string>
     <string name="dex_copy_java">Copiar Java</string>
     <string name="dex_java_copied">Código Java copiado al portapapeles</string>
@@ -1625,7 +1625,7 @@
     <string name="apktool_cancel">Cancelar</string>
     <string name="apktool_hide">Ocultar</string>
     <string name="apktool_decompile_apk">Descompilar APK (Apktool)</string>
-    <string name="apktool_decompile_java">Descompilar a Java (JADX)</string>
+    <string name="apktool_decompile_java">Descompilar a Java</string>
     <string name="apktool_recompile_apk">Recompilar APK (Apktool)</string>
     <string name="apktool_cancelled">Operación cancelada</string>
     <string name="apktool_completed">Operación completada exitosamente</string>
@@ -1926,7 +1926,7 @@
     <string name="om_app_locate_data_desc">Abrir carpeta de datos (/data/data o Android/data)</string>
     <string name="om_app_view_manifest">Ver AndroidManifest.xml</string>
     <string name="om_app_view_manifest_desc">Inspeccionar el manifiesto decodificado del APK</string>
-    <string name="om_app_decompile_jadx">Descompilar a Java (JADX)</string>
+    <string name="om_app_decompile_jadx">Descompilar a Java</string>
     <string name="om_app_decompile_jadx_desc">Convertir el código DEX de la aplicación a Java navegable</string>
     <string name="om_app_quick_edit">Edición Rápida (Quick Edit)</string>
     <string name="om_app_quick_edit_desc">Modificar versión, nombre del paquete o icono del APK</string>
@@ -2380,7 +2380,7 @@
     <string name="om_apk_sig_unsigned">Sin firmar</string>
     <string name="om_apk_install_shizuku">Instalar con Shizuku</string>
     <string name="om_apk_antisplit">AntiSplit (Fusionar Splits)</string>
-    <string name="om_apk_decompile_jadx">Descompilar APK a Java (JADX)</string>
+    <string name="om_apk_decompile_jadx">Descompilar APK a Java</string>
     <string name="om_apk_decompile_apktool">Descompilar APK (Apktool)</string>
     <string name="om_apk_generate_keystore">Generar clave KeyStore (.jks)</string>
     <string name="om_apk_copy_pkg_name">Copiar nombre del paquete</string>
@@ -2565,7 +2565,7 @@
 
     <string name="om_apktool_already_running">Ya hay una tarea de Apktool en ejecución</string>
     <string name="om_apktool_project_local_only">La carpeta del proyecto debe residir en el almacenamiento accesible</string>
-    <string name="om_apktool_jadx_error_title">Error en Descompilador Java (JADX)</string>
+    <string name="om_apktool_jadx_error_title">Error en Descompilador Java</string>
     <string name="om_apktool_recompile_error_title">Error al Recompilar APK</string>
     <string name="om_error_copied_clipboard">Error copiado al portapapeles</string>
     <string name="om_apktool_pick_decompile">Selecciona el APK a descompilar</string>
@@ -2582,7 +2582,7 @@
     <string name="om_apktool_err_oom">Memoria insuficiente para procesar la aplicación</string>
     <string name="om_apktool_err_generic">Error en la ejecución de Apktool</string>
     <string name="om_apktool_err_status">Error al completar la tarea</string>
-    <string name="om_apktool_jadx_init">Inicializando motor JADX…</string>
+    <string name="om_apktool_jadx_init">Leyendo las clases…</string>
     <string name="om_apktool_jadx_progress_format">Descompilando clases Java (%1$d%%)</string>
     <string name="om_apktool_notif_completed_format">%1$s completado</string>
     <string name="om_apktool_notif_saved_format">Guardado en: %1$s</string>
@@ -2689,8 +2689,8 @@
     <string name="om_dex_subtitle_format">%1$d clases  •  %2$d cadenas</string>
     <string name="om_dex_load_error_format">Error al cargar DEX: %1$s</string>
     <string name="om_dex_not_exists">El archivo DEX no existe</string>
-    <string name="om_dex_export_confirm_format">¿Deseas descompilar y exportar todas las clases (%1$d) a código fuente Java (.zip) usando JADX?</string>
-    <string name="om_dex_decompile_starting">Iniciando descompilación JADX…</string>
+    <string name="om_dex_export_confirm_format">¿Deseas descompilar y exportar todas las clases (%1$d) a código fuente Java (.zip)?</string>
+    <string name="om_dex_decompile_starting">Leyendo las clases…</string>
     <string name="om_dex_decompile_class_format">Descompilando clase %1$d/%2$d\n%3$s</string>
     <string name="om_dex_decompile_error_format">Error al descompilar: %1$s</string>
     <string name="om_dex_no_file_loaded">No hay archivo cargado</string>
@@ -4159,4 +4159,21 @@
     <string name="om_share_preparing_archive">Preparando archivos del comprimido para compartir…</string>
     <string name="om_share_no_files_in_archive">No se encontraron archivos para compartir en la selección</string>
     <string name="om_share_archive_failed_format">No se pudieron preparar los archivos para compartir: %1$s</string>
+
+    <!-- Java classes, JAR and DEX -->
+    <string name="om_class_view_java">Ver Java</string>
+    <string name="om_class_edit_bytecode">Editar bytecode</string>
+    <string name="om_jar_browse">Ver</string>
+    <string name="om_jar_to_dex">Convertir a DEX (Jar2Dex)</string>
+    <string name="om_dex_to_jar">Convertir a JAR (Dex2Jar)</string>
+    <string name="om_dex_to_jar_desc">Archivos .class de Java, para cualquier herramienta de Java</string>
+    <string name="om_jar_to_dex_needs_android_8">Convertir a DEX necesita Android 8 o posterior</string>
+    <string name="om_convert_done_format">Guardado:\n%1$s</string>
+    <string name="om_class_java_only_to_read">Este Java se genera a partir de la clase y es solo de lectura. Para cambiarla, elige «Editar bytecode».</string>
+    <string name="om_jar_signature_removed_format">%1$s estaba firmado. Su firma ya no coincidía y se ha quitado.</string>
+    <plurals name="om_convert_failed_methods_format">
+        <item quantity="one">%d parte no se pudo traducir: da un error si se ejecuta.</item>
+        <item quantity="many">%d de partes no se pudieron traducir: dan un error si se ejecutan.</item>
+        <item quantity="other">%d partes no se pudieron traducir: dan un error si se ejecutan.</item>
+    </plurals>
 </resources>

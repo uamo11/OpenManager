@@ -383,6 +383,8 @@ class TextEditorActivity : AppActivity() {
     }
 
     companion object {
+        /** Boolean: a text made from something else (the Java of a class), which is not saved back. */
+        const val EXTRA_ONLY_TO_READ = "com.y.om.extra.EDITOR_ONLY_TO_READ"
         /** Boolean: the file is a scratch file for a new document ("Save" asks where). */
         const val EXTRA_DRAFT = "com.y.om.extra.EDITOR_DRAFT"
         /** String: folder suggested by "Save as" for a new document (the open panel). */

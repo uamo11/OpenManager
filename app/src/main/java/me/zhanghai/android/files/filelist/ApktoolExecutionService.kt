@@ -29,7 +29,7 @@ import me.zhanghai.android.files.app.NotificationIds
 import me.zhanghai.android.files.file.AxmlDecoder
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.newOutputStream
-import me.zhanghai.android.files.viewer.dex.JadxDecompilerEngine
+import me.zhanghai.android.files.viewer.dex.JavaDecompilerEngine
 import com.android.tools.smali.baksmali.Adaptors.ClassDefinition
 import com.android.tools.smali.baksmali.BaksmaliOptions
 import com.android.tools.smali.baksmali.formatter.BaksmaliWriter
@@ -244,7 +244,7 @@ class ApktoolExecutionService : Service() {
 
         updateNotificationAndState(getString(R.string.om_apktool_jadx_init), "", -1, true)
 
-        JadxDecompilerEngine.decompileToDirectory(
+        JavaDecompilerEngine.decompileToDirectory(
             inputFile = inputFile,
             outputDir = outputDir,
             isCancelled = { isCancelled.get() },

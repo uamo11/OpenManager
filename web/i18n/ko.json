@@ -45,7 +45,7 @@
 "fv_t": "개인 금고",
 "fv_d": "비밀 제스처와 비밀번호 뒤에 .om4로 암호화한 동영상, 화질(4K, FHD)이 보이는 큰 썸네일, 스크린샷 차단.",
 "f5_t": "리버스 엔지니어링",
-"f5_d": "DEX/Smali 편집기, JADX 디컴파일러, 데이터 검사기가 있는 HEX 편집기, ARSC와 AXML, Apktool, 파일 비교.",
+"f5_d": "DEX/Smali 편집기, Java 디컴파일러, 데이터 검사기가 있는 HEX 편집기, ARSC와 AXML, Apktool, 파일 비교.",
 "f6_t": "APK 도구",
 "f6_d": "APK와 분할 APK 설치, AntiSplit, V1/V2/V3 서명, 키 생성, 이름·아이콘·패키지 빠른 편집. 1GB APK도 바로 열립니다.",
 "fs_t": "SQLite 데이터베이스",

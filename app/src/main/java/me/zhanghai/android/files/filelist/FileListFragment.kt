@@ -100,6 +100,7 @@ import me.zhanghai.android.files.provider.linux.LinuxPath
 import me.zhanghai.android.files.viewer.audio.AudioPlayerDialogFragment
 import me.zhanghai.android.files.viewer.binary.ArscInfoDialogFragment
 import me.zhanghai.android.files.viewer.binary.DexInfoDialogFragment
+import me.zhanghai.android.files.viewer.classfile.ClassFileActions
 import me.zhanghai.android.files.viewer.dex.DexActionDialogFragment
 import me.zhanghai.android.files.viewer.binary.ElfInfoDialogFragment
 import me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity
@@ -3353,6 +3354,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             DocxViewerActivity.start(requireContext(), file.path)
             return
         }
+        // As MT Manager: look inside a JAR, or convert it to DEX.
+        if (ext == "jar" && file.isListable && !file.path.isArchivePath) {
+            ClassFileActions.showForJar(requireActivity(), file.path) { navigateTo(file.listablePath) }
+            return
+        }
         if (file.isListable) {
             navigateTo(file.listablePath)
             return
@@ -3364,6 +3370,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 android.util.Log.d("OMOpenWith", "external chooser for ${file.path}")
             }
             openFileWithIntent(file, true)
+            return
+        }
+        if (ext == "class") {
+            ClassFileActions.showForClass(requireActivity(), file.path)
             return
         }
         val hasExtension = fileName.contains('.') && fileName.substringAfterLast('.', "").isNotBlank()

@@ -75,7 +75,7 @@ import me.zhanghai.android.files.appmanager.AppDetailsViewerHelper
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.util.extraPath
-import me.zhanghai.android.files.viewer.dex.JadxDecompilerEngine
+import me.zhanghai.android.files.viewer.dex.JavaDecompilerEngine
 
 class OpenApkDialogFragment : AppCompatDialogFragment() {
     private val args by args<Args>()

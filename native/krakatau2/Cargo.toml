@@ -1,0 +1,21 @@
+# Krakatau 2 (https://github.com/Storyyeller/Krakatau, branch v2, commit b2362f6296e1), by Robert
+# Grosse: the Java bytecode assembler and disassembler behind the .class editor. Only the library,
+# unchanged; its command line and tests are not here.
+[package]
+name = "krakatau2"
+version = "0.1.0"
+edition = "2024"
+description = "Java bytecode assembler and disassembler"
+repository = "https://github.com/Storyyeller/Krakatau"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Without the big Unicode and speed tables: the largest classes take some hundredths of a second.
+regex = { version = "1.4.3", default-features = false, features = ["std", "unicode-perl"] }
+hexf-parse = "0.2.1"
+typed-arena = "2.0.1"
+
+[lib]
+name = "krakatau2"
+path = "src/lib/mod.rs"

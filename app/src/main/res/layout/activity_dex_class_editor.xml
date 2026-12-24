@@ -236,7 +236,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- 5. Java (JADX) Tab -->
+        <!-- 5. Java Tab -->
         <LinearLayout
             android:id="@+id/layoutJava"
             android:layout_width="match_parent"

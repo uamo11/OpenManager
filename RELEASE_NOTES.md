@@ -1,3 +1,20 @@
+# OpenManager v3.8.6: Edita los .class de un JAR y convierte entre JAR y DEX
+
+### ☕ Archivos .jar y .class
+- **Toca un `.class`**, suelto o dentro de un JAR, y elige **Ver Java** o **Editar bytecode**.
+- El bytecode se edita como texto y con colores. Al guardar se vuelve a montar la clase **y se guarda dentro del JAR**. Si algo está mal escrito, te dice qué y en qué línea.
+- El Java es solo para leer: para cambiar la clase se edita el bytecode. Si cambias los saltos de un método, también tienes que ajustar a mano sus líneas `.stack`, porque Java las comprueba.
+- Si el JAR estaba firmado, su firma deja de valer al cambiarlo: OpenManager la quita y te avisa.
+
+### 🔁 Jar2Dex y Dex2Jar
+- **Toca un `.jar`** para ver su contenido o convertirlo a DEX. Necesita Android 8 o posterior.
+- **Toca un `.dex`** y elige **Convertir a JAR**.
+- El resultado queda junto al original y no reemplaza ningún archivo. Si alguna parte no se pudo convertir, te dice cuántas.
+
+### 📖 Java de verdad
+- Descompilar un APK, un DEX o una clase da ahora **el código de los métodos**. Antes solo salía la estructura con las instrucciones por dentro.
+- Si una clase no se puede descompilar, su archivo lleva el Smali en su lugar. Exportar se puede cancelar.
+
 # OpenManager v3.8.5: El teclado ya no corrige tu código
 
 ### ⌨️ Editor de código

@@ -9110,6 +9110,135 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_dex
 rm -f "$OUT/classes.dex"
 
+log "=== JAR and .class: Jar2Dex, Dex2Jar, the Java of a class, its bytecode edited inside a signed JAR (user request, as MT, 3.8.6) ==="
+rm -rf "$OUT/jar"; mkdir -p "$OUT/jar/classes" "$OUT/jar/new"
+cat > "$OUT/jar/Demo.java" <<'JAVA'
+import java.util.*;
+public class Demo {
+    static class Item { final String name; Item(String name) { this.name = name; } }
+    static String greet(List<Item> items) {
+        StringBuilder all = new StringBuilder();
+        for (Item item : items) all.append(item.name.toUpperCase()).append(' ');
+        try { Integer.parseInt("x"); } catch (NumberFormatException e) { all.append("caught"); }
+        return all.toString();
+    }
+    public static void main(String[] args) {
+        System.out.println("OM-" + greet(Arrays.asList(new Item("jar"), new Item("dex"))));
+    }
+}
+JAVA
+( cd "$OUT/jar" && javac --release 8 -nowarn -d classes Demo.java 2>/dev/null && jar cfe demo.jar Demo -C classes . \
+    && keytool -genkeypair -keystore k.p12 -storepass android -alias om -keyalg RSA -dname CN=om >/dev/null 2>&1 \
+    && jarsigner -keystore k.p12 -storepass android demo.jar om >/dev/null 2>&1 )
+want=$(java -jar "$OUT/jar/demo.jar" 2>&1 | tr -d '\r')
+signed=$(unzip -l "$OUT/jar/demo.jar" | grep -c "META-INF/OM\.")
+log "      demo.jar prints '$want', signature files $signed"
+adb shell "rm -rf /sdcard/om_jar; mkdir -p /sdcard/om_jar"; adb push "$OUT/jar/demo.jar" /sdcard/om_jar/ >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 5
+# class_log <pattern> <seconds>: waits for a line of the conversions or of the assembler.
+class_log() {
+    for _ in $(seq 1 "$2"); do adb logcat -d -s OMClass OMDex 2>/dev/null | grep -q "$1" && break; sleep 1; done
+    adb logcat -d -s OMClass OMDex 2>/dev/null | grep "$1" | tail -1 | sed 's/.*OM[A-Za-z]*: //' | tr -d '\r'
+}
+adb logcat -c; jump_to /sdcard/om_jar/
+if pos=$(wait_text 15 "demo.jar"); then adb shell input tap $pos; sleep 2; fi
+shot 95a_jar_menu
+if pos=$(find_text "Convert to DEX (Jar2Dex)" "Convertir a DEX (Jar2Dex)"); then adb shell input tap $pos; fi
+made=$(class_log "Converted to" 120); sleep 1
+shot 95b_jar_to_dex
+adb shell "cp /sdcard/om_jar/demo.dex /data/local/tmp/om_demo.dex; chmod 444 /data/local/tmp/om_demo.dex" 2>/dev/null
+got=$(timeout 60 adb shell "dalvikvm -cp /data/local/tmp/om_demo.dex Demo" 2>&1 | tr -d '\r' | grep "^OM-" | head -1)
+adb shell rm -f /data/local/tmp/om_demo.dex
+log "      Jar2Dex: ${made:-nothing made} · Android runs it: '$got'"
+if [ -n "$want" ] && [ "$got" = "$want" ]; then
+    pass "Jar2Dex makes a DEX that Android runs, with the same output as the JAR"
+else
+    fail "Jar2Dex: '$made', output '$got' and not '$want' (see 95a_jar_menu, 95b_jar_to_dex)"
+fi
+pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos; sleep 2
+adb logcat -c; jump_to /sdcard/om_jar/
+if pos=$(wait_text 15 "demo.dex"); then adb shell input tap $pos; sleep 3; fi
+shot 95c_dex_menu
+if pos=$(find_text "Convert to JAR (Dex2Jar)" "Convertir a JAR (Dex2Jar)"); then adb shell input tap $pos; fi
+made=$(class_log "Converted to" 120); sleep 1
+shot 95d_dex_to_jar
+adb pull "/sdcard/om_jar/demo (2).jar" "$OUT/jar/back.jar" >/dev/null 2>&1
+got=$(java -Xverify:all -cp "$OUT/jar/back.jar" Demo 2>&1 | grep -v -i "warning" | head -1)
+log "      Dex2Jar: ${made:-nothing made} · Java runs it: '$got'"
+if [ -n "$want" ] && [ "$got" = "$want" ]; then
+    pass "Dex2Jar makes a JAR that Java verifies and runs, and does not replace the one that was there"
+else
+    fail "Dex2Jar: '$made', output '$got' and not '$want' (see 95c_dex_menu, 95d_dex_to_jar)"
+fi
+pos=$(find_text "OK" "ACEPTAR" "Aceptar") && adb shell input tap $pos; sleep 2
+# open_class <item in English> <in Spanish>: of the class inside the JAR.
+open_class() {
+    jump_to /sdcard/om_jar/
+    if pos=$(wait_text 15 "demo.jar"); then adb shell input tap $pos; sleep 2; fi
+    if pos=$(find_text "View contents" "Ver"); then adb shell input tap $pos; sleep 3; fi
+    if pos=$(wait_text 20 "Demo.class"); then adb shell input tap $pos; sleep 2; fi
+    shot 95e_class_menu
+    if pos=$(find_text "$1" "$2"); then adb shell input tap $pos; fi
+    for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "analyzed lang=" && break; sleep 1; done
+    sleep 1
+}
+adb logcat -c; open_class "View Java" "Ver Java"
+shot 95f_class_java
+node_center_by_id codeEditor >/dev/null
+java=$(node_text_by_id codeEditor)
+lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
+if printf '%s' "$java" | grep -q "String greet(" && printf '%s' "$java" | grep -q "toUpperCase()" \
+    && printf '%s' "$java" | grep -q "class Item" && [ "$lang" = "analyzed lang=JAVA" ]; then
+    pass "a class inside a JAR opens as real Java, with its inner class in it"
+else
+    fail "the Java of the class: ${lang:-no analysis}, '$(printf '%s' "$java" | head -c 300)' (see 95f_class_java)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb logcat -c; open_class "Edit bytecode" "Editar bytecode"
+shot 95g_class_bytecode
+lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
+node_center_by_id codeEditor >/dev/null
+text=$(node_text_by_id codeEditor); etop=$(node_attr codeEditor bounds | sed 's/^[0-9]* [0-9]* \[[0-9]*,\([0-9]*\)\].*/\1/')
+log "      ${lang:-no analysis} · first line '$(printf '%s' "$text" | head -c 40 | head -1)'"
+adb shell input tap 500 $(( ${etop:-300} + 30 )); sleep 1
+adb shell input keyevent KEYCODE_MOVE_HOME; adb shell input text "zz"; sleep 1
+if pos=$(node_center_by_id action_save); then adb shell input tap $pos; fi
+bad=$(class_log "Compile failed line=\|Assembled" 40)
+shot 95h_class_error
+if printf '%s' "$bad" | grep -q "line=1\b" && [ "$lang" = "analyzed lang=JAVA_BYTECODE" ]; then
+    pass "the bytecode of a class opens in color, and a typo is refused with its line"
+else
+    fail "the bytecode of a class: ${lang:-no analysis}, typo '$bad' (see 95g_class_bytecode, 95h_class_error)"
+fi
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_DEL; adb shell input keyevent KEYCODE_DEL
+# ".version 52 0" becomes ".version 52 3": a number that can be read in the class file.
+adb shell input keyevent KEYCODE_MOVE_END; adb shell input keyevent KEYCODE_DEL; adb shell input text "3"; sleep 1
+if pos=$(node_center_by_id action_save); then adb shell input tap $pos; fi
+good=$(class_log "Assembled" 40); sleep 2
+shot 95i_class_saved
+adb pull /sdcard/om_jar/demo.jar "$OUT/jar/edited.jar" >/dev/null 2>&1
+unzip -o -q "$OUT/jar/edited.jar" -d "$OUT/jar/new" 2>/dev/null
+version=$(od -An -tu1 -j4 -N4 "$OUT/jar/new/Demo.class" 2>/dev/null | tr -s ' ')
+left=$(unzip -l "$OUT/jar/edited.jar" 2>/dev/null | grep -c "META-INF/OM\.")
+got=$(java -Xverify:all -jar "$OUT/jar/edited.jar" 2>&1 | grep -v -i "warning" | head -1)
+log "      ${good:-not assembled} · version bytes$version · signature files left $left · Java runs it: '$got'"
+if [ "$version" = " 0 3 0 52" ] && [ "$got" = "$want" ] && [ "$signed" -ge 1 ] && [ "$left" = 0 ]; then
+    pass "saving assembles the class into the JAR, which still runs; the signature that no longer matched is gone"
+else
+    fail "the class saved in the JAR: '$good', version bytes '$version', signature $signed -> $left, output '$got' (see 95i_class_saved)"
+fi
+for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK; sleep 2
+    adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|topResumedActivity" | grep -q TextEditorActivity || break
+done
+adb logcat -d > "$OUT/logcat_jar.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_jar.txt"; then fail "crash with JAR and .class files"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_jar
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 4
+
 log "=== Music player: the folder as a playlist, keeps playing in the background (user request) ==="
 python3 - "$OUT/om_music" <<'PY2'
 import math, os, struct, sys, wave

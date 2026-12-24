@@ -14,19 +14,19 @@ import org.junit.Test
 import java.io.File
 import java.util.zip.ZipFile
 
-class JadxDecompilerEngineTest {
+class JavaDecompilerEngineTest {
 
     @Test
     fun testNormalizeClassName() {
-        assertEquals("com.example.MyClass", JadxDecompilerEngine.normalizeClassName("Lcom/example/MyClass;"))
-        assertEquals("com.example.MyClass", JadxDecompilerEngine.normalizeClassName("com/example/MyClass"))
-        assertEquals("com.example.MyClass", JadxDecompilerEngine.normalizeClassName("com.example.MyClass"))
-        assertEquals("com.example.MyClass\$Inner", JadxDecompilerEngine.normalizeClassName("Lcom/example/MyClass\$Inner;"))
+        assertEquals("com.example.MyClass", JavaDecompilerEngine.normalizeClassName("Lcom/example/MyClass;"))
+        assertEquals("com.example.MyClass", JavaDecompilerEngine.normalizeClassName("com/example/MyClass"))
+        assertEquals("com.example.MyClass", JavaDecompilerEngine.normalizeClassName("com.example.MyClass"))
+        assertEquals("com.example.MyClass\$Inner", JavaDecompilerEngine.normalizeClassName("Lcom/example/MyClass\$Inner;"))
     }
 
     @Test
     fun testDecompileClassFromDex() {
-        val tempDir = File.createTempFile("jadx_test", "").apply {
+        val tempDir = File.createTempFile("java_test", "").apply {
             delete()
             mkdirs()
         }
@@ -64,15 +64,17 @@ class JadxDecompilerEngineTest {
             assertTrue("DEX file must exist", dexFile.exists())
 
             // Test single class decompilation
-            val javaCode = JadxDecompilerEngine.decompileClass(dexFile, "Lcom/openmanager/test/Calculator;")
+            val javaCode = JavaDecompilerEngine.decompileClass(dexFile, "Lcom/openmanager/test/Calculator;")
             assertNotNull(javaCode)
             assertTrue("Decompiled code must contain class declaration: $javaCode", javaCode.contains("class Calculator"))
             assertTrue("Decompiled code must contain method add: $javaCode", javaCode.contains("add(int"))
+            // Java for real: the body of the method, not its instructions (3.8.6).
+            assertTrue(javaCode, Regex("return \\w+ \\+ \\w+;").containsMatchIn(javaCode))
 
             // Test export to ZIP
             val zipFile = File(tempDir, "sources.zip")
             var progressCalls = 0
-            JadxDecompilerEngine.decompileToZip(dexFile, zipFile) { _, _, _ ->
+            JavaDecompilerEngine.decompileToZip(dexFile, zipFile) { _, _, _ ->
                 progressCalls++
             }
 
@@ -86,10 +88,10 @@ class JadxDecompilerEngineTest {
                 assertNotNull("com/openmanager/test/Calculator.java entry must exist in ZIP", entry)
             }
 
-            // Test export to directory (Apktool JADX mode)
+            // Test export to directory (Apktool Java mode)
             val outDir = File(tempDir, "decomp_java")
             var dirProgressCalls = 0
-            JadxDecompilerEngine.decompileToDirectory(dexFile, outDir) { _, _, _ ->
+            JavaDecompilerEngine.decompileToDirectory(dexFile, outDir) { _, _, _ ->
                 dirProgressCalls++
             }
             val javaFile = File(outDir, "com/openmanager/test/Calculator.java")
@@ -106,28 +108,28 @@ class JadxDecompilerEngineTest {
     fun testSanitizeRelativeSourcePath_normalClass() {
         assertEquals(
             "com/example/MainActivity.java",
-            JadxDecompilerEngine.sanitizeRelativeSourcePath("com.example.MainActivity")
+            JavaDecompilerEngine.sanitizeRelativeSourcePath("com.example.MainActivity")
         )
         assertEquals(
             "com/example/MyClass.java",
-            JadxDecompilerEngine.sanitizeRelativeSourcePath("Lcom/example/MyClass;")
+            JavaDecompilerEngine.sanitizeRelativeSourcePath("Lcom/example/MyClass;")
         )
         assertEquals(
             "com/example/MyClass\$Inner.java",
-            JadxDecompilerEngine.sanitizeRelativeSourcePath("Lcom/example/MyClass\$Inner;")
+            JavaDecompilerEngine.sanitizeRelativeSourcePath("Lcom/example/MyClass\$Inner;")
         )
     }
 
     @Test
     fun testSanitizeRelativeSourcePath_pathTraversalSequencesNeutralized() {
         val payload1 = "../../../../../../system/etc/hosts"
-        val path1 = JadxDecompilerEngine.sanitizeRelativeSourcePath(payload1)
+        val path1 = JavaDecompilerEngine.sanitizeRelativeSourcePath(payload1)
         org.junit.Assert.assertFalse("Path must not contain traversal dots: $path1", path1.contains(".."))
         org.junit.Assert.assertFalse("Path must not start with slash: $path1", path1.startsWith("/"))
         assertEquals("system/etc/hosts.java", path1)
 
         val payload2 = "com/example/../../malicious/Payload"
-        val path2 = JadxDecompilerEngine.sanitizeRelativeSourcePath(payload2)
+        val path2 = JavaDecompilerEngine.sanitizeRelativeSourcePath(payload2)
         org.junit.Assert.assertFalse("Path must not contain traversal dots: $path2", path2.contains(".."))
         assertEquals("com/example/malicious/Payload.java", path2)
     }
@@ -135,7 +137,7 @@ class JadxDecompilerEngineTest {
     @Test
     fun testSanitizeRelativeSourcePath_windowsBackslashTraversalNeutralized() {
         val payload = "..\\..\\..\\Windows\\System32\\cmd"
-        val path = JadxDecompilerEngine.sanitizeRelativeSourcePath(payload)
+        val path = JavaDecompilerEngine.sanitizeRelativeSourcePath(payload)
         org.junit.Assert.assertFalse("Path must not contain backslashes: $path", path.contains("\\"))
         org.junit.Assert.assertFalse("Path must not contain traversal dots: $path", path.contains(".."))
         assertEquals("Windows/System32/cmd.java", path)
@@ -144,7 +146,7 @@ class JadxDecompilerEngineTest {
     @Test
     fun testSanitizeRelativeSourcePath_illegalCharactersSanitized() {
         val payload = "com.example.Class:with*illegal?chars\"<bar>|"
-        val path = JadxDecompilerEngine.sanitizeRelativeSourcePath(payload)
+        val path = JavaDecompilerEngine.sanitizeRelativeSourcePath(payload)
         org.junit.Assert.assertFalse("Path must not contain illegal chars", path.contains(":") || path.contains("*") || path.contains("?") || path.contains("\"") || path.contains("<") || path.contains(">") || path.contains("|"))
         assertEquals("com/example/Class_with_illegal_chars__bar__.java", path)
     }
@@ -152,7 +154,7 @@ class JadxDecompilerEngineTest {
     @Test
     fun testSanitizeRelativeSourcePath_pureTraversalFallsBackToSafeName() {
         val payload = "../../../.."
-        val path = JadxDecompilerEngine.sanitizeRelativeSourcePath(payload)
+        val path = JavaDecompilerEngine.sanitizeRelativeSourcePath(payload)
         org.junit.Assert.assertFalse("Path must not contain traversal dots: $path", path.contains(".."))
         assertTrue("Fallback path must start with unnamed/Class_: $path", path.startsWith("unnamed/Class_"))
         assertTrue("Fallback path must end with .java: $path", path.endsWith(".java"))

@@ -44,6 +44,7 @@ MOVED = {
     '=== Monkey: 4,000 random taps': 3,
     '=== Programs of the plugins': 2,
     '=== Satin: folders': 1,
+    '=== JAR and .class': 1,
     # Part 3 runs longest (47 of its 70 minutes in 3.6.10): the two panel sections go to part 2.
     '=== Each panel keeps its own sort order': 2,
     '=== Resize the panels with the handle': 2,

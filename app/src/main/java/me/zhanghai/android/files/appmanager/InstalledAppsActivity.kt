@@ -1047,7 +1047,7 @@ class InstalledAppsActivity : AppActivity() {
             }
         }
 
-        // 4e. Descompilar a Java (JADX)
+        // 4e. Descompilar a Java
         dialogBinding.btnActionDecompileJava.setOnClickListener {
             dialog.dismiss()
             if (app.sourceDir.isNotEmpty()) {

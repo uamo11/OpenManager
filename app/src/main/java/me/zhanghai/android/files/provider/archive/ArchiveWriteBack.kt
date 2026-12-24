@@ -36,7 +36,34 @@ import java.util.zip.ZipFile
 object ArchiveWriteBack {
     private val ZIP_EXTENSIONS = setOf("apk", "zip", "jar", "aar")
 
-    data class Result(val archive: File, val entryName: String, val isApk: Boolean, val compiledXml: Boolean)
+    data class Result(
+        val archive: File,
+        val entryName: String,
+        val isApk: Boolean,
+        val compiledXml: Boolean,
+        /** It was a signed JAR, and its signature did not match any more. */
+        val signatureRemoved: Boolean = false
+    )
+
+    private val JAR_SIGNATURE = Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC)", RegexOption.IGNORE_CASE)
+
+    /**
+     * Java refuses to load a changed class of a signed JAR ("SHA-256 digest error"), so changing one
+     * takes its signature away: the entries to remove. What the user is writing stays, and an APK is
+     * signed again instead.
+     */
+    internal fun staleSignature(archive: File, names: Collection<String>, written: Collection<String>): List<String> {
+        if (!archive.extension.equals("jar", true)) return emptyList()
+        return names.filter { JAR_SIGNATURE.matches(it) && it !in written }
+    }
+
+    private fun removeStaleSignature(
+        archive: File, map: com.reandroid.archive.ZipEntryMap, written: Collection<String>
+    ): Boolean {
+        val stale = staleSignature(archive, map.listInputSources().map { it.alias }, written)
+        for (name in stale) map.remove(name)
+        return stale.isNotEmpty()
+    }
 
     /** A file inside an archive this class can write back into. */
     fun isSupported(path: Path): Boolean =
@@ -57,6 +84,7 @@ object ArchiveWriteBack {
         val name = entryName(path)
         val isApk = archive.extension.equals("apk", true)
         var compiled = false
+        var signatureRemoved = false
         val module = ApkModule.loadApkFile(archive)
         archive.parentFile?.let { SdCardAccess.requirePermission(it) }
         val temp = try {
@@ -89,6 +117,7 @@ object ArchiveWriteBack {
             val source = ByteInputSource(data, name)
             source.method = old?.method ?: ZipEntry.DEFLATED
             map.add(source)
+            signatureRemoved = removeStaleSignature(archive, map, listOf(name))
             if (isApk) runCatching { module.setApkSignatureBlock(null) }
             module.createApkFileWriter(temp).use { writer ->
                 writer.zipAligner = if (isApk) {
@@ -111,7 +140,7 @@ object ArchiveWriteBack {
         // Same folder: an atomic rename; otherwise copy over the archive.
         SdCardAccess.replace(temp, archive)
         runCatching { path.archiveRefresh() }
-        return Result(archive, name, isApk, compiled)
+        return Result(archive, name, isApk, compiled, signatureRemoved)
     }
 
     data class AddResult(val archive: File, val names: List<String>, val isApk: Boolean)
@@ -242,6 +271,7 @@ object ArchiveWriteBack {
                     source.method = old?.method ?: methodFor(name, isApk)
                     map.add(source)
                 }
+                removeStaleSignature(archive, map, fileEntries.map { it.second })
                 module.uncompressedFiles.addPath(map)
                 if (isApk) runCatching { module.setApkSignatureBlock(null) }
                 module.createApkFileWriter(temp).use { writer ->
@@ -454,7 +484,11 @@ object ArchiveWriteBack {
             File.createTempFile("archive_", ".om-tmp", tempDir)
         }
         try {
+            val before = module.zipEntryMap.listInputSources().associateBy { it.alias }
             change(module.zipEntryMap)
+            // What this change puts there itself (a signature that is copied) stays.
+            val put = module.zipEntryMap.listInputSources().filter { before[it.alias] !== it }.map { it.alias }
+            removeStaleSignature(archive, module.zipEntryMap, put)
             module.uncompressedFiles.addPath(module.zipEntryMap)
             if (isApk) runCatching { module.setApkSignatureBlock(null) }
             module.createApkFileWriter(temp).use { writer ->

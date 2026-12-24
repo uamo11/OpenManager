@@ -3,10 +3,14 @@
   ~ Copyright (c) 2026 OpenManager
   ~ MT Manager Style DEX Open Selection Dialog
   -->
-<LinearLayout
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -126,7 +130,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Descompilar a Java (JADX) -->
+    <!-- Descompilar a Java -->
     <LinearLayout
         android:id="@+id/btnModeDecompileJava"
         android:layout_width="match_parent"
@@ -170,7 +174,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="JADX"
+                    android:text="JAVA"
                     android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:textColor="#FF9800"
@@ -186,6 +190,49 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/dex_mode_decompile_java_desc"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Convertir a JAR (Dex2Jar) -->
+    <LinearLayout
+        android:id="@+id/btnModeToJar"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:background="?selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_open_as_code"
+            app:tint="#26A69A" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/om_dex_to_jar"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/om_dex_to_jar_desc"
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -361,3 +408,5 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+</ScrollView>

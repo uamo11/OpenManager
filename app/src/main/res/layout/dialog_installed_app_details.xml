@@ -656,7 +656,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Descompilar a Java (JADX) -->
+        <!-- Descompilar a Java -->
         <LinearLayout
             android:id="@+id/btnActionDecompileJava"
             android:layout_width="match_parent"

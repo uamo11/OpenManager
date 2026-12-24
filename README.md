@@ -37,7 +37,7 @@
 
 **OpenManager** es un avanzado administrador de archivos para Android con **interfaz de doble panel simultáneo** (paridad completa estilo MT Manager) y una **suite integral de ingeniería inversa y modding** integrada en tu propio dispositivo móvil.
 
-Permite administrar con fluidez el almacenamiento interno, tarjetas MicroSD, particiones protegidas del sistema y servidores remotos, al mismo tiempo que incorpora potentes utilidades para **descompilar a Java (JADX), editar código Smali/DEX, inspeccionar binarios con editor HEX y Data Inspector, editar recursos ARSC/AXML, fusionar paquetes divididos (AntiSplit), firmar APKs (V1–V3) y ejecutar scripts en su terminal con Root o Shizuku**, todo sin recurrir a una computadora.
+Permite administrar con fluidez el almacenamiento interno, tarjetas MicroSD, particiones protegidas del sistema y servidores remotos, al mismo tiempo que incorpora potentes utilidades para **descompilar a Java, editar código Smali/DEX, inspeccionar binarios con editor HEX y Data Inspector, editar recursos ARSC/AXML, fusionar paquetes divididos (AntiSplit), firmar APKs (V1–V3) y ejecutar scripts en su terminal con Root o Shizuku**, todo sin recurrir a una computadora.
 
 Cuenta con integración nativa para **Root** (Magisk, KernelSU, KernelSU Next, APatch) y **Shizuku** (acceso sin root vía ADB a `Android/data` y `Android/obb`), junto con el blindaje exclusivo **DFROOT / Hombre Muerto**, desarrollado para prevenir brickeos accidentales del sistema.
 
@@ -67,7 +67,7 @@ Cuenta con integración nativa para **Root** (Magisk, KernelSU, KernelSU Next, A
   <tr>
     <td align="center" width="25%">
       <img src="screenshots/05_app_manager_apk_tools.jpg" alt="Gestor de Apps y Herramientas APK" /><br>
-      <sub><b>Suite APK, JADX y Modding</b></sub>
+      <sub><b>Suite APK, Java y Modding</b></sub>
     </td>
     <td align="center" width="25%">
       <img src="screenshots/06_running_apps_ram.jpg" alt="Monitor de RAM y Procesos" /><br>
@@ -99,7 +99,7 @@ Cuenta con integración nativa para **Root** (Magisk, KernelSU, KernelSU Next, A
   * Desensamblado y ensamblado de Smali en tiempo real impulsado por Baksmali/Smali.
   * Explorador jerárquico de paquetes, clases, métodos, campos y tabla global de cadenas (`string_ids`).
   * Guardado atómico directamente al archivo `.dex` con recompilación limpia.
-* **Descompilador JADX Integrado:** Inspecciona el código fuente en Java legible a partir de archivos APK y DEX al instante.
+* **Descompilador Java Integrado:** Inspecciona el código fuente en Java legible a partir de archivos APK y DEX al instante.
 * **Editor HEX Virtualizado:**
   * Rendimiento ultra-fluido fila por fila (16 bytes por línea con offset, hexadecimal y ASCII).
   * **Inspector de Datos:** Interpretación en tiempo real (Int8, Int16 LE, Int32 LE, Float32, Binario y ASCII).
@@ -112,7 +112,7 @@ Cuenta con integración nativa para **Root** (Magisk, KernelSU, KernelSU Next, A
 
 ### 📦 3. Herramientas de APK, Firma y AntiSplit
 * **Menú de Acciones Rápidas APK (App Manager):**
-  * Acciones directas sobre cualquier app: **Extraer APK**, **Localizar en el explorador**, **Localizar Datos (`/data/data`)**, **Ver componentes (Actividades, Servicios, Permisos)**, **Ver `AndroidManifest.xml`**, **Edición Rápida (Quick Edit)**, **Descompilar a Java (JADX)** y **Compartir APK**.
+  * Acciones directas sobre cualquier app: **Extraer APK**, **Localizar en el explorador**, **Localizar Datos (`/data/data`)**, **Ver componentes (Actividades, Servicios, Permisos)**, **Ver `AndroidManifest.xml`**, **Edición Rápida (Quick Edit)**, **Descompilar a Java** y **Compartir APK**.
 * **Motor AntiSplit (Unificador de Split APKs):**
   * Detecta y fusiona paquetes divididos (`APKS`, `.xapk` o splits múltiples) en un único archivo APK universal y autofirmado.
 * **Firma Digital Avanzada:** Soporte para esquemas **V1 (Jar Signature)**, **V2 (Full APK Signature)** y **V3 (APK Signature Scheme v3)** con verificación de firmas y certificados.
@@ -164,7 +164,7 @@ Cuenta con integración nativa para **Root** (Magisk, KernelSU, KernelSU Next, A
 | **Publicidad y Rastreadores** | Sí | **Cero Anuncios / Cero Telemetría** |
 | **Doble Panel Simultáneo** | ✅ | ✅ |
 | **Edición DEX / Smali** | Requiere VIP (Pago) | **Totalmente Gratuito** |
-| **Descompilación JADX** | Requiere VIP (Pago) | **Totalmente Gratuito** |
+| **Descompilación Java** | Requiere VIP (Pago) | **Totalmente Gratuito** |
 | **Editor HEX + Inspector de Datos** | ✅ | ✅ |
 | **Editor ARSC y AXML** | Requiere VIP (Pago) | **Totalmente Gratuito** |
 | **Unificador AntiSplit (Split APKs)** | ✅ | ✅ |

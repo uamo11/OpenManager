@@ -116,7 +116,7 @@ object ApktoolPaths {
     }
 
     /**
-     * Target directory for Java (JADX) decompilation:
+     * Target directory for Java decompilation:
      * OM2/ApkTool/<packageName>/decomp_java
      */
     fun getJavaDecompileDir(packageName: String): File {

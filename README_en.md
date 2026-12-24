@@ -37,7 +37,7 @@
 
 **OpenManager** is an advanced Android file manager featuring a **simultaneous dual-pane interface** (full MT Manager-style parity) and an **all-in-one reverse engineering and modding suite** built right into your mobile device.
 
-It lets you smoothly manage internal storage, MicroSD cards, protected system partitions, and remote servers, while packing powerful tools to **decompile to Java (JADX), edit Smali/DEX code, inspect binaries with a HEX editor and Data Inspector, edit ARSC/AXML resources, merge split packages (AntiSplit), sign APKs (V1–V3), and run shell scripts in its built-in terminal with Root or Shizuku**—all without needing a PC.
+It lets you smoothly manage internal storage, MicroSD cards, protected system partitions, and remote servers, while packing powerful tools to **decompile to Java, edit Smali/DEX code, inspect binaries with a HEX editor and Data Inspector, edit ARSC/AXML resources, merge split packages (AntiSplit), sign APKs (V1–V3), and run shell scripts in its built-in terminal with Root or Shizuku**—all without needing a PC.
 
 It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, APatch) and **Shizuku** (rootless ADB access to `Android/data` and `Android/obb`), along with the exclusive **DFROOT / Dead Man** safety shield designed to prevent accidental system bricks.
 
@@ -67,7 +67,7 @@ It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, AP
   <tr>
     <td align="center" width="25%">
       <img src="screenshots/05_app_manager_apk_tools.jpg" alt="App Manager & APK Tools" /><br>
-      <sub><b>APK, JADX & Modding Suite</b></sub>
+      <sub><b>APK, Java & Modding Suite</b></sub>
     </td>
     <td align="center" width="25%">
       <img src="screenshots/06_running_apps_ram.jpg" alt="RAM & Process Monitor" /><br>
@@ -99,7 +99,7 @@ It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, AP
   * Real-time Smali disassembly and assembly powered by Baksmali/Smali.
   * Hierarchical browser for packages, classes, methods, fields, and global string pool (`string_ids`).
   * Atomic saving directly back to `.dex` with clean recompilation.
-* **Integrated JADX Decompiler:** Inspect readable Java source code from APK and DEX files on the fly.
+* **Integrated Java Decompiler:** Inspect readable Java source code from APK and DEX files on the fly.
 * **Virtualized HEX Editor:**
   * Ultra-smooth row-by-row performance (16 bytes per line with offset, hexadecimal, and ASCII).
   * **Data Inspector:** Real-time interpretation (Int8, Int16 LE, Int32 LE, Float32, Binary, and ASCII).
@@ -112,7 +112,7 @@ It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, AP
 
 ### 📦 3. APK Tools, Signing & AntiSplit
 * **APK Quick Actions Menu (App Manager):**
-  * Direct actions for any app: **Extract APK**, **Locate in explorer**, **Locate Data (`/data/data`)**, **View components (Activities, Services, Permissions)**, **View `AndroidManifest.xml`**, **Quick Edit**, **Decompile to Java (JADX)**, and **Share APK**.
+  * Direct actions for any app: **Extract APK**, **Locate in explorer**, **Locate Data (`/data/data`)**, **View components (Activities, Services, Permissions)**, **View `AndroidManifest.xml`**, **Quick Edit**, **Decompile to Java**, and **Share APK**.
 * **AntiSplit Engine (Split APK Merger):**
   * Detects and merges split packages (`APKS`, `.xapk`, or multiple splits) into a single universal, self-signed APK.
 * **Advanced Digital Signing:** Support for **V1 (Jar Signature)**, **V2 (Full APK Signature)**, and **V3 (APK Signature Scheme v3)** with signature and certificate verification.
@@ -164,7 +164,7 @@ It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, AP
 | **Ads & Trackers** | Yes | **Zero Ads / Zero Telemetry** |
 | **Simultaneous Dual Pane** | ✅ | ✅ |
 | **DEX / Smali Editing** | Requires VIP (Paid) | **Completely Free** |
-| **JADX Decompilation** | Requires VIP (Paid) | **Completely Free** |
+| **Java Decompilation** | Requires VIP (Paid) | **Completely Free** |
 | **HEX Editor + Data Inspector** | ✅ | ✅ |
 | **ARSC & AXML Editor** | Requires VIP (Paid) | **Completely Free** |
 | **AntiSplit Merger (Split APKs)** | ✅ | ✅ |

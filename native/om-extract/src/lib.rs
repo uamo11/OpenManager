@@ -13,6 +13,7 @@
 pub mod arsc;
 pub mod axml;
 mod axml_jni;
+pub mod classfile;
 pub mod cli;
 pub mod compress;
 pub mod dups;

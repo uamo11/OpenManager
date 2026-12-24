@@ -524,14 +524,22 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 textToSave.toByteArray(encoding.value)
             }
 
-            // A DEX class opened as smali: saved, then compiled back into its DEX (MT Manager).
+            // A DEX class opened as smali: saved, then compiled back into its DEX (MT Manager). And
+            // the bytecode of a .class, assembled into it again.
             val dexTarget = me.zhanghai.android.files.viewer.dex.DexSmaliEditing.targetFor(path)
-            if (dexTarget != null) {
+            val classTarget = me.zhanghai.android.files.viewer.classfile.ClassFileEditing.targetFor(path)
+            if (dexTarget != null || classTarget != null) {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
                         val file = path.toFile()
                         file.writeBytes(bytes)
-                        me.zhanghai.android.files.viewer.dex.DexSmaliEditing.compile(context, file, dexTarget, text)
+                        if (dexTarget != null) {
+                            me.zhanghai.android.files.viewer.dex.DexSmaliEditing.compile(context, file, dexTarget, text)
+                        } else if (classTarget != null) {
+                            me.zhanghai.android.files.viewer.classfile.ClassFileEditing
+                                .compile(context, file, classTarget, text)
+                                ?.let { lastArchiveWrite.value = it }
+                        }
                         file.lastModified()
                     }
                 }
