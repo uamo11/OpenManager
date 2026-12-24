@@ -136,6 +136,8 @@
     <string name="text_editor_auto_close_pairs">Tự đóng ngoặc &amp; dấu nháy</string>
     <string name="text_editor_auto_complete">Tự động hoàn thành mã</string>
     <string name="text_editor_auto_complete_desc">Gợi ý kiểu MT khi gõ XML và Smali</string>
+    <string name="text_editor_keyboard_correction">Tự sửa của bàn phím</string>
+    <string name="text_editor_keyboard_correction_desc">Gboard và các bàn phím khác có thể thay đổi nội dung bạn gõ. Khi tắt, mã giữ nguyên như bạn gõ</string>
     <string name="text_editor_pinch_to_zoom">Chụm để thu phóng</string>
     <string name="text_editor_show_wrap_arrows">Hiện mũi tên ngắt dòng (↳)</string>
     <string name="text_editor_highlight_current_line">Tô sáng dòng hiện tại</string>

@@ -324,14 +324,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.isCursorAnimationEnabled = !PerformanceModeManager.isEnabled
         editor.isBlockLineEnabled = !PerformanceModeManager.isEnabled
         editor.props.stickyScroll = false
-        // Code: no spelling suggestions or autocorrect from the keyboard, asked the standard way.
+        // Code: no spelling suggestions or autocorrect from the keyboard (see CodeKeyboard).
         // sora's disallowSuggestions went further: it hid the text around the cursor and refused
         // setSelection, which broke Gboard's spacebar (move the cursor) and backspace (delete
         // words) swipes (user report).
         editor.props.disallowSuggestions = false
-        editor.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         editor.setScaleTextSizes(
             spToPx(TextEditorSettings.MIN_FONT_SIZE), spToPx(TextEditorSettings.MAX_FONT_SIZE)
         )
@@ -462,6 +459,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.props.symbolPairAutoCompletion = TextEditorSettings.isAutoClosePairs(ctx)
         editor.isScalable = TextEditorSettings.isPinchToZoom(ctx)
         editor.isBlockLineEnabled = !PerformanceModeManager.isEnabled
+        val inputType = CodeKeyboard.inputType(ctx) or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        if (editor.inputType != inputType) editor.inputType = inputType
+        CodeKeyboard.applyTo(binding.searchEdit)
+        CodeKeyboard.applyTo(binding.replaceEdit)
         applyLanguage()
     }
 

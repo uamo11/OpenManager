@@ -63,6 +63,7 @@ import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.extraPathList
 import me.zhanghai.android.files.viewer.dex.DexEngine
+import me.zhanghai.android.files.viewer.text.CodeKeyboard
 
 /**
  * Compares two files: their differing lines (unified or side by side, wrapped or not), byte facts
@@ -762,6 +763,7 @@ class FileCompareActivity : AppActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP + 2)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            CodeKeyboard.applyTo(this)
             gravity = Gravity.TOP or Gravity.START
             minLines = 3
             maxLines = 14

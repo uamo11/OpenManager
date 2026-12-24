@@ -31,6 +31,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.databinding.ActivityDexClassEditorBinding
+import me.zhanghai.android.files.viewer.text.CodeKeyboard
 import me.zhanghai.android.files.databinding.ItemDexMemberBinding
 import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.provider.common.newOutputStream
@@ -74,6 +75,7 @@ class DexClassEditorActivity : AppActivity() {
         binding.layoutSmaliActions.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
         binding.layoutJavaActions.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
         binding.etJavaCode.keyListener = null
+        CodeKeyboard.applyTo(binding.etSmaliCode)
 
         val dexPathStr = intent.getStringExtra(EXTRA_DEX_PATH)
         classDescriptor = intent.getStringExtra(EXTRA_CLASS_DESCRIPTOR) ?: ""

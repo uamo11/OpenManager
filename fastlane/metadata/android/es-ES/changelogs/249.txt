@@ -1,0 +1,1 @@
+Editor de código: Gboard y otros teclados ya no cambian lo que escribes («print» sigue siendo «print»). Si quieres sus correcciones, actívalas en las preferencias del editor.

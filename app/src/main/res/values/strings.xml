@@ -863,6 +863,8 @@
     <string name="text_editor_auto_close_pairs">Auto-close brackets &amp; quotes</string>
     <string name="text_editor_auto_complete">Code autocomplete</string>
     <string name="text_editor_auto_complete_desc">MT-style suggestions while typing XML and Smali</string>
+    <string name="text_editor_keyboard_correction">Keyboard corrections</string>
+    <string name="text_editor_keyboard_correction_desc">Gboard and other keyboards may change what you type. Off, code stays as you type it</string>
     <string name="text_editor_pinch_to_zoom">Pinch to zoom</string>
     <string name="text_editor_show_wrap_arrows">Show wrap arrows (↳)</string>
     <string name="text_editor_highlight_current_line">Highlight current line</string>

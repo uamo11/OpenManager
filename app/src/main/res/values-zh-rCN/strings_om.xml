@@ -137,6 +137,8 @@
     <string name="text_editor_auto_close_pairs">自动补全括号和引号</string>
     <string name="text_editor_auto_complete">代码自动补全</string>
     <string name="text_editor_auto_complete_desc">输入 XML 和 Smali 时提供 MT 风格的建议</string>
+    <string name="text_editor_keyboard_correction">键盘自动更正</string>
+    <string name="text_editor_keyboard_correction_desc">Gboard 等键盘可能会更改您输入的内容。关闭后，代码保持您输入的原样</string>
     <string name="text_editor_pinch_to_zoom">双指缩放</string>
     <string name="text_editor_show_wrap_arrows">显示换行箭头 (↳)</string>
     <string name="text_editor_highlight_current_line">高亮当前行</string>

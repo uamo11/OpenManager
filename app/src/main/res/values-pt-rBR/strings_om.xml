@@ -136,6 +136,8 @@
     <string name="text_editor_auto_close_pairs">Fechar parênteses e aspas automaticamente</string>
     <string name="text_editor_auto_complete">Autocompletar código</string>
     <string name="text_editor_auto_complete_desc">Sugestões no estilo MT ao digitar XML e Smali</string>
+    <string name="text_editor_keyboard_correction">Correções do teclado</string>
+    <string name="text_editor_keyboard_correction_desc">O Gboard e outros teclados podem alterar o que você digita. Desativado, o código fica como você digitou</string>
     <string name="text_editor_pinch_to_zoom">Pinçar para zoom</string>
     <string name="text_editor_show_wrap_arrows">Mostrar setas de quebra (↳)</string>
     <string name="text_editor_highlight_current_line">Destacar linha atual</string>

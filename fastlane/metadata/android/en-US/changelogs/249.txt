@@ -1,0 +1,1 @@
+Code editor: Gboard and other keyboards no longer change what you type ("print" stays "print"). To have their corrections back, turn them on in the editor's preferences.

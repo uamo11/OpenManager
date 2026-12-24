@@ -136,6 +136,8 @@
     <string name="text_editor_auto_close_pairs">Tutup kurung &amp; tanda kutip otomatis</string>
     <string name="text_editor_auto_complete">Pelengkapan otomatis kode</string>
     <string name="text_editor_auto_complete_desc">Saran gaya MT saat mengetik XML dan Smali</string>
+    <string name="text_editor_keyboard_correction">Koreksi keyboard</string>
+    <string name="text_editor_keyboard_correction_desc">Gboard dan keyboard lain dapat mengubah yang Anda ketik. Jika nonaktif, kode tetap seperti yang Anda ketik</string>
     <string name="text_editor_pinch_to_zoom">Cubit untuk zoom</string>
     <string name="text_editor_show_wrap_arrows">Tampilkan panah bungkus (↳)</string>
     <string name="text_editor_highlight_current_line">Sorot baris saat ini</string>

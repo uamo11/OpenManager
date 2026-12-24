@@ -22,6 +22,7 @@ object TextEditorSettings {
     private const val PREF_AUTO_INDENT = "text_editor_auto_indent"
     private const val PREF_AUTO_CLOSE_PAIRS = "text_editor_auto_close_pairs"
     private const val PREF_AUTO_COMPLETE = "text_editor_auto_complete"
+    private const val PREF_KEYBOARD_CORRECTION = "text_editor_keyboard_correction"
     private const val PREF_PINCH_TO_ZOOM = "text_editor_pinch_to_zoom"
     private const val PREF_READ_ONLY_DEFAULT = "text_editor_read_only_default"
     private const val PREF_CONFIRM_ON_EXIT = "text_editor_confirm_on_exit"
@@ -171,6 +172,16 @@ object TextEditorSettings {
     fun setAutoComplete(context: Context, enabled: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_AUTO_COMPLETE, enabled)
+        }
+    }
+
+    /** Whether the on-screen keyboard may correct and suggest words. Off: it is code. */
+    fun isKeyboardCorrection(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_KEYBOARD_CORRECTION, false)
+
+    fun setKeyboardCorrection(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_KEYBOARD_CORRECTION, enabled)
         }
     }
 

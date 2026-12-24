@@ -136,6 +136,8 @@
     <string name="text_editor_auto_close_pairs">Автозакрытие скобок и кавычек</string>
     <string name="text_editor_auto_complete">Автодополнение кода</string>
     <string name="text_editor_auto_complete_desc">Подсказки в стиле MT при вводе XML и Smali</string>
+    <string name="text_editor_keyboard_correction">Исправления клавиатуры</string>
+    <string name="text_editor_keyboard_correction_desc">Gboard и другие клавиатуры могут менять введённый текст. Если выключено, код остаётся таким, как вы его набрали</string>
     <string name="text_editor_pinch_to_zoom">Масштаб щипком</string>
     <string name="text_editor_show_wrap_arrows">Показывать стрелки переноса (↳)</string>
     <string name="text_editor_highlight_current_line">Подсвечивать текущую строку</string>

@@ -1,3 +1,11 @@
+# OpenManager v3.8.5: El teclado ya no corrige tu código
+
+### ⌨️ Editor de código
+- **Gboard ya no cambia lo que escribes**: «print» se queda en «print» y no pasa a «primer». El editor ya pedía escribir sin sugerencias, pero Gboard no hacía caso.
+- También en la búsqueda y el reemplazo, en el editor Smali de clases y al editar un bloque en Comparar archivos.
+- Si quieres las correcciones, por ejemplo para escribir notas, actívalas en **Preferencias del editor > Correcciones del teclado**.
+- Con chino, japonés, coreano o vietnamita en el teléfono o en el teclado se mantiene el modo anterior, porque esos idiomas se escriben eligiendo entre propuestas del teclado.
+
 # OpenManager v3.8.4: Iconos Satinado y una carpeta vacía con movimiento
 
 ### 🎨 Dos packs de iconos nuevos

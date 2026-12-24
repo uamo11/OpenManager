@@ -207,6 +207,13 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
             notifyChanged()
         }
 
+        // 9c. Corrections of the on-screen keyboard
+        binding.switchKeyboardCorrection.isChecked = TextEditorSettings.isKeyboardCorrection(context)
+        binding.switchKeyboardCorrection.setOnCheckedChangeListener { _, isChecked ->
+            TextEditorSettings.setKeyboardCorrection(context, isChecked)
+            notifyChanged()
+        }
+
         // 10. Pinch to Zoom
         binding.switchPinchZoom.isChecked = TextEditorSettings.isPinchToZoom(context)
         binding.switchPinchZoom.setOnCheckedChangeListener { _, isChecked ->
