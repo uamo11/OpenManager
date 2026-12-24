@@ -11063,6 +11063,88 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_sql_v360
 rm -rf "$OUT/om_sql_v360"
 
+log "=== Programs of the plugins: real Python with uv, and OpenCode, in Alpine without root (3.7.0) ==="
+# The published plugins, on Android 10, where an app can not run programs it downloads: they must
+# start through proot from nativeLibraryDir. The network of the emulator is the real one.
+TOOL_REPO=https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main
+# tool_plugin <folder>: its newest package to /sdcard/om_tool/plugin.omplugin.
+tool_plugin() {
+    curl -fsSL "$TOOL_REPO/registry.json" -o "$OUT/registry.json" &&
+    curl -fsSL "$(python3 -c "import json,sys; print([i['downloadUrl'] for i in json.load(open(sys.argv[1]))['tools'] if '/'+sys.argv[2]+'-' in i['downloadUrl']][0])" "$OUT/registry.json" "$1")" -o "$OUT/plugin.omplugin" &&
+    adb push "$OUT/plugin.omplugin" /sdcard/om_tool/plugin.omplugin >/dev/null
+}
+# tool_wait <text> <seconds>: the first line of the demo with that text.
+tool_wait() {
+    local i line
+    for i in $(seq 1 $(($2 / 3))); do
+        line=$(adb logcat -d -s OMToolE2E:I 2>/dev/null | grep -m1 "$1" | sed 's/.*OMToolE2E *: //' | tr -d '\r')
+        [ -n "$line" ] && { echo "$line"; return 0; }
+        sleep 3
+    done
+    return 1
+}
+# tool_run <command>: what it prints.
+tool_run() {
+    printf '%s' "$1" > "$OUT/command.txt"
+    adb push "$OUT/command.txt" /sdcard/om_tool/command.txt >/dev/null
+    adb logcat -c
+    demo_bg tool_run
+    tool_wait "run end" "${2:-90}" >/dev/null
+    adb logcat -d -s OMToolE2E:I 2>/dev/null | sed -n 's/.*OMToolE2E *: //p' | tr -d '\r' | grep -v "^run end"
+}
+adb shell am force-stop $PKG; sleep 1
+adb shell "rm -rf /sdcard/om_tool; mkdir -p /sdcard/om_tool"
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+if tool_plugin pip-uv; then
+    adb logcat -c
+    demo_bg tool_install
+    tool_ready=$(tool_wait "install ready=" 420)
+    log "      uv: ${tool_ready:-no answer}"
+    case "$tool_ready" in
+        "install ready=true version="*"error=null") pass "Pip (uv) installs Alpine, uv and Python on Android 10 without root" ;;
+        *) fail "Pip (uv) did not install (${tool_ready:-timeout})"; adb logcat -d | grep -iE "OMTools|avc: denied" | tail -8 | tee -a "$REPORT" ;;
+    esac
+    adb shell "printf 'import sys, os, six\nprint(\"PY\", sys.version.split()[0], six.__version__, os.getcwd(), sys.argv[1])\n' > '/sdcard/om_tool/my script.py'"
+    tool_out=$(tool_run "cd /sdcard/om_tool && pip install -q six && python3 'my script.py' 'a b'" 150)
+    log "      python: $(echo "$tool_out" | tail -2 | tr '\n' ' ')"
+    if echo "$tool_out" | grep -q "PY 3\.1[0-9]\.[0-9]* .*om_tool a b"; then
+        pass "pip installs a package and python3 runs a script of /sdcard with it"
+    else
+        fail "python3 with a package did not work"
+    fi
+else
+    fail "the plugin Pip (uv) could not be downloaded"
+fi
+if tool_plugin opencode; then
+    adb logcat -c
+    demo_bg tool_install
+    tool_ready=$(tool_wait "install ready=" 600)
+    log "      opencode: ${tool_ready:-no answer}"
+    case "$tool_ready" in
+        "install ready=true version="*"error=null") pass "OpenCode installs with its official installer" ;;
+        *) fail "OpenCode did not install (${tool_ready:-timeout})" ;;
+    esac
+    tool_out=$(tool_run "opencode models --standalone" 150)
+    log "      models: $(echo "$tool_out" | head -4 | tr '\n' ' ')"
+    if echo "$tool_out" | grep -q "opencode/"; then pass "OpenCode starts on Android and lists its models"; else fail "OpenCode did not list its models"; fi
+    demo_bg tool_open; sleep 25
+    shot 53_opencode
+    if [ "$(adb shell "ps -A -o ARGS 2>/dev/null | grep -c '[.]opencode/bin/opencode'" | tr -d '\r')" -ge 1 ]; then
+        pass "OpenCode opens in the terminal, in the folder"
+    else
+        fail "OpenCode is not running in the terminal"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+    adb logcat -c
+    demo_bg tool_remove
+    log "      $(tool_wait "remove left=" 90)"
+else
+    fail "the plugin OpenCode could not be downloaded"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_tool
+
 log "=== Monkey: 4,000 random taps, swipes and keys inside the app (bug hunt, 3.1.0) ==="
 # Only com.y.om, no system keys, fixed seed (a crash can be replayed with the same seed).
 adb shell am force-stop $PKG; sleep 1

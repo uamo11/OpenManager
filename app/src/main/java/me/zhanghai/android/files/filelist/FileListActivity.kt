@@ -56,6 +56,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.file.formatBinaryFileSize
@@ -847,6 +848,41 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    /** The program of a plugin, from /sdcard/om_tool: its .omplugin, and commands to run in Alpine. */
+    private fun handleToolDemo(action: String) {
+        if (!BuildConfig.DEBUG) return
+        val dir = java.io.File("/sdcard/om_tool")
+        val tools = me.zhanghai.android.files.linux.OmTools
+        val plugins = me.zhanghai.android.files.extensions.OmPluginManager
+        fun log(text: String) = text.lines().forEach { android.util.Log.i("OMToolE2E", it) }
+        lifecycleScope.launch {
+            val installed = withContext(Dispatchers.IO) {
+                plugins.installFromFile(this@FileListActivity, java.io.File(dir, "plugin.omplugin"))
+            }
+            val manifest = installed.getOrElse { log("plugin error=$it"); return@launch }
+            when (action) {
+                "tool_install" -> {
+                    tools.install(this@FileListActivity, manifest)
+                    tools.progress.first { it[manifest.id]?.isRunning == false }.getValue(manifest.id).let {
+                        log("install ready=${tools.isReady(this@FileListActivity, manifest)} version=${tools.version(this@FileListActivity, manifest.id)} error=${it.error}")
+                    }
+                }
+                "tool_run" -> {
+                    val command = java.io.File(dir, "command.txt").readText().trim()
+                    val result = runCatching { me.zhanghai.android.files.linux.OmLinux.runTool(this@FileListActivity, command) }
+                    log("run ${result.getOrElse { "error=$it" }.trim()}")
+                    log("run end")
+                }
+                "tool_open" -> me.zhanghai.android.files.linux.OmToolUi.open(this@FileListActivity, manifest, dir.path)
+                "tool_remove" -> {
+                    tools.remove(this@FileListActivity, manifest)
+                    plugins.uninstall(this@FileListActivity, manifest.id)
+                    log("remove left=${me.zhanghai.android.files.linux.OmLinux.dir(this@FileListActivity).exists()}")
+                }
+            }
+        }
+    }
+
     private fun handleGuardDemo(action: String) {
         if (!BuildConfig.DEBUG) return
         val dir = java.io.File("/sdcard/om_guard_test").apply { mkdirs() }
@@ -1271,6 +1307,7 @@ class FileListActivity : AppActivity() {
                         }
                     }
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
+                    "tool_install", "tool_run", "tool_open", "tool_remove" -> handleToolDemo(action)
                     "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).
