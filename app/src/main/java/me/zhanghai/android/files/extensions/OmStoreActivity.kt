@@ -490,13 +490,13 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        updateFor(m.id, true, m.version)?.let { meta.addView(makeUpdatePill(it)) }
         meta.addView(makePill(getString(R.string.remove), false) {
             OmPluginManager.uninstall(this, m.id)
             setResult(RESULT_OK)
             render()
         }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
         card.addView(meta)
+        updateFor(m.id, true, m.version)?.let { card.addView(makeUpdatePill(it)) }
         return card
     }
 
@@ -555,9 +555,6 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.textSecondary)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        updateFor(m.id, false, m.version)?.let { item ->
-            row.addView(makeUpdatePill(item).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6) })
-        }
         row.addView(makePill(
             if (isActive) getString(R.string.om_ext_active) else getString(R.string.om_ext_apply),
             !isActive
@@ -573,6 +570,7 @@ class OmStoreActivity : AppActivity() {
             recreateWithResult()
         }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
         card.addView(row)
+        updateFor(m.id, false, m.version)?.let { card.addView(makeUpdatePill(it)) }
         return card
     }
 
@@ -996,17 +994,23 @@ class OmStoreActivity : AppActivity() {
                 }
             }
         }
+        // Not a third button of the dialog: they were stacked and the last ones cut off.
+        val reset = makePill(getString(R.string.om_ext_settings_reset), false) {}
+        form.addView(reset, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("${m.name} · ${getString(R.string.om_ext_plugin_settings)}")
             .setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton(R.string.save, null)
-            .setNeutralButton(getString(R.string.om_ext_settings_reset)) { _, _ ->
-                OmPluginManager.saveSettings(this, m.id, emptyMap())
-                OmTranslateApi.clear(this, m.id)
-                toast(getString(R.string.om_ext_settings_saved))
-            }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        reset.setOnClickListener {
+            OmPluginManager.saveSettings(this, m.id, emptyMap())
+            OmTranslateApi.clear(this, m.id)
+            toast(getString(R.string.om_ext_settings_saved))
+            dialog.dismiss()
+        }
         // Set here so that a service with something missing keeps the dialog open.
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             if (service != null && !service.save()) return@setOnClickListener
@@ -1173,8 +1177,15 @@ class OmStoreActivity : AppActivity() {
     private fun updateFor(id: String, isPlugin: Boolean, installedVersion: String): OmRegistryItem? =
         findCatalogItem(id, isPlugin)?.takeIf { UpdateChecker.isVersionNewer(it.version, installedVersion) }
 
+    /** In a row of its own: next to the other buttons it left no room for the text. */
     private fun makeUpdatePill(item: OmRegistryItem): TextView =
-        makePill(getString(R.string.om_ext_update_to_format, item.version), true) { confirmAndInstallRemoteItem(item) }
+        makePill(getString(R.string.om_ext_update_to_format, item.version), true) {
+            confirmAndInstallRemoteItem(item)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
 
     private fun renderRepos() {
         listContainer.addView(makePill(getString(R.string.om_ext_add_repo), true) {
