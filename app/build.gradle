@@ -110,11 +110,8 @@ android {
                     '/META-INF/DEPENDENCIES',
                     '/META-INF/INDEX.LIST',
                     'META-INF/*.version',
-                    // D8's own list of what each Android version has (6.5 MB), only for warnings.
-                    'resources/api_database.ser',
-                    'resources/*.api.txt',
-                    'resources/*.jar.txt',
-                    'r8-version.properties',
+                    // D8's own lists of what each Android version has (3 MB in the APK): it works without them.
+                    'resources/*',
             ]
             pickFirsts += [
                     '**/*.txt',
