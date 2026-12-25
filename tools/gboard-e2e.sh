@@ -114,15 +114,31 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || tru
 adb shell settings put secure show_ime_with_hard_keyboard 1
 # A launcher that stops responding on the slow emulator puts a dialog over the keys.
 adb shell settings put global hide_error_dialogs 1
+# And one that is already there goes away with its app.
+close_launcher_dialog() {
+    adb shell dumpsys window 2>/dev/null | grep -q "Application Not Responding" || return 0
+    log "      an app of the emulator does not respond: closing it"
+    adb shell am force-stop com.google.android.apps.nexuslauncher
+    sleep 3
+}
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_THEME dark >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG
 IME=$(adb shell settings get secure default_input_method | tr -d '\r')
 log "Android $(adb shell getprop ro.build.version.release | tr -d '\r') · ${W}x$H $D dpi · $IME $(adb shell dumpsys package "${IME%%/*}" | grep -m1 versionName | tr -d ' \r')"
 
 log "=== Code editor: Gboard types what is typed (user report) ==="
+close_launcher_dialog
 open_file keys.py
 shot 01_keyboard
 find_keys
+if [ "$Y1" = 0 ] || [ "$Y2" = 0 ] || [ "$Y3" = 0 ] || [ "$Y4" = 0 ]; then
+    # The keyboard had not opened yet: once more.
+    close_launcher_dialog
+    adb shell am force-stop $PKG
+    open_file keys2.py
+    shot 01_keyboard_again
+    find_keys
+fi
 if [ "$Y1" = 0 ] || [ "$Y2" = 0 ] || [ "$Y3" = 0 ] || [ "$Y4" = 0 ]; then
     shot 02_keys_not_found
     fail "the keys of the keyboard were not found"
