@@ -1,3 +1,15 @@
+# OpenManager v3.8.9: Git en la terminal, y la extensión Linux ya se instala
+
+### 🐧 Linux (Alpine), nuevo en la tienda de plugins
+- Un Linux completo y muy pequeño en la terminal: **bash, git, ssh, nano y las herramientas GNU**. Sin root y sin Termux.
+- Instala miles de programas más con `apk add`: nodejs, python3, go, make, clang…
+- Mantén pulsada una carpeta para abrir Linux en ella, o un archivo `.sh` para ejecutarlo con bash.
+- También funciona en versiones anteriores de OpenManager, desde la 3.7.0.
+
+### 🔧 Extensión Linux (Bash y herramientas)
+- **Arreglado «Se produjo un error durante el análisis del paquete»** al instalarla: Android rechazaba el APK que creaba OpenManager.
+- Su ventana enlaza ahora con el plugin que trae git. El botón «Elegir APK», que no hacía nada, desaparece.
+
 # OpenManager v3.8.8: Vídeos en red al instante y barra de tiempo siempre útil
 
 ### 🌐 Vídeos de WebDAV, SMB, FTP y SFTP

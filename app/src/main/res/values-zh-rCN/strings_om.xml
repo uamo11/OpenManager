@@ -1857,10 +1857,9 @@
     <string name="om_termex_dialog_desc">此扩展会安装 GNU Bash 5、coreutils、curl、grep、awk、sed、tar 和 xz，让高级 shell 脚本不受 Android /system/bin/sh 的限制。\n\nAndroid 会将其作为一个小型附加 APK（约 10 MB）安装，该 APK 根据你的 CPU (%1$s) 从官方 Termux 软件包自动构建，也兼容 MT Termex。</string>
     <string name="om_termex_install_local_format">安装本地 APK (%1$s • %2$s MB)</string>
     <string name="om_termex_download_install">下载并安装</string>
-    <string name="om_termex_pick_apk">选择 APK</string>
+    <string name="om_termex_linux_hint">需要 git、ssh 或其他程序？Linux (Alpine) 插件已自带，并可用 apk 安装数千个程序。</string>
+    <string name="om_termex_linux_button">带 git 的 Linux</string>
     <string name="om_termex_dialog_title">Linux 扩展（Bash 和工具）</string>
-    <string name="om_termex_pick_chooser">选择扩展 APK</string>
-    <string name="om_termex_place_apk_hint">未找到 APK 选择器。可以将 TermEx/Termex APK 放到 /sdcard/Download</string>
     <string name="om_termex_connecting">正在连接 Termux 镜像…</string>
     <string name="om_termex_downloading_title">正在安装 Linux 扩展</string>
     <string name="om_termex_download_failed_format">下载失败：%1$s。\n请检查网络连接或选择本地 APK。</string>

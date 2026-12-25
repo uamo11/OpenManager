@@ -913,6 +913,45 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    /** The Linux extension, from the Termux bootstrap in /sdcard/om_termex: build it, install it, use it. */
+    private fun handleTermexDemo(action: String) {
+        if (!BuildConfig.DEBUG) return
+        val dir = java.io.File("/sdcard/om_termex")
+        val termex = me.zhanghai.android.files.terminal.TerminalExpansionManager
+        fun log(text: String) = text.lines().forEach { android.util.Log.i("OMTermexE2E", it) }
+        val apk = java.io.File(cacheDir, "termex_install.apk")
+        lifecycleScope.launch {
+            when (action) {
+                "termex_build" -> withContext(Dispatchers.IO) {
+                    val built = runCatching {
+                        termex.buildTermexApkFromBootstrap(java.io.File(dir, "bootstrap.zip"), apk, termex.resolveDeviceArchPair().first)
+                    }
+                    log("build=$built bytes=${apk.length()}")
+                }
+                "termex_install" -> termex.installApkFile(this@FileListActivity, apk)
+                "termex_dialog" -> termex.showExpansionInstallerDialog(this@FileListActivity)
+                "termex_run" -> withContext(Dispatchers.IO) {
+                    val config = termex.prepareLaunchConfig(
+                        this@FileListActivity, forceRoot = false, forceTermex = true, overrideCwd = dir.path,
+                        initialCommand = java.io.File(dir, "command.txt").readText().trim()
+                    )
+                    val output = runCatching {
+                        val process = ProcessBuilder(listOf(config.executable) + config.args.drop(1)).apply {
+                            directory(java.io.File(config.cwd))
+                            environment().apply {
+                                clear()
+                                config.env.forEach { put(it.substringBefore('='), it.substringAfter('=')) }
+                            }
+                            redirectErrorStream(true)
+                        }.start()
+                        process.inputStream.bufferedReader().use { it.readText() }.trim() + "\nexit=${process.waitFor()}"
+                    }
+                    log("run termex=${config.isTermex}\n${output.getOrElse { "error=$it" }}\nrun end")
+                }
+            }
+        }
+    }
+
     private fun handleGuardDemo(action: String) {
         if (!BuildConfig.DEBUG) return
         val dir = java.io.File("/sdcard/om_guard_test").apply { mkdirs() }
@@ -1369,6 +1408,7 @@ class FileListActivity : AppActivity() {
                     "guard_script", "guard_deadman", "guard_dfroot", "guard_mass", "seatbelt_export", "script_block_evasion",
                     "multi_sessions", "prun_launcher", "prun_kworker", "prun_net", "prun_library", "prun_library_run" -> handleGuardDemo(action)
                     "tool_install", "tool_run", "tool_open", "tool_remove", "tool_proxies" -> handleToolDemo(action)
+                    "termex_build", "termex_install", "termex_dialog", "termex_run" -> handleTermexDemo(action)
                     "store" -> me.zhanghai.android.files.extensions.OmStoreActivity.start(this)
                     "terminal_new_tab" ->
                         // A local tab next to whatever tabs are open (the stability check).

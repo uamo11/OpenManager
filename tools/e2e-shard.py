@@ -45,6 +45,7 @@ MOVED = {
     '=== Programs of the plugins': 2,
     # Part 1 was at 57 of its 70 minutes when the videos without an index came (3.8.8).
     '=== Satin: folders': 2,
+    '=== Linux extension': 3,
     '=== JAR and .class': 1,
     '=== Videos without an index': 1,
     # Part 3 runs longest (47 of its 70 minutes in 3.6.10): the two panel sections go to part 2.

@@ -45,9 +45,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
+import me.zhanghai.android.files.extensions.OmStoreActivity
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.filelist.AntiSplitEngine
 import me.zhanghai.android.files.filelist.ApkSignerHelper
+import me.zhanghai.android.files.linux.OmLinux
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.terminal.tracer.ScriptTracerPreferences
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
@@ -1023,7 +1025,10 @@ object TerminalExpansionManager {
 
         onProgress?.invoke(localizedText(R.string.om_prog_packaging_addon, "Packaging and signing the add-on APK…"))
         val module = ApkModule()
+        // empty() comes with a root of its own, "x": without its name, <manifest> was added after it and
+        // Android, which reads the first one, answered that it could not parse the package.
         val manifest = AndroidManifestBlock.empty()
+        manifest.documentElement.name = "manifest"
         manifest.packageName = OM_TERMEX_PACKAGE
         manifest.versionCode = 3010
         manifest.versionName = "3.10"
@@ -1079,6 +1084,16 @@ object TerminalExpansionManager {
             textSize = 14f
         }
         layout.addView(tvDesc)
+        // git, ssh and the rest come with the plugin Linux (Alpine), which needs a 64-bit phone.
+        val hasLinux = OmLinux.abi(activity) != null
+        if (hasLinux) {
+            layout.addView(TextView(activity).apply {
+                text = activity.getString(R.string.om_termex_linux_hint)
+                setTextColor(palette.textPrimary)
+                textSize = 14f
+                setPadding(0, (12 * density).toInt(), 0, 0)
+            })
+        }
 
         var dialogRef: AlertDialog? = null
         if (localApk != null) {
@@ -1108,17 +1123,11 @@ object TerminalExpansionManager {
             .setPositiveButton(R.string.om_termex_download_install) { _, _ ->
                 downloadAndInstallTermex(activity, onInstalled)
             }
-            .setNeutralButton(R.string.om_termex_pick_apk) { _, _ ->
-                try {
-                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "application/vnd.android.package-archive"
-                        addCategory(Intent.CATEGORY_OPENABLE)
+            .apply {
+                if (hasLinux) {
+                    setNeutralButton(R.string.om_termex_linux_button) { _, _ ->
+                        OmStoreActivity.start(activity, search = "Alpine")
                     }
-                    activity.startActivity(
-                        Intent.createChooser(intent, activity.getString(R.string.om_termex_pick_chooser))
-                    )
-                } catch (_: Exception) {
-                    Toast.makeText(activity, R.string.om_termex_place_apk_hint, Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)

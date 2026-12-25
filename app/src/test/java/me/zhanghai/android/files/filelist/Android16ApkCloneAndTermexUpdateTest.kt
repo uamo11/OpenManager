@@ -338,6 +338,7 @@ class Android16ApkCloneAndTermexUpdateTest {
             ApkModule.loadApkFile(outApk).use { mod ->
                 val manifest = mod.androidManifest!!
                 assertEquals(TerminalExpansionManager.OM_TERMEX_PACKAGE, manifest.packageName)
+                assertEquals("Android only reads the first root element", "manifest", manifest.documentElement.name)
                 assertEquals(true, manifest.isExtractNativeLibs)
                 val hasCodeAttr = manifest.applicationElement?.searchAttributeByResourceId(0x0101000c)
                 assertNotNull("android:hasCode must be present on dexless extension APK", hasCodeAttr)

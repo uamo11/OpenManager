@@ -1855,10 +1855,9 @@
     <string name="om_termex_dialog_desc">Ekstensi ini memasang GNU Bash 5, coreutils, curl, grep, awk, sed, tar, dan xz agar skrip shell lanjutan berjalan tanpa batasan /system/bin/sh Android.\n\nAndroid memasangnya sebagai APK add-on kecil (~10 MB) yang dibuat otomatis dari paket resmi Termux untuk CPU Anda (%1$s). Juga kompatibel dengan MT Termex.</string>
     <string name="om_termex_install_local_format">Pasang APK lokal (%1$s • %2$s MB)</string>
     <string name="om_termex_download_install">Unduh &amp; pasang</string>
-    <string name="om_termex_pick_apk">Pilih APK</string>
+    <string name="om_termex_linux_hint">Butuh git, ssh, atau program lain? Plugin Linux (Alpine) sudah membawanya, dan memasang ribuan lainnya dengan apk.</string>
+    <string name="om_termex_linux_button">Linux dengan git</string>
     <string name="om_termex_dialog_title">Ekstensi Linux (Bash &amp; alat)</string>
-    <string name="om_termex_pick_chooser">Pilih APK ekstensi</string>
-    <string name="om_termex_place_apk_hint">Pemilih APK tidak ditemukan. Anda bisa menaruh APK TermEx/Termex di /sdcard/Download</string>
     <string name="om_termex_connecting">Menghubungkan ke mirror Termux…</string>
     <string name="om_termex_downloading_title">Memasang ekstensi Linux</string>
     <string name="om_termex_download_failed_format">Unduhan gagal: %1$s.\nPeriksa koneksi internet atau pilih APK lokal.</string>

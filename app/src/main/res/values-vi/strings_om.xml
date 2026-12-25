@@ -1855,10 +1855,9 @@
     <string name="om_termex_dialog_desc">Tiện ích này cài GNU Bash 5, coreutils, curl, grep, awk, sed, tar và xz để các script shell nâng cao chạy được mà không bị giới hạn của /system/bin/sh trên Android.\n\nAndroid cài nó dưới dạng APK bổ trợ nhỏ (~10 MB), được tạo tự động từ gói Termux chính thức cho CPU của bạn (%1$s). Cũng tương thích với MT Termex.</string>
     <string name="om_termex_install_local_format">Cài APK cục bộ (%1$s • %2$s MB)</string>
     <string name="om_termex_download_install">Tải xuống &amp; cài đặt</string>
-    <string name="om_termex_pick_apk">Chọn APK</string>
+    <string name="om_termex_linux_hint">Cần git, ssh hay chương trình khác? Plugin Linux (Alpine) có sẵn, và cài thêm hàng nghìn chương trình bằng apk.</string>
+    <string name="om_termex_linux_button">Linux kèm git</string>
     <string name="om_termex_dialog_title">Mở rộng Linux (Bash &amp; công cụ)</string>
-    <string name="om_termex_pick_chooser">Chọn APK mở rộng</string>
-    <string name="om_termex_place_apk_hint">Không có trình chọn APK. Bạn có thể đặt APK TermEx/Termex vào /sdcard/Download</string>
     <string name="om_termex_connecting">Đang kết nối máy chủ Termux…</string>
     <string name="om_termex_downloading_title">Đang cài mở rộng Linux</string>
     <string name="om_termex_download_failed_format">Tải xuống thất bại: %1$s.\nHãy kiểm tra kết nối mạng hoặc chọn APK cục bộ.</string>

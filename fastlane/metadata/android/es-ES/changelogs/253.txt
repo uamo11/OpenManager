@@ -1,0 +1,3 @@
+• Nuevo plugin Linux (Alpine) en la tienda: bash, git, ssh, nano y miles de programas más con apk, sin root
+• Arreglada la extensión Linux: Android decía «Se produjo un error durante el análisis del paquete»
+• Su ventana enlaza con el plugin que trae git

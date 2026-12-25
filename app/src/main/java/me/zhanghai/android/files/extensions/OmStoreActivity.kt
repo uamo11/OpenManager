@@ -112,6 +112,11 @@ class OmStoreActivity : AppActivity() {
         catalogs = OmExtensionStorage.loadCatalogCache(filesDir).toMutableMap()
 
         buildUi()
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_SEARCH)?.let {
+            activeTab = TAB_STORE
+            updateTabs()
+            etSearch.setText(it)
+        }
         render()
         // Without this an update was only seen after tapping Refresh.
         val readAt = OmExtensionStorage.catalogCacheTime(filesDir)
@@ -1674,6 +1679,7 @@ class OmStoreActivity : AppActivity() {
 
     companion object {
         private const val EXTRA_INSTALL_PATH = "om.ext.install_path"
+        private const val EXTRA_SEARCH = "om.ext.search"
         private const val TAB_INSTALLED = 0
         private const val TAB_STORE = 1
         private const val TAB_REPOS = 2
@@ -1683,8 +1689,10 @@ class OmStoreActivity : AppActivity() {
         private const val MENU_ADD_REPO = 2
         private const val MENU_REFRESH = 3
 
-        fun start(context: Context, installPath: String? = null) {
+        /** [search]: opens the store with it already searched. */
+        fun start(context: Context, installPath: String? = null, search: String? = null) {
             val intent = Intent(context, OmStoreActivity::class.java)
+            if (search != null) intent.putExtra(EXTRA_SEARCH, search)
             if (installPath != null) intent.putExtra(EXTRA_INSTALL_PATH, installPath)
             context.startActivity(intent)
         }

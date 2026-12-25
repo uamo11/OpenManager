@@ -11896,6 +11896,77 @@ fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_tool
 
+log "=== Linux extension: the APK made from the Termux packages installs and runs Bash (3.8.9) ==="
+# Up to 3.8.8 Android answered "There was a problem parsing the package": nobody had installed it here.
+termex_wait() {
+    local i line
+    for i in $(seq 1 $(($2 / 2))); do
+        line=$(adb logcat -d -s OMTermexE2E:I 2>/dev/null | grep -m1 "$1" | sed 's/.*OMTermexE2E *: //' | tr -d '\r')
+        [ -n "$line" ] && { echo "$line"; return 0; }
+        sleep 2
+    done
+    return 1
+}
+adb shell am force-stop $PKG; sleep 1
+adb uninstall com.y.om.termex >/dev/null 2>&1
+adb shell "rm -rf /sdcard/om_termex; mkdir -p /sdcard/om_termex"
+if curl -fsSL -o "$OUT/bootstrap.zip" https://github.com/termux/termux-packages/releases/latest/download/bootstrap-x86_64.zip &&
+    adb push "$OUT/bootstrap.zip" /sdcard/om_termex/bootstrap.zip >/dev/null; then
+    rm -f "$OUT/bootstrap.zip"
+    adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
+    adb logcat -c
+    demo_bg termex_build
+    termex_line=$(termex_wait "build=" 180)
+    log "      ${termex_line:-no answer}"
+    demo_bg termex_install; sleep 8
+    shot 54_termex_installer
+    # Its button, in Android's own installer: with the error there is only "OK".
+    if pos=$(find_text "Install"); then
+        pass "Android opens the extension in its installer"
+        adb shell input tap $pos; sleep 10
+    else
+        fail "Android's installer does not accept the extension"
+    fi
+    if [ -n "$(adb shell pm path com.y.om.termex | tr -d '\r')" ]; then
+        pass "the extension is installed"
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+        adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
+        cat > "$OUT/command.txt" <<'EOF'
+a=(1 2 3); echo "bash=$BASH_VERSION n=${#a[@]}"; printf 'b\na\n' | sort | tr '\n' ' '; echo hello | sed s/hello/sed/; echo '1 2' | awk '{print "awk=" $1+$2}'; echo xyz | grep -o y; curl --version | head -1; tar --version | head -1; echo z > t.txt; gzip -c t.txt | gzip -dc; xz --version | head -1
+EOF
+        adb push "$OUT/command.txt" /sdcard/om_termex/command.txt >/dev/null
+        demo_bg termex_run
+        termex_wait "run end" 60 >/dev/null
+        termex_out=$(adb logcat -d -s OMTermexE2E:I | sed -n 's/.*OMTermexE2E *: //p' | tr -d '\r')
+        log "      $(echo "$termex_out" | tail -14 | tr '\n' '|' | cut -c1-500)"
+        if echo "$termex_out" | grep -q "run termex=true" && echo "$termex_out" | grep -q "bash=5.* n=3" &&
+            echo "$termex_out" | grep -q "awk=3" && echo "$termex_out" | grep -q "^curl " && echo "$termex_out" | grep -q "GNU tar"; then
+            pass "a script runs in the Bash of the extension, with its tools"
+        else
+            fail "the Bash of the extension does not work"
+        fi
+    else
+        fail "the extension was not installed"
+    fi
+    adb uninstall com.y.om.termex >/dev/null 2>&1
+    # The dialog also leads to the plugin that has git.
+    adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
+    demo_bg termex_dialog; sleep 2
+    shot 54b_termex_dialog
+    if pos=$(find_text "Linux with git"); then adb shell input tap $pos; sleep 8; fi
+    shot 54c_store_alpine
+    if find_contains "Linux (Alpine)" >/dev/null; then
+        pass "the dialog of the extension leads to the plugin with git"
+    else
+        fail "the plugin Linux (Alpine) is not shown from the dialog"
+    fi
+else
+    fail "the Termux bootstrap could not be downloaded"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_termex
+
 log "=== Monkey: 4,000 random taps, swipes and keys inside the app (bug hunt, 3.1.0) ==="
 # Only com.y.om, no system keys, fixed seed (a crash can be replayed with the same seed).
 adb shell am force-stop $PKG; sleep 1

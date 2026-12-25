@@ -1858,10 +1858,9 @@
     <string name="om_termex_dialog_desc">Это расширение устанавливает GNU Bash 5, coreutils, curl, grep, awk, sed, tar и xz, чтобы сложные скрипты работали без ограничений /system/bin/sh в Android.\n\nAndroid устанавливает его как небольшой дополнительный APK (~10 МБ), автоматически собранный из официальных пакетов Termux для вашего процессора (%1$s). Также совместим с MT Termex.</string>
     <string name="om_termex_install_local_format">Установить локальный APK (%1$s • %2$s МБ)</string>
     <string name="om_termex_download_install">Скачать и установить</string>
-    <string name="om_termex_pick_apk">Выбрать APK</string>
+    <string name="om_termex_linux_hint">Нужны git, ssh или другие программы? Они есть в плагине Linux (Alpine), а через apk можно установить тысячи других.</string>
+    <string name="om_termex_linux_button">Linux с git</string>
     <string name="om_termex_dialog_title">Расширение Linux (Bash и инструменты)</string>
-    <string name="om_termex_pick_chooser">Выберите APK расширения</string>
-    <string name="om_termex_place_apk_hint">Выбор APK не найден. Можно положить APK TermEx/Termex в /sdcard/Download</string>
     <string name="om_termex_connecting">Подключение к зеркалу Termux…</string>
     <string name="om_termex_downloading_title">Установка расширения Linux</string>
     <string name="om_termex_download_failed_format">Ошибка загрузки: %1$s.\nПроверьте подключение к интернету или выберите локальный APK.</string>

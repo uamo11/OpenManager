@@ -1,0 +1,3 @@
+• New Linux (Alpine) plugin in the store: bash, git, ssh, nano and thousands more programs with apk, no root
+• Fixed the Linux extension: Android said "There was a problem parsing the package"
+• Its window links to the plugin that has git
