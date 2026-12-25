@@ -7451,7 +7451,7 @@ adb logcat -c
 adb shell input swipe $((sx - 150)) $sy $((sx + 250)) $((sy - 10)) 250; sleep 2
 shot 82f_bar_swipe_right
 right=$(adb logcat -d -s OMPanels | grep -o "opensDrawer=[a-z]*" | tail -1)
-drawer=$(find_text "More tools" "Más herramientas" >/dev/null || grep -q "drawerItemMoreTools" "$OUT/ui.xml" && echo open || echo closed)
+drawer=$(find_text "Plugins &amp; Themes" "Plugins y temas" "Running Apps" >/dev/null && echo open || echo closed)
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb logcat -c
 adb shell input swipe $((sx + 150)) $sy $((sx - 250)) $((sy - 10)) 250; sleep 2
