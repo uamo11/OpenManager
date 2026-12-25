@@ -2150,6 +2150,7 @@
     <string name="om_video_speed">Kecepatan putar</string>
     <string name="om_video_stats">Statistik pemutaran</string>
     <string name="om_video_resumed">Melanjutkan dari %1$s</string>
+    <string name="om_video_not_seekable">Video ini tidak memiliki indeks, jadi hanya bisa diputar berurutan</string>
     <string name="om_term_keys_layout">Tata letak bilah tombol</string>
     <string name="om_term_keys_full">Bilah penuh (3 baris)</string>
     <string name="om_term_keys_compact">Bilah ringkas (1 baris)</string>

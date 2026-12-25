@@ -1,3 +1,15 @@
+# OpenManager v3.8.8: Vídeos en red al instante y barra de tiempo siempre útil
+
+### 🌐 Vídeos de WebDAV, SMB, FTP y SFTP
+- **Se ven mientras cargan**: antes se copiaba el archivo entero antes de empezar. Ahora solo se lee lo que ves.
+- **Puedes saltar a cualquier punto** sin esperar a que cargue lo anterior.
+- Si un servidor WebDAV no permite leer por partes, OpenManager copia el vídeo como antes para que puedas moverte por él.
+- Si se corta la red, **Reproducir** sigue desde donde estaba.
+
+### 🎬 Vídeos locales sin índice
+- Muchos MKV, MP4 y FLV de grabadores y descargas no traen índice, y por eso **la barra de tiempo no se podía mover**. Ahora OpenManager lo crea mientras el vídeo ya se está viendo.
+- Si un vídeo no se puede adelantar de ninguna forma, te lo dice en vez de volver al principio.
+
 # OpenManager v3.8.7: Los colores del código, bien hechos
 
 ### 🎨 Resaltado de sintaxis

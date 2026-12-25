@@ -3085,6 +3085,7 @@
     <string name="om_video_speed">Playback speed</string>
     <string name="om_video_stats">Playback statistics</string>
     <string name="om_video_resumed">Resuming at %1$s</string>
+    <string name="om_video_not_seekable">This video has no index, so it can only be played in order</string>
     <string name="om_term_keys_layout">Key bar layout</string>
     <string name="om_term_keys_full">Full bar (3 rows)</string>
     <string name="om_term_keys_compact">Compact bar (1 row)</string>

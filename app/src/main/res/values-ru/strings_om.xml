@@ -2156,6 +2156,7 @@
     <string name="om_video_speed">Скорость воспроизведения</string>
     <string name="om_video_stats">Статистика воспроизведения</string>
     <string name="om_video_resumed">Продолжение с %1$s</string>
+    <string name="om_video_not_seekable">В этом видео нет индекса, его можно смотреть только подряд</string>
     <string name="om_term_keys_layout">Раскладка панели клавиш</string>
     <string name="om_term_keys_full">Полная панель (3 ряда)</string>
     <string name="om_term_keys_compact">Компактная панель (1 ряд)</string>

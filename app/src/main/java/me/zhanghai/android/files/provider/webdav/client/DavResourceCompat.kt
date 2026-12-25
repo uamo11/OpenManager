@@ -59,6 +59,27 @@ fun DavResource.getRangeCompat(
         }
         .body!!.byteStream()
 
+/** From [offset] to the end, as it comes. A server without ranges answers 200 with the whole file. */
+@Throws(DavException::class, IOException::class)
+fun DavResource.getFromCompat(offset: Long): Response =
+    followRedirects {
+        httpClient.newCall(
+            Request.Builder().get().url(location)
+                .header("Accept", "*/*")
+                // Compressed, the positions would not be those of the file.
+                .header("Accept-Encoding", "identity")
+                .header("Range", "bytes=$offset-")
+                .build()
+        ).execute()
+    }.also {
+        try {
+            checkStatus(it)
+        } catch (e: Exception) {
+            it.close()
+            throw e
+        }
+    }
+
 // This doesn't follow redirects since the request body is one-shot anyway.
 @Throws(DavException::class, IOException::class)
 fun DavResource.putCompat(

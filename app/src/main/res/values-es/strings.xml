@@ -2980,6 +2980,7 @@
     <string name="om_video_speed">Velocidad de reproducción</string>
     <string name="om_video_stats">Estadísticas de reproducción</string>
     <string name="om_video_resumed">Continúa en %1$s</string>
+    <string name="om_video_not_seekable">Este vídeo no tiene índice: solo se puede ver seguido</string>
     <string name="om_term_keys_layout">Diseño de la barra de teclas</string>
     <string name="om_term_keys_full">Barra completa (3 filas)</string>
     <string name="om_term_keys_compact">Barra compacta (1 fila)</string>

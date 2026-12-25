@@ -1,0 +1,3 @@
+Los vídeos de WebDAV, SMB, FTP o SFTP empiezan enseguida y se ven mientras cargan. Puedes saltar a cualquier punto sin esperar al archivo entero.
+Los vídeos locales sin índice (MKV, MP4 y FLV de grabadores y descargas) ya se pueden adelantar con la barra de tiempo.
+Si se corta la red, Reproducir sigue desde donde estaba.

@@ -2150,6 +2150,7 @@
     <string name="om_video_speed">Tốc độ phát</string>
     <string name="om_video_stats">Thống kê phát</string>
     <string name="om_video_resumed">Tiếp tục từ %1$s</string>
+    <string name="om_video_not_seekable">Video này không có chỉ mục nên chỉ có thể phát tuần tự</string>
     <string name="om_term_keys_layout">Bố cục thanh phím</string>
     <string name="om_term_keys_full">Thanh đầy đủ (3 hàng)</string>
     <string name="om_term_keys_compact">Thanh gọn (1 hàng)</string>

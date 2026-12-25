@@ -2021,6 +2021,143 @@ else
     fail "missing test clip om_gestures_720p.mp4"
 fi
 
+log "=== Videos without an index and videos on a server: they start at once and can be sought (user report, 3.8.8) ==="
+# video_bar: prints "x1 x2 y elapsed_s total_s enabled" of the time bar on screen (s = -1: unknown).
+video_bar() {
+    node_center_by_id seekBarVideo >/dev/null || return 1
+    python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+def node(rid):
+    return next(n for n in re.findall(r"<node [^>]*>", xml) if re.search(r'resource-id="[^"]*:id/%s"' % rid, n))
+def seconds(rid):
+    parts = re.search(r' text="([^"]*)"', node(rid)).group(1).split(":")
+    return sum(int(p) * 60 ** i for i, p in enumerate(reversed(parts))) if all(p.isdigit() for p in parts) else -1
+bar = node("seekBarVideo")
+x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', bar).groups())
+print(x1, x2, (y1 + y2) // 2, seconds("tvVideoElapsed"), seconds("tvVideoDuration"), re.search(r' enabled="(\w+)"', bar).group(1))
+PY2
+}
+# video_pause_bar: with the controls hidden, shows them and pauses (the bar then stays on screen).
+video_pause_bar() {
+    # The size as the screen is turned now: the player turns it for a wide video.
+    read -r vw vh <<< "$(adb shell dumpsys window displays | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2 | tr 'x' ' ')"
+    adb shell input tap $((vw / 2)) $((vh / 2)); sleep 1
+    adb shell input tap $((vw / 2)) $((vh / 2)); sleep 2
+}
+# video_drag <name>: drags the bar of the video being played to 3/4, plays on for a while, and
+# prints "before after later total enabled", in seconds.
+video_drag() {
+    video_pause_bar
+    before=$(video_bar) || { echo "no bar"; return; }
+    read -r bx1 bx2 by bel btotal benabled <<< "$before"
+    adb shell input swipe $((bx1 + (bx2 - bx1) / 4)) $by $((bx1 + (bx2 - bx1) * 3 / 4)) $by 900; sleep 4
+    shot "12s_$1_sought"
+    after=$(video_bar) || { echo "no bar after"; return; }
+    # Play; the controls hide by themselves.
+    adb shell input tap $((vw / 2)) $((vh / 2)); sleep 8
+    video_pause_bar
+    later=$(video_bar) || { echo "no bar later"; return; }
+    echo "$bel $(echo "$after" | cut -d' ' -f4) $(echo "$later" | cut -d' ' -f4) $btotal $benabled"
+}
+# video_sought <result> <total>: it was near the start, went to 3/4 and played on from there.
+video_sought() {
+    python3 -c "
+import sys
+v, total = sys.argv[1].split(), int(sys.argv[2])
+b, a, l, t = map(int, v[:4])
+print('yes' if len(v) == 5 and abs(t - total) <= 2 and v[4] == 'true' and b < total * 0.5
+      and abs(a - total * 0.75) <= total * 0.12 and a + 2 <= l <= a + 30 else 'no')" "$1" "$2" 2>/dev/null
+}
+# wait_video <tag> <text> <seconds>: seconds until that line is in the log, or nothing.
+wait_video() {
+    w0=$SECONDS
+    while [ $((SECONDS - w0)) -lt "$3" ]; do
+        if adb logcat -d -s "$1" 2>/dev/null | grep -q "$2"; then echo $((SECONDS - w0)); return; fi
+        sleep 1
+    done
+}
+video_copies() { adb shell "su 0 sh -c 'ls /data/data/$PKG/cache'" 2>/dev/null | grep -c "video_preview_"; }
+adb shell mkdir -p /sdcard/om_noindex
+for e in mkv mp4 flv; do
+    if [ ! -s /tmp/om_noindex.$e ]; then fail "missing test clip om_noindex.$e"; continue; fi
+    adb push /tmp/om_noindex.$e /sdcard/om_noindex/clip.$e >/dev/null
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell am start -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
+        -a android.intent.action.VIEW -d "file:///sdcard/om_noindex/clip.$e" -t video/mp4 >/dev/null
+    wait_video OMVideoIndex "Index points" 40 >/dev/null; sleep 6
+    points=$(adb logcat -d -s OMVideoIndex | grep -m1 "Index points" | sed 's/.*Index points/points/' | tr -d '\r')
+    drag=$(video_drag "noindex_$e")
+    log "      $e without an index: ${points:-no index} · before/after/later/total: $drag"
+    if [ "$(video_sought "$drag" 120)" = yes ]; then
+        pass "a local .$e without an index is sought with the bar and plays on from there"
+    else
+        fail "a local .$e without an index cannot be sought: '$drag' (${points:-no index}, see 12s_noindex_${e}_sought)"
+    fi
+    adb logcat -d > "$OUT/logcat_noindex_$e.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_noindex_$e.txt"; then fail "crash with a .$e without an index"; fi
+    adb shell rm -f /sdcard/om_noindex/clip.$e
+done
+adb shell rm -rf /sdcard/om_noindex
+# dav_open <port> <file>: opens the server's folder and taps the video in the list.
+dav_open() {
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_WEBDAV 10.0.2.2:$1" >/dev/null 2>&1
+    wait_video OMWebDav "http://" 30 >/dev/null; sleep 4
+    pos=$(find_text "$2") || return 1
+    adb shell input tap $pos
+}
+if ss -ltn 2>/dev/null | grep -q ':8090' && [ -s /tmp/om_dav_root/dav_long.mp4 ]; then
+    if dav_open 8090 dav_long.mp4; then
+        : > /tmp/om_dav_slow.count
+        first=$(wait_video OMVideoPlayer "First frame" 90)
+        start_mb=$(( $(cat /tmp/om_dav_slow.count) / 1048576 ))
+        sleep 6
+        drag=$(video_drag dav)
+        total_mb=$(( $(cat /tmp/om_dav_slow.count) / 1048576 ))
+        copies=$(video_copies)
+        log "      WebDAV, 600 MB at 6 MiB/s: first frame after ${first:-never} s and $start_mb MB · $total_mb MB in all · before/after/later/total: $drag · copies $copies"
+        if [ -n "$first" ] && [ "$first" -le 25 ] && [ "$start_mb" -le 100 ] && [ "$total_mb" -le 300 ] && [ "$copies" = 0 ]; then
+            pass "a video on WebDAV plays while it loads (first frame in $first s, $total_mb of 600 MB read, no copy)"
+        else
+            fail "a video on WebDAV does not play while it loads: first frame ${first:-never} s, $start_mb/$total_mb MB, copies $copies"
+        fi
+        if [ "$(video_sought "$drag" 120)" = yes ]; then
+            pass "a video on WebDAV is sought with the bar and plays on from there"
+        else
+            fail "a video on WebDAV cannot be sought: '$drag' (see 12s_dav_sought)"
+        fi
+    else
+        shot 12s_dav_list
+        fail "the video on the WebDAV server is not in the list (see 12s_dav_list)"
+    fi
+    adb logcat -d > "$OUT/logcat_dav_video.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_dav_video.txt"; then fail "crash with a video on WebDAV"; fi
+    # A server that only sends whole files: seeking needs the copy, as before.
+    if dav_open 8091 dav_whole.mp4; then
+        first=$(wait_video OMVideoPlayer "First frame" 90); sleep 6
+        drag=$(video_drag dav_whole)
+        copies=$(video_copies)
+        log "      WebDAV without ranges: first frame after ${first:-never} s · before/after/later/total: $drag · copies $copies"
+        if [ "$copies" = 1 ] && [ "$(video_sought "$drag" 40)" = yes ]; then
+            pass "with a server that only sends whole files the video is copied, played and sought"
+        else
+            fail "server without ranges: '$drag', copies $copies (see 12s_dav_whole_sought)"
+        fi
+        adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 3
+        [ "$(video_copies)" = 0 ] || fail "the copy of the video stays in the cache after closing the player"
+    else
+        fail "the video on the server without ranges is not in the list"
+    fi
+    adb logcat -d > "$OUT/logcat_dav_whole.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_dav_whole.txt"; then fail "crash with a server without ranges"; fi
+else
+    fail "no slow WebDAV server on the runner"
+fi
+adb shell am force-stop $PKG; sleep 1
+
 log "=== Video playlist: Next follows the panel's sort order, by size descending (3.6.9) ==="
 # Telegram 930: the panel was sorted by Size, reversed, and the videos did not play in that order.
 # Name order is a, b, c; by size descending it is a, c, b: Next from a must play c, not b.

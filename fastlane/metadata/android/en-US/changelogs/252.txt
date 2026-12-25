@@ -1,0 +1,3 @@
+Videos on WebDAV, SMB, FTP or SFTP start right away and play while they load. You can jump to any point without waiting for the whole file.
+Local videos without an index (MKV, MP4 and FLV from recorders and downloads) can now be sought with the time bar.
+If the network drops, Play goes on from where it was.

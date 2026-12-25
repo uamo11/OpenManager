@@ -133,6 +133,15 @@ object Client {
             throw e.toDavException()
         }
 
+    /** The answer to a request for the file from [offset] on: 206, or 200 if the server has no ranges. */
+    @Throws(DavException::class)
+    fun getFrom(path: Path, offset: Long): OkHttpResponse =
+        try {
+            DavResource(getClient(path.authority), path.url).getFromCompat(offset)
+        } catch (e: IOException) {
+            throw e.toDavException()
+        }
+
     @Throws(DavException::class)
     fun findCollectionMembers(path: Path): List<Path> =
         buildList {

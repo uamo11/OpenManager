@@ -56,6 +56,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -68,6 +69,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
@@ -105,7 +107,8 @@ import java.util.Locale
  * Lightweight Media3/ExoPlayer video player tuned for high-resolution files on modest devices:
  * - hardware decoders first, automatic fallback to the next decoder if one fails to initialize;
  * - SurfaceView output (decoder → display overlay, no extra GPU copy);
- * - local files and content:// URIs are streamed in place (no full copy before playing);
+ * - local files, content:// URIs and remote files are streamed in place (no full copy before playing);
+ * - local videos without an index get one while they play ([IndexingExtractorsFactory]);
  * - late frames are dropped by the renderer to keep audio and video in sync instead of stuttering;
  * - small buffers (smaller still in Ultra RAM mode) since sources are local;
  * - dragging the seek bar previews key frames (cheap even in 4K), the exact frame on release;
@@ -148,6 +151,10 @@ open class VideoPlayerActivity : AppActivity() {
     private var currentPath: Path? = null
     private var externalUri: Uri? = null
     private var tempFile: File? = null
+    private var remoteSource: RemoteVideoSource? = null
+
+    /** False for a video without an index (still, or for good): a seek would start it over. */
+    private var isSeekable = true
     private var isUserTracking = false
     private var isControlsVisible = true
     /** Leaving for another screen of the app (back to the list, locate): not a picture-in-picture. */
@@ -157,9 +164,10 @@ open class VideoPlayerActivity : AppActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             val p = player ?: return
             when (intent.getIntExtra(EXTRA_PIP_ACTION, 0)) {
-                PIP_REWIND -> p.seekTo((p.currentPosition - SEEK_STEP_MS).coerceAtLeast(0L))
+                PIP_REWIND -> if (isSeekable) p.seekTo((p.currentPosition - SEEK_STEP_MS).coerceAtLeast(0L))
                 PIP_PLAY_PAUSE -> togglePlayPause()
                 PIP_FORWARD -> {
+                    if (!isSeekable) return
                     val duration = p.duration
                     val target = p.currentPosition + SEEK_STEP_MS
                     p.seekTo(if (duration != C.TIME_UNSET) minOf(target, duration) else target)
@@ -252,8 +260,9 @@ open class VideoPlayerActivity : AppActivity() {
             val p = player ?: return
             if (!isUserTracking) {
                 val position = p.currentPosition
-                seekBarVideo.progress = position.toInt()
-                seekBarVideo.secondaryProgress = p.bufferedPosition.toInt()
+                val hasDuration = p.duration != C.TIME_UNSET
+                seekBarVideo.progress = if (hasDuration) position.toInt() else 0
+                seekBarVideo.secondaryProgress = if (hasDuration) p.bufferedPosition.toInt() else 0
                 // Only when the second changes: rewriting the same text every tick keeps the
                 // window busy (accessibility events), so it never goes idle while paused.
                 val elapsed = formatTime(position)
@@ -392,7 +401,10 @@ open class VideoPlayerActivity : AppActivity() {
                 isUserTracking = false
                 player?.setSeekParameters(SeekParameters.EXACT)
                 player?.let { setScrubbing(it, false) }
-                sb?.let { player?.seekTo(it.progress.toLong()) }
+                sb?.let {
+                    player?.seekTo(it.progress.toLong())
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Bar seek to=${it.progress} of=${it.max}")
+                }
                 schedulePauseBlurIfPaused()
                 scheduleControlsAutoHide()
             }
@@ -430,20 +442,23 @@ open class VideoPlayerActivity : AppActivity() {
             // next one instead of failing: the main reason 4K files "don't play" on some devices.
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+        // Over the network there are pauses to cover: more seconds ahead, within the same memory.
+        val isRemote = currentPath?.let { !it.isLinuxPath && !it.isArchivePath } == true
         // Sources are local, so a few MB of queued samples are plenty. ExoPlayer's default video
         // target (~128 MB) kept ~40 MB of 4K samples on the Java heap, which on low-RAM devices
         // means GC pauses and dropped frames.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                if (ultraRam) 2_500 else 5_000,
-                if (ultraRam) 8_000 else 15_000,
-                1_000,
-                2_000
+                if (isRemote) 20_000 else if (ultraRam) 2_500 else 5_000,
+                if (isRemote) 50_000 else if (ultraRam) 8_000 else 15_000,
+                if (isRemote) 1_500 else 1_000,
+                if (isRemote) 4_000 else 2_000
             )
             .setTargetBufferBytes(sampleBufferBytes(Runtime.getRuntime().maxMemory(), ultraRam))
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
         val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, IndexingExtractorsFactory()))
             .setLoadControl(loadControl)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
@@ -469,13 +484,7 @@ open class VideoPlayerActivity : AppActivity() {
             val p = player ?: return
             buffering.visibility = if (playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
             if (playbackState == Player.STATE_READY) {
-                val duration = p.duration
-                if (duration != C.TIME_UNSET) {
-                    seekBarVideo.max = duration.toInt()
-                    tvVideoDuration.text = formatTime(duration)
-                    positionSeekMark()
-                    maybeResume(p, duration)
-                }
+                updateDuration(p)
             }
             if (playbackState == Player.STATE_ENDED) {
                 resumeKey?.let { resumeStore.remove(it) }
@@ -488,6 +497,15 @@ open class VideoPlayerActivity : AppActivity() {
                 ivVideoPlayPause.setImageResource(R.drawable.ic_play_arrow_24dp)
                 showControls()
             }
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "First frame at=${player?.currentPosition}")
+        }
+
+        /** Also when the index of a video without one is found, with the video already playing. */
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            player?.let { updateDuration(it) }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -554,6 +572,15 @@ open class VideoPlayerActivity : AppActivity() {
         override fun onPlayerError(error: PlaybackException) {
             if (!isUiAlive) return
             Log.w(TAG, "Playback error ${error.errorCodeName}", error)
+            val path = currentPath
+            if (path != null && remoteSource != null && generateSequence<Throwable>(error) { it.cause }
+                    .any { it is RemoteVideoSource.RangeNotSupportedException }) {
+                // This server only sends whole files: the copy is the only way to move in it.
+                val position = player?.currentPosition ?: 0
+                closeRemoteSource()
+                playCopy(path, position)
+                return
+            }
             Toast.makeText(
                 this@VideoPlayerActivity,
                 getString(R.string.om_video_load_error_format, error.errorCodeName),
@@ -587,7 +614,39 @@ open class VideoPlayerActivity : AppActivity() {
         }
     }
 
-    /** Opens local files and content:// URIs in place; other providers (archives, SMB...) via a cache copy. */
+    private fun updateDuration(p: ExoPlayer) {
+        val timeline = p.currentTimeline
+        if (timeline.isEmpty) return
+        // Not known yet while the file is being opened.
+        if (timeline.getWindow(p.currentMediaItemIndex, Timeline.Window()).isPlaceholder) return
+        isSeekable = p.isCurrentMediaItemSeekable
+        seekBarVideo.isEnabled = isSeekable
+        val duration = p.duration
+        if (duration == C.TIME_UNSET) {
+            tvVideoDuration.text = "--:--"
+            return
+        }
+        if (seekBarVideo.max != duration.toInt()) seekBarVideo.max = duration.toInt()
+        tvVideoDuration.text = formatTime(duration)
+        positionSeekMark()
+        if (isSeekable) maybeResume(p, duration)
+    }
+
+    /** Says why instead of starting the video over. */
+    private fun refuseSeek() {
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Seek refused, no index")
+        Toast.makeText(this, R.string.om_video_not_seekable, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun closeRemoteSource() {
+        remoteSource?.close()
+        remoteSource = null
+    }
+
+    /**
+     * Opens local files and content:// URIs in place, and the other providers (WebDAV, SMB, FTP,
+     * root...) by reading what is watched. Only videos inside an archive are copied first.
+     */
     private fun resolveSource() {
         val path = currentPath
         val uri = externalUri
@@ -599,6 +658,20 @@ open class VideoPlayerActivity : AppActivity() {
             play(uri)
             return
         }
+        if (path!!.isArchivePath) {
+            playCopy(path, 0)
+            return
+        }
+        val source = RemoteVideoSource(path)
+        remoteSource = source
+        playSource(
+            DefaultMediaSourceFactory(source, IndexingExtractorsFactory())
+                .createMediaSource(MediaItem.fromUri(source.uri))
+        )
+    }
+
+    /** Copies the video to the cache and plays the copy, from [positionMs] on. */
+    private fun playCopy(path: Path, positionMs: Long) {
         buffering.visibility = View.VISIBLE
         sourceJob?.cancel()
         sourceJob = lifecycleScope.launch {
@@ -607,7 +680,7 @@ open class VideoPlayerActivity : AppActivity() {
                     val rawName = tvVideoTitle.text?.toString() ?: "video.mp4"
                     val ext = rawName.substringAfterLast('.', "mp4").takeIf { it.isNotBlank() && it.length <= 6 } ?: "mp4"
                     val temp = File(cacheDir, "video_preview_${System.currentTimeMillis()}.$ext")
-                    path!!.newInputStream().use { input ->
+                    path.newInputStream().use { input ->
                         FileOutputStream(temp).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
                     }
                     temp
@@ -618,6 +691,7 @@ open class VideoPlayerActivity : AppActivity() {
                 }
                 tempFile = copy
                 play(Uri.fromFile(copy))
+                if (positionMs > 0) player?.seekTo(positionMs)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (isUiAlive) {
@@ -823,6 +897,12 @@ open class VideoPlayerActivity : AppActivity() {
         when (drag) {
             VideoDrag.SEEK -> {
                 val p = player ?: run { drag = VideoDrag.NONE; return }
+                if (!isSeekable) {
+                    drag = VideoDrag.NONE
+                    dragRejected = true
+                    refuseSeek()
+                    return
+                }
                 dragStartPositionMs = p.currentPosition
                 dragTargetMs = dragStartPositionMs
                 lastGestureSeekAtMs = 0L
@@ -1012,6 +1092,10 @@ open class VideoPlayerActivity : AppActivity() {
 
     private fun seekBy(deltaMs: Long) {
         val p = player ?: return
+        if (!isSeekable) {
+            refuseSeek()
+            return
+        }
         val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
         p.seekTo((p.currentPosition + deltaMs).coerceIn(0, duration))
         tvSeekFeedback.text = if (deltaMs > 0) "+${deltaMs / 1000} s" else "−${-deltaMs / 1000} s"
@@ -1256,6 +1340,8 @@ open class VideoPlayerActivity : AppActivity() {
         } else if (p.isPlaying) {
             p.pause()
         } else {
+            // Stopped by an error (the network was lost): it goes on from where it was.
+            if (p.playbackState == Player.STATE_IDLE) p.prepare()
             p.play()
         }
     }
@@ -1537,6 +1623,7 @@ open class VideoPlayerActivity : AppActivity() {
             release()
         }
         player = null
+        closeRemoteSource()
         tempFile?.delete()
         tempFile = null
     }
@@ -1676,6 +1763,8 @@ open class VideoPlayerActivity : AppActivity() {
         sourceJob?.cancel()
         p.stop()
         p.clearMediaItems()
+        closeRemoteSource()
+        isSeekable = true
         tempFile?.delete()
         tempFile = null
         currentPath = path
