@@ -38,6 +38,8 @@
 #include <stddef.h>        /* offsetof(3), */
 #include <stdint.h>        /* uint*_t, UINT*_MAX, */
 #include <assert.h>        /* assert(3), */
+#include <sys/syscall.h>   /* __NR_getrandom, */
+#include <unistd.h>        /* syscall(2), */
 
 #include "syscall/seccomp.h"
 #include "tracee/tracee.h"
@@ -446,8 +448,25 @@ static FilteredSysnum proot_sysnums[] = {
 	{ PR_utimes,		0 },
 	{ PR_wait4,		FILTER_SYSEXIT },
 	{ PR_waitpid,		FILTER_SYSEXIT },
+	FILTERED_SYSNUM_END, /* Room for filter_missing_getrandom().  */
 	FILTERED_SYSNUM_END,
 };
+
+/**
+ * OpenManager: getrandom(2) needs Linux 3.17, and programs such as git
+ * have no other way.  Where it is missing translate_syscall_exit()
+ * answers it, so its sysexit has to be reported.  Elsewhere it isn't
+ * even filtered.
+ */
+static void filter_missing_getrandom(void)
+{
+	const size_t room = sizeof(proot_sysnums) / sizeof(proot_sysnums[0]) - 2;
+
+	if (syscall(__NR_getrandom, NULL, 0, 0) < 0 && errno == ENOSYS) {
+		proot_sysnums[room].value = PR_getrandom;
+		proot_sysnums[room].flags = FILTER_SYSEXIT;
+	}
+}
 
 /**
  * Add the @new_sysnums to the list of filtered @sysnums, using the
@@ -555,6 +574,7 @@ void remember_filtered_sysnums(const Tracee *tracee)
 	size_t i;
 
 	memset(filtered_flags, 0, sizeof(filtered_flags));
+	filter_missing_getrandom();
 
 	for (i = 0; proot_sysnums[i].value != PR_void; i++)
 		filtered_flags[proot_sysnums[i].value] |= proot_sysnums[i].flags;

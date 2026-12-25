@@ -21,6 +21,7 @@
  */
 
 #include <errno.h>       /* errno(3), E* */
+#include <fcntl.h>       /* open(2), O_*, */
 #include <stdio.h>       /* sscanf(3), */
 #include <sys/utsname.h> /* struct utsname, */
 #include <linux/net.h>   /* SYS_*, */
@@ -872,6 +873,35 @@ void translate_syscall_exit(Tracee *tracee)
 	case PR_statx:
 		status = handle_statx_syscall(tracee, false);
 		break;
+
+	case PR_getrandom: {
+		/* OpenManager: see filter_missing_getrandom().  It may return
+		 * less than what was asked for, callers go on from there.  */
+		char bytes[4096];
+		size_t size;
+		ssize_t nb_read;
+		int fd;
+
+		if ((int) syscall_result != -ENOSYS)
+			goto end;
+
+		size = (size_t) peek_reg(tracee, ORIGINAL, SYSARG_2);
+		if (size > sizeof(bytes))
+			size = sizeof(bytes);
+
+		fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+		if (fd < 0)
+			goto end;
+		nb_read = read(fd, bytes, size);
+		close(fd);
+		if (nb_read < 0)
+			goto end;
+
+		status = write_data(tracee, peek_reg(tracee, ORIGINAL, SYSARG_1), bytes, nb_read);
+		if (status >= 0)
+			status = nb_read;
+		break;
+	}
 
 	case PR_pipe:
 	case PR_pipe2: {
