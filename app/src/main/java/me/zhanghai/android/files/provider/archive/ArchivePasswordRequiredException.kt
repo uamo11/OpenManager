@@ -22,6 +22,9 @@ class ArchivePasswordRequiredException(
 ) :
     UserActionRequiredException(file.toString(), null, reason) {
 
+    fun getMessage(context: Context): String =
+        ArchivePasswordDialogFragment.getMessage(file.archiveFile, context)
+
     override fun getUserAction(continuation: Continuation<Boolean>, context: Context): UserAction {
         return UserAction(
             ArchivePasswordDialogActivity::class.createIntent().putArgs(

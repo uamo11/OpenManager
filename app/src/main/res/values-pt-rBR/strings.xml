@@ -855,4 +855,7 @@
     <string name="om_dex_invalid_name">Nome inválido</string>
     <string name="om_dex_class_exists_format">%1$s já existe</string>
     <string name="om_dex_tap_save_to_update">Toque em Salvar para atualizar o arquivo</string>
+    <string name="om_webdav_redirect_sign_in">Entrar no endereço para onde o servidor redireciona</string>
+    <string name="om_webdav_redirect_sign_in_summary">Para um domínio que redireciona a outro endereço, como um servidor em casa. Esse endereço recebe seu usuário e sua senha.</string>
+    <string name="om_webdav_redirect_not_trusted_format">O servidor redireciona para %1$s, que não recebeu a senha. Para permitir, edite este servidor e ative “Entrar no endereço para onde o servidor redireciona”.</string>
 </resources>

@@ -43,16 +43,18 @@
     <item
         android:id="@+id/action_undo"
         android:icon="@drawable/ic_undo_24dp"
-        android:orderInCategory="20"
+        android:orderInCategory="5"
         android:title="@string/text_editor_undo"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always"
+        tools:ignore="AlwaysShowAction" />
 
     <item
         android:id="@+id/action_redo"
         android:icon="@drawable/ic_redo_24dp"
-        android:orderInCategory="30"
+        android:orderInCategory="6"
         android:title="@string/text_editor_redo"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always"
+        tools:ignore="AlwaysShowAction" />
 
     <item
         android:id="@+id/action_search"

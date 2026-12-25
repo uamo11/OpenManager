@@ -4182,4 +4182,7 @@
         <item quantity="many">%d de partes no se pudieron traducir: dan un error si se ejecutan.</item>
         <item quantity="other">%d partes no se pudieron traducir: dan un error si se ejecutan.</item>
     </plurals>
+    <string name="om_webdav_redirect_sign_in">Iniciar sesión donde redirija el servidor</string>
+    <string name="om_webdav_redirect_sign_in_summary">Para un dominio que redirige a otra dirección, como un servidor en casa. Esa dirección recibe tu usuario y contraseña.</string>
+    <string name="om_webdav_redirect_not_trusted_format">El servidor redirige a %1$s, que no recibió la contraseña. Para permitirlo, edita este servidor y activa «Iniciar sesión donde redirija el servidor».</string>
 </resources>

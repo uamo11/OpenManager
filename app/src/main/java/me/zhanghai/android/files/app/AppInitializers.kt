@@ -206,6 +206,9 @@ private fun initializeTerminalBinTools() {
         try {
             me.zhanghai.android.files.update.UpdateChecker.cleanupInstalledUpdateApks(application)
         } catch (_: Throwable) {}
+        try {
+            me.zhanghai.android.files.provider.archive.NestedArchiveCache.deleteOldCopies()
+        } catch (_: Throwable) {}
         ExitReasonLogger.logNewExits(application)
     }
 }

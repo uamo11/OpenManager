@@ -792,4 +792,7 @@
     <string name="om_dex_invalid_name">名称无效</string>
     <string name="om_dex_class_exists_format">%1$s 已存在</string>
     <string name="om_dex_tap_save_to_update">点击“保存”以更新压缩包</string>
+    <string name="om_webdav_redirect_sign_in">在服务器重定向到的地址登录</string>
+    <string name="om_webdav_redirect_sign_in_summary">适用于会重定向到其他地址的域名，例如家庭服务器。该地址会收到你的用户名和密码。</string>
+    <string name="om_webdav_redirect_not_trusted_format">服务器重定向到 %1$s，密码未发送给该地址。如需允许，请编辑此服务器并开启“在服务器重定向到的地址登录”。</string>
 </resources>

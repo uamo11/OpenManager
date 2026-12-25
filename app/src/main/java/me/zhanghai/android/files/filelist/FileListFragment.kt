@@ -94,6 +94,7 @@ import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.file.isViewableImage
 import me.zhanghai.android.files.file.isPdf
 import me.zhanghai.android.files.file.isDocx
+import me.zhanghai.android.files.provider.archive.ArchivePasswordRequiredException
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.isWritable
 import me.zhanghai.android.files.provider.linux.LinuxPath
@@ -202,10 +203,12 @@ import me.zhanghai.android.files.provider.document.isDocumentPath
 import me.zhanghai.android.files.provider.root.LibSuFileServiceLauncher
 import me.zhanghai.android.files.provider.root.ShizukuManager
 import me.zhanghai.android.files.provider.root.RootStrategy
+import me.zhanghai.android.files.provider.webdav.client.RedirectedSignInException
 import me.zhanghai.android.files.settings.SettingsActivity
 import me.zhanghai.android.files.storage.DocumentTree
 import me.zhanghai.android.files.storage.Storages
 import me.zhanghai.android.files.viewer.image.ImageViewerActivity
+import kotlin.coroutines.suspendCoroutine
 
 class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
     ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener, SplitApkDialogFragment.Listener,
@@ -1547,13 +1550,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
         // Show error layout for any inaccessible directory without files (includes back and home buttons)
         binding.layoutError.fadeToVisibilityUnsafe(isFailureWithoutFiles)
-        if (isFailureWithoutFiles && !isAndroidDataOrObbCurrent) {
-            val displayPathStr = currentPath.toDisplayPath(trailingSlash = true)
-            val deniedSubtitle = getString(R.string.om_stats_permission_denied)
-            binding.toolbar.subtitle = deniedSubtitle
-            currentStatsSubtitle = deniedSubtitle
-            onPathOrStatsChanged?.invoke(currentPath, deniedSubtitle)
-        }
         val throwable = (stateful as? Failure)?.throwable
         if (throwable != null) {
             throwable.printStackTrace()
@@ -1574,6 +1570,22 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 throwable is java.io.FileNotFoundException
 
             val isNotDir = throwable is java8.nio.file.NotDirectoryException
+
+            // The header said "Permission denied" whatever the problem was (user report).
+            if (isFailureWithoutFiles && !isAndroidDataOrObbCurrent) {
+                val subtitle = getString(
+                    when {
+                        isAccessDenied -> R.string.om_stats_permission_denied
+                        isNotFound -> R.string.path_not_found_title
+                        isNotDir -> R.string.path_not_directory_title
+                        throwable is ArchivePasswordRequiredException -> R.string.file_action_archive_password_title
+                        else -> R.string.path_error_title
+                    }
+                )
+                binding.toolbar.subtitle = subtitle
+                currentStatsSubtitle = subtitle
+                onPathOrStatsChanged?.invoke(currentPath, subtitle)
+            }
 
             val displayPathStr = currentPath.toDisplayPath(trailingSlash = true)
 
@@ -1643,7 +1655,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         binding.ivErrorIcon.setImageResource(R.drawable.shield_icon_white_24dp)
                         binding.ivErrorIcon.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#F44336"))
                         binding.tvErrorTitle.setText(R.string.om_remote_files_error_title)
-                        binding.errorText.text = if (isAccessDenied || isServerPermissionError(throwable)) {
+                        val redirected = generateSequence(throwable as Throwable) { it.cause }
+                            .firstOrNull { it is RedirectedSignInException }
+                        binding.errorText.text = if (redirected != null) {
+                            redirected.message
+                        } else if (isAccessDenied || isServerPermissionError(throwable)) {
                             getString(R.string.om_remote_files_error_denied)
                         } else {
                             getString(
@@ -1657,6 +1673,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         binding.btnErrorAction.setText(R.string.retry)
                         binding.btnErrorAction.setIconResource(R.drawable.ic_redo_24dp)
                         binding.btnErrorAction.setOnClickListener { viewModel.reload() }
+                    }
+                    // An archive with a password that holds the one being opened, or hides its names.
+                    throwable is ArchivePasswordRequiredException -> {
+                        binding.ivErrorIcon.setImageResource(R.drawable.lock_icon_white_24dp)
+                        binding.ivErrorIcon.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#FF9800"))
+                        binding.tvErrorTitle.setText(R.string.file_action_archive_password_title)
+                        binding.errorText.text = throwable.getMessage(requireContext())
+                        binding.btnGrantSafPermission.visibility = View.GONE
+                        binding.btnErrorAction.visibility = View.VISIBLE
+                        binding.btnErrorAction.setText(R.string.om_enc_password_hint)
+                        binding.btnErrorAction.setIconResource(R.drawable.lock_icon_white_24dp)
+                        binding.btnErrorAction.setOnClickListener { askArchivePassword(throwable) }
                     }
                     isAccessDenied -> {
                         binding.ivErrorIcon.setImageResource(R.drawable.shield_icon_white_24dp)
@@ -1696,7 +1724,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         }
                     }
                     isNotFound -> {
-                        binding.ivErrorIcon.setImageResource(R.drawable.file_generic_icon)
+                        binding.ivErrorIcon.setImageResource(R.drawable.file_icon_white_24dp)
                         binding.ivErrorIcon.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#FF9800"))
                         binding.tvErrorTitle.setText(R.string.path_not_found_title)
                         binding.errorText.text = getString(R.string.path_not_found_error, displayPathStr)
@@ -1709,7 +1737,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         }
                     }
                     isNotDir -> {
-                        binding.ivErrorIcon.setImageResource(R.drawable.file_generic_icon)
+                        binding.ivErrorIcon.setImageResource(R.drawable.file_icon_white_24dp)
                         binding.ivErrorIcon.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#9C27B0"))
                         binding.tvErrorTitle.setText(R.string.path_not_directory_title)
                         binding.errorText.text = getString(R.string.path_not_directory_error, displayPathStr)
@@ -1810,6 +1838,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             null
         }
         pendingHighlightKeepScroll = pendingHighlightPath != null
+    }
+
+    private fun askArchivePassword(exception: ArchivePasswordRequiredException) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val entered = suspendCoroutine<Boolean> { continuation ->
+                startActivity(exception.getUserAction(continuation, requireContext()).intent)
+            }
+            if (entered) viewModel.reload()
+        }
     }
 
     private fun applyPendingHighlightIfReady(): Boolean {

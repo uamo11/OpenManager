@@ -55,6 +55,9 @@ internal class ArchiveFileSystem(
 
     private var isRefreshNeeded = true
 
+    /** Where the archive is read from: itself, or its copy when it is inside another archive. */
+    private var readableFile: Path = archiveFile
+
     private var entries: Map<Path, ReadArchive.Entry>? = null
 
     private var tree: Map<Path, List<Path>>? = null
@@ -81,7 +84,7 @@ internal class ArchiveFileSystem(
                 throw IsDirectoryException(file.toString())
             }
             val inputStream = try {
-                ArchiveReader.newInputStream(archiveFile, passwords, entry)
+                ArchiveReader.newInputStream(readableFileLocked(), passwords, entry)
             } catch (e: ArchiveException) {
                 throw e.toFileSystemOrInterruptedIOException(file)
             } ?: throw NoSuchFileException(file.toString())
@@ -128,6 +131,19 @@ internal class ArchiveFileSystem(
             }
             isRefreshNeeded = true
         }
+        // The outer archive may have changed too.
+        (archiveFile as? ArchivePath)?.fileSystem?.refresh()
+    }
+
+    @Throws(IOException::class)
+    private fun readableFileLocked(): Path {
+        val archiveFile = archiveFile
+        if (archiveFile is ArchivePath &&
+            (readableFile == archiveFile || !readableFile.toFile().exists())
+        ) {
+            readableFile = NestedArchiveCache.readablePath(archiveFile)
+        }
+        return readableFile
     }
 
     @Throws(IOException::class)
@@ -137,7 +153,8 @@ internal class ArchiveFileSystem(
         }
         if (isRefreshNeeded) {
             val entriesAndTree = try {
-                ArchiveReader.readEntries(archiveFile, passwords, rootDirectory)
+                readableFile = archiveFile
+                ArchiveReader.readEntries(readableFileLocked(), passwords, rootDirectory)
             } catch (e: ArchiveException) {
                 throw e.toFileSystemOrInterruptedIOException(file)
             }

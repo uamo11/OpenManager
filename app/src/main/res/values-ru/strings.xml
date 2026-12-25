@@ -886,4 +886,7 @@
     <string name="om_dex_invalid_name">Недопустимое имя</string>
     <string name="om_dex_class_exists_format">%1$s уже существует</string>
     <string name="om_dex_tap_save_to_update">Нажмите «Сохранить», чтобы обновить архив</string>
+    <string name="om_webdav_redirect_sign_in">Входить по адресу перенаправления</string>
+    <string name="om_webdav_redirect_sign_in_summary">Для домена, который перенаправляет на другой адрес, например на домашний сервер. Этот адрес получит ваше имя пользователя и пароль.</string>
+    <string name="om_webdav_redirect_not_trusted_format">Сервер перенаправляет на %1$s, и пароль туда не отправлен. Чтобы разрешить это, измените этот сервер и включите «Входить по адресу перенаправления».</string>
 </resources>

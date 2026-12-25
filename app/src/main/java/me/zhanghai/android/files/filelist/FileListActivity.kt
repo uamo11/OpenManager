@@ -2913,14 +2913,15 @@ class FileListActivity : AppActivity() {
     private val panelLocation = IntArray(2)
     private val windowLocation = IntArray(2)
 
-    // Swipe up on the bottom bar opens the bookmarks (MT Manager gesture).
+    // Swipes on the bottom bar: up opens the bookmarks, sideways the side menu and the ⋮ menu.
     private var bookmarkSwipeDownY = Float.NaN
     private var bookmarkSwipeDownX = 0f
     private var bookmarkSwipeConsumed = false
 
     /**
-     * Watches touches that start on the bottom bar: a swipe up opens the bookmarks and cancels the
-     * button under the finger, a tap still goes to the button as usual.
+     * Watches touches that start on the bottom bar: a swipe up opens the bookmarks, one towards
+     * the end of the screen the side menu (as MT Manager) and one towards its start the ⋮ menu
+     * (user request). They cancel the button under the finger; a tap still goes to it as usual.
      */
     private fun handleBookmarkSwipe(ev: android.view.MotionEvent): Boolean {
         if (!this::bottomBarNormal.isInitialized) return false
@@ -2936,8 +2937,10 @@ class FileListActivity : AppActivity() {
             android.view.MotionEvent.ACTION_MOVE -> {
                 if (bookmarkSwipeConsumed) return true
                 if (!bookmarkSwipeDownY.isNaN()) {
-                    val threshold = 32 * resources.displayMetrics.density
-                    if (bookmarkSwipeDownY - ev.rawY > threshold) {
+                    val density = resources.displayMetrics.density
+                    val dx = ev.rawX - bookmarkSwipeDownX
+                    val isSideways = PanelSwipe.isSwipe(dx, ev.rawY - bookmarkSwipeDownY, 56 * density)
+                    if (isSideways || bookmarkSwipeDownY - ev.rawY > 32 * density) {
                         bookmarkSwipeConsumed = true
                         bookmarkSwipeDownY = Float.NaN
                         val cancel = android.view.MotionEvent.obtain(ev).apply {
@@ -2945,7 +2948,19 @@ class FileListActivity : AppActivity() {
                         }
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
-                        showBookmarks(bookmarkPanelForSwipe(bookmarkSwipeDownX))
+                        if (!isSideways) {
+                            showBookmarks(bookmarkPanelForSwipe(bookmarkSwipeDownX))
+                        } else {
+                            val isRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                            val opensDrawer = PanelSwipe.opensSideMenu(dx, isRtl)
+                            android.util.Log.i("OMPanels", "Bottom bar swipe opensDrawer=$opensDrawer")
+                            Haptics.tap(window.decorView)
+                            if (opensDrawer) {
+                                drawerLayout.openDrawer(GravityCompat.START)
+                            } else {
+                                showMTMoreMenu(btnMainMore)
+                            }
+                        }
                         return true
                     }
                 }

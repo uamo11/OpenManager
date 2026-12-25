@@ -128,6 +128,23 @@ class InstalledAppsActivity : AppActivity() {
         )
     }
 
+    /** E2E: a folder, an upload, a move and a download on a WebDAV server. */
+    private fun demoWebDavWrites(root: java8.nio.file.Path): String =
+        try {
+            val folder = root.resolve("om_redirect_${System.currentTimeMillis()}")
+            java8.nio.file.Files.createDirectory(folder)
+            val bytes = java.util.Random(42).let { random -> ByteArray(3_000_000).also { random.nextBytes(it) } }
+            java8.nio.file.Files.newOutputStream(folder.resolve("up.bin")).use { it.write(bytes) }
+            val moved = folder.resolve("moved.bin")
+            java8.nio.file.Files.move(folder.resolve("up.bin"), moved)
+            val read = java8.nio.file.Files.newInputStream(moved).use { it.readBytes() }
+            java8.nio.file.Files.delete(moved)
+            java8.nio.file.Files.delete(folder)
+            "writes=${if (read.contentEquals(bytes)) "ok" else "different"}"
+        } catch (e: Exception) {
+            "writes failed: $e"
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
@@ -189,15 +206,28 @@ class InstalledAppsActivity : AppActivity() {
             }
             // E2E (GitHub issue #6): connect to a plain HTTP WebDAV server on a private IP, as
             // "Connect and add" does, then show it in the file list.
-            intent.getStringExtra("DEMO_WEBDAV")?.let { address ->
+            // E2E: [user:password@]host:port; with DEMO_WEBDAV_TRUST the sign-in follows redirects.
+            intent.getStringExtra("DEMO_WEBDAV")?.let { demoAddress ->
+                val address = demoAddress.substringAfter('@')
+                val user = demoAddress.substringBefore('@', "")
+                val password = me.zhanghai.android.files.provider.webdav.client
+                    .PasswordAuthentication(user.substringAfter(':'))
+                val authentication = when {
+                    user.isEmpty() -> me.zhanghai.android.files.provider.webdav.client.NoneAuthentication
+                    intent.getBooleanExtra("DEMO_WEBDAV_TRUST", false) ->
+                        me.zhanghai.android.files.provider.webdav.client.RedirectedAuthentication(password)
+                    else -> password
+                }
+                val writes = intent.getBooleanExtra("DEMO_WEBDAV_WRITE", false)
                 val host = address.substringBefore(':')
                 val port = address.substringAfter(':', "80").toInt()
                 val server = me.zhanghai.android.files.storage.WebDavServer(
                     null, null,
                     me.zhanghai.android.files.provider.webdav.client.Authority(
-                        me.zhanghai.android.files.provider.webdav.client.Protocol.DAV, host, port, ""
+                        me.zhanghai.android.files.provider.webdav.client.Protocol.DAV, host, port,
+                        user.substringBefore(':')
                     ),
-                    me.zhanghai.android.files.provider.webdav.client.NoneAuthentication, ""
+                    authentication, ""
                 )
                 Thread {
                     me.zhanghai.android.files.storage.WebDavServerAuthenticator.addTransientServer(server)
@@ -205,14 +235,14 @@ class InstalledAppsActivity : AppActivity() {
                         val names = java8.nio.file.Files.newDirectoryStream(server.path).use { stream ->
                             stream.map { it.fileName.toString() }.sorted()
                         }
-                        "connected names=$names"
+                        "connected names=$names" + if (writes) " " + demoWebDavWrites(server.path) else ""
                     } catch (e: Exception) {
                         "failed: $e"
                     } finally {
                         me.zhanghai.android.files.storage.WebDavServerAuthenticator.removeTransientServer(server)
                     }
                     android.util.Log.i("OMWebDav", "http://$address $result")
-                    if (result.startsWith("connected")) {
+                    if (result.startsWith("connected") || user.isNotEmpty()) {
                         runOnUiThread {
                             me.zhanghai.android.files.storage.Storages.addOrReplace(server)
                             startActivity(

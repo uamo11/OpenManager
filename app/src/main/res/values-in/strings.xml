@@ -789,4 +789,7 @@
     <string name="om_dex_invalid_name">Nama tidak valid</string>
     <string name="om_dex_class_exists_format">%1$s sudah ada</string>
     <string name="om_dex_tap_save_to_update">Ketuk Simpan untuk memperbarui arsip</string>
+    <string name="om_webdav_redirect_sign_in">Masuk di alamat pengalihan server</string>
+    <string name="om_webdav_redirect_sign_in_summary">Untuk domain yang mengalihkan ke alamat lain, misalnya server di rumah. Alamat itu menerima nama pengguna dan sandi Anda.</string>
+    <string name="om_webdav_redirect_not_trusted_format">Server mengalihkan ke %1$s, yang tidak menerima sandi. Untuk mengizinkannya, edit server ini dan aktifkan “Masuk di alamat pengalihan server”.</string>
 </resources>

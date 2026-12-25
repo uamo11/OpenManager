@@ -127,6 +127,7 @@ fun Path.toDisplayPath(trailingSlash: Boolean = true): String {
 
 fun Path.toUserFriendlyString(): String = toDisplayPath(trailingSlash = false)
 
+/** An archive that is a real file: one inside another archive can be browsed, not extracted as a whole. */
 fun Path.isArchiveFile(mimeType: MimeType): Boolean = !isArchivePath && mimeType.isSupportedArchive
 
 val Path.isLocalPath: Boolean

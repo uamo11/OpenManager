@@ -26,6 +26,7 @@ import me.zhanghai.android.files.provider.webdav.client.Authority
 import me.zhanghai.android.files.provider.webdav.client.NoneAuthentication
 import me.zhanghai.android.files.provider.webdav.client.PasswordAuthentication
 import me.zhanghai.android.files.provider.webdav.client.Protocol
+import me.zhanghai.android.files.provider.webdav.client.RedirectedAuthentication
 import me.zhanghai.android.files.ui.UnfilteredArrayAdapter
 import me.zhanghai.android.files.util.ActionState
 import me.zhanghai.android.files.util.ParcelableArgs
@@ -146,7 +147,11 @@ class EditWebDavServerFragment : Fragment() {
                 if (authority.port != protocol.defaultPort) {
                     binding.portEdit.setText(authority.port.toString())
                 }
-                when (val authentication = server.authentication) {
+                val serverAuthentication = server.authentication
+                binding.redirectCheck.isChecked = serverAuthentication is RedirectedAuthentication
+                val authentication = (serverAuthentication as? RedirectedAuthentication)?.authentication
+                    ?: serverAuthentication
+                when (authentication) {
                     is PasswordAuthentication -> {
                         authenticationType = AuthenticationType.PASSWORD
                         binding.usernameEdit.setText(authority.username)
@@ -156,7 +161,7 @@ class EditWebDavServerFragment : Fragment() {
                         authenticationType = AuthenticationType.ACCESS_TOKEN
                         binding.accessTokenEdit.setText(authentication.accessToken)
                     }
-                    is NoneAuthentication -> authenticationType = AuthenticationType.NONE
+                    else -> authenticationType = AuthenticationType.NONE
                 }
                 binding.pathEdit.setText(server.relativePath)
                 binding.nameEdit.setText(server.customName)
@@ -224,6 +229,7 @@ class EditWebDavServerFragment : Fragment() {
         binding.passwordAuthenticationLayout.isVisible =
             authenticationType == AuthenticationType.PASSWORD
         binding.accessTokenLayout.isVisible = authenticationType == AuthenticationType.ACCESS_TOKEN
+        binding.redirectLayout.isVisible = authenticationType != AuthenticationType.NONE
     }
 
     private fun saveOrAdd() {
@@ -328,7 +334,13 @@ class EditWebDavServerFragment : Fragment() {
             return null
         }
         val authority = Authority(protocol, host!!, port!!, username!!)
-        return WebDavServer(args.server?.id, name, authority, authentication!!, path)
+        val serverAuthentication =
+            if (binding.redirectCheck.isChecked && authentication!! !is NoneAuthentication) {
+                RedirectedAuthentication(authentication)
+            } else {
+                authentication!!
+            }
+        return WebDavServer(args.server?.id, name, authority, serverAuthentication, path)
     }
 
     @Parcelize

@@ -13,4 +13,7 @@ class DavIOException(cause: IOException) : DavException(cause.message ?: "", cau
         get() = super.cause!!
 }
 
+/** The server redirects to an address that does not get the password unless the user says so. */
+class RedirectedSignInException(message: String, cause: Throwable) : DavException(message, cause)
+
 fun IOException.toDavException(): DavIOException = DavIOException(this)

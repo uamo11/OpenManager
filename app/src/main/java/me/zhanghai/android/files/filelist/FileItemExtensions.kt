@@ -18,6 +18,7 @@ import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.file.isMedia
 import me.zhanghai.android.files.file.isPdf
+import me.zhanghai.android.files.file.isSupportedArchive
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.document.documentSupportsThumbnail
@@ -68,10 +69,10 @@ val FileItem.isInsideRecycleBin: Boolean
     get() = path.isInsideRecycleBin
 
 val FileItem.isListable: Boolean
-    get() = attributes.isDirectory || isArchiveFile
+    get() = attributes.isDirectory || mimeType.isSupportedArchive
 
 val FileItem.listablePath: Path
-    get() = if (isArchiveFile) path.createArchiveRootPath() else path
+    get() = if (attributes.isDirectory) path else path.createArchiveRootPath()
 
 // @see PathAttributesFetcher.fetch
 val FileItem.supportsThumbnail: Boolean

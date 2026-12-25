@@ -80,7 +80,7 @@ fun DavResource.getFromCompat(offset: Long): Response =
         }
     }
 
-// This doesn't follow redirects since the request body is one-shot anyway.
+// This doesn't follow redirects since the request body is one-shot anyway: see Client.request().
 @Throws(DavException::class, IOException::class)
 fun DavResource.putCompat(
     ifETag: String? = null,
@@ -121,17 +121,45 @@ fun DavResource.putCompat(
             override fun onFailure(call: Call, e: IOException) {
                 exceptionRef = e
                 callbackLatch.countDown()
+                closeSource()
             }
 
             override fun onResponse(call: Call, response: Response) {
                 responseRef = response
                 callbackLatch.countDown()
+                closeSource()
+            }
+
+            // Nobody reads what is written from now on: without this, writing more than the pipe
+            // holds would wait forever when the server cannot be reached.
+            private fun closeSource() {
+                try {
+                    pipe.source.close()
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
             }
         }
     )
     return object : DelegateOutputStream(pipe.sink.buffer().outputStream()) {
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            try {
+                super.write(b, off, len)
+            } catch (e: IOException) {
+                if (callbackLatch.count > 0L) throw e
+                exceptionRef?.let { throw it }
+                checkStatus(responseRef!!)
+                throw e
+            }
+        }
+
         override fun close() {
-            super.close()
+            try {
+                super.close()
+            } catch (e: IOException) {
+                // The answer tells what happened, if there is one.
+                if (callbackLatch.count > 0L) throw e
+            }
             callbackLatch.await()
             exceptionRef?.let { throw it }
             checkStatus(responseRef!!)

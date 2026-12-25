@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.provider.webdav.client
 
+import android.os.SystemClock
 import java8.nio.file.Path as Java8Path
 import okhttp3.Response as OkHttpResponse
 import at.bitfire.dav4jvm.DavCollection
@@ -12,6 +13,7 @@ import at.bitfire.dav4jvm.DavResource
 import at.bitfire.dav4jvm.HttpUtils
 import at.bitfire.dav4jvm.Property
 import at.bitfire.dav4jvm.Response
+import at.bitfire.dav4jvm.UrlUtils
 import at.bitfire.dav4jvm.exception.ConflictException
 import at.bitfire.dav4jvm.exception.DavException
 import at.bitfire.dav4jvm.exception.ForbiddenException
@@ -27,15 +29,25 @@ import at.bitfire.dav4jvm.property.webdav.ResourceType
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.Instant
 import java.util.Collections
 import java.util.WeakHashMap
 import java8.nio.channels.SeekableByteChannel
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.okHttpClient
+import me.zhanghai.android.files.provider.common.DelegateOutputStream
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedOutputStream
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
+import me.zhanghai.android.files.provider.webdav.toFileSystemException
+import me.zhanghai.android.files.util.localizedText
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -56,6 +68,8 @@ object Client {
 
     private val clients = mutableMapOf<Authority, OkHttpClient>()
 
+    private val redirects = mutableMapOf<Authority, ServerRedirect>()
+
     private val collectionMemberCache = Collections.synchronizedMap(WeakHashMap<Path, Response>())
 
     @Throws(IOException::class)
@@ -64,7 +78,7 @@ object Client {
             var client = clients[authority]
             if (client == null) {
                 val authenticatorInterceptor =
-                    OkHttpAuthenticatorInterceptor(authenticator, authority)
+                    OkHttpAuthenticatorInterceptor(authenticator, authority, getRedirect(authority))
                 client = okHttpClient.newBuilder()
                     // Turn off follow redirects for PROPFIND.
                     .followRedirects(false)
@@ -78,10 +92,101 @@ object Client {
         }
     }
 
+    private fun getRedirect(authority: Authority): ServerRedirect =
+        synchronized(redirects) {
+            redirects.getOrPut(authority) { ServerRedirect { SystemClock.elapsedRealtime() } }
+        }
+
+    /**
+     * Runs [block] on the resource of [path], at the address the server redirects to if it is
+     * known. dav4jvm follows the redirects of the requests that only read; [isWrite] is for the
+     * others, that need to know the address before they are sent.
+     */
+    @Throws(DavException::class, IOException::class)
+    private fun <R> request(
+        path: Path,
+        isWrite: Boolean = false,
+        isListing: Boolean = false,
+        block: (OkHttpClient, HttpUrl) -> Pair<R, DavResource>
+    ): R {
+        val client = getClient(path.authority)
+        val redirect = getRedirect(path.authority)
+        val isTrusted = authenticator.getAuthentication(path.authority) is RedirectedAuthentication
+        if ((isWrite || (isTrusted && !isListing)) && !redirect.isKnown(path.url)) {
+            findRedirect(client, redirect, path)
+        }
+        val url = redirect.resolve(path.url)
+        return try {
+            runAt(client, redirect, path, url, isListing, block)
+        } catch (e: IOException) {
+            // The server is no longer where it was: ask for its address again.
+            if (url == path.url || !e.isConnectFailure) throw e
+            redirect.forget()
+            if (isWrite) findRedirect(client, redirect, path)
+            runAt(client, redirect, path, redirect.resolve(path.url), isListing, block)
+        }
+    }
+
+    private fun <R> runAt(
+        client: OkHttpClient,
+        redirect: ServerRedirect,
+        path: Path,
+        url: HttpUrl,
+        isListing: Boolean,
+        block: (OkHttpClient, HttpUrl) -> Pair<R, DavResource>
+    ): R {
+        val (result, resource) = block(client, url)
+        if (isListing) redirect.found(path.url, resource.location)
+        return result
+    }
+
+    /** Asks for the folder of [path], only to see where the server sends the request to. */
+    @Throws(IOException::class)
+    private fun findRedirect(client: OkHttpClient, redirect: ServerRedirect, path: Path) {
+        val url = path.url.resolve("./") ?: path.url
+        val resource = DavResource(client, url)
+        try {
+            resource.propfind(0, ResourceType.NAME) { _, _ -> }
+        } catch (e: DavException) {
+            // The request that follows tells what is wrong, if anything.
+        }
+        redirect.found(url, resource.location)
+    }
+
+    private val IOException.isConnectFailure: Boolean
+        get() = this is ConnectException || this is NoRouteToHostException ||
+            this is UnknownHostException || this is SSLHandshakeException ||
+            this is SSLPeerUnverifiedException ||
+            // Not while waiting for an answer: the server may have done what was asked.
+            (this is SocketTimeoutException && message?.contains("connect") == true)
+
+    /** Explains a refused sign-in at an address of another domain. */
+    private fun DavException.withRedirect(path: Path, resource: DavResource): DavException {
+        val host = resource.location.host
+        val isOtherDomain =
+            !UrlUtils.hostToDomain(host).equals(UrlUtils.hostToDomain(path.url.host), true)
+        return if (this is UnauthorizedException && isOtherDomain &&
+            authenticator.getAuthentication(path.authority).let {
+                it is PasswordAuthentication || it is AccessTokenAuthentication
+            }
+        ) {
+            RedirectedSignInException(
+                localizedText(
+                    R.string.om_webdav_redirect_not_trusted_format,
+                    "The server redirects to %1\$s, which did not get the password.", host
+                ), this
+            )
+        } else {
+            this
+        }
+    }
+
     @Throws(DavException::class)
     fun makeCollection(path: Path) {
         try {
-            DavResource(getClient(path.authority), path.url).mkCol(null) {}
+            request(path, isWrite = true) { client, url ->
+                DavResource(client, url).let { it.mkCol(null) {} to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -91,7 +196,9 @@ object Client {
     @Throws(DavException::class)
     fun makeFile(path: Path) {
         try {
-            put(path).close()
+            request(path, isWrite = true) { client, url ->
+                DavResource(client, url).let { it.putCompat().close() to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -101,7 +208,9 @@ object Client {
     @Throws(DavException::class)
     fun delete(path: Path) {
         try {
-            DavResource(getClient(path.authority), path.url).delete {}
+            request(path, isWrite = true) { client, url ->
+                DavResource(client, url).let { it.delete {} to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -115,7 +224,10 @@ object Client {
             throw IOException("Paths aren't on the same authority")
         }
         try {
-            DavResource(getClient(source.authority), source.url).move(target.url, false) {}
+            request(source, isWrite = true) { client, url ->
+                val targetUrl = getRedirect(source.authority).resolve(target.url)
+                DavResource(client, url).let { it.move(targetUrl, false) {} to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -128,7 +240,9 @@ object Client {
     @Throws(DavException::class)
     fun get(path: Path): InputStream =
         try {
-            DavResource(getClient(path.authority), path.url).getCompat("*/*", null)
+            request(path) { client, url ->
+                DavResource(client, url).let { it.getCompat("*/*", null) to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -137,30 +251,38 @@ object Client {
     @Throws(DavException::class)
     fun getFrom(path: Path, offset: Long): OkHttpResponse =
         try {
-            DavResource(getClient(path.authority), path.url).getFromCompat(offset)
+            request(path) { client, url ->
+                DavResource(client, url).let { it.getFromCompat(offset) to it }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
 
     @Throws(DavException::class)
     fun findCollectionMembers(path: Path): List<Path> =
-        buildList {
-            try {
-                DavCollection(getClient(path.authority), path.url)
-                    .propfind(1, *FILE_PROPERTIES) { response, relation ->
+        try {
+            request(path, isListing = true) { client, url ->
+                val collection = DavCollection(client, url)
+                val members = mutableListOf<Path>()
+                try {
+                    collection.propfind(1, *FILE_PROPERTIES) { response, relation ->
                         if (relation != Response.HrefRelation.MEMBER) {
                             return@propfind
                         }
-                        this += path.resolve(response.hrefName())
+                        members += path.resolve(response.hrefName())
                             .also {
                                 if (response.isSuccess()) {
                                     collectionMemberCache[it] = response
                                 }
                             }
                     }
-            } catch (e: IOException) {
-                throw e.toDavException()
+                } catch (e: DavException) {
+                    throw e.withRedirect(path, collection)
+                }
+                members to collection
             }
+        } catch (e: IOException) {
+            throw e.toDavException()
         }
 
     @Throws(DavException::class)
@@ -180,9 +302,14 @@ object Client {
             collectionMemberCache.remove(path)?.let { return it }
         }
         try {
-            return findProperties(
-                DavResource(getClient(path.authority), path.url), *FILE_PROPERTIES
-            )
+            return request(path, isListing = true) { client, url ->
+                val resource = DavResource(client, url)
+                try {
+                    findProperties(resource, *FILE_PROPERTIES) to resource
+                } catch (e: DavException) {
+                    throw e.withRedirect(path, resource)
+                }
+            }
         } catch (e: IOException) {
             throw e.toDavException()
         }
@@ -208,9 +335,9 @@ object Client {
     @Throws(DavException::class)
     fun openByteChannel(path: Path, isAppend: Boolean): SeekableByteChannel {
         try {
-            val client = getClient(path.authority)
-            val resource = DavResource(client, path.url)
-            val patchSupport = resource.getPatchSupport()
+            val (resource, patchSupport) = request(path) { client, url ->
+                DavResource(client, url).let { it to it.getPatchSupport() to it }
+            }
             return NotifyEntryModifiedSeekableByteChannel(
                 FileByteChannel(resource, patchSupport, isAppend), path as Java8Path
             )
@@ -240,7 +367,11 @@ object Client {
     fun put(path: Path): OutputStream =
         try {
             NotifyEntryModifiedOutputStream(
-                DavResource(getClient(path.authority), path.url).putCompat(), path as Java8Path
+                DavOutputStream(
+                    request(path, isWrite = true) { client, url ->
+                        DavResource(client, url).let { it.putCompat() to it }
+                    }, path.toString()
+                ), path as Java8Path
             )
         } catch (e: IOException) {
             throw e.toDavException()
@@ -263,6 +394,28 @@ object Client {
         }
     }
 
+    /** What the server answers to an upload is only known while writing it. */
+    private class DavOutputStream(
+        outputStream: OutputStream,
+        private val file: String
+    ) : DelegateOutputStream(outputStream) {
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            try {
+                super.write(b, off, len)
+            } catch (e: DavException) {
+                throw e.toFileSystemException(file)
+            }
+        }
+
+        override fun close() {
+            try {
+                super.close()
+            } catch (e: DavException) {
+                throw e.toFileSystemException(file)
+            }
+        }
+    }
+
     interface Path {
         val authority: Authority
         val url: HttpUrl
@@ -271,7 +424,8 @@ object Client {
 
     private class OkHttpAuthenticatorInterceptor(
         private val authenticator: Authenticator,
-        private val authority: Authority
+        private val authority: Authority,
+        private val redirect: ServerRedirect
     ) : AuthenticatorInterceptor {
         private var authenticatorInterceptorCache: Pair<Authentication, AuthenticatorInterceptor>? =
             null
@@ -285,7 +439,7 @@ object Client {
                     return cachedAuthenticatorInterceptor
                 }
             }
-            return authentication.createAuthenticatorInterceptor(authority).also {
+            return authentication.createAuthenticatorInterceptor(authority, redirect::isTarget).also {
                 authenticatorInterceptorCache = authentication to it
             }
         }

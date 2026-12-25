@@ -1,3 +1,21 @@
+# OpenManager v3.8.11: Archivos dentro de archivos, y deshacer siempre a mano
+
+### 📦 Un APK o un ZIP dentro de otro ZIP
+- **Arreglado «Not a directory»** al pulsar Ver en un APK que está dentro de un ZIP: ahora se abre como cualquier otro, y también los ZIP, JAR o APKS que lleve dentro.
+- Si el archivo de fuera tiene contraseña, puedes escribirla ahí mismo.
+- La pantalla de error dice qué pasó: antes la cabecera ponía «Permission denied» aunque el problema fuera otro.
+
+### ✍️ Editor de texto
+- **Deshacer y rehacer están siempre arriba**, junto a guardar. Se ven apagados cuando no hay nada que deshacer. En el teléfono, el nombre del archivo queda en la línea de debajo.
+
+### 👆 Barra inferior
+- **Desliza a la derecha** sobre ella para abrir el menú lateral y **a la izquierda** para abrir el menú ⋮. Hacia arriba siguen los marcadores.
+
+### 🌐 WebDAV
+- **Los dominios que redirigen a otra dirección funcionan del todo**: también al subir, crear carpetas, mover y borrar. Si el servidor cambia de puerto, OpenManager vuelve a preguntar dónde está.
+- Tu contraseña no se envía a otro dominio sin permiso: se activa en cada servidor con «Iniciar sesión donde redirija el servidor».
+- Si la conexión se corta durante una subida, ves el error en vez de una espera sin fin.
+
 # OpenManager v3.8.10: Instalar con root, sin falsos errores
 
 ### 📦 Instalar con root

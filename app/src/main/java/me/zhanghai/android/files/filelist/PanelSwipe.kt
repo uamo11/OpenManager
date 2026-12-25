@@ -23,6 +23,9 @@ object PanelSwipe {
         }
     }
 
+    /** On the bottom bar: the side menu comes from the start edge, following the finger. */
+    fun opensSideMenu(dx: Float, isRtl: Boolean): Boolean = if (isRtl) dx < 0 else dx > 0
+
     /** Clearly sideways and long enough to be a swipe, not a scroll or a tap. */
     fun isSwipe(dx: Float, dy: Float, minDistance: Float): Boolean =
         abs(dx) >= minDistance && abs(dx) >= 2.5f * abs(dy)

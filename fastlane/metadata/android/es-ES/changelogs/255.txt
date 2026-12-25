@@ -1,0 +1,4 @@
+• Arreglado «Not a directory»: un APK o un ZIP que está dentro de otro ZIP ya se abre
+• Editor: deshacer y rehacer siempre visibles arriba
+• Desliza sobre la barra inferior: a la derecha, menú lateral; a la izquierda, menú ⋮
+• WebDAV: los dominios que redirigen a otra dirección funcionan también al subir, mover y borrar

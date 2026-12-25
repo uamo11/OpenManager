@@ -1,0 +1,4 @@
+• Fixed "Not a directory": an APK or ZIP that is inside another ZIP now opens
+• Editor: undo and redo are always visible at the top
+• Swipe the bottom bar: right for the side menu, left for the ⋮ menu
+• WebDAV: domains that redirect to another address also work for uploading, moving and deleting

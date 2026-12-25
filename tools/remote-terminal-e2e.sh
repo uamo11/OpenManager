@@ -1349,6 +1349,54 @@ else
     fail "no test WebDAV server on the runner"
 fi
 
+log "=== WebDAV: a domain that redirects to another address, also for uploads (user request) ==="
+# As a home server behind a redirect: 10.0.2.2:8094 answers 302 to 127.0.0.1 (another "domain"),
+# where a server with a password listens (reached through adb reverse).
+rm -rf /tmp/om_dav_auth; mkdir -p /tmp/om_dav_auth; echo hi > /tmp/om_dav_auth/om_redirect_marker.txt
+nohup rclone serve webdav /tmp/om_dav_auth --addr 127.0.0.1:8092 --user om --pass secret42 -v > /tmp/om_dav_auth.log 2>&1 &
+echo "http://127.0.0.1:18092" > /tmp/om_dav_target
+nohup python3 tools/dav-redirect.py 8094 /tmp/om_dav_target > /tmp/om_dav_redirect.log 2>&1 &
+adb reverse tcp:18092 tcp:8092 >/dev/null; sleep 3
+# dav_redirect <extras>: connects and prints the result line.
+dav_redirect() {
+    adb logcat -c
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_WEBDAV om:secret42@10.0.2.2:8094 $*" >/dev/null 2>&1
+    for _ in $(seq 1 60); do adb logcat -d -s OMWebDav | grep -q "http://" && break; sleep 1; done
+    adb logcat -d -s OMWebDav | grep "http://" | tail -1 | sed 's/.*OMWebDav *: //' | tr -d '\r'
+}
+adb shell am force-stop $PKG; sleep 1
+dav=$(dav_redirect); log "      not trusted: $dav"; sleep 5
+shot 11c3_webdav_redirect_not_trusted
+if printf '%s' "$dav" | grep -q "failed: .*redirects to 127.0.0.1" && ! grep -q "om_redirect_marker" <<< "$dav" &&
+    find_contains "redirects to 127.0.0.1" >/dev/null; then
+    pass "the password is not sent to another domain, and the screen says where the server redirects to"
+else
+    fail "a redirect to another domain without permission: ${dav:-no result} (see 11c3_webdav_redirect_not_trusted)"
+fi
+adb shell am force-stop $PKG; sleep 1
+dav=$(dav_redirect --ez DEMO_WEBDAV_TRUST true --ez DEMO_WEBDAV_WRITE true); log "      trusted: $dav"; sleep 5
+shot 11c4_webdav_redirect_trusted
+if printf '%s' "$dav" | grep -q "om_redirect_marker.txt.* writes=ok" && find_text "om_redirect_marker.txt" >/dev/null; then
+    pass "with permission it lists, creates a folder, uploads, moves, downloads and deletes through the redirect"
+else
+    fail "through a redirect: ${dav:-no result}"
+    tail -8 /tmp/om_dav_auth.log | sed 's/^/      dav: /' | tee -a "$REPORT"
+fi
+# The home connection gets another port while the app is open: the old one no longer answers.
+adb reverse --remove tcp:18092 >/dev/null; adb reverse tcp:18093 tcp:8092 >/dev/null
+echo "http://127.0.0.1:18093" > /tmp/om_dav_target
+dav=$(dav_redirect --ez DEMO_WEBDAV_TRUST true --ez DEMO_WEBDAV_WRITE true); log "      another port: $dav"
+if printf '%s' "$dav" | grep -q "om_redirect_marker.txt.* writes=ok"; then
+    pass "when the server moves to another port the app asks for its address again"
+else
+    fail "after the server moved to another port: ${dav:-no result}"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb logcat -d > "$OUT/logcat_dav_redirect.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_dav_redirect.txt"; then fail "crash with a WebDAV redirect"; fi
+adb reverse --remove tcp:18093 >/dev/null 2>&1 || true
+pkill -f dav-redirect.py || true; pkill -f "127.0.0.1:8092" || true
+
 log "=== FTP server: temporary credentials and a QR code to connect ==="
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
@@ -5451,6 +5499,14 @@ if [ -n "$search_at" ] && [ "${search_y:-9999}" -lt 400 ]; then
 else
     fail "while editing, no Search icon on the toolbar (${search_at:-none})"
 fi
+# 3.8.11: Undo and Redo too, as in MT Manager (user report), without pushing any icon out.
+undo_at=$(find_text "Undo" "Deshacer"); redo_at=$(find_text "Redo" "Rehacer"); save_at=$(find_text "Save" "Guardar")
+more_at=$(find_text "More options" "Más opciones")
+if [ -n "$undo_at" ] && [ "$(printf '%s\n' "$undo_at" "$redo_at" "$save_at" "$search_at" "$more_at" | awk 'NF == 2 && $2 < 400 && $1 > last { n++; last = $1 } END { print n }')" = 5 ]; then
+    pass "Undo, Redo, Save, Search and ⋮ are on the toolbar, in this order"
+else
+    fail "toolbar: undo '$undo_at' redo '$redo_at' save '$save_at' search '$search_at' more '$more_at'"
+fi
 adb logcat -c
 at=$(find_text "More options" "Más opciones") && adb shell input tap $at
 sleep 2
@@ -5460,8 +5516,8 @@ log "      $menu_line"
 if printf '%s' "$menu_line" | grep -q "Word wrap" && printf '%s' "$menu_line" | grep -q "Line numbers" &&
     printf '%s' "$menu_line" | grep -q "Show spaces and tabs" && printf '%s' "$menu_line" | grep -q "Color theme" &&
     ! printf '%s' "$menu_line" | grep -q "Previous position" &&
-    { ! printf '%s' "$menu_line" | grep -q "bar=true" || ! printf '%s' "$menu_line" | grep -qE "\|Undo\||\|Redo\|"; }; then
-    pass "the ⋮ menu shows Word wrap, Line numbers, Show spaces and tabs and Color theme; Previous position and the bottom bar's Undo/Redo are not repeated in it"
+    [ -n "$undo_at" ]; then
+    pass "the ⋮ menu shows Word wrap, Line numbers, Show spaces and tabs and Color theme; Previous position is not repeated in it"
 else
     fail "the ⋮ menu is not as expected: $menu_line"
 fi
@@ -7327,6 +7383,88 @@ adb logcat -d > "$OUT/logcat_openwith.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_openwith.txt"; then fail "crash in Open with"; fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_oa
+
+log "=== An archive inside another one opens like a folder (user report: Not a directory) ==="
+python3 - "$OUT/om_outer.zip" "$OUT/om_locked.zip" <<'PY2'
+import io, os, sys, zipfile
+def packed(entries, method=zipfile.ZIP_DEFLATED):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", method) as z:
+        for name, content in entries:
+            z.writestr(name, content)
+    return data.getvalue()
+deep = packed([("deep_marker.txt", "deep")])
+apk = packed([("AndroidManifest.xml", "x"), ("res/inner_marker.txt", "inner"), ("assets/deep.zip", deep),
+              ("lib/big.so", os.urandom(6_000_000))])
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("folder/base.apk", apk)
+    z.writestr("folder/inner.zip", deep)
+PY2
+adb shell rm -rf /sdcard/om_nest; adb shell mkdir -p /sdcard/om_nest
+adb push "$OUT/om_outer.zip" /sdcard/om_nest/outer.zip >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_nest" >/dev/null; sleep 5
+pos=$(wait_text 15 "outer.zip") && adb shell input tap $pos; sleep 3
+pos=$(wait_text 10 "folder") && adb shell input tap $pos; sleep 3
+if pos=$(wait_text 10 "base.apk"); then
+    adb shell input tap $pos; sleep 4
+    shot 82b_apk_inside_zip_dialog
+    pos=$(find_text "View" "Ver") && adb shell input tap $pos; sleep 5
+    shot 82c_apk_inside_zip
+    if find_text "AndroidManifest.xml" >/dev/null && pos=$(find_text "res"); then
+        pass "View opens an APK that is inside a ZIP"
+        adb shell input tap $pos; sleep 3
+        find_text "inner_marker.txt" >/dev/null && pass "its folders open too" || fail "a folder of the inner APK did not open"
+        adb shell input keyevent KEYCODE_BACK; sleep 3
+        pos=$(find_text "assets") && adb shell input tap $pos; sleep 3
+        pos=$(find_text "deep.zip") && adb shell input tap $pos; sleep 4
+        shot 82d_zip_inside_apk_inside_zip
+        find_text "deep_marker.txt" >/dev/null && pass "and a ZIP inside that APK" || fail "a ZIP inside the inner APK did not open"
+        for _ in 1 2 3; do adb shell input keyevent KEYCODE_BACK; sleep 3; done
+        shot 82e_back_to_the_outer_zip
+        find_text "base.apk" >/dev/null && find_text "inner.zip" >/dev/null &&
+            pass "Back returns to the folder of the outer ZIP" || fail "Back did not return to the outer ZIP"
+    else
+        fail "an APK inside a ZIP does not open (see 82c_apk_inside_zip)"
+    fi
+else
+    fail "base.apk not listed inside outer.zip"
+fi
+copies=$(adb logcat -d -s OMNestedArchive | grep "read from" | sort -u)
+printf '%s\n' "$copies" | tail -4 | sed 's/^/      /' | tee -a "$REPORT"
+if [ "$(adb shell "su 0 ls /data/data/$PKG/cache/nested_archives" 2>/dev/null | grep -c part)" = 0 ]; then
+    pass "no half-made copy is left"
+else
+    fail "half-made copies in the cache"
+fi
+adb logcat -d > "$OUT/logcat_nested.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_nested.txt"; then fail "crash with an archive inside another"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_nest
+
+log "=== Bottom bar: swipe right opens the side menu, swipe left the ⋮ menu (user request) ==="
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 5
+read -r sx sy <<< "$(node_center_by_id btnBottomSwap)"
+adb logcat -c
+adb shell input swipe $((sx - 150)) $sy $((sx + 250)) $((sy - 10)) 250; sleep 2
+shot 82f_bar_swipe_right
+right=$(adb logcat -d -s OMPanels | grep -o "opensDrawer=[a-z]*" | tail -1)
+drawer=$(find_text "More tools" "Más herramientas" >/dev/null || grep -q "drawerItemMoreTools" "$OUT/ui.xml" && echo open || echo closed)
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb logcat -c
+adb shell input swipe $((sx + 150)) $sy $((sx - 250)) $((sy - 10)) 250; sleep 2
+shot 82g_bar_swipe_left
+left=$(adb logcat -d -s OMPanels | grep -o "opensDrawer=[a-z]*" | tail -1)
+popup=$(adb shell dumpsys window windows 2>/dev/null | grep -c "PopupWindow:")
+adb shell input keyevent KEYCODE_BACK; sleep 1
+if [ "$right" = "opensDrawer=true" ] && [ "$drawer" = open ] && [ "$left" = "opensDrawer=false" ] && [ "${popup:-0}" -ge 1 ]; then
+    pass "swipes on the bottom bar open the side menu and the ⋮ menu"
+else
+    fail "swipes on the bottom bar: right '$right' drawer $drawer, left '$left' popups $popup"
+fi
+adb shell am force-stop $PKG; sleep 1
 
 log "=== Back clears a selection; long press on bottom buttons is customizable (user requests) ==="
 adb shell rm -rf /sdcard/om_bk; adb shell mkdir -p /sdcard/om_bk

@@ -35,6 +35,7 @@ import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.archive.outermostArchiveFile
 import me.zhanghai.android.files.util.copyText
 import androidx.core.content.getSystemService
 import android.content.ClipboardManager
@@ -89,7 +90,7 @@ object PayloadInfoDialog {
     /** Next to the payload, or next to the OTA zip it is in: `<folder>/<name>_img/`. */
     fun outputDirFor(path: Path): java.io.File? = runCatching {
         if (path.isArchivePath) {
-            val zip = path.archiveFile.toFile()
+            val zip = path.outermostArchiveFile.toFile()
             java.io.File(zip.parentFile, zip.nameWithoutExtension + "_img")
         } else {
             val file = path.toFile()

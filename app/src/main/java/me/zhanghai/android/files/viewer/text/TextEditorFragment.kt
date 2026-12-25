@@ -246,8 +246,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
         val activity = requireActivity() as AppCompatActivity
         activity.lifecycleScope.launchWhenCreated {
-            activity.setSupportActionBar(binding.toolbar)
-            activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+            setupActionBar(activity)
             updateSubtitle()
         }
 
@@ -893,8 +892,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             insertIfEditable { editor.commitText("\n", true) }
         }
         addKeyDivider()
-        addIconKey(R.drawable.ic_undo_24dp, R.string.text_editor_undo) { if (editor.canUndo()) editor.undo() }
-        addIconKey(R.drawable.ic_redo_24dp, R.string.text_editor_redo) { if (editor.canRedo()) editor.redo() }
         addIconKey(R.drawable.search_icon_control_normal_24dp, R.string.text_editor_search) { toggleSearchPanel() }
         addKeyDivider()
         // Brackets, quotes and operators (an opening one wraps the selection)
@@ -1838,13 +1835,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.menu.findItem(R.id.action_syntax_highlighting)?.isChecked =
             context?.let { TextEditorSettings.isSyntaxHighlighting(it) } ?: true
         menuBinding.readOnlyItem.isChecked = isReadOnly
-        // Undo and redo are keys of the bottom bar: in the menu only while it is hidden (read-only,
-        // or turned off in the preferences). Search stays on the toolbar while editing too, as in
-        // MT Manager: its bar key is off screen until the bar is scrolled (Telegram report, YAML).
+        // Undo, redo and search are always on the toolbar, as in MT Manager: as keys of the bottom
+        // bar they were off screen until it was scrolled (Telegram reports).
         val barShown = this::binding.isInitialized && binding.symbolBar.visibility == View.VISIBLE
-        menuBinding.undoItem.isVisible = !barShown
-        menuBinding.redoItem.isVisible = !barShown
-        menuBinding.searchItem.isVisible = true
+        // Six icons do not fit in a screen this narrow; ⋮ > Read-only does the same as the lock.
+        menuBinding.toggleEditItem.isVisible = resources.configuration.screenWidthDp >= 350
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             // E2E: what the ⋮ menu offers (its popup is not in uiautomator's dump).
             val shown = (0 until menu.size()).map { menu.getItem(it) }
@@ -2053,8 +2048,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (hidden || view == null) return
         // Shown again in the window: its toolbar, title and colors are the window's again.
         val activity = requireActivity() as AppCompatActivity
-        activity.setSupportActionBar(binding.toolbar)
-        activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setupActionBar(activity)
         updateTitle()
         updateSubtitle()
         applyTheme(currentTheme)
@@ -2118,8 +2112,21 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             return
         }
         if (!this::binding.isInitialized) return
-        menuBinding.undoItem.isEnabled = editor.canUndo()
-        menuBinding.redoItem.isEnabled = editor.canRedo()
+        setToolbarItemEnabled(menuBinding.undoItem, editor.canUndo())
+        setToolbarItemEnabled(menuBinding.redoItem, editor.canRedo())
+    }
+
+    /** Dimmed when there is nothing to do, as MT Manager. */
+    private fun setToolbarItemEnabled(item: MenuItem, enabled: Boolean) {
+        item.isEnabled = enabled
+        item.icon?.mutate()?.alpha = if (enabled) 255 else 90
+    }
+
+    /** On a phone the icons take the width: the file name is in the strip below the toolbar. */
+    private fun setupActionBar(activity: AppCompatActivity) {
+        activity.setSupportActionBar(binding.toolbar)
+        activity.supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        activity.supportActionBar?.setDisplayShowTitleEnabled(resources.configuration.screenWidthDp >= 480)
     }
 
     private fun onTextStateChanged(state: DataState<CharSequence>) {

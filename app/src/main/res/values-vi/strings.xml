@@ -694,4 +694,7 @@
     <string name="om_dex_invalid_name">Tên không hợp lệ</string>
     <string name="om_dex_class_exists_format">%1$s đã tồn tại</string>
     <string name="om_dex_tap_save_to_update">Nhấn Lưu để cập nhật tệp nén</string>
+    <string name="om_webdav_redirect_sign_in">Đăng nhập tại địa chỉ máy chủ chuyển hướng đến</string>
+    <string name="om_webdav_redirect_sign_in_summary">Dành cho tên miền chuyển hướng đến địa chỉ khác, chẳng hạn máy chủ tại nhà. Địa chỉ đó sẽ nhận tên người dùng và mật khẩu của bạn.</string>
+    <string name="om_webdav_redirect_not_trusted_format">Máy chủ chuyển hướng đến %1$s và địa chỉ này chưa nhận được mật khẩu. Để cho phép, hãy sửa máy chủ này và bật “Đăng nhập tại địa chỉ máy chủ chuyển hướng đến”.</string>
 </resources>
