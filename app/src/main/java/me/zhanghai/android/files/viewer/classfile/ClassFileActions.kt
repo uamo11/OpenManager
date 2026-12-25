@@ -46,7 +46,9 @@ object ClassFileActions {
             setTitle(path.fileName.toString())
             setItems(options) { _, which ->
                 when (which) {
-                    0 -> openInEditor(activity) { ClassFileEditing.prepareJava(activity, path) }
+                    0 -> JavaToolsPlugin.require(activity) {
+                        openInEditor(activity) { ClassFileEditing.prepareJava(activity, path) }
+                    }
                     1 -> openInEditor(activity) { ClassFileEditing.prepareBytecode(activity, path) }
                     2 -> HexEditorActivity.start(activity, path)
                     else -> activity.startActivity(
@@ -85,19 +87,22 @@ object ClassFileActions {
             Toast.makeText(activity, R.string.om_jar_to_dex_needs_android_8, Toast.LENGTH_LONG).show()
             return
         }
-        convert(activity, path, R.string.om_jar_to_dex) { source, name, folder, work, _ ->
-            val made = JarToDex.convert(source, File(work, "dex").apply { mkdirs() })
-            // More than 65,536 methods do not fit in one DEX.
-            made.zip(freeNames(folder, name, made.size)) to 0
+        JavaToolsPlugin.require(activity) {
+            convert(activity, path, R.string.om_jar_to_dex) { source, name, folder, work, _ ->
+                val made = JarToDex.convert(source, File(work, "dex").apply { mkdirs() })
+                // More than 65,536 methods do not fit in one DEX.
+                made.zip(freeNames(folder, name, made.size)) to 0
+            }
         }
     }
 
     fun dexToJar(activity: FragmentActivity, path: Path) {
-        convert(activity, path, R.string.om_dex_to_jar) { source, name, folder, work, progress ->
-            val classes = DexToClasses(listOf(source))
-            val jar = File(work, "classes.jar")
-            jar.outputStream().buffered().use { classes.writeJar(it, progress) }
-            listOf(jar to freeName(folder, name, "jar")) to classes.failedMethods + classes.failedClasses
+        JavaToolsPlugin.require(activity) {
+            convert(activity, path, R.string.om_dex_to_jar) { source, name, folder, work, progress ->
+                val jar = File(work, "classes.jar")
+                val failed = jar.outputStream().buffered().use { DexToJar.convert(listOf(source), it, progress) }
+                listOf(jar to freeName(folder, name, "jar")) to failed
+            }
         }
     }
 

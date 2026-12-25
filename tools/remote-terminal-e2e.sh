@@ -9501,9 +9501,21 @@ class_log() {
 adb logcat -c; jump_to /sdcard/om_jar/
 if pos=$(wait_text 15 "demo.jar"); then adb shell input tap $pos; sleep 2; fi
 shot 95a_jar_menu
-if pos=$(find_text "Convert to DEX (Jar2Dex)" "Convertir a DEX (Jar2Dex)"); then adb shell input tap $pos; fi
-made=$(class_log "Converted to" 120); sleep 1
+if pos=$(find_text "Convert to DEX (Jar2Dex)" "Convertir a DEX (Jar2Dex)"); then adb shell input tap $pos; sleep 2; fi
+# 3.8.20: D8, dex2jar and CFR are a plugin, downloaded the first time and once.
+shot 95a_java_tools_offer
+offered=no; if find_text "Java tools" "Herramientas de Java" >/dev/null; then offered=yes; fi
+if pos=$(find_text "Install" "INSTALL" "Instalar" "INSTALAR"); then adb shell input tap $pos; fi
+sleep 1; shot 95a_java_tools_download
+made=$(class_log "Converted to" 180); sleep 1
 shot 95b_jar_to_dex
+tools_files=$(adb shell "run-as $PKG ls -l files/om_extensions/plugins/org.openmanager.java-tools/code" 2>/dev/null | tr -d '\r' | awk 'NF>5{print $1, $NF}' | paste -sd, -)
+log "      Java tools: offered $offered · $(adb logcat -d -s OMClass 2>/dev/null | grep -o 'Java tools loaded.*' | tail -1) · $tools_files"
+if [ "$offered" = yes ] && [ -n "$made" ] && printf '%s' "$tools_files" | grep -q "^-r--r--r--.*classes.dex\|^-r--------.*classes.dex"; then
+    pass "the Java tools plugin is downloaded the first time, and the conversion goes on by itself"
+else
+    fail "the Java tools plugin: offered $offered, made '$made', files '$tools_files' (see 95a_java_tools_offer, 95a_java_tools_download)"
+fi
 adb shell "cp /sdcard/om_jar/demo.dex /data/local/tmp/om_demo.dex; chmod 444 /data/local/tmp/om_demo.dex" 2>/dev/null
 got=$(timeout 60 adb shell "dalvikvm -cp /data/local/tmp/om_demo.dex Demo" 2>&1 | tr -d '\r' | grep "^OM-" | head -1)
 adb shell rm -f /data/local/tmp/om_demo.dex

@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">使用全部存储空间</string>
     <string name="om_tool_set_storage_desc">关闭时：只能看到 OM2 中自己的文件夹，看不到您的照片和其他文件。对之后打开的终端生效。</string>
     <string name="om_tool_remove_folder_format">文件夹 %1$s 不会被删除。</string>
+    <string name="om_java_tools_name">Java 工具</string>
+    <string name="om_java_tools_needed_format">此功能需要“Java 工具”插件（含 D8、dex2jar 和 CFR）。只需下载一次（%1$s），之后无需联网即可使用。</string>
+    <string name="om_java_tools_off">“Java 工具”插件已停用。</string>
+    <string name="om_java_tools_turn_on">启用</string>
+    <string name="om_java_tools_missing">未安装“Java 工具”插件</string>
+    <string name="om_java_tools_needs_android_7">Java 工具需要 Android 7 或更高版本</string>
 </resources>

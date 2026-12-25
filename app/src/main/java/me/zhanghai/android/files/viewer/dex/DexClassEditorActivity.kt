@@ -263,6 +263,13 @@ class DexClassEditorActivity : AppActivity() {
             return
         }
         if (isDecompilingJava) return
+        // What stays if the download is turned down.
+        binding.etJavaCode.setText(R.string.om_java_tools_missing)
+        me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.require(this) { decompileJavaCode() }
+    }
+
+    private fun decompileJavaCode() {
+        if (isDecompilingJava) return
         isDecompilingJava = true
         binding.progressBar.visibility = View.VISIBLE
         binding.etJavaCode.setText(R.string.dex_decompile_progress)
@@ -279,7 +286,8 @@ class DexClassEditorActivity : AppActivity() {
     }
 
     private fun exportJavaFile() {
-        val code = cachedJavaCode ?: binding.etJavaCode.text.toString()
+        // The screen may show a message in its place.
+        val code = cachedJavaCode.orEmpty()
         if (code.isBlank() || code.startsWith("// Class '")) {
             Toast.makeText(this, R.string.om_dex_no_valid_java, Toast.LENGTH_SHORT).show()
             return

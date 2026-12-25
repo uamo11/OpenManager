@@ -172,12 +172,14 @@ object OmExtensionStorage {
         writeAtomically(File(dir, CATALOG_CACHE_FILE), obj.toString())
     }
 
-    fun installPackageFiles(targetDir: File, pkg: OmPackage) {
+    /** [prepare] gets the new files before they replace the old ones. */
+    fun installPackageFiles(targetDir: File, pkg: OmPackage, prepare: (File) -> Unit = {}) {
         val parent = targetDir.parentFile!!.apply { mkdirs() }
         val staging = File(parent, "${targetDir.name}.tmp-${System.nanoTime()}")
         try {
             staging.mkdirs()
             OmPackageSecurity.writeEntries(pkg.entries, staging)
+            prepare(staging)
             if (targetDir.exists()) targetDir.deleteRecursively()
             if (!staging.renameTo(targetDir)) {
                 staging.copyRecursively(targetDir, overwrite = true)

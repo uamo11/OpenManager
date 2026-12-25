@@ -15,6 +15,13 @@ import java.io.File
 import java.util.zip.ZipFile
 
 class JavaDecompilerEngineTest {
+    @org.junit.Before
+    fun useThePlugin() =
+        me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.useForTests(me.zhanghai.android.files.javatools.JavaToolsImpl())
+
+    @org.junit.After
+    fun forgetIt() = me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.useForTests(null)
+
 
     @Test
     fun testNormalizeClassName() {

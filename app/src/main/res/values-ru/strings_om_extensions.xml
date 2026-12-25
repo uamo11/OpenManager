@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Использовать всё хранилище</string>
     <string name="om_tool_set_storage_desc">Выключено: видна только его папка в OM2, а не ваши фотографии и остальные файлы. Действует для следующего открытого терминала.</string>
     <string name="om_tool_remove_folder_format">Папка %1$s не удаляется.</string>
+    <string name="om_java_tools_name">Инструменты Java</string>
+    <string name="om_java_tools_needed_format">Для этого нужен плагин «Инструменты Java» с D8, dex2jar и CFR. Он загружается один раз (%1$s) и затем работает без подключения.</string>
+    <string name="om_java_tools_off">Плагин «Инструменты Java» выключен.</string>
+    <string name="om_java_tools_turn_on">Включить</string>
+    <string name="om_java_tools_missing">Плагин «Инструменты Java» не установлен</string>
+    <string name="om_java_tools_needs_android_7">Для инструментов Java нужен Android 7 или новее</string>
 </resources>

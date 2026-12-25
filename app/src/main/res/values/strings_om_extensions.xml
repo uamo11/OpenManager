@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Use all my storage</string>
     <string name="om_tool_set_storage_desc">Off: it only sees its folder in OM2, and not your photos or the rest of your files. It applies to the next terminal you open.</string>
     <string name="om_tool_remove_folder_format">The folder %1$s is not deleted.</string>
+    <string name="om_java_tools_name">Java tools</string>
+    <string name="om_java_tools_needed_format">This needs the Java tools plugin, with D8, dex2jar and CFR. It is downloaded once (%1$s) and then works without a connection.</string>
+    <string name="om_java_tools_off">The Java tools plugin is turned off.</string>
+    <string name="om_java_tools_turn_on">Turn on</string>
+    <string name="om_java_tools_missing">The Java tools plugin is not installed</string>
+    <string name="om_java_tools_needs_android_7">The Java tools need Android 7 or later</string>
 </resources>

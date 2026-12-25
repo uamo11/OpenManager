@@ -100,7 +100,17 @@ object OmStoreClient {
         }
     }
 
-    private fun downloadBytes(startUrl: String, maxBytes: Int): ByteArray {
+    /**
+     * Installs a plugin the app itself asks for, from its fixed address. [onProgress] gets the
+     * percentage, and throwing from it stops it.
+     */
+    suspend fun downloadAndInstallPlugin(context: Context, url: String, onProgress: (Int) -> Unit): OmPluginManifest =
+        withContext(Dispatchers.IO) {
+            val bytes = downloadBytes(url, OmPackageSecurity.MAX_PACKAGE_FILE_BYTES.toInt(), onProgress)
+            OmPluginManager.installFromBytes(context.filesDir, bytes).getOrThrow()
+        }
+
+    private fun downloadBytes(startUrl: String, maxBytes: Int, onProgress: (Int) -> Unit = {}): ByteArray {
         var current = startUrl
         repeat(MAX_REDIRECTS + 1) {
             if (!OmPackageSecurity.isSafeHttpsUrl(current)) {
@@ -138,6 +148,7 @@ object OmStoreClient {
                         total += n
                         if (total > maxBytes) throw OmSecurityException("Download exceeds $maxBytes bytes")
                         out.write(buf, 0, n)
+                        if (declared > 0) onProgress((total * 100L / declared).toInt().coerceAtMost(100))
                     }
                     out.toByteArray()
                 }

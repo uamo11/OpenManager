@@ -17,6 +17,13 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ApktoolPathAndCancellationTest {
+    @org.junit.Before
+    fun useThePlugin() =
+        me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.useForTests(me.zhanghai.android.files.javatools.JavaToolsImpl())
+
+    @org.junit.After
+    fun forgetIt() = me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.useForTests(null)
+
 
     @Test
     fun testApktoolPathHierarchy() {

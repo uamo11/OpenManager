@@ -609,7 +609,7 @@ class OmStoreActivity : AppActivity() {
             setPadding(0, dp(8), 0, 0)
         }
         meta.addView(TextView(this).apply {
-            text = m.permissions.joinToString(" · ").ifEmpty { "no permissions" }
+            text = m.permissions.joinToString(" · ").ifEmpty { getString(R.string.om_ext_no_permissions) }
             textSize = 11f
             typeface = Typeface.MONOSPACE
             setTextColor(palette.accentColor)

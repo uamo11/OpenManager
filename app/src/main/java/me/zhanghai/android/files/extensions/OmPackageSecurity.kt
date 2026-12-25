@@ -43,7 +43,8 @@ object OmPackageSecurity {
     const val MANIFEST_NAME = "manifest.json"
 
     const val PLUGIN_MAX_ENTRIES = 64
-    const val PLUGIN_MAX_BYTES = 4L * 1024 * 1024
+    /** The code of a plugin (see [OmPluginCode]) is some 4 MB. */
+    const val PLUGIN_MAX_BYTES = 8L * 1024 * 1024
     const val THEME_MAX_ENTRIES = 128
     const val THEME_MAX_BYTES = 8L * 1024 * 1024
 
@@ -86,6 +87,7 @@ object OmPackageSecurity {
                 }
                 val manifest = OmPluginManifest.fromJson(json)
                 validatePluginManifest(manifest)
+                if (manifest.code.isNotEmpty()) OmPluginCode.verify(manifest.code, entries[OmPluginCode.FILE_NAME])
                 OmPackage(manifest, null, entries)
             }
             OM_FORMAT_THEME -> {
@@ -511,7 +513,13 @@ object OmPackageSecurity {
             if (permission !in OmPermission.ALL) throw OmSecurityException("Unknown permission \"$permission\"")
         }
         val isLocked = manifest.tool?.isLocked == true
-        if (manifest.actions.size !in (if (isLocked) 0..0 else 1..32)) {
+        if (manifest.code.isNotEmpty()) {
+            // The app calls it where it needs it: it is nothing else, so nothing else is asked for.
+            if (manifest.code !in OmPluginCode.trusted) throw OmSecurityException("Unknown code \"${manifest.code}\"")
+            if (manifest.tool != null || manifest.actions.isNotEmpty() || manifest.permissions.isNotEmpty()) {
+                throw OmFormatException("A plugin with code for the app has no tool, actions or permissions")
+            }
+        } else if (manifest.actions.size !in (if (isLocked) 0..0 else 1..32)) {
             throw OmFormatException(if (isLocked) "A tool with its own screen has no actions" else "A plugin needs 1 to 32 actions")
         }
         if (manifest.actions.distinctBy { it.id }.size != manifest.actions.size) {

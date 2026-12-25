@@ -15,13 +15,24 @@ import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.viewer.text.EditorTheme
 import me.zhanghai.android.files.viewer.text.FastSyntaxScanner
 import me.zhanghai.android.files.viewer.text.SyntaxLanguage
+import me.zhanghai.android.files.javatools.JavaToolsImpl
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** 3.8.6: JAR to DEX, DEX to JAR, and the bytecode of a class as text. */
 class JarAndDexTest {
+    private val tools = JavaToolsImpl()
+
+    @Before
+    fun useThePlugin() = JavaToolsPlugin.useForTests(tools)
+
+    @After
+    fun forgetIt() = JavaToolsPlugin.useForTests(null)
+
     private fun <T> withFolder(work: (File) -> T): T {
         val folder = Files.createTempDirectory("jar_dex").toFile()
         try {
@@ -80,9 +91,7 @@ class JarAndDexTest {
         assertEquals(listOf("classes.dex"), made.map { it.name })
 
         val back = File(folder, "back.jar")
-        val classes = DexToClasses(made)
-        back.outputStream().use { out -> classes.writeJar(out) { _, _, _ -> } }
-        assertEquals(0, classes.failedMethods + classes.failedClasses)
+        assertEquals(0, back.outputStream().use { out -> DexToJar.convert(made, out) { _, _, _ -> } })
 
         // Only the classes of the new JAR, and Kotlin's.
         val parent = object : ClassLoader(javaClass.classLoader) {
@@ -100,7 +109,9 @@ class JarAndDexTest {
         }
 
         val name = Sample::class.java.name.replace('.', '/')
-        val java = JavaSource.decompile(name, classes::translate)
+        val classes = tools.openDex(made)
+        val java = tools.decompile(name, classes::translate)
+        assertEquals(name, tools.nameOf(classes.translate(name)!!))
         assertTrue(java, java.contains("String work(String") && java.contains("catch (NumberFormatException"))
         assertTrue(java, java.contains("class Counter"))
     }
@@ -118,7 +129,8 @@ class JarAndDexTest {
         }
         assertThrows(IOException::class.java) { JarToDex.convert(broken, dex) }
         val notDex = File(folder, "classes.dex").apply { writeText("not a dex, whatever its name says".repeat(9)) }
-        assertThrows(IOException::class.java) { DexToClasses(listOf(notDex)) }
+        assertThrows(IOException::class.java) { tools.openDex(listOf(notDex)) }
+        assertThrows(IOException::class.java) { tools.nameOf("not a class".toByteArray()) }
         Unit
     }
 

@@ -251,4 +251,45 @@ class OmPackageSecurityTest {
             OmPackageSecurity.validatePluginManifest(base.copy(screenshots = listOf("https://127.0.0.1/a.png")))
         }
     }
+
+    /** 3.8.20: the Java tools. The app runs this code itself, so it only takes the one it knows. */
+    @Test
+    fun onlyTheKnownCodeIsInstalled() {
+        val code = makeZip(mapOf("classes.dex" to "one".toByteArray(), "classes2.dex" to "two".toByteArray(), "other.txt" to ByteArray(3)))
+        fun manifest(extra: String = "", name: String = "java_tools") = """{"format":"omplugin","schemaVersion":1,
+            "id":"org.openmanager.java-tools","name":"Java tools","version":"1.0.0","author":"uamo11",
+            "description":"d","permissions":[],"actions":[],"code":"$name"$extra}""".toByteArray()
+        val known = OmPluginCode.trusted
+        assertTrue(known.getValue(OmPluginCode.JAVA_TOOLS).matches(Regex("[0-9a-f]{64}")))
+        val filesDir = tempFolder.newFolder()
+        val folder = OmExtensionStorage.pluginDir(filesDir, "org.openmanager.java-tools")
+        try {
+            // Not the one written in the app.
+            assertThrows(OmSecurityException::class.java) {
+                OmPackageSecurity.readPackage(makeZip(mapOf("manifest.json" to manifest(), "code.jar" to code)))
+            }
+            OmPluginCode.trusted = mapOf(OmPluginCode.JAVA_TOOLS to OmPackageSecurity.sha256Hex(code))
+            assertThrows(OmFormatException::class.java) { OmPackageSecurity.readPackage(makeZip(mapOf("manifest.json" to manifest()))) }
+            assertThrows(OmSecurityException::class.java) {
+                OmPackageSecurity.readPackage(makeZip(mapOf("manifest.json" to manifest(name = "other"), "code.jar" to code)))
+            }
+
+            OmExtensionStorage.resetCacheForTests()
+            val installed = OmPluginManager.installFromBytes(
+                filesDir, makeZip(mapOf("manifest.json" to manifest(), "code.jar" to code))
+            ).getOrThrow()
+            assertEquals(OmPluginCode.JAVA_TOOLS, OmPluginManifest.fromJson(installed.toJson()).code)
+            assertEquals(listOf("one", "two"), OmPluginCode.dexFiles(folder).map { it.readText() })
+            assertTrue(OmPluginCode.dexFiles(folder).none { it.name == "other.txt" })
+            assertTrue(OmPluginCode.isReady(folder, OmPluginCode.JAVA_TOOLS))
+            assertFalse(java.io.File(folder, "code.jar").exists())
+
+            // A later version of the app works with other code: this one is asked for again.
+            OmPluginCode.trusted = mapOf(OmPluginCode.JAVA_TOOLS to "0".repeat(64))
+            assertFalse(OmPluginCode.isReady(folder, OmPluginCode.JAVA_TOOLS))
+        } finally {
+            OmPluginCode.trusted = known
+            OmExtensionStorage.resetCacheForTests()
+        }
+    }
 }

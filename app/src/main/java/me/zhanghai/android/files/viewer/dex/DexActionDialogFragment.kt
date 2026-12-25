@@ -145,7 +145,9 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                         }
                         hostActivity.startActivity(intent)
                     } else {
-                        exportJavaZip(hostActivity, path)
+                        me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.require(hostActivity) {
+                            exportJavaZip(hostActivity, path)
+                        }
                     }
                 }
             }

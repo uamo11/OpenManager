@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 258
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.14'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 259
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.20'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -110,8 +110,6 @@ android {
                     '/META-INF/DEPENDENCIES',
                     '/META-INF/INDEX.LIST',
                     'META-INF/*.version',
-                    // D8's own lists of what each Android version has (3 MB in the APK): it works without them.
-                    'resources/*',
             ]
             pickFirsts += [
                     '**/*.txt',
@@ -147,6 +145,7 @@ def omSentinelOut = layout.buildDirectory.dir('generated/omSentinel/jniLibs')
 // The NDK of `ndkVersion` (AGP installs it if missing), resolved when the task runs.
 def omSentinelNdk = androidComponents.sdkComponents.ndkDirectory
 android.sourceSets.main.jniLibs.srcDirs += omSentinelOut
+android.sourceSets.test.java.srcDir rootProject.file('tools/java-tools/src')
 tasks.register('buildOmSentinel') {
     def crateDir = rootProject.file('native/om-sentinel')
     inputs.dir(new File(crateDir, 'src'))
@@ -470,19 +469,6 @@ dependencies {
     // QR codes of the FTP server address (Nayuki's encoder: one small class, no Android deps).
     implementation 'io.nayuki:qrcodegen:1.8.0'
 
-    // Java of a DEX, and DEX to JAR: dex2jar makes the class files and CFR decompiles them.
-    implementation('de.femtopedia.dex2jar:dex-translator:2.4.39') {
-        // A copy of ASM and of the old dx, and what only its command line and its tests need.
-        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-external'
-        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-base-cmd'
-        exclude group: 'org.ow2.asm', module: 'asm-util'
-    }
-    // dex2jar leaves it out, for its copy.
-    implementation 'org.ow2.asm:asm:9.11.1'
-    implementation 'org.benf:cfr:0.152'
-    // JAR to DEX: D8. Only what it needs is left in the APK (see proguard-rules.pro).
-    implementation 'com.android.tools:r8:8.13.19'
-
     // Dex Editor Plus: smali-dexlib2, smali-baksmali, and smali
     def smali_version = '3.0.9'
     implementation ("com.android.tools.smali:smali-dexlib2:$smali_version") {
@@ -496,6 +482,15 @@ dependencies {
     }
 
     testImplementation 'junit:junit:4.13.2'
+    // The Java tools plugin (tools/java-tools), which the app downloads: the JVM tests use its source.
+    testImplementation('de.femtopedia.dex2jar:dex-translator:2.4.39') {
+        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-external'
+        exclude group: 'de.femtopedia.dex2jar', module: 'd2j-base-cmd'
+        exclude group: 'org.ow2.asm', module: 'asm-util'
+    }
+    testImplementation 'org.ow2.asm:asm:9.11.1'
+    testImplementation 'org.benf:cfr:0.152'
+    testImplementation 'com.android.tools:r8:8.13.19'
     // The real org.json for JVM tests (android.jar only has stubs that throw).
     testImplementation 'org.json:json:20240303'
 }

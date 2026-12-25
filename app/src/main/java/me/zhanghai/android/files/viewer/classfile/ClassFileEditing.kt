@@ -23,7 +23,6 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException
 import me.zhanghai.android.files.viewer.text.TextEditorActivity
-import org.objectweb.asm.ClassReader
 
 /**
  * A `.class` file, loose or inside a JAR, in the code editor: its bytecode as text, which is
@@ -48,14 +47,11 @@ object ClassFileEditing {
     /** The Java of [path], in a file for the editor; call off the main thread. */
     @Throws(IOException::class)
     fun prepareJava(context: Context, path: Path): File {
+        val tools = JavaToolsPlugin.tools()
         val bytes = read(path)
-        val name = try {
-            ClassReader(bytes).className
-        } catch (e: RuntimeException) {
-            throw IOException(e.message ?: "not a class file", e)
-        }
+        val name = tools.nameOf(bytes)
         val java = ClassFolder(path, name).use { others ->
-            onBigStack { JavaSource.decompile(name) { if (it == name) bytes else others.read(it) } }
+            onBigStack { tools.decompile(name) { if (it == name) bytes else others.read(it) } }
         }
         val file = File(folder(context, path), simpleName(path) + ".java")
         file.writeText(java)

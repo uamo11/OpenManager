@@ -119,7 +119,9 @@ object OmPluginManager {
         val pkg = OmPackageSecurity.readPackage(zipBytes, expectedSha256)
         val manifest = pkg.plugin ?: throw OmFormatException("This package is a theme (.omtheme), not a plugin")
         val targetDir = OmExtensionStorage.pluginDir(filesDir, manifest.id)
-        OmExtensionStorage.installPackageFiles(targetDir, pkg)
+        OmExtensionStorage.installPackageFiles(targetDir, pkg) { staging ->
+            if (manifest.code.isNotEmpty()) OmPluginCode.unpack(staging, manifest.code)
+        }
         val sha = OmPackageSecurity.sha256Hex(zipBytes)
         val updated = OmExtensionStorage.updateIndex(filesDir) { idx ->
             val previous = idx.plugins.firstOrNull { it.manifest.id == manifest.id }

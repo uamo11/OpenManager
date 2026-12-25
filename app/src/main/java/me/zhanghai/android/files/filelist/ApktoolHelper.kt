@@ -119,7 +119,11 @@ object ApktoolHelper {
         activity: Activity,
         apkPath: Path,
         onComplete: ((Path?) -> Unit)? = null
-    ) {
+    ) = me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.require(activity) {
+        startDecompileJava(activity, apkPath, onComplete)
+    }
+
+    private fun startDecompileJava(activity: Activity, apkPath: Path, onComplete: ((Path?) -> Unit)?) {
         if (ApktoolExecutionService.isRunning()) {
             Toast.makeText(activity, R.string.om_apktool_already_running, Toast.LENGTH_SHORT).show()
             showProgressDialog(activity)

@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Dùng toàn bộ bộ nhớ</string>
     <string name="om_tool_set_storage_desc">Tắt: chỉ thấy thư mục của nó trong OM2, không thấy ảnh hay các tệp khác của bạn. Áp dụng cho terminal mở lần sau.</string>
     <string name="om_tool_remove_folder_format">Thư mục %1$s không bị xóa.</string>
+    <string name="om_java_tools_name">Công cụ Java</string>
+    <string name="om_java_tools_needed_format">Tính năng này cần plugin Công cụ Java, gồm D8, dex2jar và CFR. Chỉ tải xuống một lần (%1$s), sau đó dùng được khi không có mạng.</string>
+    <string name="om_java_tools_off">Plugin Công cụ Java đang tắt.</string>
+    <string name="om_java_tools_turn_on">Bật</string>
+    <string name="om_java_tools_missing">Chưa cài plugin Công cụ Java</string>
+    <string name="om_java_tools_needs_android_7">Công cụ Java cần Android 7 trở lên</string>
 </resources>

@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Usar todo o armazenamento</string>
     <string name="om_tool_set_storage_desc">Desativado: ele só vê a pasta dele em OM2, e não suas fotos nem o resto dos seus arquivos. Vale para o próximo terminal que você abrir.</string>
     <string name="om_tool_remove_folder_format">A pasta %1$s não é apagada.</string>
+    <string name="om_java_tools_name">Ferramentas Java</string>
+    <string name="om_java_tools_needed_format">Isto precisa do plugin Ferramentas Java, com D8, dex2jar e CFR. Ele é baixado uma única vez (%1$s) e depois funciona sem conexão.</string>
+    <string name="om_java_tools_off">O plugin Ferramentas Java está desativado.</string>
+    <string name="om_java_tools_turn_on">Ativar</string>
+    <string name="om_java_tools_missing">O plugin Ferramentas Java não está instalado</string>
+    <string name="om_java_tools_needs_android_7">As ferramentas Java precisam do Android 7 ou posterior</string>
 </resources>

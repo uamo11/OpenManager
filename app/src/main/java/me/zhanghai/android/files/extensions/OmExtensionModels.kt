@@ -369,7 +369,9 @@ data class OmPluginManifest(
     val settings: List<OmPluginSetting> = emptyList(),
     val tool: OmTool? = null,
     val translations: Map<String, Map<String, String>> = emptyMap(),
-    val credit: OmCredit? = null
+    val credit: OmCredit? = null,
+    /** Code that the app itself runs, which it must know: see [OmPluginCode]. */
+    val code: String = ""
 ) {
     val localizedDescription: String get() = translations.textFor("description") ?: description
 
@@ -395,6 +397,7 @@ data class OmPluginManifest(
         tool?.let { put("tool", it.toJson()) }
         if (translations.isNotEmpty()) put("translations", translations.toTranslationsJson())
         credit?.let { put("credit", it.toJson()) }
+        if (code.isNotEmpty()) put("code", code)
     }
 
     companion object {
@@ -415,7 +418,8 @@ data class OmPluginManifest(
             settings = json.objectList("settings").map { OmPluginSetting.fromJson(it) },
             tool = (json.opt("tool") as? JSONObject)?.let { OmTool.fromJson(it) },
             translations = json.localizedTexts(),
-            credit = OmCredit.fromJson(json.opt("credit") as? JSONObject)
+            credit = OmCredit.fromJson(json.opt("credit") as? JSONObject),
+            code = json.stringOrNull("code").orEmpty()
         )
 
         fun parse(text: String): OmPluginManifest = fromJson(OmJson.parseObject(text))

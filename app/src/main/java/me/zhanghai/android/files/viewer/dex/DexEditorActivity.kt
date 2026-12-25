@@ -992,7 +992,10 @@ class DexEditorActivity : AppActivity() {
         return super.onOptionsItemSelected(item)
     }
 
-    private fun exportAllJavaSources() {
+    private fun exportAllJavaSources() =
+        me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin.require(this) { confirmExportJavaSources() }
+
+    private fun confirmExportJavaSources() {
         val primaryEntry = dexEntries.firstOrNull() ?: return
         val dex = primaryEntry.localFile
         if (!dex.exists()) {

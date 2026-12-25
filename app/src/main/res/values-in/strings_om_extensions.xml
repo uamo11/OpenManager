@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Pakai seluruh penyimpanan</string>
     <string name="om_tool_set_storage_desc">Nonaktif: hanya melihat foldernya di OM2, bukan foto atau file Anda yang lain. Berlaku untuk terminal berikutnya yang Anda buka.</string>
     <string name="om_tool_remove_folder_format">Folder %1$s tidak dihapus.</string>
+    <string name="om_java_tools_name">Alat Java</string>
+    <string name="om_java_tools_needed_format">Ini memerlukan plugin Alat Java, dengan D8, dex2jar, dan CFR. Cukup diunduh sekali (%1$s), lalu berfungsi tanpa koneksi.</string>
+    <string name="om_java_tools_off">Plugin Alat Java dinonaktifkan.</string>
+    <string name="om_java_tools_turn_on">Aktifkan</string>
+    <string name="om_java_tools_missing">Plugin Alat Java belum terpasang</string>
+    <string name="om_java_tools_needs_android_7">Alat Java memerlukan Android 7 atau yang lebih baru</string>
 </resources>

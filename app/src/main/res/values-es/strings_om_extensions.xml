@@ -151,4 +151,10 @@
     <string name="om_tool_set_storage">Usar todo mi almacenamiento</string>
     <string name="om_tool_set_storage_desc">Desactivado: solo ve su carpeta en OM2, y no tus fotos ni el resto de tus archivos. Se aplica a la próxima terminal que abras.</string>
     <string name="om_tool_remove_folder_format">La carpeta %1$s no se borra.</string>
+    <string name="om_java_tools_name">Herramientas de Java</string>
+    <string name="om_java_tools_needed_format">Esto necesita el plugin Herramientas de Java, con D8, dex2jar y CFR. Se descarga una sola vez (%1$s) y después funciona sin conexión.</string>
+    <string name="om_java_tools_off">El plugin Herramientas de Java está desactivado.</string>
+    <string name="om_java_tools_turn_on">Activar</string>
+    <string name="om_java_tools_missing">El plugin Herramientas de Java no está instalado</string>
+    <string name="om_java_tools_needs_android_7">Las herramientas de Java necesitan Android 7 o posterior</string>
 </resources>

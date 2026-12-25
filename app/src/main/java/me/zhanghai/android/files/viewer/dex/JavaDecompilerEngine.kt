@@ -20,8 +20,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import me.zhanghai.android.files.viewer.classfile.BIG_STACK
-import me.zhanghai.android.files.viewer.classfile.DexToClasses
-import me.zhanghai.android.files.viewer.classfile.JavaSource
+import me.zhanghai.android.files.viewer.classfile.JavaToolsPlugin
 import me.zhanghai.android.files.viewer.classfile.onBigStack
 
 /**
@@ -30,13 +29,17 @@ import me.zhanghai.android.files.viewer.classfile.onBigStack
  */
 object JavaDecompilerEngine {
 
+    /** `Lcom/foo/Bar;`, `com.foo.Bar` or `com/foo/Bar` as `com/foo/Bar`. */
+    private fun internalName(name: String): String =
+        if (name.startsWith("L") && name.endsWith(";")) name.substring(1, name.length - 1) else name.replace('.', '/')
+
     /** The classes of an open DEX or APK, with the last class files that were asked for. */
     private class Classes(dexFiles: List<File>) {
-        private val dex = DexToClasses(dexFiles)
+        private val dex = JavaToolsPlugin.tools().openDex(dexFiles)
         private var kept = 0
         private val files = LinkedHashMap<String, ByteArray>(64, 0.75f, true)
 
-        val names: Collection<String> get() = dex.classNames
+        val names: Collection<String> get() = dex.names()
 
         @Synchronized
         fun classFile(name: String): ByteArray? {
@@ -217,14 +220,14 @@ object JavaDecompilerEngine {
 
     private fun java(classes: Classes, name: String, dexFiles: () -> List<File>): String =
         try {
-            JavaSource.decompile(name, classes::classFile)
+            JavaToolsPlugin.tools().decompile(name, classes::classFile)
         } catch (e: Throwable) {
             smaliInComment(dexFiles(), name, e)
         }
 
     /** Decompiles one class of a DEX or an APK. The inner classes come inside. */
     fun decompileClass(inputFile: File, classDescriptorOrName: String): String {
-        val name = DexToClasses.internalName(classDescriptorOrName.trim())
+        val name = internalName(classDescriptorOrName.trim())
         return withWorkFolder(inputFile.parentFile ?: File(".")) { folder ->
             val dexFiles by lazy { extractDexFiles(inputFile, folder) }
             try {
