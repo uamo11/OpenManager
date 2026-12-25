@@ -22,6 +22,8 @@ class UpdateCheckerLogicTest {
         assertTrue(UpdateChecker.isVersionNewer("1.9.51", "1.9.50"))
         assertTrue(UpdateChecker.isVersionNewer("v1.9.51", "1.9.50"))
         assertTrue(UpdateChecker.isVersionNewer("1.10.0", "1.9.50"))
+        assertTrue(UpdateChecker.isVersionNewer("3.8.10", "3.8.9"))
+        assertFalse(UpdateChecker.isVersionNewer("3.8.9", "3.8.10"))
         assertTrue(UpdateChecker.isVersionNewer("2.0.0", "1.9.50"))
         assertTrue(UpdateChecker.isVersionNewer("1.9.50.1", "1.9.50"))
 
