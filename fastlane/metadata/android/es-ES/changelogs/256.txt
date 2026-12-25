@@ -1,2 +1,3 @@
 • Nuevo plugin Linux (Ubuntu): Ubuntu 26.04 LTS con apt en la terminal, 35 MB de descarga, sin root y sin Termux
 • Ubuntu solo ve su propia carpeta, OM2/ubuntu-plugin, salvo que le permitas usar todo tu almacenamiento
+• Corregido: en algunos teléfonos con Android antiguo, git y otros programas de los plugins con Linux se cerraban al empezar

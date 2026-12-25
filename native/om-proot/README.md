@@ -4,9 +4,11 @@
 [talloc](https://talloc.samba.org) 2.6.0, which it needs. They run the Linux tools that plugins
 install (opencode, uv, Claude Code...) without root and without Termux.
 
-- `proot/`: its `src/` folder as published, licensed GPL-2.0-or-later (`COPYING`). One change:
-  `arch.h` leaves out the 32-bit loader when `OM_NO_LOADER_32BIT` is defined, because every tool is
-  64-bit.
+- `proot/`: its `src/` folder as published, licensed GPL-2.0-or-later (`COPYING`). Two changes:
+  - `arch.h` leaves out the 32-bit loader when `OM_NO_LOADER_32BIT` is defined, because every tool
+    is 64-bit.
+  - `tracee/event.c`: on kernels older than 4.8, which evaluate seccomp before the sysenter stop,
+    PRoot stopped with an assertion at the first syscall after a `clone()`.
 - `talloc/`: `talloc.c` and `talloc.h` as published, LGPL-3.0-or-later. `replace.h` is ours and
   stands in for Samba's portability library.
 - Built for Android 7 (API 24) or later: it needs `getifaddrs()`.

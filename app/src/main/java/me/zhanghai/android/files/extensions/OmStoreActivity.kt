@@ -1251,7 +1251,7 @@ class OmStoreActivity : AppActivity() {
         }
     }
 
-    /** What a Linux may see changes now, also for the terminals that are already open. */
+    /** What a Linux may see, from the next time it starts: one that is running keeps what it had. */
     private fun applyAccess(manifest: OmPluginManifest) {
         if (manifest.tool?.isSystem == true && OmTools.isReady(this, manifest)) OmLinux.refreshLinks(this)
     }

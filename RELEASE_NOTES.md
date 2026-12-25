@@ -10,6 +10,9 @@
 - La primera vez te pregunta si quieres darle todo el almacenamiento. Solo una vez: después lo cambias en los ajustes del plugin.
 - Al desinstalarlo se borra todo lo que instaló; esa carpeta se queda.
 
+### 🐧 Linux en teléfonos con Android antiguo
+- En algunos teléfonos con un núcleo Linux anterior a 4.8 (Android 7 y algunos posteriores), git, `apk add` y otros programas de los plugins se cerraban nada más empezar. Corregido.
+
 # OpenManager v3.8.11: Archivos dentro de archivos, y deshacer siempre a mano
 
 ### 📦 Un APK o un ZIP dentro de otro ZIP
