@@ -338,6 +338,15 @@ if pos=$(find_text "contacts"); then adb shell input tap $pos; sleep 3; fi
 shot 33_sqlite 2
 stop_app
 
+log "=== Plugins and themes ==="
+# With the panels behind, and time to download the catalog and its icons.
+panels "Documents" "DCIM/Camera"; demo store; sleep 12
+pos=$(find_desc "Store") || pos=$(find_text "Store"); [ -n "$pos" ] && adb shell input tap $pos
+shot 50_store 12
+pos=$(find_text "Repos") && adb shell input tap $pos
+shot 51_store_repos 3
+stop_app
+
 log "=== Languages ==="
 for spec in "zh-CN:20_lang_zh" "ru:21_lang_ru" "pt-BR:22_lang_pt" "es:23_lang_es" "en:24_lang_en" "in:25_lang_in" "vi:26_lang_vi"; do
     loc=${spec%%:*}; name=${spec#*:}
