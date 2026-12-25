@@ -192,7 +192,9 @@ if [ "$(ui switchKeyboardCorrection checked)" = true ]; then
 else
     fail "the switch of the corrections is not in the preferences, or not on"
 fi
-adb logcat -d 2>/dev/null | grep -A25 "FATAL EXCEPTION" > "$OUT/fatal.txt" && fail "crash (see fatal.txt)"
+# Only ours: Gmail and others of the emulator crash on their own.
+adb logcat -d 2>/dev/null | grep -A25 "FATAL EXCEPTION" > "$OUT/fatal.txt"
+grep -q "Process: $PKG" "$OUT/fatal.txt" && fail "crash (see fatal.txt)"
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_kb
 rm -f "$OUT/ui.xml" "$OUT/taps.txt"
