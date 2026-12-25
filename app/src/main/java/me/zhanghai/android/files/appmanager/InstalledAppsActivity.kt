@@ -245,7 +245,7 @@ class InstalledAppsActivity : AppActivity() {
                     )
                 }
                 me.zhanghai.android.files.storage.Storages.addOrReplace(server)
-                startActivity(me.zhanghai.android.files.filelist.FileListActivity.createViewIntent(server.path))
+                startActivity(me.zhanghai.android.files.filelist.FileListActivity.createViewIntent(server.path!!))
             }
             // E2E: open a file inside an APK in the text editor, with a text change to make (the
             // test then taps Save: it must be written back into the APK).
