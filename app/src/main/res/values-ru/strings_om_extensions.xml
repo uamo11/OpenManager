@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Разброс</string>
     <string name="om_proxy_detail_rate">Ответы</string>
     <string name="om_proxy_detail_score">Оценка</string>
+    <string name="om_tool_access_title">Защита ваших файлов</string>
+    <string name="om_tool_access_text_format">%1$s видит только свою папку:\n\n%2$s\n\nТак его программы не могут видеть или менять остальные ваши файлы, например фотографии. Разрешить доступ ко всему хранилищу?\n\nВопрос задаётся один раз: это можно изменить в настройках плагина.</string>
+    <string name="om_tool_access_folder">Только его папка</string>
+    <string name="om_tool_access_all">Всё хранилище</string>
+    <string name="om_tool_access_outside_format">%1$s видит только %2$s. Это можно изменить в настройках плагина.</string>
+    <string name="om_tool_set_storage">Использовать всё хранилище</string>
+    <string name="om_tool_set_storage_desc">Выключено: видна только его папка в OM2, а не ваши фотографии и остальные файлы. Действует для следующего открытого терминала.</string>
+    <string name="om_tool_remove_folder_format">Папка %1$s не удаляется.</string>
 </resources>

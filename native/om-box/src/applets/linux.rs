@@ -3,7 +3,10 @@
 //!
 //! Everything lives in `$OM_LINUX_DIR` (the app's files/om-linux):
 //!   rootfs/       Alpine, extracted by the app
-//!   tools/NAME    how to run NAME: lines `runtime=linux|android`, `exec=PATH`, `arg=...`, `env=K=V`
+//!   tools/NAME    how to run NAME: lines `runtime=linux|android`, `exec=PATH`, `arg=...`, `env=K=V`,
+//!                 and `system=ID` and `folder=NAME` for the ones of another Linux
+//!   systems/ID/   another Linux that a plugin brings (Ubuntu), used instead of rootfs/ by its tools
+//!   access/ID     "all" if the user lets that Linux use all the storage; without it, only its folder
 //!   home/         HOME of the tools that are native Android programs
 //!   open/         addresses that a tool wants to show in the browser, read by the app
 //!
@@ -27,6 +30,8 @@ macro_rules! say {
 
 const LINUX_PATH: &str = "/root/.local/bin:/root/.venv/bin:/root/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const STORAGE: &str = "/storage/emulated/0";
+/// Where each Linux with its own storage has its folder.
+const FOLDERS: &str = "/storage/emulated/0/OM2";
 
 #[derive(Debug, PartialEq, Default)]
 pub struct Tool {
@@ -34,14 +39,41 @@ pub struct Tool {
     pub exec: String,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    pub system: Option<System>,
+}
+
+/// A Linux other than Alpine: `systems/ID`, and the name of its folder in the storage.
+#[derive(Debug, PartialEq, Default, Clone)]
+pub struct System {
+    pub id: String,
+    pub folder: String,
+}
+
+impl System {
+    /// The parts come from a file that only the app writes; they become paths, so they are checked again.
+    fn new(id: &str, folder: &str) -> Option<System> {
+        let plain = |s: &str| !s.starts_with('.') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
+        (!id.is_empty() && plain(id) && plain(folder)).then(|| System { id: id.into(), folder: folder.into() })
+    }
+}
+
+/// What a program sees of the phone's storage.
+#[derive(Debug, PartialEq)]
+pub enum Access {
+    All,
+    Folder(PathBuf),
+    Nothing,
 }
 
 pub fn parse_tool(text: &str) -> Option<Tool> {
     let mut tool = Tool::default();
+    let (mut system, mut folder) = ("", "");
     for line in text.lines() {
         let Some((key, value)) = line.split_once('=') else { continue };
         match key {
             "runtime" => tool.android = value == "android",
+            "system" => system = value,
+            "folder" => folder = value,
             "exec" => tool.exec = value.to_string(),
             "arg" => tool.args.push(value.to_string()),
             "env" => {
@@ -51,6 +83,10 @@ pub fn parse_tool(text: &str) -> Option<Tool> {
             }
             _ => {}
         }
+    }
+    if !system.is_empty() {
+        // Without a valid one it would run in Alpine, which sees all the storage.
+        tool.system = Some(System::new(system, folder)?);
     }
     (!tool.exec.is_empty()).then_some(tool)
 }
@@ -78,11 +114,21 @@ pub fn main(args: &[OsString]) -> i32 {
     if rest.first().is_some_and(|a| a == "--") {
         rest = &rest[1..];
     }
+    // For the app, that prepares it: without access to the storage.
+    let mut system = None;
+    if rest.len() > 1 && rest[0] == "--system" {
+        system = System::new(&rest[1].to_string_lossy(), "");
+        if system.is_none() {
+            say!("om-linux: invalid system");
+            return 126;
+        }
+        rest = &rest[2..];
+    }
     let mut command: Vec<OsString> = rest.to_vec();
     if command.is_empty() {
         command = vec!["/bin/sh".into(), "-l".into()];
     }
-    run_linux(command, &[])
+    run_linux(command, &[], system.as_ref())
 }
 
 pub fn run_tool(tool: Tool, user_args: &[OsString]) -> i32 {
@@ -92,7 +138,7 @@ pub fn run_tool(tool: Tool, user_args: &[OsString]) -> i32 {
     if tool.android {
         run_android(command, &tool.env)
     } else {
-        run_linux(command, &tool.env)
+        run_linux(command, &tool.env, tool.system.as_ref())
     }
 }
 
@@ -113,9 +159,10 @@ fn run_android(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
     exec(&command, vars)
 }
 
-fn run_linux(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
+fn run_linux(command: Vec<OsString>, env: &[(String, String)], system: Option<&System>) -> i32 {
     let Some(dir) = dir() else { return no_dir() };
-    if !dir.join("rootfs/bin/busybox").exists() {
+    let root = system.map_or_else(|| dir.join("rootfs"), |s| dir.join("systems").join(&s.id));
+    if !root.join(if system.is_some() { "etc/os-release" } else { "bin/busybox" }).exists() {
         say!("om-linux: not installed yet. Install a tool from Plugins and Themes > Store.");
         return 127;
     }
@@ -132,12 +179,18 @@ fn run_linux(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
         return 127;
     };
     let cwd = std::env::current_dir().unwrap_or_else(|_| "/".into());
+    let access = system.map_or(Access::All, |s| access_of(&dir, s));
+    if let Access::Folder(own) = &access {
+        if cwd.starts_with("/storage") && !cwd.starts_with(own) && unsafe { libc::isatty(0) == 1 && libc::isatty(2) == 1 } {
+            eprintln!("It only sees its own folder, {}. To let it use all your storage: Plugins and themes > its settings.", own.display());
+        }
+    }
     let fakes = prepare_proc(&dir);
     for name in ["tmp", "shm", "open"] {
         let _ = std::fs::create_dir_all(dir.join(name));
     }
     let mut argv: Vec<OsString> = vec![libs.join("libom_proot.so").into()];
-    argv.extend(proot_args(&dir, &cwd, &fakes, |p| p.exists()));
+    argv.extend(proot_args(&dir, &root, &access, &cwd, &fakes, |p| p.exists()));
     argv.extend(command);
     let mut vars = linux_env(std::env::vars_os(), env);
     vars.insert("PROOT_LOADER".into(), libs.join("libom_proot_loader.so").into());
@@ -148,10 +201,25 @@ fn run_linux(command: Vec<OsString>, env: &[(String, String)]) -> i32 {
     exec(&argv, vars)
 }
 
-pub fn proot_args(dir: &Path, cwd: &Path, fakes: &[(PathBuf, &'static str)], exists: impl Fn(&Path) -> bool) -> Vec<OsString> {
-    let root = dir.join("rootfs");
+/// The folder is made here, so that it is there even if the user deleted it.
+fn access_of(dir: &Path, system: &System) -> Access {
+    if std::fs::read(dir.join("access").join(&system.id)).is_ok_and(|text| text == b"all") {
+        return Access::All;
+    }
+    if system.folder.is_empty() {
+        return Access::Nothing;
+    }
+    let own = Path::new(FOLDERS).join(&system.folder);
+    // Not a link: it would open whatever it points to.
+    match std::fs::create_dir_all(&own).and_then(|_| std::fs::symlink_metadata(&own)) {
+        Ok(meta) if meta.is_dir() => Access::Folder(own),
+        _ => Access::Nothing,
+    }
+}
+
+pub fn proot_args(dir: &Path, root: &Path, access: &Access, cwd: &Path, fakes: &[(PathBuf, &'static str)], exists: impl Fn(&Path) -> bool) -> Vec<OsString> {
     let mut out: Vec<OsString> = ["--kill-on-exit", "--link2symlink", "-0", "-L", "-r"].iter().map(OsString::from).collect();
-    out.push(root.clone().into());
+    out.push(root.into());
     let mut bind = |host: &Path, guest: &str| {
         let mut spec = host.as_os_str().to_os_string();
         spec.push(":");
@@ -172,15 +240,29 @@ pub fn proot_args(dir: &Path, cwd: &Path, fakes: &[(PathBuf, &'static str)], exi
     for (host, guest) in fakes {
         bind(host, guest);
     }
-    if exists(Path::new("/storage")) {
-        bind(Path::new("/storage"), "/storage");
-    }
-    if exists(Path::new(STORAGE)) {
-        bind(Path::new(STORAGE), "/sdcard");
+    match access {
+        Access::All => {
+            if exists(Path::new("/storage")) {
+                bind(Path::new("/storage"), "/storage");
+            }
+            if exists(Path::new(STORAGE)) {
+                bind(Path::new(STORAGE), "/sdcard");
+            }
+        }
+        Access::Folder(own) => {
+            if let Some(path) = own.to_str() {
+                bind(own, path);
+            }
+        }
+        Access::Nothing => {}
     }
     // Where it starts: the same folder as outside, whatever it is.
-    let work: PathBuf = if let Ok(inside) = cwd.strip_prefix(&root) {
+    let work: PathBuf = if let Ok(inside) = cwd.strip_prefix(root) {
         Path::new("/").join(inside)
+    } else if let Access::Folder(own) = access {
+        if cwd.starts_with(own) { cwd.to_path_buf() } else { own.clone() }
+    } else if *access == Access::Nothing {
+        "/root".into()
     } else if cwd.starts_with("/storage") || cwd.starts_with("/sdcard") {
         cwd.to_path_buf()
     } else if cwd == Path::new("/") || !exists(cwd) {
@@ -364,13 +446,46 @@ mod tests {
     fn starts_in_the_same_folder() {
         let dir = Path::new("/data/app/files/om-linux");
         let work = |cwd: &str| {
-            let a = strings(proot_args(dir, Path::new(cwd), &[], |_| true));
+            let a = strings(proot_args(dir, &dir.join("rootfs"), &Access::All, Path::new(cwd), &[], |_| true));
             (a[a.iter().position(|x| x == "-w").unwrap() + 1].clone(), a.contains(&format!("{cwd}:{cwd}")))
         };
         assert_eq!(work("/storage/emulated/0/My app"), ("/storage/emulated/0/My app".into(), false));
         assert_eq!(work("/data/app/cache"), ("/data/app/cache".into(), true));
         assert_eq!(work("/data/app/files/om-linux/rootfs/etc"), ("/etc".into(), false));
         assert_eq!(work("/"), ("/root".into(), false));
+    }
+
+    #[test]
+    fn another_linux_only_sees_its_folder() {
+        let dir = Path::new("/data/app/files/om-linux");
+        let root = dir.join("systems/org.x.ubuntu");
+        let own = PathBuf::from("/storage/emulated/0/OM2/ubuntu-plugin");
+        let run = |access: &Access, cwd: &str| {
+            let a = strings(proot_args(dir, &root, access, Path::new(cwd), &[], |_| true));
+            let binds: Vec<String> = a.iter().filter(|x| x.starts_with("/storage") || x.starts_with("/data/app/cache") || x.contains(":/sdcard")).cloned().collect();
+            (a[a.iter().position(|x| x == "-w").unwrap() + 1].clone(), binds)
+        };
+        let only = Access::Folder(own.clone());
+        let bound = format!("{0}:{0}", own.display());
+        for cwd in ["/storage/emulated/0/DCIM", "/storage/emulated/0/OM2/ubuntu-plugin2", "/data/app/cache", "/", "/storage/emulated/0"] {
+            let (work, binds) = run(&only, cwd);
+            assert_eq!(work, own.to_str().unwrap(), "{cwd}");
+            assert_eq!(binds.iter().filter(|b| **b != work).collect::<Vec<_>>(), [&bound], "{cwd}");
+        }
+        assert_eq!(run(&only, "/storage/emulated/0/OM2/ubuntu-plugin/a").0, "/storage/emulated/0/OM2/ubuntu-plugin/a");
+        assert_eq!(run(&only, "/data/app/files/om-linux/systems/org.x.ubuntu/etc").0, "/etc");
+        assert_eq!(run(&Access::Nothing, "/storage/emulated/0/DCIM"), ("/root".into(), vec![]));
+        assert_eq!(run(&Access::All, "/storage/emulated/0/DCIM").0, "/storage/emulated/0/DCIM");
+    }
+
+    #[test]
+    fn a_broken_system_does_not_fall_back_to_alpine() {
+        let t = parse_tool("runtime=linux\nsystem=org.x.ubuntu\nfolder=ubuntu-plugin\nexec=/bin/bash\n").unwrap();
+        assert_eq!(t.system, System::new("org.x.ubuntu", "ubuntu-plugin"));
+        for bad in ["..", "a/b", "../rootfs", ".x"] {
+            assert_eq!(parse_tool(&format!("runtime=linux\nsystem={bad}\nexec=/bin/bash\n")), None, "{bad}");
+            assert_eq!(parse_tool(&format!("runtime=linux\nsystem=ok\nfolder={bad}\nexec=/bin/bash\n")), None, "{bad}");
+        }
     }
 
     #[test]

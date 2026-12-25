@@ -1,3 +1,15 @@
+# OpenManager v3.8.12: Ubuntu en la terminal, sin acceso a tus fotos
+
+### 🟠 Linux (Ubuntu), nuevo en la tienda de plugins
+- **Ubuntu 26.04 LTS de verdad**, con su `apt`, en su forma oficial más pequeña: **35 MB de descarga y unos 110 MB instalado**. Sin root y sin Termux.
+- Instala lo que necesites con `apt install`: git, python3, nodejs, gcc…
+- Mantén pulsada una carpeta para abrir Ubuntu en ella, o un archivo `.sh` para ejecutarlo con bash.
+
+### 🔒 Tus archivos, protegidos
+- Ubuntu **solo ve su carpeta**, `OM2/ubuntu-plugin`: sus programas no ven tus fotos ni el resto de tus archivos.
+- La primera vez te pregunta si quieres darle todo el almacenamiento. Solo una vez: después lo cambias en los ajustes del plugin.
+- Al desinstalarlo se borra todo lo que instaló; esa carpeta se queda.
+
 # OpenManager v3.8.11: Archivos dentro de archivos, y deshacer siempre a mano
 
 ### 📦 Un APK o un ZIP dentro de otro ZIP

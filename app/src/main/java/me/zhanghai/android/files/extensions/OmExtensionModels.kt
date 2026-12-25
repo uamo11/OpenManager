@@ -206,9 +206,12 @@ data class OmProgramSize(val downloadBytes: Long, val installedBytes: Long) {
  * terminal. See [me.zhanghai.android.files.linux.OmLinux] for how it runs without root.
  */
 data class OmTool(
-    /** [LINUX]: inside the app's Alpine. [ANDROID]: a program built for Android, run directly. */
+    /**
+     * [LINUX]: inside the app's Alpine. [SYSTEM]: another Linux of its own, from [images], which only
+     * sees its [folder] of the storage. [ANDROID]: a program built for Android, run directly.
+     */
     val runtime: String,
-    /** Names in the terminal and the program of each: absolute in Alpine, or a name in its folder. */
+    /** Names in the terminal and the program of each: absolute in Linux, or a name in its folder. */
     val commands: Map<String, String>,
     /** The phones it works on, as Android names them (`arm64-v8a`). */
     val abis: List<String>,
@@ -216,7 +219,7 @@ data class OmTool(
     val downloadMb: Int = 0,
     /** [LINUX]: Alpine packages it needs. */
     val packages: List<String> = emptyList(),
-    /** [LINUX]: the shell script that installs it, and updates it when run again. */
+    /** [LINUX] and [SYSTEM]: the shell script that installs it, and updates it when run again. */
     val install: String = "",
     /** [LINUX]: what to delete when it is removed. */
     val files: List<String> = emptyList(),
@@ -231,9 +234,15 @@ data class OmTool(
      * `proxy_check`: a screen of the app instead of the terminal. Such a program is not a command
      * and can only open connections: see native/om-box, applets/netbox.rs.
      */
-    val ui: String = ""
+    val ui: String = "",
+    /** [SYSTEM]: the file system of each of [abis], a .tar.gz from its official site. */
+    val images: Map<String, OmSystemImage> = emptyMap(),
+    /** [SYSTEM]: the name of its folder in OM2, the only one it sees unless the user lets it. */
+    val folder: String = ""
 ) {
     val isAndroid: Boolean get() = runtime == ANDROID
+
+    val isSystem: Boolean get() = runtime == SYSTEM
 
     val isLocked: Boolean get() = ui.isNotEmpty()
 
@@ -250,10 +259,15 @@ data class OmTool(
         if (env.isNotEmpty()) put("env", JSONObject(env))
         if (packageManager.isNotEmpty()) put("packageManager", packageManager)
         if (ui.isNotEmpty()) put("ui", ui)
+        if (images.isNotEmpty()) {
+            put("images", JSONObject().apply { images.forEach { (abi, image) -> put(abi, image.toJson()) } })
+        }
+        if (folder.isNotEmpty()) put("folder", folder)
     }
 
     companion object {
         const val LINUX = "linux"
+        const val SYSTEM = "system"
         const val ANDROID = "android"
         const val PACKAGE_MANAGER_UV = "uv"
         const val UI_PROXY_CHECK = "proxy_check"
@@ -270,8 +284,23 @@ data class OmTool(
             version = json.stringOrNull("version").orEmpty(),
             env = json.stringMap("env"),
             packageManager = json.stringOrNull("packageManager").orEmpty(),
-            ui = json.stringOrNull("ui").orEmpty()
+            ui = json.stringOrNull("ui").orEmpty(),
+            images = (json.opt("images") as? JSONObject)?.let { images ->
+                images.keys().asSequence().toList().associateWith { abi ->
+                    OmSystemImage.fromJson(images.opt(abi) as? JSONObject ?: throw OmFormatException("Invalid image of $abi"))
+                }
+            }.orEmpty(),
+            folder = json.stringOrNull("folder").orEmpty()
         )
+    }
+}
+
+/** The file system of a [OmTool.SYSTEM], and the checksum it must have. */
+data class OmSystemImage(val url: String, val sha256: String) {
+    fun toJson(): JSONObject = JSONObject().put("url", url).put("sha256", sha256)
+
+    companion object {
+        fun fromJson(json: JSONObject) = OmSystemImage(json.requireString("url"), json.requireString("sha256"))
     }
 }
 

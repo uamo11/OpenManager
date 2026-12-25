@@ -20,6 +20,8 @@ enum Mode {
     List,
 }
 
+/// With --symlink-hard-links, a hard link is unpacked as a symbolic one: Android refuses hard links to
+/// apps, and a copy of each of the 110 names of Ubuntu's coreutils would take more than 1 GB.
 /// tar -c|-x|-t [-v] [-f ARCHIVE] [-z|--gzip] [--zstd] [-C DIR] [FILE...]; also the old "czf out.tgz dir".
 pub fn main(args: &[OsString]) -> i32 {
     let mut args: Vec<OsString> = args[1..].to_vec();
@@ -63,7 +65,7 @@ pub fn main(args: &[OsString]) -> i32 {
     let excludes = p.values("exclude");
     let result = match mode {
         Mode::Create => create(&archive, codec, dir.as_deref(), &p.operands, verbose, &excludes),
-        Mode::Extract | Mode::List => read_archive(&archive, codec, dir.as_deref(), mode == Mode::List, verbose, &p.operands),
+        Mode::Extract | Mode::List => read_archive(&archive, codec, dir.as_deref(), mode == Mode::List, verbose, p.has("symlink-hard-links"), &p.operands),
     };
     match result {
         Ok(status) => status,
@@ -213,7 +215,7 @@ fn write_entries<W: Write>(sink: W, dir: Option<&Path>, files: &[OsString], verb
     Ok((builder.into_inner()?, status))
 }
 
-fn read_archive(archive: &str, codec: Codec, dir: Option<&Path>, list: bool, verbose: bool, only: &[OsString]) -> io::Result<i32> {
+fn read_archive(archive: &str, codec: Codec, dir: Option<&Path>, list: bool, verbose: bool, symlink_hard_links: bool, only: &[OsString]) -> io::Result<i32> {
     let raw: Box<dyn Read> = if archive == "-" { Box::new(io::stdin().lock()) } else { Box::new(File::open(archive)?) };
     let mut buffered = BufReader::with_capacity(256 * 1024, raw);
     let head = io::BufRead::fill_buf(&mut buffered)?.to_vec();
@@ -288,8 +290,13 @@ fn read_archive(archive: &str, codec: Codec, dir: Option<&Path>, list: bool, ver
             tar::EntryType::Link => {
                 let link = entry.link_name()?.map(|l| l.into_owned()).unwrap_or_default();
                 match safe_join(&dest, &link) {
+                    Some(src) if src == target => Ok(()),
                     Some(src) => make_parent(&target).and_then(|_| {
+                        std::fs::symlink_metadata(&src)?;
                         let _ = std::fs::remove_file(&target);
+                        if symlink_hard_links {
+                            return std::os::unix::fs::symlink(relative(&dest, &target, &src), &target);
+                        }
                         std::fs::hard_link(&src, &target).or_else(|_| std::fs::copy(&src, &target).map(|_| ()))
                     }),
                     None => Err(io::Error::new(io::ErrorKind::InvalidData, "unsafe hard link")),
@@ -324,6 +331,16 @@ fn read_archive(archive: &str, codec: Codec, dir: Option<&Path>, list: bool, ver
         set_mtime(&dir, mtime);
     }
     Ok(status.max(util::finish(out)))
+}
+
+/// The way from the folder of `link` to `target`, both inside `root`: it still works after moving `root`.
+fn relative(root: &Path, link: &Path, target: &Path) -> PathBuf {
+    let from: Vec<Component> = link.strip_prefix(root).unwrap_or(link).parent().map(|p| p.components().collect()).unwrap_or_default();
+    let to: Vec<Component> = target.strip_prefix(root).unwrap_or(target).components().collect();
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut out: PathBuf = std::iter::repeat_n("..", from.len() - common).collect();
+    out.extend(&to[common..]);
+    out
 }
 
 fn type_bits(kind: tar::EntryType) -> u32 {
@@ -400,9 +417,40 @@ mod tests {
         let mut builder = tar::Builder::new(File::create(&archive).unwrap());
         builder.append_dir_all("./", root.join("src")).unwrap();
         builder.finish().unwrap();
-        let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&root.join("out")), false, false, &[]).unwrap();
+        let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&root.join("out")), false, false, false, &[]).unwrap();
         assert_eq!(status, 0);
         assert_eq!(std::fs::read(root.join("out/a.txt")).unwrap(), b"alpha");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn hard_links_can_become_symbolic() {
+        let root = std::env::temp_dir().join(format!("ombox_tar_links_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let archive = root.join("links.tar");
+        let mut builder = tar::Builder::new(File::create(&archive).unwrap());
+        let mut header = tar::Header::new_gnu();
+        header.set_size(5);
+        header.set_mode(0o755);
+        builder.append_data(&mut header, "usr/bin/all", &b"alpha"[..]).unwrap();
+        for name in ["usr/lib/many/ls", "usr/bin/cat"] {
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(tar::EntryType::Link);
+            header.set_size(0);
+            builder.append_link(&mut header, name, "usr/bin/all").unwrap();
+        }
+        builder.finish().unwrap();
+        for symbolic in [false, true] {
+            let dest = root.join(format!("{symbolic}"));
+            std::fs::create_dir_all(&dest).unwrap();
+            let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&dest), false, false, symbolic, &[]).unwrap();
+            assert_eq!(status, 0);
+            for (name, target) in [("usr/lib/many/ls", "../../bin/all"), ("usr/bin/cat", "all")] {
+                assert_eq!(std::fs::read(dest.join(name)).unwrap(), b"alpha");
+                assert_eq!(std::fs::read_link(dest.join(name)).ok(), symbolic.then(|| PathBuf::from(target)));
+            }
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -423,7 +471,7 @@ mod tests {
             let dest = root.join(format!("dest_{ext}"));
             std::fs::create_dir_all(&dest).unwrap();
             // Codec::None on purpose: the magic bytes must be enough.
-            let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&dest), false, false, &[]).unwrap();
+            let status = read_archive(archive.to_str().unwrap(), Codec::None, Some(&dest), false, false, false, &[]).unwrap();
             assert_eq!(status, 0, "{ext}");
             assert_eq!(std::fs::read(dest.join("src/a.txt")).unwrap(), b"alpha");
             assert_eq!(std::fs::read(dest.join("src/sub/b.bin")).unwrap().len(), 100_000);

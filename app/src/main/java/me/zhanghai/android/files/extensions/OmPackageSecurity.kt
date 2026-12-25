@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.extensions
 
+import me.zhanghai.android.files.linux.OmToolUi
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -526,6 +527,13 @@ object OmPackageSecurity {
         }
         manifest.tool?.let { tool ->
             validateTool(tool)
+            if (tool.isSystem && manifest.settings.none {
+                    it.key == OmToolUi.SETTING_ALL_STORAGE && it.type == OmSettingType.BOOL &&
+                        !it.defaultValue.equals("true", ignoreCase = true)
+                }
+            ) {
+                throw OmSecurityException("A system needs the setting \"${OmToolUi.SETTING_ALL_STORAGE}\", off by default")
+            }
             if (isLocked && manifest.permissions != listOf(OmPermission.NETWORK_HTTPS)) {
                 throw OmSecurityException("A tool with its own screen can only have the permission ${OmPermission.NETWORK_HTTPS}")
             }
@@ -564,12 +572,14 @@ object OmPackageSecurity {
 
     private val COMMAND_NAME = Regex("^[a-z0-9][a-z0-9._-]{0,39}$")
     private val ALPINE_PACKAGE = Regex("^[a-z0-9][a-z0-9._+-]{0,63}$")
+    private val SYSTEM_FOLDER = Regex("^[a-z0-9][a-z0-9-]{0,39}$")
+    private val IMAGE_SHA256 = Regex("^[0-9a-f]{64}$")
     private val ENV_NAME = Regex("^[A-Z][A-Z0-9_]{0,63}$")
     /** Commands of the app itself: a plugin must not take their place. */
     private val RESERVED_COMMANDS = setOf("om-linux", "om-box", "om-py", "xdg-open", "termux-open-url", "sh", "su")
 
     private fun validateTool(tool: OmTool) {
-        if (tool.runtime != OmTool.LINUX && tool.runtime != OmTool.ANDROID) {
+        if (tool.runtime != OmTool.LINUX && !tool.isSystem && !tool.isAndroid) {
             throw OmFormatException("Unknown tool runtime \"${tool.runtime}\"")
         }
         if (tool.commands.size !in 1..16) throw OmFormatException("A tool needs 1 to 16 commands")
@@ -587,6 +597,18 @@ object OmPackageSecurity {
         // It is deleted with everything inside: never the folder that all the tools share.
         for (file in tool.files) {
             if (!isPathInside(file, "/root/")) throw OmSecurityException("A tool can only delete files of /root: $file")
+        }
+        if (tool.isSystem) {
+            if (!SYSTEM_FOLDER.matches(tool.folder)) throw OmSecurityException("Invalid folder \"${tool.folder}\"")
+            if (tool.images.keys != tool.abis.toSet()) throw OmFormatException("A system needs an image for each of its \"abis\"")
+            for (image in tool.images.values) {
+                if (!isSafeHttpsUrl(image.url)) throw OmSecurityException("Address not allowed: ${image.url}")
+                if (!IMAGE_SHA256.matches(image.sha256)) throw OmSecurityException("Invalid checksum of ${image.url}")
+            }
+            // Its files are all in one place, which is deleted whole; Alpine has nothing to do with it.
+            if (tool.packages.isNotEmpty() || tool.files.isNotEmpty()) throw OmFormatException("A system has no \"packages\" or \"files\"")
+        } else if (tool.images.isNotEmpty() || tool.folder.isNotEmpty()) {
+            throw OmFormatException("Only a system has \"images\" and \"folder\"")
         }
         if (tool.isAndroid) {
             if (!isSafeHttpsUrl(tool.release.replace("{abi}", "abi"))) throw OmSecurityException("Address not allowed: ${tool.release}")

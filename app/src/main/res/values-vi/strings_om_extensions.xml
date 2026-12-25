@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Dao động</string>
     <string name="om_proxy_detail_rate">Tỷ lệ phản hồi</string>
     <string name="om_proxy_detail_score">Điểm</string>
+    <string name="om_tool_access_title">Bảo vệ tệp của bạn</string>
+    <string name="om_tool_access_text_format">%1$s chỉ thấy thư mục riêng của nó:\n\n%2$s\n\nNhờ vậy các chương trình của nó không thể xem hay thay đổi những tệp khác của bạn, chẳng hạn như ảnh. Bạn có muốn cho nó dùng toàn bộ bộ nhớ không?\n\nChỉ hỏi một lần: bạn có thể thay đổi trong cài đặt của plugin.</string>
+    <string name="om_tool_access_folder">Chỉ thư mục của nó</string>
+    <string name="om_tool_access_all">Toàn bộ bộ nhớ</string>
+    <string name="om_tool_access_outside_format">%1$s chỉ thấy %2$s. Bạn có thể thay đổi trong cài đặt của plugin.</string>
+    <string name="om_tool_set_storage">Dùng toàn bộ bộ nhớ</string>
+    <string name="om_tool_set_storage_desc">Tắt: chỉ thấy thư mục của nó trong OM2, không thấy ảnh hay các tệp khác của bạn. Áp dụng cho terminal mở lần sau.</string>
+    <string name="om_tool_remove_folder_format">Thư mục %1$s không bị xóa.</string>
 </resources>

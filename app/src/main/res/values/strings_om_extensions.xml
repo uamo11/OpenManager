@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Variation</string>
     <string name="om_proxy_detail_rate">Answers</string>
     <string name="om_proxy_detail_score">Score</string>
+    <string name="om_tool_access_title">Protect your files</string>
+    <string name="om_tool_access_text_format">%1$s only sees its own folder:\n\n%2$s\n\nThat way its programs cannot see or change the rest of your files, such as your photos. Do you want to let it use all your storage?\n\nThis is only asked once: you can change it in the plugin\'s settings.</string>
+    <string name="om_tool_access_folder">Only its folder</string>
+    <string name="om_tool_access_all">All my storage</string>
+    <string name="om_tool_access_outside_format">%1$s only sees %2$s. You can change it in the plugin\'s settings.</string>
+    <string name="om_tool_set_storage">Use all my storage</string>
+    <string name="om_tool_set_storage_desc">Off: it only sees its folder in OM2, and not your photos or the rest of your files. It applies to the next terminal you open.</string>
+    <string name="om_tool_remove_folder_format">The folder %1$s is not deleted.</string>
 </resources>

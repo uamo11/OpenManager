@@ -16,7 +16,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.extensions.OmFormatException
+import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmProgramSize
+import me.zhanghai.android.files.extensions.OmSystemImage
+import me.zhanghai.android.files.extensions.OmTool
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -33,6 +36,9 @@ import java.security.MessageDigest
 object OmLinux {
     private const val ALPINE_VERSION = "3.25.1"
     private const val READY_NAME = ".om_ready"
+    private const val ACCESS_ALL = "all"
+    /** Every Linux has it: it was unpacked whole. In some it is a link to usr/lib. */
+    private const val SYSTEM_MARK = "etc/os-release"
     private val MIRRORS = listOf(
         "https://dl-cdn.alpinelinux.org/alpine", "https://mirrors.edge.kernel.org/alpine"
     )
@@ -53,6 +59,41 @@ object OmLinux {
     fun rootfs(context: Context): File = File(dir(context), "rootfs")
 
     internal fun toolsDir(context: Context): File = File(dir(context), "tools")
+
+    /** The Linux that a plugin brings, instead of Alpine: see [OmTool.SYSTEM]. */
+    internal fun systemDir(context: Context, pluginId: String): File = File(dir(context), "systems/$pluginId")
+
+    /**
+     * What that Linux may use of the storage, read by native/om-box: [ACCESS_ALL] or only its folder.
+     * It exists once the user has answered.
+     */
+    private fun accessFile(context: Context, pluginId: String): File = File(dir(context), "access/$pluginId")
+
+    internal fun isAccessChosen(context: Context, pluginId: String): Boolean = accessFile(context, pluginId).isFile
+
+    internal fun hasAllStorage(context: Context, pluginId: String): Boolean =
+        runCatching { accessFile(context, pluginId).readText() }.getOrNull() == ACCESS_ALL
+
+    internal fun writeAccess(context: Context, pluginId: String, isAll: Boolean) {
+        val file = accessFile(context, pluginId)
+        if (file.isFile && hasAllStorage(context, pluginId) == isAll) return
+        file.parentFile!!.mkdirs()
+        // If it cannot be written, not even the old answer stays.
+        runCatching { file.writeText(if (isAll) ACCESS_ALL else "folder") }.onFailure { file.delete() }
+    }
+
+    internal fun deleteAccess(context: Context, pluginId: String) {
+        accessFile(context, pluginId).delete()
+    }
+
+    /** The settings of the plugins, where the answer can be changed, win. */
+    private fun syncAccess(context: Context) {
+        for (manifest in OmPluginManager.installedPlugins().map { it.manifest }) {
+            if (manifest.tool?.isSystem != true) continue
+            val isAll = OmPluginManager.settingsFor(manifest.id)[OmToolUi.SETTING_ALL_STORAGE].equals("true", ignoreCase = true)
+            if (isAll || isAccessChosen(context, manifest.id)) writeAccess(context, manifest.id, isAll)
+        }
+    }
 
     fun binDir(context: Context): File = File(dir(context), "bin")
 
@@ -98,7 +139,7 @@ object OmLinux {
             if (!File(staging, "bin/busybox").isFile) throw IOException("Alpine could not be unpacked")
             deleteTree(rootfs(context))
             if (!staging.renameTo(rootfs(context))) throw IOException("Cannot create ${rootfs(context)}")
-            writeSystemFiles(context)
+            writeSystemFiles(context, rootfs(context))
             refreshLinks(context)
             runScript(context, "apk add -q --no-progress ${BASE_PACKAGES.joinToString(" ")}")
             // Folders of the phone's storage belong to another user: git would refuse them.
@@ -110,16 +151,43 @@ object OmLinux {
         }
     }
 
-    /** With om-box's own tar: it keeps permissions and links, and refuses paths outside [target]. */
-    internal suspend fun extract(context: Context, archive: File, target: File) {
+    /** Downloads [image] for the plugin and unpacks it, if it is not there yet. */
+    internal suspend fun ensureSystem(
+        context: Context, pluginId: String, image: OmSystemImage, onProgress: (Int) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val target = systemDir(context, pluginId)
+        if (File(target, SYSTEM_MARK).isFile) return@withContext
+        val archive = File(dir(context).apply { mkdirs() }, "$pluginId.tar.gz")
+        val staging = File(target.parentFile, "$pluginId.new")
+        try {
+            download(image.url, archive, "SHA-256", image.sha256, onProgress)
+            onProgress(-1)
+            deleteTree(staging)
+            staging.mkdirs()
+            extract(context, archive, staging, true)
+            if (!File(staging, SYSTEM_MARK).isFile) throw IOException("${image.url} is not a Linux system")
+            writeSystemFiles(context, staging)
+            deleteTree(target)
+            if (!staging.renameTo(target)) throw IOException("Cannot create $target")
+        } finally {
+            archive.delete()
+            deleteTree(staging)
+        }
+    }
+
+    /**
+     * With om-box's own tar: it keeps permissions and links, and refuses paths outside [target].
+     * Android refuses hard links to apps: with [symlinkHardLinks] they are not a copy each.
+     */
+    internal suspend fun extract(context: Context, archive: File, target: File, symlinkHardLinks: Boolean = false) {
+        val options = if (symlinkHardLinks) listOf("--symlink-hard-links") else emptyList()
         runProcess(
-            listOf(launcher(context).path, "tar", "-xzf", archive.path, "-C", target.path), emptyMap(), null
+            listOf(launcher(context).path, "tar", "-xzf", archive.path) + options + listOf("-C", target.path), emptyMap(), null
         ) {}
     }
 
-    private fun writeSystemFiles(context: Context) {
-        val root = rootfs(context)
-        writeDns(context)
+    private fun writeSystemFiles(context: Context, root: File) {
+        writeDns(context, listOf(root))
         File(root, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
         val open = File(root, "usr/local/bin/xdg-open")
         open.parentFile!!.mkdirs()
@@ -141,7 +209,12 @@ object OmLinux {
     }
 
     /** Alpine has no access to Android's resolver: the DNS servers of the current network. */
-    private fun writeDns(context: Context) {
+    private fun writeDns(
+        context: Context,
+        roots: List<File> = listOf(rootfs(context)).filter { it.isDirectory } +
+            File(dir(context), "systems").listFiles().orEmpty().filter { File(it, SYSTEM_MARK).isFile }
+    ) {
+        if (roots.isEmpty()) return
         val servers = LinkedHashSet<String>()
         runCatching {
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -153,10 +226,15 @@ object OmLinux {
         }
         servers.add("1.1.1.1")
         servers.add("8.8.8.8")
-        // musl asks at most three, all at once.
+        // musl asks at most three, all at once, and glibc one after another.
         val text = servers.take(3).joinToString("") { "nameserver $it\n" }
-        val file = File(rootfs(context), "etc/resolv.conf")
-        if (runCatching { file.readText() }.getOrNull() != text) runCatching { file.writeText(text) }
+        for (root in roots) {
+            val file = File(root, "etc/resolv.conf")
+            if (runCatching { file.readText() }.getOrNull() == text) continue
+            // Some systems have a link there to a service that does not run here.
+            if (!file.isFile) file.delete()
+            runCatching { file.writeText(text) }
+        }
     }
 
     /**
@@ -165,7 +243,7 @@ object OmLinux {
      */
     fun prepareSession(context: Context): File? {
         if (toolsDir(context).list().isNullOrEmpty() || abi(context) == null) return null
-        if (isInstalled(context)) writeDns(context)
+        writeDns(context)
         refreshLinks(context)
         OmLinuxLinks.start(context)
         return binDir(context)
@@ -176,6 +254,7 @@ object OmLinux {
      * app, so the links are made again when they point elsewhere.
      */
     internal fun refreshLinks(context: Context) {
+        syncAccess(context)
         val target = launcher(context).path
         val bin = binDir(context).apply { mkdirs() }
         val names = toolsDir(context).list().orEmpty().filterNot { it.startsWith(".") }.toMutableSet()
@@ -190,16 +269,20 @@ object OmLinux {
         }
     }
 
-    /** Runs [script] in Alpine and returns what it printed; throws with its last lines if it fails. */
+    /** Runs [script] in Alpine, or in the [system] of a plugin, and returns what it printed; throws with its last lines if it fails. */
     suspend fun runScript(
         context: Context,
         script: String,
         env: Map<String, String> = emptyMap(),
+        system: String? = null,
         onLine: (String) -> Unit = {}
     ): String {
         writeDns(context)
+        // The sh of Debian and Ubuntu has no pipefail.
+        val command = if (system == null) listOf("sh", "-c", "set -eo pipefail\n$script")
+        else listOf("--system", system, "sh", "-c", "set -e\n$script")
         return runProcess(
-            listOf(launcher(context).path, "om-linux", "sh", "-c", "set -eo pipefail\n$script"),
+            listOf(launcher(context).path, "om-linux") + command,
             env + mapOf("OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb"),
             dir(context), onLine = onLine
         )
@@ -417,6 +500,7 @@ object OmLinux {
         return files.sumOf { visit(it) }
     }
 
-    /** The file of the phone that Alpine sees as [path]. */
-    internal fun hostFile(context: Context, path: String): File = File(rootfs(context), path.removePrefix("/"))
+    /** The file of the phone that Alpine, or the Linux of [system], sees as [path]. */
+    internal fun hostFile(context: Context, path: String, system: String? = null): File =
+        File(if (system == null) rootfs(context) else systemDir(context, system), path.removePrefix("/"))
 }

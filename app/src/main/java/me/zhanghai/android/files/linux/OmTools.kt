@@ -70,8 +70,9 @@ object OmTools {
     }
 
     private fun exists(context: Context, pluginId: String, tool: OmTool, program: String): Boolean {
-        val file = if (tool.isAndroid) File(androidDir(context, pluginId), program) else OmLinux.hostFile(context, program)
-        // A link of Alpine points to a place that only exists inside it.
+        val file = if (tool.isAndroid) File(androidDir(context, pluginId), program)
+        else OmLinux.hostFile(context, program, pluginId.takeIf { tool.isSystem })
+        // A link of Linux points to a place that only exists inside it.
         return OmLinux.exists(file)
     }
 
@@ -158,6 +159,15 @@ object OmTools {
         OmLinux.dir(context).mkdirs()
         if (tool.isAndroid) {
             installAndroid(context, manifest, tool) { show(R.string.om_tool_step_program, it) }
+        } else if (tool.isSystem) {
+            show(R.string.om_tool_step_program)
+            OmLinux.ensureSystem(context, manifest.id, tool.images.getValue(OmLinux.abi(context)!!)) {
+                show(R.string.om_tool_step_program, it)
+            }
+            show(R.string.om_tool_step_packages)
+            OmLinux.runScript(context, tool.install, tool.env + settingsOf(manifest), manifest.id) { line ->
+                show(R.string.om_tool_step_packages, percentOf(line), if (percentOf(line) < 0) line else "")
+            }
         } else {
             show(R.string.om_tool_step_linux)
             OmLinux.ensureInstalled(context) { show(R.string.om_tool_step_linux, it) }
@@ -166,8 +176,7 @@ object OmTools {
                 OmLinux.runScript(context, "apk add -q --no-progress ${tool.packages.joinToString(" ")}")
             }
             show(R.string.om_tool_step_program)
-            val settings = OmPluginManager.settingsFor(manifest.id).mapKeys { "SETTING_${it.key.uppercase(Locale.ROOT)}" }
-            OmLinux.runScript(context, tool.install, tool.env + settings) { line ->
+            OmLinux.runScript(context, tool.install, tool.env + settingsOf(manifest)) { line ->
                 show(R.string.om_tool_step_program, percentOf(line), if (percentOf(line) < 0) line else "")
             }
         }
@@ -185,6 +194,9 @@ object OmTools {
         versionFile(context, manifest.id).apply { parentFile!!.mkdirs() }
             .writeText(versionOf(output))
     }
+
+    private fun settingsOf(manifest: OmPluginManifest): Map<String, String> =
+        OmPluginManager.settingsFor(manifest.id).mapKeys { "SETTING_${it.key.uppercase(Locale.ROOT)}" }
 
     private suspend fun installAndroid(
         context: Context, manifest: OmPluginManifest, tool: OmTool, onProgress: (Int) -> Unit
@@ -236,14 +248,15 @@ object OmTools {
             for (name in SHARED_COMMANDS) File(dir, name).writeText("runtime=linux\nexec=${SHARED_COMMANDS_DIRS.getValue(name)}/$name\n")
         }
         for ((name, program) in tool.commands) {
-            File(dir, name).writeText(definition(tool, program, androidDir(context, manifest.id), Build.VERSION.SDK_INT))
+            File(dir, name).writeText(definition(tool, program, androidDir(context, manifest.id), Build.VERSION.SDK_INT, manifest.id))
         }
         OmLinux.refreshLinks(context)
     }
 
     /** Read by native/om-box, applets/linux.rs. */
-    internal fun definition(tool: OmTool, program: String, androidDir: File, sdk: Int): String = buildString {
-        append("runtime=").append(tool.runtime).append('\n')
+    internal fun definition(tool: OmTool, program: String, androidDir: File, sdk: Int, pluginId: String): String = buildString {
+        append("runtime=").append(if (tool.isAndroid) OmTool.ANDROID else OmTool.LINUX).append('\n')
+        if (tool.isSystem) append("system=").append(pluginId).append("\nfolder=").append(tool.folder).append('\n')
         val path = if (tool.isAndroid) File(androidDir, program).path else program
         if (tool.isAndroid && sdk >= Build.VERSION_CODES.Q) {
             // Android 10+ does not start programs of the app's folder, but its linker loads them.
@@ -291,6 +304,7 @@ object OmTools {
             files.firstOrNull { OmLinux.exists(it) }?.let { throw IOException("Could not delete $it") }
             versionFile(context, manifest.id).delete()
             releaseFile(context, manifest.id).delete()
+            OmLinux.deleteAccess(context, manifest.id)
         }
         _progress.update { it - manifest.id }
     }
@@ -306,7 +320,8 @@ object OmTools {
                 // Shared by them; a locked one saves nothing.
                 File(OmLinux.dir(context), "home").takeIf { !tool.isLocked && others.none { it.isAndroid && !it.isLocked } }
             )
-            others.all { it.isAndroid } -> listOf(OmLinux.rootfs(context))
+            tool.isSystem -> listOf(OmLinux.systemDir(context, manifest.id))
+            others.none { it.runtime == OmTool.LINUX } -> listOf(OmLinux.rootfs(context))
             else -> (tool.files + SAVED_FILES[manifest.id].orEmpty()).map { OmLinux.hostFile(context, it) }
         }
     }

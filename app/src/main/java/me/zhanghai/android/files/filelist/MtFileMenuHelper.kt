@@ -389,6 +389,11 @@ object MtFileMenuHelper {
                     if (isDirectory && plugin.tool != null) {
                         val activity = fragment.activity as? androidx.appcompat.app.AppCompatActivity
                         activity?.let { OmToolUi.open(it, plugin, file.path.toString(), isFolderChosen = true) }
+                    } else if (plugin.tool != null) {
+                        val activity = fragment.activity as? androidx.appcompat.app.AppCompatActivity
+                        activity?.let {
+                            OmToolUi.runOnFile(it, plugin, file.path.toString()) { runPluginAction(fragment, file, plugin, action) }
+                        }
                     } else {
                         runPluginAction(fragment, file, plugin, action)
                     }

@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Variação</string>
     <string name="om_proxy_detail_rate">Respostas</string>
     <string name="om_proxy_detail_score">Pontuação</string>
+    <string name="om_tool_access_title">Proteja seus arquivos</string>
+    <string name="om_tool_access_text_format">O %1$s só vê a própria pasta:\n\n%2$s\n\nAssim, os programas dele não podem ver nem alterar o resto dos seus arquivos, como suas fotos. Quer permitir que ele use todo o seu armazenamento?\n\nIsto só é perguntado uma vez: você pode mudar nas configurações do plugin.</string>
+    <string name="om_tool_access_folder">Só a pasta dele</string>
+    <string name="om_tool_access_all">Todo o armazenamento</string>
+    <string name="om_tool_access_outside_format">O %1$s só vê %2$s. Você pode mudar isso nas configurações do plugin.</string>
+    <string name="om_tool_set_storage">Usar todo o armazenamento</string>
+    <string name="om_tool_set_storage_desc">Desativado: ele só vê a pasta dele em OM2, e não suas fotos nem o resto dos seus arquivos. Vale para o próximo terminal que você abrir.</string>
+    <string name="om_tool_remove_folder_format">A pasta %1$s não é apagada.</string>
 </resources>

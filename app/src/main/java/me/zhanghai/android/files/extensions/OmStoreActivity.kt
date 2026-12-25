@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.linux.OmLinux
 import me.zhanghai.android.files.linux.OmToolUi
 import me.zhanghai.android.files.linux.OmTools
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -1229,6 +1230,7 @@ class OmStoreActivity : AppActivity() {
         reset.isVisible = m.settings.isNotEmpty() || m.isTranslator
         reset.setOnClickListener {
             OmPluginManager.saveSettings(this, m.id, emptyMap())
+            applyAccess(m)
             OmTranslateApi.clear(this, m.id)
             toast(getString(R.string.om_ext_settings_saved))
             dialog.dismiss()
@@ -1238,6 +1240,7 @@ class OmStoreActivity : AppActivity() {
             if (service != null && !service.save()) return@setOnClickListener
             val saved = readers.mapValues { (_, getter) -> getter() }
             OmPluginManager.saveSettings(this, m.id, saved)
+            applyAccess(m)
             if (m.isTranslator) {
                 saved["default_lang"]?.takeIf { it.isNotBlank() }?.let { OmTranslateLanguages.save(this, it) }
             }
@@ -1246,6 +1249,11 @@ class OmStoreActivity : AppActivity() {
             val isOutdated = m.settings.any { it.reinstall && saved[it.key] != current[it.key] }
             if (isOutdated && OmTools.isReady(this, m)) OmToolUi.installNow(this, m) { render() }
         }
+    }
+
+    /** What a Linux may see changes now, also for the terminals that are already open. */
+    private fun applyAccess(manifest: OmPluginManifest) {
+        if (manifest.tool?.isSystem == true && OmTools.isReady(this, manifest)) OmLinux.refreshLinks(this)
     }
 
     /** The user's own translation service: which one, its address and key, and a button to try it. */

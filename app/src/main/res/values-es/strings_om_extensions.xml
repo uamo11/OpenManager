@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Variación</string>
     <string name="om_proxy_detail_rate">Respuestas</string>
     <string name="om_proxy_detail_score">Puntuación</string>
+    <string name="om_tool_access_title">Protege tus archivos</string>
+    <string name="om_tool_access_text_format">%1$s solo ve su propia carpeta:\n\n%2$s\n\nAsí sus programas no pueden ver ni cambiar el resto de tus archivos, como tus fotos. ¿Quieres permitirle usar todo tu almacenamiento?\n\nSolo se pregunta una vez: puedes cambiarlo en los ajustes del plugin.</string>
+    <string name="om_tool_access_folder">Solo su carpeta</string>
+    <string name="om_tool_access_all">Todo mi almacenamiento</string>
+    <string name="om_tool_access_outside_format">%1$s solo ve %2$s. Puedes cambiarlo en los ajustes del plugin.</string>
+    <string name="om_tool_set_storage">Usar todo mi almacenamiento</string>
+    <string name="om_tool_set_storage_desc">Desactivado: solo ve su carpeta en OM2, y no tus fotos ni el resto de tus archivos. Se aplica a la próxima terminal que abras.</string>
+    <string name="om_tool_remove_folder_format">La carpeta %1$s no se borra.</string>
 </resources>

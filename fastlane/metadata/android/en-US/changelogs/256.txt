@@ -1,0 +1,2 @@
+• New plugin Linux (Ubuntu): Ubuntu 26.04 LTS with apt in the terminal, a 35 MB download, no root and no Termux
+• Ubuntu only sees its own folder, OM2/ubuntu-plugin, unless you let it use all your storage

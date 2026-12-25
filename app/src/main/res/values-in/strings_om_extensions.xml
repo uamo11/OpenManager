@@ -143,4 +143,12 @@
     <string name="om_proxy_detail_jitter">Variasi</string>
     <string name="om_proxy_detail_rate">Jawaban</string>
     <string name="om_proxy_detail_score">Skor</string>
+    <string name="om_tool_access_title">Lindungi file Anda</string>
+    <string name="om_tool_access_text_format">%1$s hanya melihat foldernya sendiri:\n\n%2$s\n\nDengan begitu programnya tidak dapat melihat atau mengubah file Anda yang lain, seperti foto. Izinkan memakai seluruh penyimpanan Anda?\n\nHanya ditanyakan sekali: Anda dapat mengubahnya di setelan plugin.</string>
+    <string name="om_tool_access_folder">Hanya foldernya</string>
+    <string name="om_tool_access_all">Seluruh penyimpanan</string>
+    <string name="om_tool_access_outside_format">%1$s hanya melihat %2$s. Anda dapat mengubahnya di setelan plugin.</string>
+    <string name="om_tool_set_storage">Pakai seluruh penyimpanan</string>
+    <string name="om_tool_set_storage_desc">Nonaktif: hanya melihat foldernya di OM2, bukan foto atau file Anda yang lain. Berlaku untuk terminal berikutnya yang Anda buka.</string>
+    <string name="om_tool_remove_folder_format">Folder %1$s tidak dihapus.</string>
 </resources>

@@ -148,15 +148,56 @@ class OmToolTest {
         val dir = File("/data/om")
         assertEquals(
             "runtime=android\nexec=/system/bin/linker64\narg=/data/om/antigravity\nenv=AI_X=true\n",
-            OmTools.definition(tool, "antigravity", dir, 35)
+            OmTools.definition(tool, "antigravity", dir, 35, "org.test.ai")
         )
         assertEquals(
-            "runtime=android\nexec=/data/om/antigravity\nenv=AI_X=true\n", OmTools.definition(tool, "antigravity", dir, 28)
+            "runtime=android\nexec=/data/om/antigravity\nenv=AI_X=true\n", OmTools.definition(tool, "antigravity", dir, 28, "org.test.ai")
         )
         assertEquals(
             "runtime=linux\nexec=/root/.ai/bin/ai\nenv=AI_X=1\n",
-            OmTools.definition(manifest().tool!!, "/root/.ai/bin/ai", dir, 35)
+            OmTools.definition(manifest().tool!!, "/root/.ai/bin/ai", dir, 35, "org.test.ai")
         )
+    }
+
+    private fun system(
+        tool: String = SYSTEM,
+        settings: String = """{"key": "all_storage", "title": "Storage", "type": "bool", "defaultValue": "false"}"""
+    ) = OmPluginManifest.parse(
+        """{"format": "omplugin", "schemaVersion": 1, "id": "org.test.ubuntu", "name": "Ubuntu", "version": "1.0.0",
+            "permissions": ["terminal.exec", "network.https"], "tool": $tool, "settings": [$settings],
+            "actions": [{"id": "open", "type": "folder_action", "title": "Open",
+                         "runner": {"kind": "terminal_command", "commandTemplate": "ubuntu"}}]}"""
+    )
+
+    /** 3.8.12: another Linux, which only sees its folder. */
+    @Test
+    fun aSystemRunsInItsOwnPlace() {
+        val original = system().also { OmPackageSecurity.validatePluginManifest(it) }
+        assertEquals(original, OmPluginManifest.parse(original.toJson().toString()))
+        assertEquals(
+            "runtime=linux\nsystem=org.test.ubuntu\nfolder=ubuntu-plugin\nexec=/usr/local/bin/ubuntu\n",
+            OmTools.definition(original.tool!!, "/usr/local/bin/ubuntu", File("/data/om"), 35, original.id)
+        )
+    }
+
+    @Test
+    fun aSystemCannotReachTheStorageOnItsOwn() {
+        fun isRefused(manifest: () -> OmPluginManifest): Boolean {
+            val e = runCatching { OmPackageSecurity.validatePluginManifest(manifest()) }.exceptionOrNull()
+            return e is OmSecurityException || e is OmFormatException
+        }
+        // The user must be able to change it, and it starts off.
+        assertTrue(isRefused { system(settings = "") })
+        assertTrue(isRefused { system(settings = """{"key": "all_storage", "title": "S", "type": "bool", "defaultValue": "true"}""") })
+        assertTrue(isRefused { system(settings = """{"key": "all_storage", "title": "S", "type": "string"}""") })
+        for ((from, to) in listOf(
+            "ubuntu-plugin" to "..", "ubuntu-plugin" to "a/../../DCIM", "ubuntu-plugin" to "",
+            "https://" to "http://", "0123456789abcdef" to "xyz", "\"arm64-v8a\"]" to "\"arm64-v8a\", \"x86_64\"]"
+        )) {
+            assertTrue("$from -> $to", SYSTEM.contains(from) && isRefused { system(SYSTEM.replace(from, to)) })
+        }
+        // And only a system has them.
+        assertTrue(isRefused { system(SYSTEM.replace("\"system\"", "\"linux\"")) })
     }
 
     @Test
@@ -236,5 +277,8 @@ class OmToolTest {
         const val TOOL = """{"runtime": "linux", "commands": {"ai": "/root/.ai/bin/ai"}, "abis": ["arm64-v8a"],
             "packages": ["bash"], "install": "curl -fsSL https://example.com/install | bash", "files": ["/root/.ai"],
             "version": "ai --version", "env": {"AI_X": "1"}}"""
+        val SYSTEM = """{"runtime": "system", "commands": {"ubuntu": "/usr/local/bin/ubuntu"}, "abis": ["arm64-v8a"],
+            "images": {"arm64-v8a": {"url": "https://example.com/base.tar.gz", "sha256": "${"0123456789abcdef".repeat(4)}"}},
+            "folder": "ubuntu-plugin", "install": "true"}"""
     }
 }

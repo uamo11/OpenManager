@@ -55,6 +55,8 @@ import java.io.File
 /** Everything the user sees of the plugins' programs: installing, opening, packages, side bar. */
 object OmToolUi {
     const val SETTING_START_DIR = "start_dir"
+    /** Of a [OmTool.SYSTEM]: off, it only sees its own folder. */
+    const val SETTING_ALL_STORAGE = "all_storage"
 
     /** The folder open in the active panel, for the screens that are not the explorer. */
     @Volatile
@@ -81,6 +83,7 @@ object OmToolUi {
 
     private val SETTING_TEXTS = mapOf(
         SETTING_START_DIR to (R.string.om_tool_set_start_dir to R.string.om_tool_set_start_dir_desc),
+        SETTING_ALL_STORAGE to (R.string.om_tool_set_storage to R.string.om_tool_set_storage_desc),
         "model" to (R.string.om_tool_set_model to R.string.om_tool_set_model_desc),
         "continue_last" to (R.string.om_tool_set_continue to R.string.om_tool_set_continue_desc),
         "auto_approve" to (R.string.om_tool_set_auto to R.string.om_tool_set_auto_desc),
@@ -107,9 +110,13 @@ object OmToolUi {
             if (manifest.tool?.packageManager == OmTool.PACKAGE_MANAGER_UV) showPackages(activity, manifest)
             return
         }
+        if (manifest.tool?.isSystem == true && !OmLinux.isAccessChosen(activity, manifest.id)) {
+            askAccess(activity, manifest) { open(activity, manifest, folder, isFolderChosen) }
+            return
+        }
         val settings = OmPluginManager.settingsFor(manifest.id)
         val own = settings[SETTING_START_DIR]?.takeIf { it.isNotBlank() && !isFolderChosen }
-        val target = sequenceOf(own, folder ?: panelFolder, @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().path)
+        val target = systemFolder(activity, manifest, folder.takeIf { isFolderChosen }) ?: sequenceOf(own, folder ?: panelFolder, @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().path)
             .filterNotNull().firstOrNull { it != "/" && File(it).isDirectory } ?: "/"
         if (own != null && target != own) activity.toast(activity.getString(R.string.om_tool_folder_missing_format, own))
         runCatching {
@@ -134,6 +141,55 @@ object OmToolUi {
                 )
             }
         }.onFailure { activity.toast(it.message ?: it.toString()) }
+    }
+
+    /** Where a Linux with its own folder opens: in it, or in [chosen] if it can see it. Null for the rest. */
+    private fun systemFolder(activity: AppCompatActivity, manifest: OmPluginManifest, chosen: String?): String? {
+        if (manifest.tool?.isSystem != true) return null
+        if (chosen != null) {
+            if (canSee(activity, manifest, chosen)) return chosen
+            activity.toast(activity.getString(R.string.om_tool_access_outside_format, manifest.name, ownFolder(manifest)))
+        }
+        return ownFolder(manifest).also { File(it).mkdirs() }
+    }
+
+    /** The same as in native/om-box, applets/linux.rs. */
+    private fun ownFolder(manifest: OmPluginManifest): String = "/storage/emulated/0/OM2/${manifest.tool!!.folder}"
+
+    private fun canSee(context: Context, manifest: OmPluginManifest, path: String): Boolean =
+        manifest.tool?.isSystem != true || OmLinux.hasAllStorage(context, manifest.id) ||
+            runCatching { File(path).canonicalFile.startsWith(File(ownFolder(manifest)).canonicalFile) }.getOrDefault(false)
+
+    /** Runs [run], an action on the file [path], once the program is installed and if it can see the file. */
+    fun runOnFile(activity: AppCompatActivity, manifest: OmPluginManifest, path: String, run: () -> Unit) {
+        if (!OmTools.isReady(activity, manifest)) {
+            confirmInstall(activity, manifest) { runOnFile(activity, manifest, path, run) }
+        } else if (manifest.tool?.isSystem == true && !OmLinux.isAccessChosen(activity, manifest.id)) {
+            askAccess(activity, manifest) { runOnFile(activity, manifest, path, run) }
+        } else if (!canSee(activity, manifest, path)) {
+            activity.toast(activity.getString(R.string.om_tool_access_outside_format, manifest.name, ownFolder(manifest)))
+        } else {
+            run()
+        }
+    }
+
+    /** Asked once: later it is one of the plugin's settings. Closing it protects the files. */
+    private fun askAccess(activity: AppCompatActivity, manifest: OmPluginManifest, onChosen: () -> Unit) {
+        fun choose(isAll: Boolean) {
+            OmPluginManager.saveSettings(
+                activity, manifest.id, OmPluginManager.settingsFor(manifest.id) + (SETTING_ALL_STORAGE to isAll.toString())
+            )
+            OmLinux.writeAccess(activity, manifest.id, isAll)
+            // Without its answer it would be asked for ever.
+            if (OmLinux.isAccessChosen(activity, manifest.id)) onChosen()
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.om_tool_access_title)
+            .setMessage(activity.getString(R.string.om_tool_access_text_format, manifest.name, ownFolder(manifest)))
+            .setPositiveButton(R.string.om_tool_access_folder) { _, _ -> choose(false) }
+            .setNegativeButton(R.string.om_tool_access_all) { _, _ -> choose(true) }
+            .setOnCancelListener { choose(false) }
+            .show()
     }
 
     // endregion
@@ -248,7 +304,10 @@ object OmToolUi {
             val size = Formatter.formatShortFileSize(activity, OmTools.size(activity, manifest))
             if (!activity.isUiAlive) return@launch
             val text = activity.getString(R.string.om_tool_remove_format, manifest.name, size) +
-                if (OmTools.isLast(activity, manifest)) "\n\n" + activity.getString(R.string.om_tool_remove_last) else ""
+                if (OmTools.isLast(activity, manifest)) "\n\n" + activity.getString(R.string.om_tool_remove_last)
+                else if (manifest.tool?.isSystem == true) {
+                    "\n\n" + activity.getString(R.string.om_tool_remove_folder_format, ownFolder(manifest))
+                } else ""
             MaterialAlertDialogBuilder(activity)
                 .setTitle(manifest.name)
                 .setMessage(text)
