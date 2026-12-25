@@ -10,6 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Names of the apps whose folders are on screen (Android/data and the like), asked for row by row.
+ * They used to be read for every installed app at each start: that opens the resources of each APK
+ * while the first screen is being drawn, for names that most sessions never show.
+ */
 object AppMetadataCache {
     private const val MAX_CACHE_ENTRIES = 2000
 
@@ -21,9 +26,6 @@ object AppMetadataCache {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     @Volatile
-    private var isWarmedUp = false
-
-    @Volatile
     private var ultraLowRamMode = false
 
     fun setUltraLowRamMode(enabled: Boolean) {
@@ -31,25 +33,6 @@ object AppMetadataCache {
         if (enabled) {
             clear()
         }
-    }
-
-    fun warmUp(context: Context) {
-        if (ultraLowRamMode || isWarmedUp) return
-        try {
-            val pm = context.applicationContext.packageManager
-            val apps = pm.getInstalledApplications(0)
-            for (info in apps) {
-                val pkg = info.packageName ?: continue
-                val label = try {
-                    pm.getApplicationLabel(info).toString()
-                } catch (_: Exception) {
-                    pkg
-                }
-                labelCache[pkg] = label
-                installedCache[pkg] = true
-            }
-            isWarmedUp = true
-        } catch (_: Throwable) {}
     }
 
     fun getCachedAppLabel(packageName: String): String? {
@@ -132,6 +115,5 @@ object AppMetadataCache {
         labelCache.clear()
         installedCache.clear()
         inFlight.clear()
-        isWarmedUp = false
     }
 }

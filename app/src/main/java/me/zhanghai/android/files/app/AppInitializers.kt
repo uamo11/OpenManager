@@ -62,7 +62,7 @@ val appInitializers = listOf(
     ::initializeNightMode,
     ::createNotificationChannels,
     ::initializeTerminalBinTools,
-    ::initializeMemoryTrimAndWarmUp
+    ::initializeMemoryTrim
 )
 
 private val webViewDebuggingInitialized = AtomicBoolean(false)
@@ -213,7 +213,7 @@ private fun initializeTerminalBinTools() {
     }
 }
 
-private fun initializeMemoryTrimAndWarmUp() {
+private fun initializeMemoryTrim() {
     // Ultra RAM: whenever a screen opens, closes or gets covered, collect and trim once it has
     // settled so dead views and warmed caches don't stay resident (see scheduleHiddenUiRelease).
     application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -239,15 +239,19 @@ private fun initializeMemoryTrimAndWarmUp() {
                 PerformanceModeManager.trimTransientCaches(aggressive = true)
                 return
             }
-            if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-                NativeAppIconLoader.trim(0.5f)
-                SettingsIconHelper.clearCaches()
-            }
-            if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                NativeAppIconLoader.clear()
-                DirectorySnapshotCache.clear()
-                AppMetadataCache.clear()
-                InstalledAppsActivity.clearCache()
+            when (cacheTrimFor(level)) {
+                CacheTrim.NONE -> {}
+                CacheTrim.HALF -> {
+                    NativeAppIconLoader.trim(0.5f)
+                    SettingsIconHelper.clearCaches()
+                }
+                CacheTrim.ALL -> {
+                    NativeAppIconLoader.clear()
+                    SettingsIconHelper.clearCaches()
+                    DirectorySnapshotCache.clear()
+                    AppMetadataCache.clear()
+                    InstalledAppsActivity.clearCache()
+                }
             }
         }
 
@@ -262,9 +266,20 @@ private fun initializeMemoryTrimAndWarmUp() {
             InstalledAppsActivity.clearCache()
         }
     })
-    if (!PerformanceModeManager.isEnabled) {
-        AsyncTask.THREAD_POOL_EXECUTOR.execute {
-            AppMetadataCache.warmUp(application)
-        }
-    }
 }
+
+internal enum class CacheTrim { NONE, HALF, ALL }
+
+/**
+ * What to drop for a memory signal. The levels are not in order of need: UI_HIDDEN (20) only means
+ * that the app left the screen, and it is a greater number than RUNNING_LOW (10). Dropping
+ * everything for it made each return to the app load its folders and icons again.
+ */
+@Suppress("DEPRECATION")
+internal fun cacheTrimFor(level: Int): CacheTrim =
+    when {
+        level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> CacheTrim.ALL
+        level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> CacheTrim.HALF
+        level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> CacheTrim.ALL
+        else -> CacheTrim.NONE
+    }
