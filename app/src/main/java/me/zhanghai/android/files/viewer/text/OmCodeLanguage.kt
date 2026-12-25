@@ -127,10 +127,10 @@ class OmCodeLanguage(
                 // Huge lines read as spaces: the cuts are not searched for inside them.
                 val huge = FastSyntaxScanner.hugeLineRanges(text)
                 val scanText = if (huge.isEmpty()) text else FastSyntaxScanner.HugeLineMask(text, huge)
-                val starts = FastSyntaxScanner.safeLineStarts(scanText, language, ChunkedSpans.PART_CHARS)
+                val starts = FastSyntaxScanner.safeParts(scanText, language, ChunkedSpans.PART_CHARS)
                 if (delegate.isCancelled) return null
                 val doc = document
-                debugLog(-starts.size, text.length)
+                debugLog(-starts.lines.size, text.length)
                 return Styles(
                     ChunkedSpans(lineCountOf(text), starts, language, theme, { doc }, this@OmCodeLanguage::styleOfUncached),
                     false

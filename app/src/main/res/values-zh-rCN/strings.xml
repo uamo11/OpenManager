@@ -684,6 +684,11 @@
     <string name="om_editor_color_string">字符串</string>
     <string name="om_editor_color_number">数字</string>
     <string name="om_editor_color_comment">注释</string>
+    <string name="om_editor_color_function">函数</string>
+    <string name="om_editor_color_annotation">注解和指令</string>
+    <string name="om_editor_color_tag">标签、键和变量</string>
+    <string name="om_editor_color_attribute">属性</string>
+    <string name="om_editor_color_operator">运算符</string>
     <string name="om_arsc_value_read_only">只能编辑字符串值</string>
     <string name="om_create_item_title">新建</string>
     <string name="om_create_item_hint">名称</string>

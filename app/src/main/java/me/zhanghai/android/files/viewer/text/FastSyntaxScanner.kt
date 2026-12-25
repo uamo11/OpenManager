@@ -12,7 +12,6 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import me.zhanghai.android.files.settings.PerformanceModeManager
-import kotlin.math.min
 
 /**
  * Ultra-fast linear O(N) syntax tokenizer.
@@ -176,14 +175,18 @@ object FastSyntaxScanner {
 
     /**
      * The tokens of [text], whatever its length: a part of a larger document cut where no token
-     * spans the cut (see [safeLineStarts]), so it scans as it would within the whole text.
+     * spans the cut (see [safeParts], which tells what language it is [inside] of), so it scans as
+     * it would within the whole text.
      */
-    fun scanPart(text: CharSequence, language: SyntaxLanguage, theme: EditorTheme = currentTheme): List<SyntaxToken> {
+    fun scanPart(
+        text: CharSequence, language: SyntaxLanguage, theme: EditorTheme = currentTheme,
+        inside: SyntaxLanguage? = null, isPart: Boolean = false
+    ): List<SyntaxToken> {
         if (language == SyntaxLanguage.PLAIN_TEXT) return emptyList()
         if (language == SyntaxLanguage.SMALI) return SmaliSyntaxScanner.scan(text, theme)
         if (language == SyntaxLanguage.JAVA_BYTECODE) return JavaBytecodeSyntaxScanner.scan(text, theme)
-        val tokens = ArrayList<SyntaxToken>(kotlin.math.min(text.length / 10, 15_000))
-        scanInto(text, language, theme, tokens, null)
+        val tokens = ArrayList<SyntaxToken>(minOf(text.length / 5, 15_000))
+        scanInto(text, language, theme, tokens, null, inside, isPart)
         return tokens
     }
 
@@ -226,14 +229,14 @@ object FastSyntaxScanner {
      * line breaks, so token offsets stay those of [text], but the scanner skips a huge line as
      * whitespace instead of tokenizing it.
      */
-    class HugeLineMask(private val text: CharSequence, private val ranges: IntArray) : CharSequence {
+    class HugeLineMask(internal val source: CharSequence, private val ranges: IntArray) : CharSequence {
         // The scan reads forward: the range last hit is checked first.
         private var hint = 0
 
-        override val length: Int get() = text.length
+        override val length: Int get() = source.length
 
         override fun get(index: Int): Char {
-            if (ranges.isEmpty()) return text[index]
+            if (ranges.isEmpty()) return source[index]
             var r = hint
             if (r >= ranges.size || (r > 0 && index < ranges[r - 1])) {
                 // Read backwards past the range before: find the first range ending after index.
@@ -247,7 +250,7 @@ object FastSyntaxScanner {
             }
             while (r + 2 < ranges.size && ranges[r + 1] <= index) r += 2
             hint = r
-            return if (index >= ranges[r] && index < ranges[r + 1]) ' ' else text[index]
+            return if (index >= ranges[r] && index < ranges[r + 1]) ' ' else source[index]
         }
 
         override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
@@ -307,7 +310,14 @@ object FastSyntaxScanner {
      * large to color at once is colored a part at a time from these lines (see ChunkedSpans);
      * this pass keeps no tokens, so it costs no memory whatever the size.
      */
-    fun safeLineStarts(text: CharSequence, language: SyntaxLanguage, everyChars: Int): IntArray {
+    fun safeLineStarts(text: CharSequence, language: SyntaxLanguage, everyChars: Int): IntArray =
+        safeParts(text, language, everyChars).lines
+
+    /** [lines] where parts of a document start, and the script or style sheet each one is [inside] of. */
+    class Parts(val lines: IntArray, val inside: Array<SyntaxLanguage?>)
+
+    /** [safeLineStarts], also within the scripts and style sheets of a page. */
+    fun safeParts(text: CharSequence, language: SyntaxLanguage, everyChars: Int): Parts {
         val starts = LineStarts(text, everyChars)
         // Smali and Java bytecode have no token over two lines: every line start is between tokens.
         if (language == SyntaxLanguage.SMALI || language == SyntaxLanguage.JAVA_BYTECODE ||
@@ -315,23 +325,25 @@ object FastSyntaxScanner {
         ) {
             for (i in 1 until text.length) {
                 val c = text[i - 1]
-                if (c == '\n' || (c == '\r' && text[i] != '\n')) starts.offer(i)
+                if (c == '\n' || (c == '\r' && text[i] != '\n')) starts.offer(i, null)
             }
         } else {
             scanInto(text, language, EditorTheme.ONE_DARK, null, starts)
         }
-        return starts.toArray()
+        return starts.toParts()
     }
 
     /** Collects [safeLineStarts]: offers are at increasing offsets, each between two tokens. */
-    private class LineStarts(private val text: CharSequence, private val everyChars: Int) {
+    private class LineStarts(private val text: CharSequence, private val everyChars: Int) : SyntaxLexer.Starts {
         private var lines = IntArray(16).also { it[0] = 0 }
+        private var insides = arrayOfNulls<SyntaxLanguage>(16)
         private var size = 1
         private var next = everyChars
         private var countedTo = 0
         private var line = 0
 
-        fun offer(offset: Int) {
+        override fun offer(offset: Int, inside: SyntaxLanguage?) {
+            if (offset == 0) insides[0] = inside
             if (offset < next || offset <= 0 || offset >= text.length) return
             val before = text[offset - 1]
             val atLineStart = before == '\n' || (before == '\r' && text[offset] != '\n')
@@ -344,12 +356,16 @@ object FastSyntaxScanner {
                 i++
             }
             countedTo = offset
-            if (size == lines.size) lines = lines.copyOf(size * 2)
+            if (size == lines.size) {
+                lines = lines.copyOf(size * 2)
+                insides = insides.copyOf(size * 2)
+            }
+            insides[size] = inside
             lines[size++] = line
             next = offset + everyChars
         }
 
-        fun toArray(): IntArray = lines.copyOf(size)
+        fun toParts() = Parts(lines.copyOf(size), insides.copyOf(size))
     }
 
     /**
@@ -358,263 +374,8 @@ object FastSyntaxScanner {
      */
     private fun scanInto(
         text: CharSequence, language: SyntaxLanguage, theme: EditorTheme,
-        sink: MutableList<SyntaxToken>?, starts: LineStarts?
+        sink: MutableList<SyntaxToken>?, starts: LineStarts?, inside: SyntaxLanguage? = null, isPart: Boolean = false
     ) {
-        fun emit(start: Int, end: Int, color: Int, isItalic: Boolean = false) {
-            sink?.add(SyntaxToken(start, end, color, isItalic))
-        }
-        val len = text.length
-        var i = 0
-
-        val commentLine = language.commentLine
-        val commentBlockStart = language.commentBlockStart
-        val commentBlockEnd = language.commentBlockEnd
-        val isXml = language.isXmlHtml
-        val isSql = language == SyntaxLanguage.SQL
-        val isSmali = language == SyntaxLanguage.SMALI
-
-        val colorKeyword = theme.keywordColor
-        val colorType = theme.typeColor
-        val colorString = theme.stringColor
-        val colorNumber = theme.numberColor
-        val colorComment = theme.commentColor
-        val colorAnnotation = theme.annotationColor
-        val colorTag = theme.tagColor
-        val colorAttribute = theme.attributeColor
-        val colorOperator = theme.operatorColor
-
-        var lastStart = -1
-        while (i < len) {
-            // Safety net: whatever a branch below does, the scan always moves forward.
-            if (i == lastStart) {
-                i++
-                continue
-            }
-            lastStart = i
-            starts?.offer(i)
-            val c = text[i]
-
-            // 1. Whitespace
-            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-                i++
-                continue
-            }
-
-            // 2. Line Comments
-            if (commentLine != null && startsWith(text, i, commentLine)) {
-                val start = i
-                while (i < len && text[i] != '\n') {
-                    i++
-                }
-                emit(start, i, colorComment, isItalic = true)
-                continue
-            }
-
-            // 3. Block Comments
-            if (commentBlockStart != null && commentBlockEnd != null && startsWith(text, i, commentBlockStart)) {
-                val start = i
-                i += commentBlockStart.length
-                while (i < len && !startsWith(text, i, commentBlockEnd)) {
-                    i++
-                }
-                if (i < len) {
-                    i += commentBlockEnd.length
-                }
-                emit(start, i, colorComment, isItalic = true)
-                continue
-            }
-
-            // 4. XML / HTML Tags
-            if (isXml && c == '<') {
-                val start = i
-                i++
-                if (i < len && text[i] == '/') i++
-                val nameStart = i
-                while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '-' || text[i] == ':')) {
-                    i++
-                }
-                emit(start, i, colorTag)
-
-                // Scan attributes inside tag
-                while (i < len && text[i] != '>') {
-                    val ch = text[i]
-                    if (ch.isLetter() || ch == '_' || ch == ':') {
-                        val attrStart = i
-                        while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '-' || text[i] == ':')) {
-                            i++
-                        }
-                        emit(attrStart, i, colorAttribute)
-                    } else if (ch == '"' || ch == '\'') {
-                        val quote = ch
-                        val strStart = i
-                        i++
-                        while (i < len && text[i] != quote && text[i] != '\n') {
-                            if (text[i] == '\\' && i + 1 < len) i++
-                            i++
-                        }
-                        if (i < len && text[i] == quote) i++
-                        emit(strStart, i, colorString)
-                    } else if (ch == '=') {
-                        emit(i, i + 1, colorOperator)
-                        i++
-                    } else {
-                        i++
-                    }
-                }
-                if (i < len && text[i] == '>') {
-                    emit(i, i + 1, colorTag)
-                    i++
-                }
-                continue
-            }
-
-            // 5. Strings
-            if (c == '"' || c == '\'') {
-                val quote = c
-                val start = i
-                i++
-                // Triple quotes check
-                val isTriple = (i + 1 < len && text[i] == quote && text[i + 1] == quote)
-                if (isTriple) {
-                    i += 2
-                    while (i + 2 < len && !(text[i] == quote && text[i + 1] == quote && text[i + 2] == quote)) {
-                        i++
-                    }
-                    i = min(i + 3, len)
-                } else {
-                    while (i < len) {
-                        val ch = text[i]
-                        if (ch == '\\' && i + 1 < len) {
-                            i += 2
-                        } else if (ch == quote) {
-                            i++
-                            break
-                        } else if (ch == '\n' && language != SyntaxLanguage.PHP) {
-                            break
-                        } else {
-                            i++
-                        }
-                    }
-                }
-                emit(start, i, colorString)
-                continue
-            }
-
-            // 6. Numbers (Hex, Binary, Octal, Decimal, Float)
-            if (c.isDigit() || (c == '.' && i + 1 < len && text[i + 1].isDigit())) {
-                val start = i
-                if (c == '0' && i + 1 < len && (text[i + 1] == 'x' || text[i + 1] == 'X')) {
-                    i += 2
-                    while (i < len && (text[i].isDigit() || (text[i] in 'a'..'f') || (text[i] in 'A'..'F') || text[i] == '_')) {
-                        i++
-                    }
-                } else if (c == '0' && i + 1 < len && (text[i + 1] == 'b' || text[i + 1] == 'B')) {
-                    i += 2
-                    while (i < len && (text[i] == '0' || text[i] == '1' || text[i] == '_')) {
-                        i++
-                    }
-                } else {
-                    var hasDot = (c == '.')
-                    // ".5em": the leading dot is part of the number. Left unread, the loop below
-                    // stopped on it at once, the token was empty and the scan never moved on, adding
-                    // tokens until the app ran out of memory (user reports: HTML files crashed it).
-                    if (hasDot) i++
-                    while (i < len) {
-                        val ch = text[i]
-                        if (ch.isDigit() || ch == '_') {
-                            i++
-                        } else if (ch == '.' && !hasDot && i + 1 < len && text[i + 1].isDigit()) {
-                            hasDot = true
-                            i++
-                        } else if (ch == 'e' || ch == 'E') {
-                            i++
-                            if (i < len && (text[i] == '+' || text[i] == '-')) i++
-                        } else {
-                            break
-                        }
-                    }
-                }
-                if (i < len && (text[i] == 'f' || text[i] == 'F' || text[i] == 'd' || text[i] == 'D' ||
-                            text[i] == 'l' || text[i] == 'L' || text[i] == 'u' || text[i] == 'U')) {
-                    i++
-                }
-                emit(start, i, colorNumber)
-                continue
-            }
-
-            // 7. Annotations / Directives (@annotation, #include)
-            if (c == '@') {
-                val start = i
-                i++
-                while (i < len && (text[i].isLetterOrDigit() || text[i] == '_' || text[i] == '.')) {
-                    i++
-                }
-                emit(start, i, colorAnnotation)
-                continue
-            }
-            if ((language == SyntaxLanguage.C || language == SyntaxLanguage.CPP) && c == '#') {
-                val start = i
-                i++
-                while (i < len && text[i].isLetter()) {
-                    i++
-                }
-                emit(start, i, colorAnnotation)
-                continue
-            }
-
-            // 8. Identifiers, Keywords, Types, Smali Registers
-            if (c.isLetter() || c == '_' || c == '$' || (isSmali && c == '.')) {
-                val start = i
-                while (i < len) {
-                    val ch = text[i]
-                    if (ch.isLetterOrDigit() || ch == '_' || ch == '$' || (isSmali && (ch == '.' || ch == '/' || ch == '-'))) {
-                        i++
-                    } else {
-                        break
-                    }
-                }
-                val wordLen = i - start
-                if (sink != null && (isSmali || isSql || wordLen in 2..20)) {
-                    val word = text.subSequence(start, i).toString()
-                    val checkWord = if (isSql) word.uppercase() else word
-
-                    if (checkWord in language.keywords) {
-                        emit(start, i, colorKeyword)
-                    } else if (checkWord in language.types) {
-                        emit(start, i, colorType)
-                    } else if (isSmali && isSmaliRegister(word)) {
-                        emit(start, i, colorType)
-                    }
-                }
-                continue
-            }
-
-            // 9. Operators & Delimiters
-            if (c in "+-*/%=<>!&|^~?:;,") {
-                emit(i, i + 1, colorOperator)
-                i++
-                continue
-            }
-
-            i++
-        }
-    }
-
-    private fun startsWith(text: CharSequence, offset: Int, prefix: String): Boolean {
-        if (offset + prefix.length > text.length) return false
-        for (j in prefix.indices) {
-            if (text[offset + j] != prefix[j]) return false
-        }
-        return true
-    }
-
-    private fun isSmaliRegister(word: String): Boolean {
-        if (word.length < 2) return false
-        val first = word[0]
-        if (first != 'v' && first != 'p') return false
-        for (i in 1 until word.length) {
-            if (!word[i].isDigit()) return false
-        }
-        return true
+        SyntaxLexer(text, language, theme, sink, starts).run(inside, isPart)
     }
 }

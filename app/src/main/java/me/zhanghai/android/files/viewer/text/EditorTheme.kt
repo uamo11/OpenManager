@@ -30,7 +30,9 @@ class EditorTheme(
     val annotationColor: Int,
     val tagColor: Int,
     val attributeColor: Int,
-    val operatorColor: Int
+    val operatorColor: Int,
+    /** Functions where they are made and called. */
+    val functionColor: Int
 ) {
     /** The colors a user can set over any theme (MT Manager's editor colors). */
     enum class ColorRole(val key: String) {
@@ -44,7 +46,12 @@ class EditorTheme(
         TYPE("type"),
         STRING("string"),
         NUMBER("number"),
-        COMMENT("comment");
+        COMMENT("comment"),
+        FUNCTION("function"),
+        ANNOTATION("annotation"),
+        TAG("tag"),
+        ATTRIBUTE("attribute"),
+        OPERATOR("operator");
 
         /** This role's color in [theme], opaque (the current line is shown translucent). */
         fun colorIn(theme: EditorTheme): Int = when (this) {
@@ -59,6 +66,11 @@ class EditorTheme(
             STRING -> theme.stringColor
             NUMBER -> theme.numberColor
             COMMENT -> theme.commentColor
+            FUNCTION -> theme.functionColor
+            ANNOTATION -> theme.annotationColor
+            TAG -> theme.tagColor
+            ATTRIBUTE -> theme.attributeColor
+            OPERATOR -> theme.operatorColor
         }
     }
 
@@ -84,10 +96,11 @@ class EditorTheme(
             stringColor = get(ColorRole.STRING, stringColor),
             numberColor = get(ColorRole.NUMBER, numberColor),
             commentColor = get(ColorRole.COMMENT, commentColor),
-            annotationColor = annotationColor,
-            tagColor = tagColor,
-            attributeColor = attributeColor,
-            operatorColor = operatorColor
+            annotationColor = get(ColorRole.ANNOTATION, annotationColor),
+            tagColor = get(ColorRole.TAG, tagColor),
+            attributeColor = get(ColorRole.ATTRIBUTE, attributeColor),
+            operatorColor = get(ColorRole.OPERATOR, operatorColor),
+            functionColor = get(ColorRole.FUNCTION, functionColor)
         )
     }
 
@@ -114,7 +127,8 @@ class EditorTheme(
             annotationColor = 0xFF61AFEF.toInt(),
             tagColor = 0xFFE06C75.toInt(),
             attributeColor = 0xFFD19A66.toInt(),
-            operatorColor = 0xFF56B6C2.toInt()
+            operatorColor = 0xFF56B6C2.toInt(),
+            functionColor = 0xFF61AFEF.toInt()
         )
         val DRACULA = EditorTheme(
             "dracula",
@@ -134,7 +148,8 @@ class EditorTheme(
             annotationColor = 0xFFFFB86C.toInt(),
             tagColor = 0xFFFF79C6.toInt(),
             attributeColor = 0xFF50FA7B.toInt(),
-            operatorColor = 0xFFFF79C6.toInt()
+            operatorColor = 0xFFFF79C6.toInt(),
+            functionColor = 0xFF50FA7B.toInt()
         )
         val MONOKAI = EditorTheme(
             "monokai",
@@ -154,7 +169,8 @@ class EditorTheme(
             annotationColor = 0xFFA6E22E.toInt(),
             tagColor = 0xFFF92672.toInt(),
             attributeColor = 0xFFA6E22E.toInt(),
-            operatorColor = 0xFFF92672.toInt()
+            operatorColor = 0xFFF92672.toInt(),
+            functionColor = 0xFFA6E22E.toInt()
         )
         val GITHUB_DARK = EditorTheme(
             "github_dark",
@@ -174,7 +190,8 @@ class EditorTheme(
             annotationColor = 0xFFD2A8FF.toInt(),
             tagColor = 0xFF7EE787.toInt(),
             attributeColor = 0xFF79C0FF.toInt(),
-            operatorColor = 0xFFFF7B72.toInt()
+            operatorColor = 0xFFFF7B72.toInt(),
+            functionColor = 0xFFD2A8FF.toInt()
         )
         val LIGHT = EditorTheme(
             "light",
@@ -194,7 +211,8 @@ class EditorTheme(
             annotationColor = 0xFFE36209.toInt(),
             tagColor = 0xFF22863A.toInt(),
             attributeColor = 0xFF6F42C1.toInt(),
-            operatorColor = 0xFFD73A49.toInt()
+            operatorColor = 0xFFD73A49.toInt(),
+            functionColor = 0xFF0E7C86.toInt()
         )
 
         /** Id of the theme that takes its colors from the app's theme (the default). */
@@ -270,7 +288,9 @@ class EditorTheme(
                 ),
                 tagColor = token(base.tagColor),
                 attributeColor = token(base.attributeColor),
-                operatorColor = token(base.operatorColor)
+                operatorColor = token(base.operatorColor),
+                // The accent took the color of the keywords: theirs is free.
+                functionColor = token(if (close(base.functionColor, accentColor)) base.keywordColor else base.functionColor)
             )
         }
 

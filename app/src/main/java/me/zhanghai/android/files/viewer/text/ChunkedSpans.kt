@@ -13,8 +13,8 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 
 /**
  * Colors of a document too large to color at once (a big source file, a part of a file opened in
- * parts): the text is cut at [chunkStarts], lines where no token spans the cut (see
- * [FastSyntaxScanner.safeLineStarts]), and a part is scanned only when the editor draws one of
+ * parts): the text is cut at [parts], lines where no token spans the cut (see
+ * [FastSyntaxScanner.safeParts]), and a part is scanned only when the editor draws one of
  * its lines, from the editor's own text. A few parts are kept, so memory does not grow with the
  * file. Before, such a document was shown plain: all of it in the text color.
  *
@@ -22,13 +22,14 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
  */
 internal class ChunkedSpans(
     private val lines: Int,
-    private val chunkStarts: IntArray,
+    private val parts: FastSyntaxScanner.Parts,
     private val language: SyntaxLanguage,
     private val theme: EditorTheme,
     private val content: () -> Content?,
     private val styleOf: (FastSyntaxScanner.SyntaxToken) -> Long
 ) : Spans {
 
+    private val chunkStarts: IntArray = parts.lines
     private val normal = EditorColorScheme.TEXT_NORMAL.toLong()
     private val plainLine: List<Span> = listOf(Span.obtain(0, normal))
 
@@ -89,17 +90,30 @@ internal class ChunkedSpans(
             // lines around it keep their colors (a861).
             if (text.getColumnCount(l) > FastSyntaxScanner.HUGE_LINE_CHARS) {
                 (hugeLines ?: BooleanArray(end - first).also { hugeLines = it })[l - first] = true
+                endOfScript(text.getLine(l))?.let { builder.append(it) }
                 continue
             }
             builder.append(text.getLine(l))
             // A part with no cut for a long way (one huge comment): plain, not a long scan here.
             if (builder.length > MAX_PART_CHARS) return null
         }
-        val tokens = FastSyntaxScanner.scanPart(builder, language, theme)
+        val tokens = FastSyntaxScanner.scanPart(builder, language, theme, parts.inside[part], isPart = true)
         val sorted = if (tokens.zipWithNext().all { (a, b) -> a.start <= b.start }) tokens else tokens.sortedBy { it.start }
         val spans = spansPerLine(builder, sorted, end - first)
         hugeLines?.let { huge -> for (i in huge.indices) if (huge[i]) spans[i] = plainLine }
         return spans
+    }
+
+    /** The tag a huge line left out has to leave: without it the script would go on after it. */
+    private fun endOfScript(line: CharSequence): String? {
+        if (language != SyntaxLanguage.HTML && language != SyntaxLanguage.PHP) return null
+        for (i in line.length - 8 downTo 0) {
+            if (line[i] != '<' || line[i + 1] != '/') continue
+            val name = line.subSequence(i + 2, i + 8).toString()
+            if (name.equals("script", ignoreCase = true)) return "</script>"
+            if (name.startsWith("style", ignoreCase = true)) return "</style>"
+        }
+        return null
     }
 
     /** [tokens] of [text] ([lineCount] lines joined by '\n') as each line's spans. */

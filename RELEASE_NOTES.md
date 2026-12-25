@@ -1,3 +1,17 @@
+# OpenManager v3.8.7: Los colores del código, bien hechos
+
+### 🎨 Resaltado de sintaxis
+- **Un apóstrofo o una comilla suelta ya no estropea el resto del archivo**: textos de una página web, `#error don't…`, `1'000'000`, cadenas `R"(…)"` de C++, `'a` de Rust, `$#` y textos de varias líneas en Shell.
+- **Las funciones tienen su propio color**, y también se distinguen tipos, constantes, atributos y directivas que antes salían en blanco.
+- **HTML y PHP** muestran en color sus scripts, hojas de estilo y código PHP, cada uno con las reglas de su lenguaje. También el JSX de React.
+- El código dentro de un texto se ve como código: `"Hola ${nombre}"` en Kotlin, JavaScript, Python, Swift, C#, Ruby y PHP.
+- Markdown, YAML, TOML, archivos .ini, parches, CSV, Batch, ensamblador, LaTeX y Lisp tienen ahora reglas propias.
+- El analizador se ha rehecho por completo: colorea más y, en la mayoría de los archivos medidos, tarda menos que el anterior.
+
+### 🔤 Letra y colores
+- **Cabe más texto en cada línea**: la letra de fábrica pasa a ser Roboto, más estrecha. Si ya habías elegido otra, se mantiene. Para volver a la de antes: **Preferencias del editor > Tipo de letra > OpenManager Mono**.
+- **5 colores más para personalizar**: funciones, anotaciones, etiquetas y claves, atributos y operadores.
+
 # OpenManager v3.8.6: Edita los .class de un JAR y convierte entre JAR y DEX
 
 ### ☕ Archivos .jar y .class

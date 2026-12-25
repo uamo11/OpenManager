@@ -778,6 +778,11 @@
     <string name="om_editor_color_string">Строки</string>
     <string name="om_editor_color_number">Числа</string>
     <string name="om_editor_color_comment">Комментарии</string>
+    <string name="om_editor_color_function">Функции</string>
+    <string name="om_editor_color_annotation">Аннотации и директивы</string>
+    <string name="om_editor_color_tag">Теги, ключи и переменные</string>
+    <string name="om_editor_color_attribute">Атрибуты</string>
+    <string name="om_editor_color_operator">Операторы</string>
     <string name="om_arsc_value_read_only">Можно изменять только строковые значения</string>
     <string name="om_create_item_title">Создать</string>
     <string name="om_create_item_hint">Имя</string>

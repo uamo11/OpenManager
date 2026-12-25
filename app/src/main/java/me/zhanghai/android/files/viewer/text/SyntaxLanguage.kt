@@ -175,7 +175,7 @@ enum class SyntaxLanguage(
     ),
     C(
         "C",
-        listOf("c", "h"),
+        listOf("c"),
         keywords = setOf(
             "auto", "break", "case", "char", "const", "continue", "default", "do", "double",
             "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long",
@@ -194,7 +194,7 @@ enum class SyntaxLanguage(
     ),
     CPP(
         "C++",
-        listOf("cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "ino", "ipp", "tpp"),
+        listOf("cpp", "h", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "ino", "ipp", "tpp"),
         keywords = setOf(
             "auto", "break", "case", "char", "const", "continue", "default", "do", "double",
             "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long",
@@ -245,21 +245,21 @@ enum class SyntaxLanguage(
     ),
     XML(
         "XML / AndroidManifest",
-        listOf("xml", "axml", "plist", "svg", "xbl", "xsd"),
+        listOf("xml", "axml", "plist", "svg", "xbl", "xsd", "xsl", "xslt", "rss", "xaml", "csproj", "iml"),
         isXmlHtml = true,
         commentBlockStart = "<!--",
         commentBlockEnd = "-->"
     ),
     HTML(
         "HTML",
-        listOf("html", "htm", "xhtml"),
+        listOf("html", "htm", "xhtml", "vue", "svelte"),
         isXmlHtml = true,
         commentBlockStart = "<!--",
         commentBlockEnd = "-->"
     ),
     JSON(
         "JSON",
-        listOf("json", "json5"),
+        listOf("json", "json5", "jsonc", "ipynb", "webmanifest", "geojson"),
         keywords = setOf("true", "false", "null")
     ),
     YAML(

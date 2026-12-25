@@ -422,7 +422,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         font: String = TextEditorSettings.getFont(ctx)
     ): Typeface {
         return when (font) {
-            TextEditorSettings.FONT_MT -> try {
+            // In Ultra RAM the system's own, already in memory for the rest of the app.
+            TextEditorSettings.FONT_MT -> if (!PerformanceModeManager.currentBudget.editorUseCustomFont) {
+                Typeface.DEFAULT
+            } else try {
                 Typeface.createFromAsset(ctx.assets, "RobotoMT.ttf")
             } catch (e: Exception) {
                 Typeface.DEFAULT
@@ -503,7 +506,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             "OMEditorColors",
             "colored=$colored highlighting=$highlighting language=$currentLanguage length=$length " +
                 "limit=${PerformanceModeManager.currentBudget.editorLiveHighlightChars} byParts=$byParts " +
-                "hugeLine=$hasHugeLine theme=${currentTheme.id}"
+                "hugeLine=$hasHugeLine theme=${currentTheme.id} font=${TextEditorSettings.getFont(ctx)}"
         )
     }
 

@@ -1,0 +1,3 @@
+Editor de texto: colores mucho mejores en todos los lenguajes. Las funciones tienen el suyo y un apóstrofo o una comilla ya no estropea el resto del archivo.
+Las páginas muestran en color sus scripts, estilos y PHP. También Markdown, YAML, parches y tablas.
+Cabe más texto en cada línea: la letra de fábrica es ahora Roboto. Puedes elegir otra en las preferencias del editor y cambiar 5 colores más.

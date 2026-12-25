@@ -1,0 +1,3 @@
+Text editor: far better colors in every language. Functions have their own, and an apostrophe or a quote no longer spoils the rest of the file.
+Pages show their scripts, style sheets and PHP in colors. Markdown, YAML, patches and tables too.
+More text fits on each line: Roboto is now the default font. You can choose another in the editor's preferences, and set 5 more colors.

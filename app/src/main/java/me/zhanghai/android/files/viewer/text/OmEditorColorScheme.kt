@@ -66,7 +66,7 @@ class OmEditorColorScheme(val theme: EditorTheme) : EditorColorScheme(isDarkThem
         setColor(ATTRIBUTE_VALUE, theme.stringColor)
         setColor(IDENTIFIER_NAME, theme.typeColor)
         setColor(IDENTIFIER_VAR, theme.textColor)
-        setColor(FUNCTION_NAME, theme.textColor)
+        setColor(FUNCTION_NAME, theme.functionColor)
     }
 
     companion object {
@@ -76,7 +76,7 @@ class OmEditorColorScheme(val theme: EditorTheme) : EditorColorScheme(isDarkThem
         private fun tokenColors(theme: EditorTheme) = intArrayOf(
             theme.keywordColor, theme.typeColor, theme.stringColor, theme.numberColor,
             theme.commentColor, theme.annotationColor, theme.tagColor, theme.attributeColor,
-            theme.operatorColor
+            theme.operatorColor, theme.functionColor
         )
 
         /** Color id for a token the scanner painted [color] with [theme]. */

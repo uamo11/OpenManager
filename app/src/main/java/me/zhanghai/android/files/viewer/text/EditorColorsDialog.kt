@@ -174,6 +174,11 @@ object EditorColorsDialog {
         EditorTheme.ColorRole.STRING -> R.string.om_editor_color_string
         EditorTheme.ColorRole.NUMBER -> R.string.om_editor_color_number
         EditorTheme.ColorRole.COMMENT -> R.string.om_editor_color_comment
+        EditorTheme.ColorRole.FUNCTION -> R.string.om_editor_color_function
+        EditorTheme.ColorRole.ANNOTATION -> R.string.om_editor_color_annotation
+        EditorTheme.ColorRole.TAG -> R.string.om_editor_color_tag
+        EditorTheme.ColorRole.ATTRIBUTE -> R.string.om_editor_color_attribute
+        EditorTheme.ColorRole.OPERATOR -> R.string.om_editor_color_operator
     }
 
     internal fun toHex(color: Int): String = String.format("#%06X", color and 0xFFFFFF)

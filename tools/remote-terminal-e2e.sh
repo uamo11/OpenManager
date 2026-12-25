@@ -5396,6 +5396,40 @@ files = {
     "small.xml": '<?xml version="1.0" encoding="utf-8"?>\n<!-- comment -->\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="com.example">\n    <application android:label="Demo" android:debuggable="true">\n        <activity android:name=".Main" android:exported="true" />\n    </application>\n</manifest>\n',
     "data.json": '{\n  "name": "OpenManager",\n  "version": 212,\n  "ratio": 0.75,\n  "tags": ["a", "b"],\n  "ok": true,\n  "none": null\n}\n',
     "run.sh": '#!/bin/sh\n# comment\nfor f in "$@"; do\n  if [ -n "$f" ]; then echo "file: $f"; fi\ndone\nexit 0\n',
+    # What lost its colors halfway (user report, 3.8.7): an apostrophe or a quote alone used to turn
+    # the rest of the line, or of the file, into a string.
+    "tricky.cpp": """#include <jni.h>
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "Dumper", __VA_ARGS__)
+#error don't build this one
+static const char* script = R"(it's "raw"
+  over two lines)";
+int big = 1'000'000, hex = 0xFF'FF;
+char quote = '"', slash = '\\\\';
+__attribute__((constructor))
+static void auto_start() {
+    LOGI("Injected, starting dump");
+    pthread_t thread;
+    pthread_create(&thread, nullptr, dump_thread, nullptr);
+    pthread_detach(thread);
+}
+""",
+    "page.html": """<!DOCTYPE html>
+<html lang="en">
+<style>
+.card > b, #main:hover { color: #61afef; margin: 0 auto; }
+</style>
+<body class="a">
+<p>Don't stop: it's <b>only</b> text &amp; more</p>
+<script>
+// it's a comment
+const text = `Hi ${user.name + "!"} it's
+  two lines`;
+if (a < b && /["']+/.test(text)) { show(text, 10); }
+</script>
+<?php echo "Hello $name"; ?>
+</body>
+</html>
+""",
 }
 for name, text in files.items():
     open(os.path.join(d, name), "w").write(text)
@@ -5405,7 +5439,7 @@ open(os.path.join(d, "big.cpp"), "w").write(unit * (1200000 // len(unit) + 1))
 # Huge: 21 MB, past the editor's limit on any phone, opened in parts.
 open(os.path.join(d, "huge.cpp"), "w").write(unit * (21 * 1024 * 1024 // len(unit) + 1))
 PY
-for f in main.cpp Main.kt small.xml data.json run.sh big.cpp; do
+for f in main.cpp Main.kt small.xml data.json run.sh big.cpp tricky.cpp page.html; do
     adb push "$OUT/om_syntax/$f" /sdcard/om_syntax/$f >/dev/null 2>&1
 done
 timeout 180 adb push "$OUT/om_syntax/huge.cpp" /sdcard/om_syntax/huge.cpp >/dev/null 2>&1
@@ -5440,7 +5474,14 @@ for theme in app light; do
     syntax_colors small.xml $theme "63n_syntax_xml_$theme"
     syntax_colors data.json $theme "63n_syntax_json_$theme"
     syntax_colors run.sh $theme "63n_syntax_sh_$theme"
+    syntax_colors tricky.cpp $theme "63n_syntax_tricky_cpp_$theme"
+    syntax_colors page.html $theme "63n_syntax_html_$theme"
 done
+if adb logcat -d -s OMEditorColors 2>/dev/null | grep -q "font=mt"; then
+    pass "the editor's font is Roboto unless another one is chosen, as in the other editors (3.8.7)"
+else
+    fail "the editor does not start with Roboto: $(adb logcat -d -s OMEditorColors 2>/dev/null | tail -1)"
+fi
 syntax_colors big.cpp app 63o_syntax_big_cpp
 big_line=$(adb logcat -d -s OMEditorColors 2>/dev/null | grep "colored=" | tail -1)
 analyzed=$(adb logcat -d -s OMEditor 2>/dev/null | grep "analyzed lang=CPP" | tail -1 | sed 's/.*OMEditor *: //')

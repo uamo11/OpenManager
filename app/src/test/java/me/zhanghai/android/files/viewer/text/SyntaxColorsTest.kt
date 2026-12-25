@@ -68,7 +68,8 @@ class SyntaxColorsTest {
 
     private fun tokenColors(theme: EditorTheme) = setOf(
         theme.keywordColor, theme.typeColor, theme.stringColor, theme.numberColor, theme.commentColor,
-        theme.annotationColor, theme.tagColor, theme.attributeColor, theme.operatorColor
+        theme.annotationColor, theme.tagColor, theme.attributeColor, theme.operatorColor,
+        theme.functionColor
     )
 
     @Test

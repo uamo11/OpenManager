@@ -586,6 +586,11 @@
     <string name="om_editor_color_string">Chuỗi</string>
     <string name="om_editor_color_number">Số</string>
     <string name="om_editor_color_comment">Chú thích</string>
+    <string name="om_editor_color_function">Hàm</string>
+    <string name="om_editor_color_annotation">Chú thích và chỉ thị</string>
+    <string name="om_editor_color_tag">Thẻ, khóa và biến</string>
+    <string name="om_editor_color_attribute">Thuộc tính</string>
+    <string name="om_editor_color_operator">Toán tử</string>
     <string name="om_arsc_value_read_only">Chỉ có thể sửa giá trị chuỗi</string>
     <string name="om_create_item_title">Tạo mới</string>
     <string name="om_create_item_hint">Tên</string>

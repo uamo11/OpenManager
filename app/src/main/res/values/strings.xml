@@ -4104,6 +4104,11 @@
     <string name="om_editor_color_string">Strings</string>
     <string name="om_editor_color_number">Numbers</string>
     <string name="om_editor_color_comment">Comments</string>
+    <string name="om_editor_color_function">Functions</string>
+    <string name="om_editor_color_annotation">Annotations and directives</string>
+    <string name="om_editor_color_tag">Tags, keys and variables</string>
+    <string name="om_editor_color_attribute">Attributes</string>
+    <string name="om_editor_color_operator">Operators</string>
     <string name="om_arsc_value_read_only">Only string values can be edited</string>
     <string name="om_create_item_title">New</string>
     <string name="om_create_item_hint">Name</string>

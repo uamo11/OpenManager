@@ -4000,6 +4000,11 @@
     <string name="om_editor_color_string">Cadenas</string>
     <string name="om_editor_color_number">Números</string>
     <string name="om_editor_color_comment">Comentarios</string>
+    <string name="om_editor_color_function">Funciones</string>
+    <string name="om_editor_color_annotation">Anotaciones y directivas</string>
+    <string name="om_editor_color_tag">Etiquetas, claves y variables</string>
+    <string name="om_editor_color_attribute">Atributos</string>
+    <string name="om_editor_color_operator">Operadores</string>
     <string name="om_arsc_value_read_only">Solo se pueden editar los valores de texto</string>
     <string name="om_create_item_title">Nuevo</string>
     <string name="om_create_item_hint">Nombre</string>

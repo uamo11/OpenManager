@@ -337,7 +337,13 @@ object TextEditorSettings {
     const val FONT_SANS = "sans"
     const val FONT_SERIF = "serif"
     const val FONT_CUSTOM = "custom"
-    val FONTS = listOf(FONT_MONO, FONT_MT, FONT_SYSTEM_MONO, FONT_SANS, FONT_SERIF, FONT_CUSTOM)
+
+    /**
+     * Roboto, as in the other editors: a fixed-width font takes half as much room again for the
+     * same code, so far less of a line fits on a phone (user report).
+     */
+    const val DEFAULT_FONT = FONT_MT
+    val FONTS = listOf(FONT_MT, FONT_MONO, FONT_SYSTEM_MONO, FONT_SANS, FONT_SERIF, FONT_CUSTOM)
 
     private const val PREF_FONT = "text_editor_font"
     private const val PREF_LINE_SPACING = "text_editor_line_spacing"
@@ -348,8 +354,8 @@ object TextEditorSettings {
     val LINE_SPACINGS = floatArrayOf(1.0f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f, 2.0f)
 
     fun getFont(context: Context): String {
-        val font = PreferenceManager.getDefaultSharedPreferences(context).getString(PREF_FONT, FONT_MONO)
-        return if (font in FONTS && (font != FONT_CUSTOM || customFontFile(context).isFile)) font!! else FONT_MONO
+        val font = PreferenceManager.getDefaultSharedPreferences(context).getString(PREF_FONT, DEFAULT_FONT)
+        return if (font in FONTS && (font != FONT_CUSTOM || customFontFile(context).isFile)) font!! else DEFAULT_FONT
     }
 
     fun setFont(context: Context, font: String) {

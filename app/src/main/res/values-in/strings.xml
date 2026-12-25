@@ -681,6 +681,11 @@
     <string name="om_editor_color_string">String</string>
     <string name="om_editor_color_number">Angka</string>
     <string name="om_editor_color_comment">Komentar</string>
+    <string name="om_editor_color_function">Fungsi</string>
+    <string name="om_editor_color_annotation">Anotasi dan direktif</string>
+    <string name="om_editor_color_tag">Tag, kunci, dan variabel</string>
+    <string name="om_editor_color_attribute">Atribut</string>
+    <string name="om_editor_color_operator">Operator</string>
     <string name="om_arsc_value_read_only">Hanya nilai string yang dapat diedit</string>
     <string name="om_create_item_title">Baru</string>
     <string name="om_create_item_hint">Nama</string>

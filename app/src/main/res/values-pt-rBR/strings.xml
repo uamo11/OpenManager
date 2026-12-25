@@ -747,6 +747,11 @@
     <string name="om_editor_color_string">Strings</string>
     <string name="om_editor_color_number">Números</string>
     <string name="om_editor_color_comment">Comentários</string>
+    <string name="om_editor_color_function">Funções</string>
+    <string name="om_editor_color_annotation">Anotações e diretivas</string>
+    <string name="om_editor_color_tag">Tags, chaves e variáveis</string>
+    <string name="om_editor_color_attribute">Atributos</string>
+    <string name="om_editor_color_operator">Operadores</string>
     <string name="om_arsc_value_read_only">Só é possível editar valores de texto</string>
     <string name="om_create_item_title">Novo</string>
     <string name="om_create_item_hint">Nome</string>
