@@ -1654,7 +1654,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         // reconnects if the link dropped.
                         binding.ivErrorIcon.setImageResource(R.drawable.shield_icon_white_24dp)
                         binding.ivErrorIcon.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#F44336"))
-                        binding.tvErrorTitle.setText(R.string.om_remote_files_error_title)
+                        binding.tvErrorTitle.setText(
+                            if (currentPath.sftpServerLabel != null) {
+                                R.string.om_remote_files_error_title
+                            } else {
+                                R.string.path_error_title
+                            }
+                        )
                         val redirected = generateSequence(throwable as Throwable) { it.cause }
                             .firstOrNull { it is RedirectedSignInException }
                         binding.errorText.text = if (redirected != null) {

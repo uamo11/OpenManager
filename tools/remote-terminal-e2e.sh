@@ -1357,10 +1357,11 @@ nohup rclone serve webdav /tmp/om_dav_auth --addr 127.0.0.1:8092 --user om --pas
 echo "http://127.0.0.1:18092" > /tmp/om_dav_target
 nohup python3 tools/dav-redirect.py 8094 /tmp/om_dav_target > /tmp/om_dav_redirect.log 2>&1 &
 adb reverse tcp:18092 tcp:8092 >/dev/null; sleep 3
-# dav_redirect <extras>: connects and prints the result line.
+# dav_redirect <extras>: connects and prints the result line. In a new task (-f), so that it also
+# runs while the app is open instead of only bringing it to the front.
 dav_redirect() {
     adb logcat -c
-    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_WEBDAV om:secret42@10.0.2.2:8094 $*" >/dev/null 2>&1
+    adb shell "su 0 am start -f 0x18000000 -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_WEBDAV om:secret42@10.0.2.2:8094 $*" >/dev/null 2>&1
     for _ in $(seq 1 60); do adb logcat -d -s OMWebDav | grep -q "http://" && break; sleep 1; done
     adb logcat -d -s OMWebDav | grep "http://" | tail -1 | sed 's/.*OMWebDav *: //' | tr -d '\r'
 }
@@ -1373,7 +1374,7 @@ if printf '%s' "$dav" | grep -q "failed: .*redirects to 127.0.0.1" && ! grep -q 
 else
     fail "a redirect to another domain without permission: ${dav:-no result} (see 11c3_webdav_redirect_not_trusted)"
 fi
-adb shell am force-stop $PKG; sleep 1
+# Without closing the app: the permission of the server saved last is the one that counts.
 dav=$(dav_redirect --ez DEMO_WEBDAV_TRUST true --ez DEMO_WEBDAV_WRITE true); log "      trusted: $dav"; sleep 5
 shot 11c4_webdav_redirect_trusted
 if printf '%s' "$dav" | grep -q "om_redirect_marker.txt.* writes=ok" && find_text "om_redirect_marker.txt" >/dev/null; then

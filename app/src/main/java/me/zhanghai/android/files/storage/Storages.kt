@@ -18,6 +18,16 @@ object Storages {
             } else {
                 this += storage
             }
+            if (storage is WebDavServer) {
+                // Added again instead of edited: the first one was still used to sign in.
+                forEachIndexed { index, it ->
+                    if (it is WebDavServer && it.authority == storage.authority) {
+                        this[index] = WebDavServer(
+                            it.id, it.customName, it.authority, storage.authentication, it.relativePath
+                        )
+                    }
+                }
+            }
         }
         Settings.STORAGES.putValue(storages)
     }

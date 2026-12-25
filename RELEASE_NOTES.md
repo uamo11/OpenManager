@@ -15,6 +15,8 @@
 - **Los dominios que redirigen a otra dirección funcionan del todo**: también al subir, crear carpetas, mover y borrar. Si el servidor cambia de puerto, OpenManager vuelve a preguntar dónde está.
 - Tu contraseña no se envía a otro dominio sin permiso: se activa en cada servidor con «Iniciar sesión donde redirija el servidor».
 - Si la conexión se corta durante una subida, ves el error en vez de una espera sin fin.
+- Si vuelves a añadir un servidor que ya tenías, vale la contraseña nueva: antes se seguía usando la primera.
+- Cuando un servidor no abre, los botones caben en medio panel y el título ya no dice «VPS» si no lo es.
 
 # OpenManager v3.8.10: Instalar con root, sin falsos errores
 

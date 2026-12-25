@@ -75,19 +75,19 @@
                 android:textColor="?android:textColorSecondary"
                 tools:text="Se requieren permisos de Superusuario para acceder." />
 
-            <LinearLayout
+            <me.zhanghai.android.files.ui.RowOrColumnLayout
                 android:id="@+id/layoutErrorButtons"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:orientation="horizontal"
                 android:gravity="center">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnErrorAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/om_retry_with_root"
                     android:visibility="gone"
                     app:icon="@drawable/shield_icon_white_24dp" />
@@ -96,7 +96,8 @@
                     android:id="@+id/btnGrantShizukuPermission"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/action_use_shizuku"
                     android:visibility="gone"
                     app:icon="@drawable/ic_shizuku" />
@@ -105,7 +106,8 @@
                     android:id="@+id/btnGrantSafPermission"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/action_grant_saf_permission"
                     android:visibility="gone"
                     app:icon="@drawable/directory_icon_white_24dp" />
@@ -114,7 +116,8 @@
                     android:id="@+id/btnErrorHome"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/action_go_to_home"
                     app:icon="@drawable/home_icon_white_24dp" />
 
@@ -123,9 +126,11 @@
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/om_go_back"
                     app:icon="@drawable/arrow_back_icon_white_24dp" />
-            </LinearLayout>
+            </me.zhanghai.android.files.ui.RowOrColumnLayout>
         </LinearLayout>
 
         <TextView
