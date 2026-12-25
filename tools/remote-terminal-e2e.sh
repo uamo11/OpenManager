@@ -2472,8 +2472,8 @@ adb shell am start -W -n "$MAIN" >/dev/null 2>&1
 sleep 5
 demo drawer; sleep 2
 shot 41_drawer_zh_CN
-if find_text "根目录" >/dev/null && find_text "工具" >/dev/null && find_text "设置" >/dev/null; then
-    pass "drawer shows 根目录 / 工具 / 设置 in Chinese"
+if find_text "根目录" >/dev/null && find_text "内部存储" >/dev/null && find_text "设置" >/dev/null; then
+    pass "drawer shows 根目录 / 内部存储 / 设置 in Chinese"
 else
     fail "drawer is not in Chinese: $(lang_report drawer_zh | cut -d' ' -f3-)"
 fi
@@ -12094,6 +12094,7 @@ EOF
     demo_bg termex_dialog; sleep 2
     shot 54b_termex_dialog
     if pos=$(find_text "Linux with git"); then adb shell input tap $pos; sleep 8; fi
+    for _ in 1 2 3 4 5 6; do find_contains "Linux (Alpine)" >/dev/null && break; sleep 5; done
     shot 54c_store_alpine
     if find_contains "Linux (Alpine)" >/dev/null; then
         pass "the dialog of the extension leads to the plugin with git"
