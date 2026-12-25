@@ -73,8 +73,8 @@ class AppBackupScriptsTest {
         assertTrue(stop < backup.indexOfFirst { it.startsWith("cp ") })
         val restore = AppBackupScripts.restore("com.example.app", "/sdcard/b").lines()
         val firstStop = restore.indexOfFirst { it.contains("am force-stop") }
-        assertTrue(firstStop in 0 until restore.indexOfFirst { it.contains("pm install-create") })
-        assertTrue(restore.indexOfLast { it.startsWith("am force-stop") } < restore.indexOfFirst { it.contains("tar -xzf") })
+        assertTrue(firstStop in 0 until restore.indexOfFirst { it.contains("if ! install_apks") })
+        assertTrue(restore.indexOfLast { it.startsWith("am force-stop") } < restore.indexOfFirst { it.contains("tar -xf") })
     }
 
     @Test
@@ -89,7 +89,7 @@ class AppBackupScriptsTest {
         assertFalse(backup.lines().first { it.contains("external.tar.gz") }.contains("--exclude"))
         // Older backups that still carry them are extracted without them.
         val restore = AppBackupScripts.restore("com.example.app", "/sdcard/b")
-        assertTrue(restore.contains("tar -xzf \"\$IN/data.tar.gz\" --exclude=\"\$P/cache\" --exclude=\"\$P/code_cache\" --exclude=\"\$P/lib\""))
+        assertTrue(restore.contains("unpack \"\$IN/data.tar.gz\" | tar -xf - --exclude=\"\$P/cache\" --exclude=\"\$P/code_cache\" --exclude=\"\$P/lib\""))
         assertTrue(restore.contains("find '/data/user/0'/\"\$P\" -mindepth 1 -maxdepth 1 ! -name cache ! -name code_cache ! -name lib -exec rm -rf {} +"))
     }
 
@@ -120,6 +120,57 @@ class AppBackupScriptsTest {
         assertFalse(none.uidChanged)
         // A malformed ID is not shown.
         assertTrue(AppBackupScripts.parseRestoreNotes("OM_SSAID_CHANGED nothex").ssaidChangedFrom == null)
+    }
+
+    @Test
+    fun theApksArePipedAndNothingIsTouchedBeforeTheBackupIsRead() {
+        val restore = AppBackupScripts.restore("com.example.app", "/sdcard/b").lines()
+        // SELinux keeps the package manager from opening files of the shared storage by itself.
+        assertTrue(restore.single { "pm install-write" in it }.contains("cat \"\$f\" | pm install-write"))
+        val lastCheck = restore.indexOfLast { "|| whole " in it && "|| fail 25" in it }
+        assertTrue(lastCheck > 0)
+        for (step in listOf("am force-stop", "pm uninstall", "rm -rf {} +")) {
+            assertTrue(step, restore.indexOfFirst { step in it } > lastCheck)
+        }
+    }
+
+    @Test
+    fun theVersionOfTheBackupReplacesTheInstalledOneOnlyWhenAsked() {
+        val keep = AppBackupScripts.restore("com.example.app", "/sdcard/b")
+        assertTrue(keep.contains("if [ -z \"\$installed\" ]; then"))
+        val version = AppBackupScripts.restore("com.example.app", "/sdcard/b", mode = AppBackupScripts.Mode.BACKUP_VERSION)
+        assertFalse(version.contains("if [ -z \"\$installed\" ]; then"))
+        assertTrue(version.contains("*VERSION_DOWNGRADE*|*UPDATE_INCOMPATIBLE*"))
+    }
+
+    @Test
+    fun romShifterBackupsAreReadWithOurZstd() {
+        val script = AppBackupScripts.restore(
+            "com.brave.browser", "/sdcard/Shifter/Apps/User/Brave Browser",
+            format = AppBackupScripts.Format.ROM_SHIFTER, box = "/data/app/x/libom_box.so"
+        )
+        assertTrue(script.contains("IN='/sdcard/Shifter/Apps/User/Brave Browser'"))
+        assertTrue(script.contains("'/data/app/x/libom_box.so' zstd -dc"))
+        for (file in listOf("App", "Data", "UserDe", "ExtData", "Media", "Obb")) {
+            assertTrue(file, script.contains("\$IN/$file.shift"))
+        }
+        assertTrue(script.contains("\$IN/Permissions.txt"))
+        assertFalse(script.contains(".tar.gz"))
+        val meta = AppBackupManager.parseShifterMeta(
+            "Name=Brave = Browser\r\nPackage=com.brave.browser\r\nVersion=1.101.68\nVersionCode=430106824\nAppSize=1\n"
+        )
+        assertTrue(meta["Name"] == "Brave = Browser" && meta["Package"] == "com.brave.browser")
+        assertTrue(meta["VersionCode"] == "430106824")
+    }
+
+    @Test
+    fun theReasonOfAFailureIsTheScripts() {
+        assertTrue(
+            AppBackupScripts.parseError("x\nOM_ERROR Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE] \nsome stderr") ==
+                "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"
+        )
+        assertTrue(AppBackupScripts.parseError("sh: not found\n\n") == "sh: not found")
+        assertTrue(AppBackupScripts.parseError("") == null)
     }
 
     @Test

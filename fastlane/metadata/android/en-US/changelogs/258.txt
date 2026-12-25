@@ -1,0 +1,5 @@
+• Fixed: restoring the backup of an uninstalled app always failed; now it is installed from the backup and gets its data back
+• New App backups section in Applications, including apps that are no longer installed
+• With another version installed, choose to keep it or go back to the one in the backup
+• Granted permissions are saved too; back up and restore several apps at once
+• Backups made with ROM-Shifter can be restored

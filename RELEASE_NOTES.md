@@ -1,3 +1,16 @@
+# OpenManager v3.8.14: Restaurar una app borrada, ahora sí
+
+### 💾 Backups de apps (root)
+- **Arreglado: si habías desinstalado la app, restaurar su backup fallaba siempre.** Ahora se instala desde el propio backup y recupera sus datos: probado con Brave, que vuelve con sus sesiones.
+- Nueva sección **Backups de apps**: Aplicaciones → icono de restaurar, arriba. Salen todas las apps con backup, **también las que ya no están instaladas**.
+- Si tienes **otra versión instalada**, eliges: mantenerla y ponerle los datos, o volver a la versión del backup.
+- Se guardan y se devuelven también los permisos concedidos, como la cámara o mostrar sobre otras apps.
+- **Varias apps a la vez**: mantén pulsada una app en Aplicaciones para hacer backup de varias, o en Backups de apps para restaurarlas.
+- El backup se comprueba entero antes de tocar nada: si está dañado, la app y sus datos actuales se quedan como estaban.
+
+### 🔄 Backups de ROM-Shifter
+- Los que hiciste con **ROM-Shifter** aparecen en la misma lista, y puedes restaurarlos aquí: app, datos y permisos.
+
 # OpenManager v3.8.13: Nuestro repositorio, verificado en la tienda
 
 ### 🛍️ Tienda de plugins

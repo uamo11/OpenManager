@@ -16,6 +16,9 @@ package me.zhanghai.android.files.appmanager
  */
 object AppBackupScripts {
 
+    /** Starts the line that says why a restore failed. */
+    const val ERROR = "OM_ERROR"
+
     /** One data folder: its name in the backup, its parent and whether it is app-private. */
     class Part(val name: String, val parent: String, val private: Boolean)
 
@@ -54,28 +57,73 @@ object AppBackupScripts {
             "| grep -F \" name=\\\"\$1\\\"\" | grep -F \"package=\\\"\$P\\\"\" " +
             "| sed -n 's/.* value=\"\\([0-9a-f]*\\)\".*/\\1/p' | head -n 1; }"
 
+    /** The SHA-256 of each archive of a backup, one per line: `<sum> <file>`. */
+    private const val SUMS = "sha256"
+
+    /**
+     * App ops a user turns on in Settings ("special access"): the only ones a backup carries and
+     * a restore sets.
+     */
+    val SPECIAL_ACCESS = listOf(
+        "SYSTEM_ALERT_WINDOW", "WRITE_SETTINGS", "REQUEST_INSTALL_PACKAGES", "MANAGE_EXTERNAL_STORAGE",
+        "GET_USAGE_STATS", "SCHEDULE_EXACT_ALARM", "PICTURE_IN_PICTURE", "RUN_ANY_IN_BACKGROUND"
+    )
+
+    /** How a backup is stored: ours, or ROM-Shifter's (read only: it can be restored from here). */
+    enum class Format(
+        private val files: Map<String, String>?,
+        /** The granted permissions, in the same line format in both. */
+        val permissions: String
+    ) {
+        OPENMANAGER(null, "permissions.txt"),
+        ROM_SHIFTER(
+            mapOf(
+                "data" to "Data.shift",
+                "user_de" to "UserDe.shift",
+                "external" to "ExtData.shift",
+                "obb" to "Obb.shift",
+                "media" to "Media.shift"
+            ),
+            "Permissions.txt"
+        );
+
+        fun fileOf(part: String): String = files?.get(part) ?: "$part.tar.gz"
+    }
+
+    /** What a restore does when the app is already installed. A missing app is always installed. */
+    enum class Mode {
+        /** The installed version stays; only its data is replaced. */
+        KEEP_INSTALLED,
+
+        /** The version of the backup is installed over it, uninstalling the current one if Android asks for it. */
+        BACKUP_VERSION
+    }
+
     /**
      * Copies the APKs of [packageName] (from [apkDir]) and archives each data folder into
      * [backupDir]. Prints `OM_BACKUP_OK` at the end; a part that does not exist is skipped.
      *
-     * The app is stopped first (a consistent copy: no half-written SQLite WAL). tar keeps modes,
-     * times and symlinks; caches and the `lib` link (it points into the old /data/app folder,
-     * which a reinstall renames) stay out. With root the app's user id and ANDROID_ID are noted,
-     * so a restore can tell when either changed.
+     * The app is stopped first (a consistent copy: no half-written SQLite WAL), except when it is
+     * this one ([stopApp] false). tar keeps modes, times and symlinks; caches and the `lib` link
+     * (it points into the old /data/app folder, which a reinstall renames) stay out, and so do
+     * sockets and pipes: they hold no data, and tar fails on them. With root the app's user id,
+     * ANDROID_ID, installer and granted permissions are noted, so a restore can tell when an id
+     * changed and give the permissions back.
      */
     fun backup(
         packageName: String,
         apkDir: String,
         backupDir: String,
         user: Int = 0,
-        privateData: Boolean = true
+        privateData: Boolean = true,
+        stopApp: Boolean = true
     ): String = buildString {
         appendLine("set -u")
         appendLine("P=${q(packageName)}")
         appendLine("OUT=${q(backupDir)}")
         appendLine("mkdir -p \"\$OUT/apk\" || exit 10")
         // The app stops writing before anything is copied: a consistent backup.
-        appendLine("am force-stop \"\$P\"")
+        if (stopApp) appendLine("am force-stop \"\$P\"")
         appendLine("cp ${q(apkDir)}/*.apk \"\$OUT/apk/\" || exit 11")
         for (part in if (privateData) parts(user) else sharedParts(user)) {
             appendLine("if [ -d ${q(part.parent)}/\"\$P\" ]; then")
@@ -84,9 +132,11 @@ object AppBackupScripts {
             } else {
                 ""
             }
-            appendLine("  tar -czf \"\$OUT/${part.name}.tar.gz\"$exclude -C ${q(part.parent)} \"\$P\" || exit 12")
+            appendLine("  (cd ${q(part.parent)} && find \"\$P\" -type s -o -type p) > \"\$OUT/skip\" 2>/dev/null")
+            appendLine("  tar -czf \"\$OUT/${part.name}.tar.gz\"$exclude -X \"\$OUT/skip\" -C ${q(part.parent)} \"\$P\" || exit 12")
             appendLine("fi")
         }
+        appendLine("rm -f \"\$OUT/skip\"")
         if (privateData) {
             appendLine(ssaidFunction(user))
             appendLine("olduid=\$(stat -c %u /data/user/$user/\"\$P\" 2>/dev/null)")
@@ -94,70 +144,169 @@ object AppBackupScripts {
             appendLine("  echo \"\$olduid\" > \"\$OUT/uid\"")
             appendLine("  s=\$(ssaid_of \"\$olduid\"); [ -n \"\$s\" ] && echo \"\$s\" > \"\$OUT/ssaid\"")
             appendLine("fi")
+            // Kept in a file: it can be longer than a command line may be.
+            appendLine("dumpsys package \"\$P\" > \"\$OUT/dump\" 2>/dev/null")
+            appendLine("sed -n 's/.*installerPackageName=\\([A-Za-z0-9_.]*\\).*/\\1/p' \"\$OUT/dump\" | grep -v '^null\$' | head -n 1 > \"\$OUT/installer\"")
+            // Only what the user granted (runtime permissions of this user) and the special access.
+            appendLine("{ sed -n '/^ *User $user:/,/^ *User [1-9]/p' \"\$OUT/dump\" | sed -n '/runtime permissions:/,\$p' " +
+                "| sed -n 's/^ *\\([A-Za-z0-9_.]*\\): granted=true.*/PERM:\\1=true/p'")
+            appendLine("  appops get \"\$P\" 2>/dev/null | sed -n -E " +
+                "'s/^(Uid mode: )? *(${SPECIAL_ACCESS.joinToString("|")}): allow.*/APPOP:\\2=allow/p'")
+            appendLine("} | sort -u > \"\$OUT/${Format.OPENMANAGER.permissions}\"")
+            appendLine("rm -f \"\$OUT/dump\"")
         }
+        // The fingerprint of each archive, so a restore knows a damaged one.
+        appendLine("for f in \"\$OUT\"/*.tar.gz; do [ ! -f \"\$f\" ] || { s=\$(sha256sum < \"\$f\" 2>/dev/null); echo \"\${s%% *} \${f##*/}\"; }; done > \"\$OUT/$SUMS\"")
         appendLine("echo OM_BACKUP_OK")
     }
 
     /**
-     * Installs the APKs in [backupDir] if the app is missing (or [reinstall]), then extracts each
-     * archived part, gives the files to the app's user id and restores their SELinux labels.
+     * Installs the APKs of the backup in [backupDir] when the app is missing (or [mode] asks for
+     * that version), then extracts each archived part, gives the files to the app's user id,
+     * restores their SELinux labels and grants its permissions again.
      * Prints `OM_RESTORE_OK` at the end, after these notes for the app:
      * - `OM_UID <old> <new>` when the backup knew the old user id;
      * - `OM_SSAID_CHANGED <old>` when the system already has an ANDROID_ID for the app and it is
      *   not the one of the backup (another device, a reset, another signature).
      *
-     * The reinstalled app's own `lib` link and its cache folders (with their cache group) are
-     * kept; everything else of the private folders is replaced, not merged.
+     * Every archive is read whole before anything is touched: a damaged backup never costs the
+     * app or its current data. The reinstalled app's own `lib` link and its cache folders (with
+     * their cache group) are kept; everything else of the private folders is replaced, not merged.
+     *
+     * [box] is om-box, whose zstd reads ROM-Shifter's archives (Android has none).
      */
-    fun restore(packageName: String, backupDir: String, user: Int = 0, reinstall: Boolean = false): String = buildString {
+    fun restore(
+        packageName: String,
+        backupDir: String,
+        user: Int = 0,
+        mode: Mode = Mode.KEEP_INSTALLED,
+        format: Format = Format.OPENMANAGER,
+        box: String = ""
+    ): String = buildString {
+        val shifter = format == Format.ROM_SHIFTER
         appendLine("set -u")
         appendLine("P=${q(packageName)}")
         appendLine("IN=${q(backupDir)}")
+        appendLine("WORK=''")
+        appendLine("fail() { [ -z \"\$WORK\" ] || rm -rf \"\$WORK\"; echo \"$ERROR \$2\" | tr '\\n' ' '; echo; exit \"\$1\"; }")
+        appendLine("unpack() { ${if (shifter) "${q(box)} zstd -dc" else "gzip -dc"} \"\$1\"; }")
         appendLine("installed=\$(pm path \"\$P\" 2>/dev/null)")
-        appendLine("[ -n \"\$installed\" ] && am force-stop \"\$P\"")
-        val install = if (reinstall) "true" else "[ -z \"\$installed\" ]"
-        appendLine("if $install; then")
-        // Base + splits in one session, so split APKs install as one app.
-        appendLine("  total=0; for f in \"\$IN\"/apk/*.apk; do total=\$((total + \$(stat -c %s \"\$f\"))); done")
-        appendLine("  sid=\$(pm install-create -r -S \$total | grep -o '[0-9]\\+' | head -n 1)")
-        appendLine("  [ -n \"\$sid\" ] || exit 20")
-        appendLine("  i=0; for f in \"\$IN\"/apk/*.apk; do")
-        appendLine("    pm install-write -S \$(stat -c %s \"\$f\") \$sid \$i \"\$f\" >/dev/null || exit 21")
+        val needsApk = if (mode == Mode.BACKUP_VERSION) "true" else "[ -z \"\$installed\" ]"
+
+        // 1. The whole backup is readable, before the app is touched. The exit code of gzip is not
+        // enough (Android 17's says a cut file is fine): the fingerprint has to match when the
+        // backup has it, and the archive has to reach the 1024 zeros that end every tar.
+        appendLine("ZEROS=\$(head -c 1024 /dev/zero | md5sum 2>/dev/null)")
+        appendLine("whole() {")
+        if (!shifter) {
+            appendLine("  want=\$(sed -n \"s/ \$1\\\$//p\" \"\$IN/$SUMS\" 2>/dev/null); have=''")
+            appendLine("  [ -z \"\$want\" ] || have=\$(sha256sum < \"\$IN/\$1\" 2>/dev/null)")
+            appendLine("  [ -z \"\$have\" ] || [ \"\${have%% *}\" = \"\$want\" ] || return 1")
+        }
+        appendLine("  [ -n \"\$ZEROS\" ] || { unpack \"\$IN/\$1\" > /dev/null; return; }")
+        appendLine("  [ \"\$({ unpack \"\$IN/\$1\" || echo cut; } | tail -c 1024 | md5sum)\" = \"\$ZEROS\" ]")
+        appendLine("}")
+        for (part in parts(user)) {
+            val file = format.fileOf(part.name)
+            appendLine("[ ! -f \"\$IN/$file\" ] || whole $file || fail 25 \"damaged backup: $file\"")
+        }
+        appendLine("list=''")
+        appendLine("if $needsApk; then")
+        if (shifter) {
+            appendLine("  WORK=/data/local/tmp/om_restore_\$\$; mkdir -p \"\$WORK\" || fail 20 \"no space in /data\"")
+            appendLine("  [ ! -f \"\$IN/App.shift\" ] || { whole App.shift && unpack \"\$IN/App.shift\" > \"\$WORK/app.tar\" && tar -xf \"\$WORK/app.tar\" -C \"\$WORK\" && rm -f \"\$WORK/app.tar\"; } || fail 25 \"damaged backup: App.shift\"")
+            appendLine("  list=\$(find \"\$WORK\" -type f -name '*.apk')")
+        } else {
+            appendLine("  list=\$(find \"\$IN/apk\" -type f -name '*.apk' 2>/dev/null)")
+        }
+        appendLine("  [ -n \"\$list\" ] || fail 20 \"no APK in the backup\"")
+        appendLine("fi")
+
+        // 2. The app. Base and splits go in one session, so split APKs install as one app. The
+        // APKs are piped: the package manager may not open files of the shared storage itself.
+        appendLine("NL='\n'")
+        appendLine("install_apks() {")
+        appendLine("  flags='-r -d -t'")
+        appendLine("  [ \"\$(getprop ro.build.version.sdk)\" -ge 34 ] && flags=\"\$flags --bypass-low-target-sdk-block\"")
+        if (!shifter) {
+            appendLine("  from=\$(head -n 1 \"\$IN/installer\" 2>/dev/null | grep -E '^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+\$')")
+            appendLine("  [ -n \"\$from\" ] && [ \"\$from\" != \"\$P\" ] && [ -n \"\$(pm path \"\$from\" 2>/dev/null)\" ] && flags=\"\$flags -i \$from\"")
+        }
+        appendLine("  out=\$(pm install-create \$flags 2>&1)")
+        appendLine("  sid=\$(printf '%s\\n' \"\$out\" | sed -n 's/.*\\[\\([0-9][0-9]*\\)\\].*/\\1/p' | head -n 1)")
+        appendLine("  [ -n \"\$sid\" ] || return 1")
+        // Only new lines separate the files: a folder may be named after an app, with spaces.
+        appendLine("  i=0; IFS=\"\$NL\"; set -f")
+        appendLine("  for f in \$list; do")
+        appendLine("    out=\$(cat \"\$f\" | pm install-write -S \"\$(stat -c %s \"\$f\")\" \"\$sid\" \"\$i.apk\" - 2>&1) || { unset IFS; set +f; pm install-abandon \"\$sid\" >/dev/null 2>&1; return 1; }")
         appendLine("    i=\$((i + 1))")
         appendLine("  done")
-        appendLine("  pm install-commit \$sid | grep -q Success || exit 22")
+        appendLine("  unset IFS; set +f")
+        appendLine("  out=\$(pm install-commit \"\$sid\" 2>&1)")
+        appendLine("  case \"\$out\" in *Success*) return 0 ;; esac")
+        appendLine("  return 1")
+        appendLine("}")
+        appendLine("[ -z \"\$installed\" ] || am force-stop \"\$P\"")
+        appendLine("if $needsApk; then")
+        appendLine("  if ! install_apks; then")
+        appendLine("    case \"\$out\" in")
+        // An older version or another signature: Android only takes it once the current one is gone.
+        appendLine("      *VERSION_DOWNGRADE*|*UPDATE_INCOMPATIBLE*|*SIGNATURE*|*SHARED_USER*|*PERMISSION_MODEL_DOWNGRADE*)")
+        appendLine("        [ -n \"\$installed\" ] || fail 22 \"\$out\"")
+        appendLine("        pm uninstall \"\$P\" >/dev/null 2>&1; install_apks || fail 22 \"\$out\" ;;")
+        appendLine("      *) fail 22 \"\$out\" ;;")
+        appendLine("    esac")
+        appendLine("  fi")
         appendLine("fi")
+        appendLine("[ -z \"\$WORK\" ] || rm -rf \"\$WORK\"")
         appendLine("am force-stop \"\$P\"")
         // The user id the system gave the app now (a reinstall gives a new one).
         appendLine("uid=\$(stat -c %u /data/user/$user/\"\$P\" 2>/dev/null)")
-        appendLine("[ -n \"\$uid\" ] || exit 23")
+        appendLine("[ -n \"\$uid\" ] || fail 23 \"the app has no data folder\"")
+
+        // 3. The data.
         val keep = SKIPPED_PRIVATE_ENTRIES.joinToString(" ") { "! -name $it" }
         val skip = SKIPPED_PRIVATE_ENTRIES.joinToString("") { " --exclude=\"\$P/$it\"" }
         for (part in parts(user)) {
             val dir = "${q(part.parent)}/\"\$P\""
-            appendLine("if [ -f \"\$IN/${part.name}.tar.gz\" ]; then")
-            appendLine("  mkdir -p ${q(part.parent)}")
+            val file = format.fileOf(part.name)
+            appendLine("if [ -f \"\$IN/$file\" ]; then")
             if (part.private) {
                 // Replace, not merge: old files of the installed app would mix with the backup.
                 appendLine("  find $dir -mindepth 1 -maxdepth 1 $keep -exec rm -rf {} + 2>/dev/null")
                 // Older backups carried lib and the caches: never over the new install's.
-                appendLine("  tar -xzf \"\$IN/${part.name}.tar.gz\"$skip -C ${q(part.parent)} || exit 24")
+                appendLine("  unpack \"\$IN/$file\" | tar -xf -$skip -C ${q(part.parent)} || fail 24 \"could not write $file\"")
                 // Owner of every restored entry (links themselves, not their targets); the cache
                 // folders keep the cache group the system gave them.
                 appendLine("  chown \$uid:\$uid $dir")
                 appendLine("  find $dir -mindepth 1 -maxdepth 1 $keep -exec chown -hR \$uid:\$uid {} +")
             } else {
-                appendLine("  tar -xzf \"\$IN/${part.name}.tar.gz\" -C ${q(part.parent)} || exit 24")
+                // A phone just set up may lack Android/obb or Android/media: made like Android/data.
+                val android = q(part.parent.substringBeforeLast('/'))
+                appendLine("  [ -d ${q(part.parent)} ] || { mkdir -p ${q(part.parent)}; chown \$(stat -c %u:%g $android) ${q(part.parent)}; chmod \$(stat -c %a $android) ${q(part.parent)}; restorecon ${q(part.parent)} 2>/dev/null; }")
+                appendLine("  unpack \"\$IN/$file\" | tar -xf - -C ${q(part.parent)} || fail 24 \"could not write $file\"")
                 // Shared storage keeps the media group so the app and the system can both use it.
                 appendLine("  chown -hR \$uid:\$(stat -c %g ${q(part.parent)}) $dir")
             }
             appendLine("  restorecon -RF $dir 2>/dev/null")
             appendLine("fi")
         }
+
+        // 4. Its permissions. Backups live in the shared storage, where other apps can write:
+        // only lines of the exact form are used, and only for this app.
+        appendLine("for l in \$(tr -d '\\r' 2>/dev/null < \"\$IN/${format.permissions}\" | grep -E '^(PERM:[A-Za-z0-9_.]+=true|APPOP:(${SPECIAL_ACCESS.joinToString("|")})=allow)\$'); do")
+        appendLine("  case \"\$l\" in")
+        appendLine("    PERM:*) l=\${l#PERM:}; pm grant \"\$P\" \"\${l%=true}\" >/dev/null 2>&1 ;;")
+        appendLine("    APPOP:*) l=\${l#APPOP:}; appops set \"\$P\" \"\${l%=allow}\" allow >/dev/null 2>&1 ;;")
+        appendLine("  esac")
+        appendLine("done")
+
         appendLine("[ -f \"\$IN/uid\" ] && echo \"OM_UID \$(cat \"\$IN/uid\") \$uid\"")
         appendLine(ssaidFunction(user))
-        appendLine("if [ -f \"\$IN/ssaid\" ]; then")
-        appendLine("  old=\$(cat \"\$IN/ssaid\"); now=\$(ssaid_of \"\$uid\")")
+        val oldSsaid = if (shifter) "sed -n 's/^SSAID=\\([0-9a-f]*\\).*/\\1/p' \"\$IN/Meta.txt\" 2>/dev/null" else "cat \"\$IN/ssaid\" 2>/dev/null"
+        appendLine("old=\$($oldSsaid)")
+        appendLine("if [ -n \"\$old\" ]; then")
+        appendLine("  now=\$(ssaid_of \"\$uid\")")
         appendLine("  [ -n \"\$now\" ] && [ \"\$now\" != \"\$old\" ] && echo \"OM_SSAID_CHANGED \$old\"")
         appendLine("fi")
         appendLine("echo OM_RESTORE_OK")
@@ -167,6 +316,11 @@ object AppBackupScripts {
     class RestoreNotes(val oldUid: Int?, val newUid: Int?, val ssaidChangedFrom: String?) {
         val uidChanged: Boolean get() = oldUid != null && newUid != null && oldUid != newUid
     }
+
+    /** Why the restore failed: the script's own words, else the last thing the shell said. */
+    fun parseError(output: String): String? =
+        output.lineSequence().firstOrNull { it.startsWith(ERROR) }?.removePrefix(ERROR)?.trim()?.ifEmpty { null }
+            ?: output.lineSequence().lastOrNull { it.isNotBlank() }?.trim()
 
     fun parseRestoreNotes(output: String): RestoreNotes {
         var oldUid: Int? = null

@@ -361,6 +361,9 @@ class InstalledAppsActivity : AppActivity() {
                     val out = File(dir, "bk").absolutePath
                     File(dir, "backup.sh").writeText(AppBackupScripts.backup(pkg, apkDir, out))
                     File(dir, "restore.sh").writeText(AppBackupScripts.restore(pkg, out))
+                    File(dir, "restore_version.sh").writeText(
+                        AppBackupScripts.restore(pkg, out, mode = AppBackupScripts.Mode.BACKUP_VERSION)
+                    )
                     android.util.Log.d("OMBackup", "Scripts written for $pkg")
                 }.onFailure { android.util.Log.e("OMBackup", "Scripts failed", it) }
                 finish()
@@ -1282,14 +1285,14 @@ class InstalledAppsActivity : AppActivity() {
 
         dialogBinding.btnActionBackup.setOnClickListener {
             dialog.dismiss()
-            acquireBackupAccess(allowShizuku = true) { via ->
-                if (via == PrivilegedCommand.Via.NONE) showBackupNeedsAccess() else backupApp(app, via)
+            backupUi.acquireAccess(allowShizuku = true) { via ->
+                if (via == PrivilegedCommand.Via.NONE) backupUi.showNeedsAccess() else backupApp(app, via)
             }
         }
         dialogBinding.btnActionRestore.setOnClickListener {
             dialog.dismiss()
             // The list also deletes backups, which needs no root: restoring asks for it.
-            showBackups(app)
+            backupUi.showBackups(app.packageName, app.label)
         }
 
         dialog.show()
@@ -1415,51 +1418,7 @@ class InstalledAppsActivity : AppActivity() {
             .setCancelable(false)
             .show()
 
-    /**
-     * Root if the app has it or is granted it now, else Shizuku if it runs (asking for its
-     * permission when needed), else NONE. [allowShizuku] false: root or NONE.
-     */
-    private fun acquireBackupAccess(allowShizuku: Boolean, onResult: (PrivilegedCommand.Via) -> Unit) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val root = runCatching {
-                if (Shell.isAppGrantedRoot() != true) {
-                    // A shell cached without root would never ask again: let libsu try su anew.
-                    Shell.getCachedShell()?.let { if (!it.isRoot) it.close() }
-                    me.zhanghai.android.files.provider.root.LibSuFileServiceLauncher.initBuilder()
-                    Shell.cmd("id").exec()
-                }
-                Shell.isAppGrantedRoot() == true
-            }.getOrDefault(false)
-            withContext(Dispatchers.Main) {
-                val shizuku = me.zhanghai.android.files.provider.root.ShizukuManager
-                when {
-                    root -> onResult(PrivilegedCommand.Via.ROOT)
-                    !allowShizuku -> onResult(PrivilegedCommand.Via.NONE)
-                    shizuku.ready() -> onResult(PrivilegedCommand.Via.SHIZUKU)
-                    shizuku.isAvailable() -> shizuku.requestPermission(this@InstalledAppsActivity) { granted ->
-                        onResult(if (granted) PrivilegedCommand.Via.SHIZUKU else PrivilegedCommand.Via.NONE)
-                    }
-                    else -> onResult(PrivilegedCommand.Via.NONE)
-                }
-            }
-        }
-    }
-
-    private fun showBackupNeedsAccess() {
-        val shizuku = me.zhanghai.android.files.provider.root.ShizukuManager
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.om_backup_failed)
-            .setMessage(R.string.om_backup_needs_access)
-            .setPositiveButton(android.R.string.ok, null)
-            .apply {
-                if (shizuku.isInstalled(this@InstalledAppsActivity)) {
-                    setNeutralButton(R.string.action_open_shizuku) { _, _ ->
-                        shizuku.openShizukuApp(this@InstalledAppsActivity)
-                    }
-                }
-            }
-            .show()
-    }
+    private val backupUi = AppBackupUi(this) { loadApps(forceRefresh = true) }
 
     private fun backupApp(app: AppModel, via: PrivilegedCommand.Via) {
         val progress = progressDialog(R.string.om_backup_working)
@@ -1486,81 +1445,38 @@ class InstalledAppsActivity : AppActivity() {
         }
     }
 
-    private fun showBackups(app: AppModel) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val backups = AppBackupManager.list(app.packageName)
-            withContext(Dispatchers.Main) {
-                if (backups.isEmpty()) {
-                    Toast.makeText(this@InstalledAppsActivity, R.string.om_backup_none, Toast.LENGTH_SHORT).show()
-                    return@withContext
-                }
-                val dateFormat = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                val rows = backups.map {
-                    dateFormat.format(Date(it.date)) + "\nv" + it.versionName + " · " + formatSize(it.sizeBytes)
-                }.toTypedArray()
-                MaterialAlertDialogBuilder(this@InstalledAppsActivity)
-                    .setTitle(getString(R.string.om_backup_list_title, app.label))
-                    .setItems(rows) { _, which -> chooseBackupAction(app, backups[which]) }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+    /** Several apps, one backup each. */
+    private fun batchBackup(apps: List<AppModel>) {
+        backupUi.acquireAccess(allowShizuku = true) { via ->
+            if (via == PrivilegedCommand.Via.NONE) {
+                backupUi.showNeedsAccess()
+                return@acquireAccess
             }
-        }
-    }
-
-    private fun chooseBackupAction(app: AppModel, backup: AppBackupManager.Backup) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.om_backup_restore)
-            .setMessage(getString(R.string.om_backup_restore_confirm, app.label))
-            .setPositiveButton(R.string.om_backup_restore) { _, _ ->
-                acquireBackupAccess(allowShizuku = false) { via ->
-                    if (via == PrivilegedCommand.Via.ROOT) {
-                        restoreBackup(app, backup)
-                    } else {
-                        MaterialAlertDialogBuilder(this@InstalledAppsActivity)
-                            .setMessage(R.string.om_backup_restore_needs_root)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
+            selectionMode?.finish()
+            val progress = progressDialog(R.string.om_backup_working)
+            lifecycleScope.launch(Dispatchers.IO) {
+                val failed = mutableListOf<String>()
+                apps.forEachIndexed { index, app ->
+                    withContext(Dispatchers.Main) {
+                        progress.setMessage(backupUi.step(R.string.om_backup_working, index, apps.size, app.label))
                     }
+                    val result = AppBackupManager.backup(app, via)
+                    if (!result.isSuccess) failed += "• ${app.label}: ${result.message}"
+                    android.util.Log.d("OMApps", "Batch backup ${app.packageName} ok=${result.isSuccess}")
                 }
-            }
-            .setNeutralButton(R.string.delete) { _, _ ->
-                lifecycleScope.launch(Dispatchers.IO) { AppBackupManager.delete(backup) }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun restoreBackup(app: AppModel, backup: AppBackupManager.Backup) {
-        val progress = progressDialog(R.string.om_backup_restoring)
-        lifecycleScope.launch(Dispatchers.IO) {
-            val result = AppBackupManager.restore(app.packageName, backup)
-            withContext(Dispatchers.Main) {
-                progress.dismiss()
-                val notes = result.notes
-                val warnings = if (result.isSuccess && notes != null) restoreWarnings(notes) else emptyList()
-                if (warnings.isEmpty()) {
-                    Toast.makeText(
-                        this@InstalledAppsActivity,
-                        if (result.isSuccess) getString(R.string.om_backup_restored) else getString(R.string.om_backup_restore_failed, result.message),
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    // A new user id or ANDROID_ID: said, not hidden in a toast (sessions may close).
-                    MaterialAlertDialogBuilder(this@InstalledAppsActivity)
-                        .setTitle(R.string.om_backup_restored)
-                        .setMessage(warnings.joinToString("\n\n"))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
+                withContext(Dispatchers.Main) {
+                    progress.dismiss()
+                    val text = buildList {
+                        if (via == PrivilegedCommand.Via.SHIZUKU) add(getString(R.string.om_backup_shizuku_partial))
+                        addAll(failed)
+                    }.joinToString("\n")
+                    backupUi.message(
+                        getString(R.string.om_backup_batch_done, apps.size - failed.size, apps.size),
+                        text.ifEmpty { AppBackupManager.root.path }
+                    )
                 }
             }
         }
-    }
-
-    private fun restoreWarnings(notes: AppBackupScripts.RestoreNotes): List<String> = buildList {
-        if (notes.uidChanged) {
-            add(getString(R.string.om_backup_restore_new_uid, notes.oldUid.toString(), notes.newUid.toString()))
-        }
-        notes.ssaidChangedFrom?.let { add(getString(R.string.om_backup_restore_ssaid_changed, it)) }
     }
 
     private fun openPathInExplorer(path: String) {
@@ -1928,6 +1844,10 @@ class InstalledAppsActivity : AppActivity() {
                 showBloatFilterDialog()
                 return true
             }
+            R.id.action_app_backups -> {
+                startActivity(Intent(this, AppBackupsActivity::class.java))
+                return true
+            }
             R.id.action_detections -> {
                 startActivity(Intent(this, me.zhanghai.android.files.appmanager.detections.DetectionsActivity::class.java))
                 return true
@@ -1970,6 +1890,7 @@ class InstalledAppsActivity : AppActivity() {
                 .setIcon(R.drawable.select_all_icon_white_24dp)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
             menu.add(0, R.id.om_apps_batch_extract, 1, R.string.om_app_extract_apk)
+            menu.add(0, R.id.om_apps_batch_backup, 1, R.string.om_backup_app)
             menu.add(0, R.id.om_apps_batch_force_stop, 2, R.string.om_app_force_stop_root)
             menu.add(0, R.id.om_apps_batch_disable, 3, R.string.om_app_disable_btn)
             menu.add(0, R.id.om_apps_batch_enable, 4, R.string.om_app_enable_btn)
@@ -1989,6 +1910,7 @@ class InstalledAppsActivity : AppActivity() {
                     return true
                 }
                 R.id.om_apps_batch_extract -> batchExtract(apps)
+                R.id.om_apps_batch_backup -> batchBackup(apps)
                 R.id.om_apps_batch_force_stop -> batchCommand(apps, confirm = null) { "am force-stop ${it.escapeShellArg()}" }
                 R.id.om_apps_batch_disable -> batchCommand(apps, confirm = R.string.om_apps_batch_disable_confirm) {
                     "pm disable-user --user 0 ${it.escapeShellArg()}"

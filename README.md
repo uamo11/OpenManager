@@ -140,7 +140,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ### 📱 Apps
 - Extraer el APK, ver sus componentes y su manifiesto, y gestionar permisos.
 - **Bloatware** clasificado por riesgo con la lista de UAD-ng.
-- **Copia de seguridad y restauración** de una app con sus datos (root).
+- **Backups de apps** con sus datos y permisos (root): se restauran aunque la app ya no esté instalada, también los de ROM-Shifter.
 - **Detecciones**: rastreadores dentro de tus apps, permisos de identidad y carpetas que dejaron las apps desinstaladas.
 - **Apps en ejecución** con su memoria real y lo que calienta el teléfono.
 

@@ -8,7 +8,11 @@
     <item name="om_payload_toggle_all" type="id" />
     <item name="om_apps_batch_select_all" type="id" />
     <item name="om_apps_batch_extract" type="id" />
+    <item name="om_apps_batch_backup" type="id" />
     <item name="om_apps_batch_force_stop" type="id" />
+    <item name="om_backups_restore" type="id" />
+    <item name="om_backups_delete" type="id" />
+    <item name="om_backups_select_all" type="id" />
     <item name="om_apps_batch_disable" type="id" />
     <item name="om_apps_batch_enable" type="id" />
     <item name="om_apps_batch_uninstall" type="id" />

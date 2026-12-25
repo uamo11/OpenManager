@@ -11871,7 +11871,7 @@ else
 fi
 # The badge of the repository and of its owner. One of another person, with the same name, has none (3.8.13).
 adb shell am force-stop $PKG; sleep 1
-adb shell "run-as $PKG sh -c 'cp files/extensions/repos.json files/extensions/repos.bak 2>/dev/null; printf %s \"[\\\"https://github.com/uamo11/OpenManager-Plugins\\\",\\\"https://github.com/someone/OpenManager-Plugins\\\"]\" > files/extensions/repos.json'"
+adb shell "run-as $PKG sh -c 'cp files/om_extensions/repos.json files/om_extensions/repos.bak 2>/dev/null; printf %s \"[\\\"https://github.com/uamo11/OpenManager-Plugins\\\",\\\"https://github.com/someone/OpenManager-Plugins\\\"]\" > files/om_extensions/repos.json'"
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 demo_bg store; sleep 6
 if rp=$(find_text "Repos"); then adb shell input tap $rp; sleep 2; fi
@@ -11885,7 +11885,7 @@ if [ "$owner_ok" = 0 ] && [ "$(echo "$badges" | grep -o "Verified by" | wc -l)" 
 else
     fail "Repos: the badges are not right ($badges)"
 fi
-adb shell "run-as $PKG sh -c 'rm -f files/extensions/repos.json; mv files/extensions/repos.bak files/extensions/repos.json 2>/dev/null'"
+adb shell "run-as $PKG sh -c 'rm -f files/om_extensions/repos.json; mv files/om_extensions/repos.bak files/om_extensions/repos.json 2>/dev/null'"
 adb shell am force-stop $PKG; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 if tool_plugin pip-uv; then

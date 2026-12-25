@@ -514,7 +514,7 @@ uid1=$(sush "stat -c %u /data/user/0/$DPKG")
 wal1=$(sush "stat -c %s /data/user/0/$DPKG/databases/om.db-wal")
 log "      before: $wrote · wal=${wal1:-none} bytes"
 if printf '%s' "$wrote" | grep -q "prefs=ok db=ok" && printf '%s' "$wrote" | grep -q "de=ok ext=ok cookie=true" \
-    && [ "${wal1:-0}" -gt 0 ]; then
+    && printf '%s' "$wrote" | grep -q "sock=ok" && [ "${wal1:-0}" -gt 0 ]; then
     pass "the Brave-like app wrote SQLite (WAL, ${wal1} B pending), cookies, prefs, user_de and Android/data"
 else
     br_fail "the test app could not write its data ($wrote; wal ${wal1:-none})"
@@ -599,6 +599,31 @@ else
     br_fail "ANDROID_ID changed without a warning ($ssaid1 → $ssaid2)"
 fi
 if adb logcat -d 2>/dev/null | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $DPKG"; then br_fail "the restored app crashed"; fi
+# The case a backup is for (owner report): the app is gone, and OM installs it from the backup.
+timeout 60 adb shell pm uninstall $DPKG >/dev/null 2>&1
+miss_out=$(timeout 300 bash -c "$(declare -f sush); sush \"sh $BK/restore.sh 2>&1\"")
+missing=$(probe_run read read)
+log "      restore with the app missing: $(printf '%s' "$miss_out" | tail -2 | tr '\n' ' ') · $missing"
+if printf '%s' "$miss_out" | grep -q OM_RESTORE_OK && [ "$(field "$missing" prefs)" = OMPREF1 ] \
+    && [ "$(field "$missing" rows)" = 5 ] && printf '%s' "$missing" | grep -q "om=OMCOOKIE1" \
+    && [ "$(field "$missing" write)" = ok ]; then
+    pass "with the app uninstalled, OM installs it from the backup and its data is back"
+else
+    br_fail "restore with the app missing ($miss_out; $missing)"
+fi
+# A damaged backup is refused before the app is touched: by its fingerprint, and, in a backup made
+# before 3.8.14, by the end of the archive (the gzip of Android 17 says a cut file is fine).
+sush "head -c 200 $BK/bk/data.tar.gz > $BK/short && cat $BK/short > $BK/bk/data.tar.gz"
+for kind in "with fingerprint" "older, without it"; do
+    [ "$kind" = "with fingerprint" ] || sush "rm -f $BK/bk/sha256"
+    dmg_out=$(timeout 300 bash -c "$(declare -f sush); sush \"sh $BK/restore.sh 2>&1\"")
+    damaged=$(probe_run read read)
+    if printf '%s' "$dmg_out" | grep -q "OM_ERROR damaged backup" && [ "$(field "$damaged" prefs)" = OMPREF1 ]; then
+        pass "a damaged backup ($kind) is refused and the app keeps its data"
+    else
+        br_fail "a damaged backup ($kind) was not refused ($dmg_out; $damaged)"
+    fi
+done
 cp /dev/null "$OUT/backup_restore.txt"
 { echo "$wrote"; echo "$bk_out"; echo "$bk_list"; echo "$fresh"; echo "$rs_out"; echo "$restored"; } >> "$OUT/backup_restore.txt"
 adb uninstall $DPKG >/dev/null 2>&1

@@ -5,6 +5,8 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
 import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
@@ -27,6 +29,7 @@ public class Main extends Activity {
     private static final String COOKIE_URL = "https://om.example";
 
     private SQLiteDatabase db;
+    private LocalSocket socket;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -170,6 +173,18 @@ public class Main extends Activity {
     }
 
     private void done(String what, StringBuilder out) {
+        if ("wrote".equals(what)) {
+            // A socket among its files, as browsers and messengers leave: tar cannot archive it.
+            try {
+                new File(getFilesDir(), "om.sock").delete();
+                socket = new LocalSocket();
+                socket.bind(new LocalSocketAddress(new File(getFilesDir(), "om.sock").getPath(),
+                        LocalSocketAddress.Namespace.FILESYSTEM));
+                out.append(" sock=ok");
+            } catch (Throwable t) {
+                out.append(" sock=ERR:").append(t.getClass().getSimpleName());
+            }
+        }
         String ssaid = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
         Log.d(TAG, what + " uid=" + Process.myUid() + " ssaid=" + ssaid + out);
         finish();

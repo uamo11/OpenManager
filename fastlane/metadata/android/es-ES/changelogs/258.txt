@@ -1,0 +1,5 @@
+• Corregido: restaurar el backup de una app desinstalada fallaba siempre; ahora la instala desde el backup y recupera sus datos
+• Nueva sección Backups de apps en Aplicaciones, también con las que ya no están instaladas
+• Con otra versión instalada, eliges mantenerla o volver a la del backup
+• Se guardan los permisos concedidos; backup y restauración de varias apps a la vez
+• Puedes restaurar backups hechos con ROM-Shifter

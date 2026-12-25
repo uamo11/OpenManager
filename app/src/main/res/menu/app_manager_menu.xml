@@ -13,6 +13,13 @@
         app:showAsAction="always|collapseActionView" />
 
     <item
+        android:id="@+id/action_app_backups"
+        android:icon="@drawable/ic_app_backups_24dp"
+        android:title="@string/om_backup_screen"
+        app:iconTint="?colorControlNormal"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/action_sort"
         android:icon="@drawable/sort_icon_control_normal_24dp"
         android:title="@string/om_menu_sort"
@@ -23,7 +30,7 @@
         android:icon="@drawable/reset_icon_white_24dp"
         android:title="@string/refresh"
         app:iconTint="?colorControlNormal"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_bloat_filter"
