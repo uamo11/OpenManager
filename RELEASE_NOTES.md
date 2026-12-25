@@ -12,6 +12,7 @@
 
 ### 🛍️ Tienda en Android 7
 - La tienda y los plugins que usan Alpine ya pueden descargar en Android 7.0, que no reconocía el certificado de sus servidores.
+- En teléfonos con un núcleo Linux anterior a 3.17 (algunos con Android 7), git y `apk add` pueden fallar dentro de Alpine.
 
 # OpenManager v3.8.8: Vídeos en red al instante y barra de tiempo siempre útil
 
