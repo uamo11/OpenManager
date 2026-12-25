@@ -205,11 +205,12 @@ class EditorTheme(
             textColor = 0xFF24292E.toInt(),
             keywordColor = 0xFFD73A49.toInt(),
             typeColor = 0xFF6F42C1.toInt(),
-            stringColor = 0xFF032F62.toInt(),
+            // A blue nearly black looked like the text itself.
+            stringColor = 0xFF067D17.toInt(),
             numberColor = 0xFF005CC5.toInt(),
             commentColor = 0xFF6A737D.toInt(),
             annotationColor = 0xFFE36209.toInt(),
-            tagColor = 0xFF22863A.toInt(),
+            tagColor = 0xFF800000.toInt(),
             attributeColor = 0xFF6F42C1.toInt(),
             operatorColor = 0xFFD73A49.toInt(),
             functionColor = 0xFF0E7C86.toInt()
@@ -280,7 +281,8 @@ class EditorTheme(
                 keywordColor = if (close(accentColor, textColor)) token(base.keywordColor) else accentColor,
                 typeColor = token(base.typeColor),
                 stringColor = token(base.stringColor),
-                numberColor = token(base.numberColor),
+                // Two blues side by side are the same to the eye.
+                numberColor = token(if (close(base.numberColor, accentColor, 140)) BURNT_ORANGE else base.numberColor),
                 commentColor = readable(opaque(secondaryText, bg), bg, 3.0),
                 annotationColor = token(
                     // Smali instructions use it and must not look like directives (keywords).
@@ -354,10 +356,11 @@ class EditorTheme(
             return toward
         }
 
-        private fun close(a: Int, b: Int): Boolean =
+        private fun close(a: Int, b: Int, distance: Int = 60): Boolean =
             Math.abs(channel(a, 16) - channel(b, 16)) + Math.abs(channel(a, 8) - channel(b, 8)) +
-                Math.abs(channel(a, 0) - channel(b, 0)) < 60
+                Math.abs(channel(a, 0) - channel(b, 0)) < distance
 
+        private const val BURNT_ORANGE = 0xFFB5560C.toInt()
         private const val WHITE = 0xFFFFFFFF.toInt()
         private const val BLACK = 0xFF000000.toInt()
     }

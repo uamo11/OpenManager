@@ -10,6 +10,7 @@
 
 ### 🔤 Letra y colores
 - **Cabe más texto en cada línea**: la letra de fábrica pasa a ser Roboto, más estrecha. Si ya habías elegido otra, se mantiene. Para volver a la de antes: **Preferencias del editor > Tipo de letra > OpenManager Mono**.
+- En el **tema claro**, los textos entre comillas y los números ya se distinguen del resto del código.
 - **5 colores más para personalizar**: funciones, anotaciones, etiquetas y claves, atributos y operadores.
 
 # OpenManager v3.8.6: Edita los .class de un JAR y convierte entre JAR y DEX

@@ -5629,15 +5629,17 @@ for x in range(25, 140):
 # Scan lines 2..10 to the right of the divider (detect both normal gray and current blue guides).
 cols = []
 for x in range(div_x + 2, min(div_x + 220, w)):
-    hits = 0
+    # The longest line without a gap: a guide of a single line of code (Roboto, 53 px high) counts,
+    # and no letter is that tall.
+    hits = run = 0
     for y in range(340, 740, 2):
         o = header + (y * w + x) * 4
         r, g, b = raw[o], raw[o + 1], raw[o + 2]
         is_gray_guide = (45 <= r <= 125 and 45 <= g <= 135 and 48 <= b <= 155 and abs(r - g) <= 22 and b >= r - 2)
         is_active_guide = (60 <= r <= 140 and 100 <= g <= 210 and 140 <= b <= 255 and b > r + 40)
-        if is_gray_guide or is_active_guide:
-            hits += 1
-    if hits >= 35:
+        run = run + 1 if is_gray_guide or is_active_guide else 0
+        hits = max(hits, run)
+    if hits >= 22:
         if not cols or x - cols[-1] > 8:
             cols.append(x)
 print(len(cols), ",".join(str(c) for c in cols), "after", div_x)
@@ -9271,7 +9273,8 @@ PY2
 else
     log "      no big library at hand on this machine"
 fi
-# open_class <item in English> <in Spanish>: of the class inside the JAR.
+# open_class <item in English> <in Spanish> <language>: of the class inside the JAR. It waits for that
+# language: "logcat -c" does not always clear everything, and the previous one may still be there.
 open_class() {
     jump_to /sdcard/om_jar/
     if pos=$(wait_text 15 "demo.jar"); then adb shell input tap $pos; sleep 2; fi
@@ -9279,14 +9282,14 @@ open_class() {
     if pos=$(wait_text 20 "Demo.class"); then adb shell input tap $pos; sleep 2; fi
     shot 95e_class_menu
     if pos=$(find_text "$1" "$2"); then adb shell input tap $pos; fi
-    for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "analyzed lang=" && break; sleep 1; done
+    for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "analyzed lang=$3 " && break; sleep 1; done
     sleep 1
 }
-adb logcat -c; open_class "View Java" "Ver Java"
+adb logcat -c; open_class "View Java" "Ver Java" JAVA
 shot 95f_class_java
 # The file the editor shows (its text does not reach uiautomator on this Android).
 java=$(adb shell "run-as $PKG sh -c 'cat cache/class_text/*/Demo.java'" 2>/dev/null | tr -d '\r')
-lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
+lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -o "analyzed lang=[A-Z_]*" | tail -1)
 if printf '%s' "$java" | grep -q "String greet(" && printf '%s' "$java" | grep -q "toUpperCase()" \
     && printf '%s' "$java" | grep -q "class Item" && [ "$lang" = "analyzed lang=JAVA" ]; then
     pass "a class inside a JAR opens as real Java, with its inner class in it"
@@ -9294,9 +9297,9 @@ else
     fail "the Java of the class: ${lang:-no analysis}, '$(printf '%s' "$java" | head -c 300)' (see 95f_class_java)"
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 2
-adb logcat -c; open_class "Edit bytecode" "Editar bytecode"
+adb logcat -c; open_class "Edit bytecode" "Editar bytecode" JAVA_BYTECODE
 shot 95g_class_bytecode
-lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -m1 -o "analyzed lang=[A-Z_]*")
+lang=$(adb logcat -d -s OMEditor 2>/dev/null | grep -o "analyzed lang=[A-Z_]*" | tail -1)
 etop=$(node_attr codeEditor bounds | sed 's/^[0-9]* [0-9]* \[[0-9]*,\([0-9]*\)\].*/\1/')
 log "      ${lang:-no analysis}"
 adb shell input tap 500 $(( ${etop:-300} + 30 )); sleep 1

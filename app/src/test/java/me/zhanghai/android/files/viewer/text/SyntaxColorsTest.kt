@@ -117,6 +117,18 @@ class SyntaxColorsTest {
         }
     }
 
+    /** 3.8.7: in the light theme strings looked like the text, and numbers like the keywords. */
+    @Test
+    fun stringsAndNumbersAreToldFromTheTextAndTheKeywords() {
+        fun distance(a: Int, b: Int) = listOf(16, 8, 0).sumOf { Math.abs(((a shr it) and 0xFF) - ((b shr it) and 0xFF)) }
+        // The others are known palettes, left as their authors made them.
+        for (theme in themes.filter { it.id == EditorTheme.APP_ID } + EditorTheme.LIGHT) {
+            assertTrue("${theme.displayName}: strings", distance(theme.stringColor, theme.textColor) >= 90)
+            assertTrue("${theme.displayName}: numbers", distance(theme.numberColor, theme.keywordColor) >= 90)
+            assertTrue("${theme.displayName}: functions", distance(theme.functionColor, theme.keywordColor) >= 90)
+        }
+    }
+
     /** A big document scanned by parts gives exactly the tokens of the whole text. */
     @Test
     fun partsScanAsTheWholeText() {
