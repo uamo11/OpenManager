@@ -4199,4 +4199,6 @@
     <string name="om_webdav_redirect_sign_in">Iniciar sesión donde redirija el servidor</string>
     <string name="om_webdav_redirect_sign_in_summary">Para un dominio que redirige a otra dirección, como un servidor en casa. Esa dirección recibe tu usuario y contraseña.</string>
     <string name="om_webdav_redirect_not_trusted_format">El servidor redirige a %1$s, que no recibió la contraseña. Para permitirlo, edita este servidor y activa «Iniciar sesión donde redirija el servidor».</string>
+    <string name="om_share_too_many_files">Son demasiados archivos para compartirlos a la vez. Selecciona menos o comprímelos en uno solo.</string>
+    <string name="om_script_risks_found">⚠️ Riesgos detectados: %1$d  🔍</string>
 </resources>

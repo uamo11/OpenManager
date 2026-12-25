@@ -53,6 +53,14 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
     @Volatile
     private var isFinalSizeReady = false
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (args.files.isEmpty()) {
+            // The selection was too large to save and the process died: there is nothing to act on.
+            dismissAllowingStateLoss()
+        }
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val files = args.files
         val isAlreadyInRecycleBin = files.any { it.isInsideRecycleBin }

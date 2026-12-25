@@ -17,6 +17,7 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Looper
+import android.os.TransactionTooLargeException
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.animation.Animation
@@ -249,11 +250,18 @@ fun Context.showToast(text: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
     Toast.makeText(this, text, duration).show()
 }
 
+internal val RuntimeException.isTransactionTooLarge: Boolean
+    get() = generateSequence<Throwable>(this) { it.cause }.take(5).any { it is TransactionTooLargeException }
+
 fun Context.startActivitySafe(intent: Intent, options: Bundle? = null) {
     try {
         startActivity(intent, options)
     } catch (e: ActivityNotFoundException) {
         showToast(R.string.activity_not_found)
+    } catch (e: RuntimeException) {
+        // Sharing thousands of files at once does not fit in what Android lets an app send.
+        if (!e.isTransactionTooLarge) throw e
+        showToast(R.string.om_share_too_many_files)
     }
 }
 

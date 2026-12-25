@@ -31,6 +31,7 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.InterruptedIOException
 import java.io.OutputStream
+import java.net.SocketTimeoutException
 import java.io.OutputStreamWriter
 import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.Charset
@@ -164,6 +165,8 @@ private class InterruptedIOExceptionInputStream(
             super.read()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
 
     @Throws(IOException::class)
@@ -172,6 +175,8 @@ private class InterruptedIOExceptionInputStream(
             super.read(b)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
 
     @Throws(IOException::class)
@@ -180,6 +185,8 @@ private class InterruptedIOExceptionInputStream(
             super.read(b, off, len)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
 
     @Throws(IOException::class)
@@ -187,6 +194,8 @@ private class InterruptedIOExceptionInputStream(
             super.skip(n)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
 
     @Throws(IOException::class)
@@ -195,6 +204,8 @@ private class InterruptedIOExceptionInputStream(
             super.available()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
 
     @Throws(IOException::class)
@@ -203,6 +214,8 @@ private class InterruptedIOExceptionInputStream(
             super.close()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 
@@ -212,6 +225,8 @@ private class InterruptedIOExceptionInputStream(
             super.reset()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 }
@@ -229,6 +244,8 @@ private class InterruptedIOExceptionOutputStream(
             super.write(b)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 
@@ -238,6 +255,8 @@ private class InterruptedIOExceptionOutputStream(
             super.write(b)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 
@@ -247,6 +266,8 @@ private class InterruptedIOExceptionOutputStream(
             super.write(b, off, len)
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 
@@ -256,6 +277,8 @@ private class InterruptedIOExceptionOutputStream(
             super.flush()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 
@@ -265,6 +288,8 @@ private class InterruptedIOExceptionOutputStream(
             super.close()
         } catch (e: ClosedByInterruptException) {
             throw e.toInterruptedIOException()
+        } catch (e: SocketTimeoutException) {
+            throw e.toNetworkIOException()
         }
     }
 }
@@ -273,6 +298,13 @@ private fun ClosedByInterruptException.toInterruptedIOException(): InterruptedIO
     Thread.interrupted()
     return InterruptedIOException().apply { initCause(this@toInterruptedIOException) }
 }
+
+/**
+ * Java makes [SocketTimeoutException] an [InterruptedIOException], which here means "cancelled by the
+ * user": a server that stopped answering would end a copy without a word.
+ */
+internal fun SocketTimeoutException.toNetworkIOException(): IOException =
+    IOException(message ?: "The server stopped answering", this)
 
 @Throws(IOException::class)
 fun Path.observe(intervalMillis: Long): PathObservable =

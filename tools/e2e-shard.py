@@ -47,6 +47,7 @@ MOVED = {
     '=== Satin: folders': 2,
     '=== Linux extension': 3,
     '=== JAR and .class': 1,
+    '=== Thousands of files selected': 1,
     '=== Videos without an index': 1,
     # Part 3 runs longest (47 of its 70 minutes in 3.6.10): the two panel sections go to part 2.
     '=== Each panel keeps its own sort order': 2,

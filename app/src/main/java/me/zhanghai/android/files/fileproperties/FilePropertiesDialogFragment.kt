@@ -66,6 +66,7 @@ import me.zhanghai.android.files.provider.common.PosixFileAttributes
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.dismissSafely
+import me.zhanghai.android.files.util.LineEndings
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.extraPath
@@ -436,14 +437,9 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                     var hasCrlf = false
                     try {
                         path.newInputStream().use { s ->
-                            val bytes = s.readBytes()
-                            for (i in bytes.indices) {
-                                if (bytes[i] == '\n'.code.toByte()) {
-                                    lines++
-                                    if (i > 0 && bytes[i - 1] == '\r'.code.toByte()) hasCrlf = true
-                                }
-                            }
-                            if (lines == 0 && bytes.isNotEmpty()) lines = 1
+                            val summary = LineEndings.summarize(s)
+                            lines = summary.lineCount
+                            hasCrlf = summary.hasCrlf
                         }
                         path.newInputStream().use { s ->
                             BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { r ->
@@ -466,17 +462,12 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                             val convertClick = View.OnClickListener {
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     try {
-                                        val raw = Files.readAllBytes(path)
-                                        val converted = String(raw, StandardCharsets.UTF_8)
-                                            .replace("\r\n", "\n")
-                                            .replace("\r", "\n")
-                                            .toByteArray(StandardCharsets.UTF_8)
-                                        Files.write(path, converted)
+                                        val newSize = LineEndings.convertToLf(path)
                                         withContext(Dispatchers.Main) {
                                             if (!isAdded) return@withContext
                                             tvLe.text = "LF (Unix)"
                                             tvLe.setTextColor(Color.parseColor("#81C784"))
-                                            tvSizeOrContents.text = converted.size.toLong().asFileSize().formatHumanReadableWithBytes(context)
+                                            tvSizeOrContents.text = newSize.asFileSize().formatHumanReadableWithBytes(context)
                                             Toast.makeText(context, R.string.file_properties_script_convert_success, Toast.LENGTH_SHORT).show()
                                         }
                                     } catch (e: Exception) {

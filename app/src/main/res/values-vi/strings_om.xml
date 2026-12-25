@@ -3322,4 +3322,6 @@
     <plurals name="om_convert_failed_methods_format">
         <item quantity="other">%d phần không chuyển được: sẽ báo lỗi nếu chạy đến.</item>
     </plurals>
+    <string name="om_share_too_many_files">Quá nhiều tệp để chia sẻ cùng lúc. Hãy chọn ít hơn hoặc nén chúng thành một tệp.</string>
+    <string name="om_script_risks_found">⚠️ Rủi ro được phát hiện: %1$d  🔍</string>
 </resources>

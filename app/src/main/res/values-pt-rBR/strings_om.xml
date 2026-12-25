@@ -3240,4 +3240,6 @@
         <item quantity="many">%d de partes não puderam ser convertidas: dão erro se forem executadas.</item>
         <item quantity="other">%d partes não puderam ser convertidas: dão erro se forem executadas.</item>
     </plurals>
+    <string name="om_share_too_many_files">São arquivos demais para compartilhar de uma vez. Selecione menos ou compacte-os em um só.</string>
+    <string name="om_script_risks_found">⚠️ Riscos encontrados: %1$d  🔍</string>
 </resources>

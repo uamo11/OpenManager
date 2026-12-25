@@ -3228,4 +3228,6 @@
     <plurals name="om_convert_failed_methods_format">
         <item quantity="other">%d bagian tidak dapat diubah: akan error jika dijalankan.</item>
     </plurals>
+    <string name="om_share_too_many_files">Terlalu banyak file untuk dibagikan sekaligus. Pilih lebih sedikit atau kompres menjadi satu file.</string>
+    <string name="om_script_risks_found">⚠️ Risiko ditemukan: %1$d  🔍</string>
 </resources>

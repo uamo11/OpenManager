@@ -243,6 +243,10 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
                 } else {
                     Failure(value?.value, e)
                 }
+            } catch (e: OutOfMemoryError) {
+                // Without this the folder would say "Loading" forever.
+                DirectorySnapshotCache.clear()
+                Failure(value?.value, e)
             }
             if (!Thread.currentThread().isInterrupted) {
                 postValue(resultState)

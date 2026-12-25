@@ -3227,4 +3227,6 @@
     <plurals name="om_convert_failed_methods_format">
         <item quantity="other">有 %d 处无法转换，运行到该处会报错。</item>
     </plurals>
+    <string name="om_share_too_many_files">文件过多，无法一次分享。请减少所选文件，或将它们压缩为一个文件。</string>
+    <string name="om_script_risks_found">⚠️ 发现风险：%1$d  🔍</string>
 </resources>

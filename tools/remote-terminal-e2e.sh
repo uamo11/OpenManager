@@ -9654,10 +9654,94 @@ for _ in 1 2 3; do
     adb shell input keyevent KEYCODE_BACK; sleep 2
     adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|topResumedActivity" | grep -q TextEditorActivity || break
 done
+# The class editor of the DEX editor (3.8.20): what is typed survives a turn of the screen, and a
+# class whose smali is over 1 MB does not close the app when it goes to the background.
+class_editor() { # <dex> <descriptor> <title>
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.dex.DexClassEditorActivity \
+        --es extra_dex_path '$1' --es extra_class_descriptor '$2' --es extra_class_name '$3'" >/dev/null 2>&1
+}
+adb logcat -c; class_editor /sdcard/om_jar/demo.dex "LDemo;" Demo; sleep 6
+if pos=$(node_center_by_id etSmaliCode); then
+    adb shell input tap 300 $(( ${pos#* } - 200 )); sleep 1
+    adb shell input text "omtyped"; sleep 1
+    typed=$(node_text_by_id etSmaliCode | grep -c omtyped)
+    adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 7
+    turned=$(node_text_by_id etSmaliCode | grep -c omtyped)
+    shot 95l_class_editor_turned
+    adb shell settings put system user_rotation 0; sleep 4
+    if [ "$typed" -ge 1 ] && [ "$turned" -ge 1 ]; then
+        pass "what is typed in the class editor survives a turn of the screen"
+    else
+        fail "the class editor after turning the screen: typed $typed, kept $turned (see 95l_class_editor_turned)"
+    fi
+else
+    shot 95l_class_editor_turned; fail "the class editor did not open"
+fi
+if adb shell ls /sdcard/om_jar/big/lib.dex >/dev/null 2>&1; then
+    adb logcat -c; class_editor /sdcard/om_jar/big/lib.dex "Lkotlin/collections/ArraysKt___ArraysKt;" ArraysKt; sleep 25
+    shot 95m_class_editor_large
+    before=$(adb shell pidof $PKG | tr -d '\r')
+    adb shell input keyevent KEYCODE_HOME; sleep 6
+    after=$(adb shell pidof $PKG | tr -d '\r')
+    if [ -n "$before" ] && [ "$before" = "$after" ] && ! adb logcat -d | grep -q "TransactionTooLargeException"; then
+        pass "a class with a very long smali goes to the background without closing the app"
+    else
+        fail "the large class in the background: process '$before' -> '$after' (see 95m_class_editor_large)"
+    fi
+fi
 adb logcat -d > "$OUT/logcat_jar.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_jar.txt"; then fail "crash with JAR and .class files"; fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_jar
+adb shell am start -W -n "$MAIN" >/dev/null; sleep 4
+
+log "=== Thousands of files selected: delete, compress and share do not close the app (3.8.20) ==="
+adb shell am force-stop $PKG; sleep 1
+long_name=a_name_as_long_as_the_ones_that_cameras_and_chats_give_to_their_files_so_that_it_takes_room
+adb shell "rm -rf /sdcard/om_many; mkdir -p /sdcard/om_many; cd /sdcard/om_many; i=0; while [ \$i -lt 4000 ]; do : > ${long_name}_\$i.txt; i=\$((i+1)); done"
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_many" >/dev/null; sleep 8
+adb logcat -c
+if pos=$(find_contains "$long_name"); then
+    adb shell input swipe 40 ${pos#* } 320 ${pos#* } 300; sleep 2
+    if pos=$(node_center_by_id btnSelectAll); then adb shell input tap $pos; sleep 3; fi
+fi
+shot 95n_many_selected
+many=$(find_contains "4000 / 4000" >/dev/null && echo yes || echo no)
+# in_and_out <name>: Home with the dialog open, and back. Prints "alive" if it is the same process.
+in_and_out() {
+    local before after
+    before=$(adb shell pidof $PKG | tr -d '\r')
+    adb shell input keyevent KEYCODE_HOME; sleep 5
+    after=$(adb shell pidof $PKG | tr -d '\r')
+    adb shell am start -n "$MAIN" >/dev/null 2>&1; sleep 4
+    shot "$1"
+    if [ -n "$before" ] && [ "$before" = "$after" ]; then echo alive; else echo "closed ($before -> $after)"; fi
+}
+demo_bg delete_selection; sleep 4
+deleting=$(in_and_out 95o_many_delete)
+asks=$(find_contains "4000" >/dev/null && echo yes || echo no)
+adb shell input keyevent KEYCODE_BACK; sleep 2
+demo_bg archive_selection; sleep 4
+adb shell input keyevent KEYCODE_BACK; sleep 1
+find_text "7z" >/dev/null || { demo_bg archive_selection; sleep 3; }
+archiving=$(in_and_out 95p_many_archive)
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+before=$(adb shell pidof $PKG | tr -d '\r')
+demo_bg share_selection; sleep 6
+shot 95q_many_share
+after=$(adb shell pidof $PKG | tr -d '\r')
+left=$(adb shell "ls /sdcard/om_many | wc -l" | tr -d '\r ')
+log "      selected 4000: $many · delete $deleting, still asking $asks · compress $archiving · share $before -> $after · files left $left"
+adb logcat -d > "$OUT/logcat_many.txt" 2>/dev/null || true
+if [ "$many" = yes ] && [ "$deleting" = alive ] && [ "$asks" = yes ] && [ "$archiving" = alive ] \
+    && [ -n "$before" ] && [ "$before" = "$after" ] && [ "$left" = 4000 ] && ! app_crashed "$OUT/logcat_many.txt"; then
+    pass "with 4,000 files selected, delete and compress survive the background and sharing is refused with a message"
+else
+    fail "4,000 files selected (see 95n_many_selected, 95o_many_delete, 95p_many_archive, 95q_many_share)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_many
 adb shell am start -W -n "$MAIN" >/dev/null; sleep 4
 
 log "=== Music player: the folder as a playlist, keeps playing in the background (user request) ==="

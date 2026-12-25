@@ -96,6 +96,14 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
 
     private var selectedLevel = CompressionLevels.NORMAL
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (args.files.isEmpty()) {
+            // The selection was too large to save and the process died: there is nothing to act on.
+            dismissAllowingStateLoss()
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_LEVEL, selectedLevel)

@@ -15,8 +15,10 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -62,6 +64,25 @@ class DexClassEditorActivity : AppActivity() {
 
     private var cachedJavaCode: String? = null
     private var isDecompilingJava = false
+
+    /** The smali as it was read: what differs from it was typed here. */
+    private var loadedSmali: String? = null
+
+    private val typed by viewModels<TypedSmali>()
+
+    /**
+     * What was typed and not saved yet, kept when the screen turns. The text fields do not save
+     * their own text: a large class does not fit in Android's saved state and closed the app.
+     */
+    class TypedSmali : ViewModel() {
+        var text: String? = null
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val loaded = loadedSmali ?: return
+        typed.text = binding.etSmaliCode.text.toString().takeIf { it != loaded }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +134,7 @@ class DexClassEditorActivity : AppActivity() {
         super.onResume()
         if (::dexFile.isInitialized && loadedDexModified != 0L && dexFile.lastModified() > loadedDexModified) {
             cachedJavaCode = null
+            typed.text = null
             loadClassData()
         }
     }
@@ -201,17 +223,19 @@ class DexClassEditorActivity : AppActivity() {
 
     private fun loadClassData() {
         binding.progressBar.visibility = View.VISIBLE
+        val typedText = typed.text
 
         lifecycleScope.launch(Dispatchers.IO) {
             val smaliText = DexEngine.disassembleClass(dexFile, classDescriptor)
             val colored = me.zhanghai.android.files.viewer.text.FastSyntaxScanner.highlightToSpannable(
-                smaliText, me.zhanghai.android.files.viewer.text.SyntaxLanguage.SMALI
+                typedText ?: smaliText, me.zhanghai.android.files.viewer.text.SyntaxLanguage.SMALI
             )
             val modified = dexFile.lastModified()
             val (methods, fields) = DexEngine.getClassMembers(dexFile, classDescriptor)
 
             withContext(Dispatchers.Main) {
                 loadedDexModified = modified
+                loadedSmali = smaliText
                 binding.etSmaliCode.setText(colored)
 
                 methodsList.clear()

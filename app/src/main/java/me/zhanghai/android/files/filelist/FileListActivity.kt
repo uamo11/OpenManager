@@ -1205,6 +1205,9 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
+                    "delete_selection" -> activeFragment.confirmDeleteFiles(activeFragment.selectedFiles)
+                    "archive_selection" -> activeFragment.showCreateArchiveDialog(activeFragment.selectedFiles)
+                    "share_selection" -> activeFragment.shareFiles(activeFragment.selectedFiles)
                     "active_panel_line_on", "active_panel_line_off" ->
                         Settings.ACTIVE_PANEL_LINE.putValue(action.endsWith("_on"))
                     "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5", "icon_style_6", "icon_style_7" ->

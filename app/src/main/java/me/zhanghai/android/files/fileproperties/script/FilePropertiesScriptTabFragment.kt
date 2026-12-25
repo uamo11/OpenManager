@@ -27,6 +27,7 @@ import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.PosixFileModeBit
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.util.LineEndings
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.ParcelableParceler
 import me.zhanghai.android.files.util.Stateful
@@ -123,7 +124,7 @@ class FilePropertiesScriptTabFragment : FilePropertiesTabFragment() {
             val auditReport = scriptInfo.auditReport
             if (auditReport != null) {
                 val auditSummary = if (auditReport.totalFindings > 0) {
-                    "⚠️ ${auditReport.totalFindings} riesgos detectados  🔍"
+                    getString(R.string.om_script_risks_found, auditReport.totalFindings)
                 } else {
                     getString(R.string.om_script_verified_clean)
                 }
@@ -182,10 +183,7 @@ class FilePropertiesScriptTabFragment : FilePropertiesTabFragment() {
             .setPositiveButton(R.string.file_properties_script_convert_action) { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
-                        val bytes = java8.nio.file.Files.readAllBytes(args.path)
-                        val text = String(bytes, StandardCharsets.UTF_8)
-                        val lfText = text.replace("\r\n", "\n").replace("\r", "\n")
-                        java8.nio.file.Files.write(args.path, lfText.toByteArray(StandardCharsets.UTF_8))
+                        LineEndings.convertToLf(args.path)
                         withContext(Dispatchers.Main) {
                             if (!isUiAlive) return@withContext
                             showToast(R.string.file_properties_script_convert_success)

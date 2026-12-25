@@ -56,6 +56,7 @@ import me.zhanghai.android.files.terminal.OmSentinel
 import me.zhanghai.android.files.terminal.RootSeatbelt
 import me.zhanghai.android.files.terminal.TerminalExpansionManager
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
+import me.zhanghai.android.files.util.LineEndings
 import me.zhanghai.android.files.util.escapeShellArg
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.viewer.hex.HexEditorActivity
@@ -864,19 +865,11 @@ object ScriptRunnerHelper {
                     val convertClick = View.OnClickListener {
                         activeJobs += uiScope.launch {
                             try {
-                                val converted = withContext(Dispatchers.IO) {
-                                    val raw = Files.readAllBytes(path)
-                                    val out = String(raw, StandardCharsets.UTF_8)
-                                        .replace("\r\n", "\n")
-                                        .replace("\r", "\n")
-                                        .toByteArray(StandardCharsets.UTF_8)
-                                    Files.write(path, out)
-                                    out
-                                }
+                                val newSize = withContext(Dispatchers.IO) { LineEndings.convertToLf(path) }
                                 if (activity.isFinishing || activity.isDestroyed) return@launch
                                 tvLineEnding.text = "LF (Unix)"
                                 tvLineEnding.setTextColor(safeGreen)
-                                tvSizeVal.text = "${converted.size.toLong().asFileSize().formatHumanReadable(activity)} (${converted.size} B)"
+                                tvSizeVal.text = "${newSize.asFileSize().formatHumanReadable(activity)} ($newSize B)"
                                 Toast.makeText(activity, R.string.file_properties_script_convert_success, Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
                                 if (!activity.isFinishing && !activity.isDestroyed) {
@@ -1155,12 +1148,7 @@ object ScriptRunnerHelper {
                 }
             }
             if (hasCrlf) {
-                val raw = Files.readAllBytes(path)
-                val converted = String(raw, StandardCharsets.UTF_8)
-                    .replace("\r\n", "\n")
-                    .replace("\r", "\n")
-                    .toByteArray(StandardCharsets.UTF_8)
-                Files.write(path, converted)
+                LineEndings.convertToLf(path)
                 Toast.makeText(activity, R.string.om_script_runner_crlf_auto_converted, Toast.LENGTH_SHORT).show()
             }
         } catch (_: Throwable) {}

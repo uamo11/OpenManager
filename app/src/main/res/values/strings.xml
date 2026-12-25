@@ -4305,4 +4305,6 @@
     <string name="om_webdav_redirect_sign_in">Sign in where the server redirects to</string>
     <string name="om_webdav_redirect_sign_in_summary">For a domain that redirects to another address, such as a home server. That address gets your user name and password.</string>
     <string name="om_webdav_redirect_not_trusted_format">The server redirects to %1$s, which did not get the password. To allow it, edit this server and turn on “Sign in where the server redirects to”.</string>
+    <string name="om_share_too_many_files">Too many files to share at once. Select fewer, or compress them into one file.</string>
+    <string name="om_script_risks_found">⚠️ Risks found: %1$d  🔍</string>
 </resources>

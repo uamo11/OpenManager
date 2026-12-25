@@ -3262,4 +3262,6 @@
         <item quantity="many">Не удалось преобразовать %d частей: при запуске они выдадут ошибку.</item>
         <item quantity="other">Не удалось преобразовать %d части: при запуске они выдадут ошибку.</item>
     </plurals>
+    <string name="om_share_too_many_files">Слишком много файлов для одновременной отправки. Выберите меньше или упакуйте их в один архив.</string>
+    <string name="om_script_risks_found">⚠️ Обнаружено рисков: %1$d  🔍</string>
 </resources>

@@ -176,6 +176,10 @@ fun Fragment.startActivitySafe(intent: Intent, options: Bundle? = null) {
         startActivity(intent, options)
     } catch (e: ActivityNotFoundException) {
         showToast(R.string.activity_not_found)
+    } catch (e: RuntimeException) {
+        // Sharing thousands of files at once does not fit in what Android lets an app send.
+        if (!e.isTransactionTooLarge) throw e
+        showToast(R.string.om_share_too_many_files)
     }
 }
 
@@ -184,5 +188,9 @@ fun Fragment.startActivityForResultSafe(intent: Intent, requestCode: Int, option
         startActivityForResult(intent, requestCode, options)
     } catch (e: ActivityNotFoundException) {
         showToast(R.string.activity_not_found)
+    } catch (e: RuntimeException) {
+        // Sharing thousands of files at once does not fit in what Android lets an app send.
+        if (!e.isTransactionTooLarge) throw e
+        showToast(R.string.om_share_too_many_files)
     }
 }

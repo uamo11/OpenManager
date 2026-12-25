@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filejob
 import me.zhanghai.android.files.util.showToast
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.Random
 
 abstract class FileJob {
@@ -22,20 +23,21 @@ abstract class FileJob {
         var canceled = false
         try {
             run()
-        } catch (e: InterruptedIOException) {
-            // Canceled by the user.
-            canceled = true
+        } catch (e: Throwable) {
+            // An Error (out of memory) also ends here: the job failed, it did not finish well.
             e.printStackTrace()
-        } catch (e: Exception) {
-            failed = true
-            e.printStackTrace()
-            val logFile = me.zhanghai.android.files.app.CrashHandler.logHandledException(e, "FileJob")
-            val msg = if (logFile != null) {
-                "${e.localizedMessage ?: e.javaClass.simpleName}\nLog: ${logFile.absolutePath}"
+            if (isCancellation(e)) {
+                canceled = true
             } else {
-                e.toString()
+                failed = true
+                val logFile = me.zhanghai.android.files.app.CrashHandler.logHandledException(e, "FileJob")
+                val msg = if (logFile != null) {
+                    "${e.localizedMessage ?: e.javaClass.simpleName}\nLog: ${logFile.absolutePath}"
+                } else {
+                    e.toString()
+                }
+                service.showToast(msg)
             }
-            service.showToast(msg)
         } finally {
             service.notificationManager.cancel(id)
             FileJobProgress.finish(id, failed)
@@ -45,4 +47,10 @@ abstract class FileJob {
 
     @Throws(IOException::class)
     protected abstract fun run()
+
+    companion object {
+        /** Cancelled by the user. A server that stopped answering is not: Java only shares the class. */
+        internal fun isCancellation(e: Throwable): Boolean =
+            e is InterruptedIOException && e !is SocketTimeoutException
+    }
 }
