@@ -222,6 +222,31 @@ class InstalledAppsActivity : AppActivity() {
                     }
                 }.start()
             }
+            // E2E: add an FTP or SFTP server (user:password@host:port/folder) and show it in the list.
+            intent.getStringExtra("DEMO_SERVER")?.let { address ->
+                val uri = android.net.Uri.parse(address)
+                val user = uri.userInfo.orEmpty().substringBefore(':')
+                val password = uri.userInfo.orEmpty().substringAfter(':', "")
+                val folder = uri.path.orEmpty()
+                val server = if (uri.scheme == "sftp") {
+                    me.zhanghai.android.files.storage.SftpServer(
+                        null, null, me.zhanghai.android.files.provider.sftp.client.Authority(uri.host!!, uri.port, user),
+                        me.zhanghai.android.files.provider.sftp.client.PasswordAuthentication(password), folder
+                    )
+                } else {
+                    me.zhanghai.android.files.storage.FtpServer(
+                        null, null,
+                        me.zhanghai.android.files.provider.ftp.client.Authority(
+                            me.zhanghai.android.files.provider.ftp.client.Protocol.FTP, uri.host!!, uri.port, user,
+                            me.zhanghai.android.files.provider.ftp.client.Mode.PASSIVE,
+                            me.zhanghai.android.files.provider.ftp.client.Authority.DEFAULT_ENCODING
+                        ),
+                        password, folder
+                    )
+                }
+                me.zhanghai.android.files.storage.Storages.addOrReplace(server)
+                startActivity(me.zhanghai.android.files.filelist.FileListActivity.createViewIntent(server.path))
+            }
             // E2E: open a file inside an APK in the text editor, with a text change to make (the
             // test then taps Save: it must be written back into the APK).
             intent.getStringExtra("DEMO_ARCHIVE_EDIT")?.let { apk ->

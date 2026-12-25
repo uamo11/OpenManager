@@ -2141,7 +2141,7 @@ if ss -ltn 2>/dev/null | grep -q ':8090' && [ -s /tmp/om_dav_root/dav_long.mp4 ]
         drag=$(video_drag dav_whole)
         copies=$(video_copies)
         log "      WebDAV without ranges: first frame after ${first:-never} s · before/after/later/total: $drag · copies $copies"
-        if [ "$copies" = 1 ] && [ "$(video_sought "$drag" 40)" = yes ]; then
+        if [ "$copies" = 1 ] && [ "$(video_sought "$drag" 90)" = yes ]; then
             pass "with a server that only sends whole files the video is copied, played and sought"
         else
             fail "server without ranges: '$drag', copies $copies (see 12s_dav_whole_sought)"
@@ -2156,6 +2156,37 @@ if ss -ltn 2>/dev/null | grep -q ':8090' && [ -s /tmp/om_dav_root/dav_long.mp4 ]
 else
     fail "no slow WebDAV server on the runner"
 fi
+# FTP and SFTP read through the channel of their provider, which stays open between seeks.
+for address in "ftp://anonymous:@10.0.2.2:2121/pub" "sftp://omtest:omtest-Pass1@10.0.2.2:2222/home/omtest/om_video"; do
+    kind=${address%%:*}
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.appmanager.InstalledAppsActivity --es DEMO_SERVER '$address'" >/dev/null 2>&1
+    pos=""
+    for _ in $(seq 1 6); do
+        sleep 4
+        pos=$(find_text "${kind}_video.mp4") && break
+        # The key of the server, if no section before this one accepted it.
+        trust=$(find_text "Trust and save" "Confiar y guardar" "Replace key" "Reemplazar clave") && adb shell input tap $trust
+    done
+    if [ -z "$pos" ]; then
+        shot "12s_${kind}_list"
+        fail "the video on the $kind server is not in the list (see 12s_${kind}_list)"
+        continue
+    fi
+    adb shell input tap $pos
+    first=$(wait_video OMVideoPlayer "First frame" 60); sleep 6
+    drag=$(video_drag "$kind")
+    copies=$(video_copies)
+    log "      $kind: first frame after ${first:-never} s · before/after/later/total: $drag · copies $copies"
+    if [ -n "$first" ] && [ "$copies" = 0 ] && [ "$(video_sought "$drag" 120)" = yes ]; then
+        pass "a video on $kind plays without a copy and is sought with the bar"
+    else
+        fail "a video on $kind: first frame ${first:-never} s, '$drag', copies $copies (see 12s_${kind}_sought)"
+    fi
+    adb logcat -d > "$OUT/logcat_${kind}_video.txt" 2>/dev/null || true
+    if app_crashed "$OUT/logcat_${kind}_video.txt"; then fail "crash with a video on $kind"; fi
+done
 adb shell am force-stop $PKG; sleep 1
 
 log "=== Video playlist: Next follows the panel's sort order, by size descending (3.6.9) ==="

@@ -178,7 +178,9 @@ jobs:
         ffmpeg -loglevel error -i /tmp/om_gestures_720p.mp4 -c copy -f flv -flvflags no_duration_filesize - > /tmp/om_noindex.flv
         # On the WebDAV server: a file whose copy takes over a minute and a half at 6 MiB/s.
         cp /tmp/om_gestures_720p.mp4 /tmp/om_dav_root/dav_long.mp4 && truncate -s 600M /tmp/om_dav_root/dav_long.mp4
-        ffmpeg -loglevel error -i /tmp/om_gestures_720p.mp4 -t 40 -c copy /tmp/om_dav_root/dav_whole.mp4
+        ffmpeg -loglevel error -i /tmp/om_gestures_720p.mp4 -t 90 -c copy /tmp/om_dav_root/dav_whole.mp4
+        cp /tmp/om_gestures_720p.mp4 /tmp/om_ftp_root/pub/ftp_video.mp4
+        sudo install -D -o omtest -g omtest /tmp/om_gestures_720p.mp4 /home/omtest/om_video/sftp_video.mp4
         nohup python3 tools/dav-proxy.py 8090 8088 6 /tmp/om_dav_slow.count > /tmp/om_dav_slow.log 2>&1 &
         nohup python3 tools/dav-proxy.py 8091 8088 0 /tmp/om_dav_whole.count no-ranges > /tmp/om_dav_whole.log 2>&1 &
         # Vault import: 8 s of 720p H.264 at 8 Mbit/s (re-encoded to HEVC on import).
