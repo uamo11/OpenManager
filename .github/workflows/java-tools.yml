@@ -25,7 +25,7 @@ jobs:
         javac --release 8 -Xlint:-options -d t/demo tools/java-tools/test/Demo.java
         jar cf up/demo.jar -C t/demo .
         javac -source 8 -target 8 -nowarn -Xlint:-options -cp "$LIB:out/api" -d t/probe tools/java-tools/test/Probe.java
-        curl -sfL -o up/lib.jar https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.1.0/kotlin-stdlib-2.1.0.jar
+        curl -sSfL --retry 5 --retry-all-errors -o up/lib.jar https://maven-central.storage-download.googleapis.com/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.1.0/kotlin-stdlib-2.1.0.jar
         "$BT/d8" --min-api 24 --lib "$LIB" --output t $(find t/probe out/api -name "*.class") && mv t/classes.dex up/probe.dex
         "$BT/d8" --min-api 21 --lib "$LIB" --output t $(find t/demo -name "*.class") && mv t/classes.dex up/demo.dex
         "$BT/d8" --min-api 21 --lib "$LIB" --output t up/lib.jar && mv t/classes.dex up/lib.dex

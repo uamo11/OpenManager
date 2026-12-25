@@ -12,7 +12,10 @@ sdk=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
 android=$(ls -d "$sdk"/platforms/android-[0-9]* | sort -V | tail -1)/android.jar
 while read -r sum url; do
     file="$out/lib/${url##*/}"
-    curl -sfL --retry 3 -o "$file" "$url"
+    # Maven Central turns GitHub's machines away now and then: Google has a copy.
+    curl -sSfL --retry 3 -o "$file" "$url" ||
+        curl -sSfL --retry 5 --retry-all-errors -o "$file" \
+            "$(echo "$url" | sed 's|https://repo1.maven.org/|https://maven-central.storage-download.googleapis.com/|')"
     echo "$sum  $file" | sha256sum -c --quiet
 done < "$here/libs.txt"
 libs=$(ls "$out"/lib/*.jar | paste -sd:)
