@@ -6,7 +6,8 @@
 
 ### 🛡️ Estabilidad
 - Con **miles de archivos seleccionados**, salir un momento de la app con el diálogo de borrar o de comprimir abierto ya no la cierra. Compartir demasiados a la vez avisa, en lugar de cerrarse.
-- Si un servidor **FTP o WebDAV deja de responder** a mitad de una copia, ahora lo dice: antes la copia terminaba en silencio, como si la hubieras cancelado.
+- Si un servidor **FTP deja de responder** (cambias de Wi-Fi, el router se duerme), la carpeta y la copia ya no se quedan esperando para siempre: avisa y vuelve a conectar la próxima vez.
+- Una copia desde **WebDAV** que se corta por falta de respuesta también avisa: antes terminaba en silencio, como si la hubieras cancelado.
 - Una tarea que falla por falta de memoria se muestra como fallida, y ya no deja el teléfono despierto.
 - Editor de clases DEX: una clase muy grande ya no cierra la app al salir de ella, y **lo que has escrito se conserva al girar la pantalla**.
 - Pasar un script de CRLF a LF ya no estropea los que no están en UTF-8, como GBK o Latin-1.
