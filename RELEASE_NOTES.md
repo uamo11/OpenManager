@@ -10,6 +10,9 @@
 - **Arreglado «Se produjo un error durante el análisis del paquete»** al instalarla: Android rechazaba el APK que creaba OpenManager.
 - Su ventana enlaza ahora con el plugin que trae git. El botón «Elegir APK», que no hacía nada, desaparece.
 
+### 🛍️ Tienda en Android 7
+- La tienda y los plugins que usan Alpine ya pueden descargar en Android 7.0, que no reconocía el certificado de sus servidores.
+
 # OpenManager v3.8.8: Vídeos en red al instante y barra de tiempo siempre útil
 
 ### 🌐 Vídeos de WebDAV, SMB, FTP y SFTP

@@ -16,10 +16,13 @@
            as "localhost" or ".lan" refused them (GitHub issue #6). The app's own requests are
            https URLs.
          - Trust only the system CA certificates in production builds (protects against rogue
-           user CA injection). -->
+           user CA injection).
+         - Let's Encrypt's root, for Android 7.0: its list is older than it, and Alpine and the
+           plugin store (raw.githubusercontent.com) are signed by it. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
         </trust-anchors>
     </base-config>
 
