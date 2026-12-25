@@ -46,6 +46,31 @@ class OmExtensionIndexTest {
     }
 
     @Test
+    fun onlyOurRepositoryIsOfficial() {
+        for (ours in listOf(
+            OmExtensionStorage.DEFAULT_OFFICIAL_REPO,
+            "uamo11/OpenManager-Plugins",
+            "https://github.com/UAMO11/openmanager-plugins.git",
+            " https://github.com/uamo11/OpenManager-Plugins/ "
+        )) {
+            assertTrue(ours, OmStoreClient.isOfficialRepo(ours))
+        }
+        for (other in listOf(
+            "",
+            "someone/OpenManager-Plugins",
+            "uamo11/OpenManager-Plugins2",
+            "https://github.com.evil.com/uamo11/OpenManager-Plugins",
+            "https://evil.com/github.com/uamo11/OpenManager-Plugins",
+            "http://github.com/uamo11/OpenManager-Plugins"
+        )) {
+            assertFalse(other, OmStoreClient.isOfficialRepo(other))
+        }
+        assertEquals("uamo11", OmStoreClient.repoOwner(OmExtensionStorage.DEFAULT_OFFICIAL_REPO))
+        assertEquals("someone", OmStoreClient.repoOwner("someone/plugins"))
+        assertNull(OmStoreClient.repoOwner("https://example.com/custom/registry.json"))
+    }
+
+    @Test
     fun themeColorsOverridePaletteAndStayFast() {
         val base = OpenManagerPalette.compute(isDark = true, isAmoled = false, accentColor = 0xFF2196F3.toInt())
         val colors = OmThemeColors.fromMap(

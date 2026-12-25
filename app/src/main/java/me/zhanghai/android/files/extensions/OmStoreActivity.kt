@@ -374,13 +374,16 @@ class OmStoreActivity : AppActivity() {
         setOnClickListener { startActivitySafe(Uri.parse(credit.url).createViewIntent()) }
     }
 
-    private fun isOfficial(item: OmRegistryItem): Boolean =
-        catalogs[OmExtensionStorage.DEFAULT_OFFICIAL_REPO]?.items?.any { it === item || it == item } == true
+    /** By its address, also when the user removed it and wrote it again in another way. */
+    private val officialItems: List<OmRegistryItem>
+        get() = repos.firstOrNull { it in catalogs && OmStoreClient.isOfficialRepo(it) }
+            ?.let { catalogs[it]?.items }.orEmpty()
+
+    private fun isOfficial(item: OmRegistryItem): Boolean = officialItems.any { it === item || it == item }
 
     /** Installed ones, by their checksum: another package with the same id does not pass. */
     private fun isOfficial(id: String, isPlugin: Boolean, sha256: String?): Boolean = sha256 != null &&
-        catalogs[OmExtensionStorage.DEFAULT_OFFICIAL_REPO]?.items
-            ?.any { it.id == id && it.isPlugin == isPlugin && it.sha256 == sha256 } == true
+        officialItems.any { it.id == id && it.isPlugin == isPlugin && it.sha256 == sha256 }
 
     private fun makeRemoveButton(name: String, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
         setImageResource(R.drawable.om_store_remove)
@@ -934,7 +937,7 @@ class OmStoreActivity : AppActivity() {
         val update = updateFor(m.id, false, m.version)
         showDetailDialog(
             title = m.name,
-            subtitle = "v${m.version} · ${m.author} · ${getString(R.string.om_ext_theme_icons_format, m.mode, m.icons.size)}",
+            subtitle = "v${m.version} · ${getString(R.string.om_ext_theme_icons_format, m.mode, m.icons.size)} · ${m.author}",
             isVerified = isOfficial(m.id, false, rec.sha256),
             credit = null,
             description = m.description,
@@ -1433,12 +1436,23 @@ class OmStoreActivity : AppActivity() {
         for (repoUrl in repos) {
             val card = makeCard()
             val reg = catalogs[repoUrl]
+            val isVerified = OmStoreClient.isOfficialRepo(repoUrl)
             card.addView(TextView(this).apply {
                 text = reg?.name?.ifBlank { repoUrl } ?: repoUrl
                 textSize = 14.5f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(palette.textPrimary)
-            })
+                withVerified(isVerified)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            OmStoreClient.repoOwner(repoUrl)?.let { owner ->
+                card.addView(TextView(this).apply {
+                    text = owner
+                    textSize = 12.5f
+                    setTextColor(palette.accentColor)
+                    setPadding(0, dp(2), 0, 0)
+                    withVerified(isVerified)
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
             card.addView(TextView(this).apply {
                 text = repoUrl
                 textSize = 11.5f

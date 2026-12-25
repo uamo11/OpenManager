@@ -1,0 +1,3 @@
+• Plugin store: in Repos, our official repository and its author, uamo11, have the verified badge
+• Each repository says who it belongs to; a copy with the same name does not get the badge
+• Fixed: the official plugins lost their badge if you removed our repository and added it again as owner/repo

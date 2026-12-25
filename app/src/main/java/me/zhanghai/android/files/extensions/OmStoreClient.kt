@@ -24,6 +24,19 @@ object OmStoreClient {
     private val GITHUB_SHORTHAND = Regex("^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$")
     private val GITHUB_URL = Regex("^https://github\\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?(?:/.*)?$", RegexOption.IGNORE_CASE)
 
+    /** Our own repository, however its address was written. */
+    fun isOfficialRepo(input: String): Boolean {
+        val official = normalizeRegistryUrls(OmExtensionStorage.DEFAULT_OFFICIAL_REPO).first()
+        // GitHub does not tell upper from lower case in the owner and the name.
+        return normalizeRegistryUrls(input).firstOrNull().equals(official, ignoreCase = true)
+    }
+
+    /** Who a GitHub repository belongs to, by its address: the text of its index can say anything. */
+    fun repoOwner(input: String): String? {
+        val trimmed = input.trim().trimEnd('/')
+        return (GITHUB_SHORTHAND.matchEntire(trimmed) ?: GITHUB_URL.matchEntire(trimmed))?.groupValues?.get(1)
+    }
+
     /** Normalizes `owner/repo`, `https://github.com/owner/repo`, or a direct `registry.json` URL. */
     fun normalizeRegistryUrls(input: String): List<String> {
         val trimmed = input.trim().trimEnd('/')
