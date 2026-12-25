@@ -115,7 +115,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ### 🛠️ DEX, Java y recursos
 - Editor DEX con varios `classes.dex` a la vez: paquetes, clases, métodos, cadenas, búsqueda profunda y edición de Smali.
-- Descompilación a Java de APK, DEX, JAR y `.class`.
+- Descompilación a Java de APK, DEX, JAR y `.class` (con el plugin Java tools, que se descarga la primera vez; Android 7 o posterior).
 - Edición del bytecode de un `.class`, también dentro de un JAR, y conversión entre JAR y DEX (JAR a DEX requiere Android 8 o posterior).
 - Editor de `resources.arsc` con modo de traducción y diccionarios, y de XML binario como `AndroidManifest.xml`.
 - Editor hexadecimal con inspector de datos, y comparación de DEX y APK por clases.

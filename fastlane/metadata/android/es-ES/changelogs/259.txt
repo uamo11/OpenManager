@@ -1,0 +1,5 @@
+• App más ligera: las herramientas de Java (JAR a DEX, DEX a JAR, código Java) son un plugin que se descarga una vez, al usarlas por primera vez (Android 7 o posterior)
+• Corregido: se cerraba con miles de archivos seleccionados o con una clase muy grande
+• Si un servidor FTP o WebDAV deja de responder durante una copia, ahora avisa
+• El editor de clases conserva lo escrito al girar la pantalla
+• Vuelve antes a la app y arranca con menos trabajo

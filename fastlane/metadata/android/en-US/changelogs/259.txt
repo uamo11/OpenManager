@@ -1,0 +1,5 @@
+• Smaller app: the Java tools (JAR to DEX, DEX to JAR, Java code) are now a plugin, downloaded once the first time you use them (Android 7 or later)
+• Fixed: closing with thousands of files selected, or with a very large class open
+• A copy whose FTP or WebDAV server stops answering now says so
+• The class editor keeps what you typed when the screen turns
+• Faster return to the app, and less work at start-up

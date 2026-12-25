@@ -115,7 +115,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ### 🛠️ DEX、Java 与资源
 - DEX 编辑器可同时打开多个 `classes.dex`：包、类、方法、字符串、深度搜索和 Smali 编辑。
-- 将 APK、DEX、JAR 和 `.class` 反编译为 Java。
+- 将 APK、DEX、JAR 和 `.class` 反编译为 Java（使用 Java tools 插件，首次使用时下载；需 Android 7 或更高版本）。
 - 编辑 `.class` 的字节码（包括 JAR 内的），并在 JAR 与 DEX 之间转换（JAR 转 DEX 需要 Android 8 或更高版本）。
 - `resources.arsc` 编辑器带翻译模式和词典；也可编辑 `AndroidManifest.xml` 等二进制 XML。
 - 带数据检查器的十六进制编辑器；按类比较 DEX 和 APK。

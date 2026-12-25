@@ -1,3 +1,20 @@
+# OpenManager v3.8.20: Más ligera, más estable y más rápida al volver
+
+### 🪶 La app pesa menos
+- Las **herramientas de Java** (JAR a DEX, DEX a JAR y ver el código Java) pasan a ser un plugin. La app te ofrece descargarlo la primera vez que las uses: unos 3,5 MB, **una sola vez**, y después funcionan sin conexión.
+- Hacen lo mismo que antes. Necesitan Android 7 o posterior; pasar de JAR a DEX, Android 8. **En Android 6 dejan de estar disponibles.**
+
+### 🛡️ Estabilidad
+- Con **miles de archivos seleccionados**, salir un momento de la app con el diálogo de borrar o de comprimir abierto ya no la cierra. Compartir demasiados a la vez avisa, en lugar de cerrarse.
+- Si un servidor **FTP o WebDAV deja de responder** a mitad de una copia, ahora lo dice: antes la copia terminaba en silencio, como si la hubieras cancelado.
+- Una tarea que falla por falta de memoria se muestra como fallida, y ya no deja el teléfono despierto.
+- Editor de clases DEX: una clase muy grande ya no cierra la app al salir de ella, y **lo que has escrito se conserva al girar la pantalla**.
+- Pasar un script de CRLF a LF ya no estropea los que no están en UTF-8, como GBK o Latin-1.
+
+### ⚡ Rendimiento
+- Al **volver a la app** ya no se cargan otra vez las carpetas y los iconos: antes se borraban cada vez que salías, aunque sobrara memoria.
+- Al arrancar ya no se leen los nombres de todas las apps instaladas: solo los que salen en pantalla.
+
 # OpenManager v3.8.14: Restaurar una app borrada, ahora sí
 
 ### 💾 Backups de apps (root)
