@@ -9953,7 +9953,8 @@ shot 92_satin_ultra
 empty_ultra=$(empty_folder satin_ultra)
 # Leaving the folder stops it: the list never shares the screen with it.
 # With the Back key: jump_to takes longer than the 21.6 s it lasts (uiautomator waits for a still screen).
-jump_to /sdcard/om_icons/types/; adb logcat -c
+# Out of the empty folder with Back: a jump that was not read left it there, and it never started again.
+adb shell input keyevent KEYCODE_BACK; sleep 3; adb logcat -c
 jump_to /sdcard/om_icons/empty/
 adb shell input keyevent KEYCODE_BACK; sleep 3
 shot 93_empty_left
