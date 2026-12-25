@@ -7,6 +7,7 @@ package me.zhanghai.android.files.appmanager
 
 import android.os.Environment
 import com.topjohnwu.superuser.Shell
+import me.zhanghai.android.files.util.inSubshell
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -70,7 +71,7 @@ object AppBackupManager {
             val r = me.zhanghai.android.files.provider.root.ShizukuShell.exec(script, timeoutSeconds = 1800)
             (r.out + "\n" + r.err) to r.code
         } else {
-            val r = Shell.cmd(script).exec()
+            val r = Shell.cmd(script.inSubshell()).exec()
             (r.out + r.err).joinToString("\n") to r.code
         }
 
@@ -91,7 +92,7 @@ object AppBackupManager {
     /** Blocking: call it off the main thread. */
     fun restore(packageName: String, backup: Backup): Result {
         val script = AppBackupScripts.restore(packageName, backup.dir.absolutePath)
-        val shell = Shell.cmd(script).exec()
+        val shell = Shell.cmd(script.inSubshell()).exec()
         val out = (shell.out + shell.err).joinToString("\n")
         return if (out.contains("OM_RESTORE_OK")) {
             Result(true, "", notes = AppBackupScripts.parseRestoreNotes(out))

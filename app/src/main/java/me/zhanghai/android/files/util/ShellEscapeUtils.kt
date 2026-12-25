@@ -18,3 +18,9 @@ object ShellEscapeUtils {
 }
 
 fun String.escapeShellArg(): String = ShellEscapeUtils.escape(this)
+
+/**
+ * This script in a subshell. libsu runs every command in one root shell that stays open: an "exit"
+ * outside a subshell ends it before the result is read, and a command that worked reports -1.
+ */
+fun String.inSubshell(): String = "(\n$this\n)"

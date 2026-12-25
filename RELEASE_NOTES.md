@@ -1,3 +1,10 @@
+# OpenManager v3.8.10: Instalar con root, sin falsos errores
+
+### 📦 Instalar con root
+- **Arreglado «Failed to install with Root: Error code: -1»** cuando la app sí se había instalado. Pasaba con APK normales y divididos (APKS, XAPK, APKM).
+- Si la instalación falla de verdad, ves el motivo que da Android y no queda ninguna copia temporal del APK.
+- Las copias de seguridad de apps con root también muestran el motivo cuando fallan.
+
 # OpenManager v3.8.9: Git en la terminal, y la extensión Linux ya se instala
 
 ### 🐧 Linux (Alpine), nuevo en la tienda de plugins

@@ -19,6 +19,7 @@ import me.zhanghai.android.files.provider.root.LibSuFileServiceLauncher
 import me.zhanghai.android.files.provider.root.ShizukuManager
 import me.zhanghai.android.files.provider.root.ShizukuShell
 import me.zhanghai.android.files.util.escapeShellArg
+import me.zhanghai.android.files.util.inSubshell
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -127,6 +128,18 @@ object ApkInstallHelper {
             ?: if (installAsPlay()) "com.android.vending" else null
 
     private fun playInstallerFlag(): String = installerPackage()?.let { "-i $it " } ?: ""
+
+    /**
+     * Copies the APK to [tmp], where the system can read it, installs it with [installCmd] and
+     * removes the copy, also when the installation fails. Exits with the code of the installation.
+     */
+    fun buildApkPmScript(apk: String, tmp: String, installCmd: String): String {
+        val escapedTmp = tmp.escapeShellArg()
+        return "cp ${apk.escapeShellArg()} $escapedTmp && chmod 644 $escapedTmp && $installCmd\n" +
+            "STATUS=$?\n" +
+            "rm -f $escapedTmp\n" +
+            "exit \$STATUS"
+    }
 
     fun buildMultiApkPmSessionScript(
         stagingDir: String,
@@ -321,7 +334,7 @@ object ApkInstallHelper {
         if (isSplitApkArchiveFile(apkFile)) {
             return@withContext installSplitBundleViaShell(context, apkFile, isRoot = true) { script ->
                 try {
-                    val result = Shell.cmd(script).exec()
+                    val result = Shell.cmd(script.inSubshell()).exec()
                     val out = (result.out + result.err).joinToString("\n").trim()
                     Triple(result.isSuccess, out, result.code)
                 } catch (e: Exception) {
@@ -337,18 +350,10 @@ object ApkInstallHelper {
         // Flags: -r (replace existing), -d (allow downgrade), -t (allow test packages), -g (grant permissions)
         val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${targetTmpPath.escapeShellArg()}"
 
-        val commands = listOf(
-            "cp ${apkFile.absolutePath.escapeShellArg()} ${targetTmpPath.escapeShellArg()}",
-            "chmod 644 ${targetTmpPath.escapeShellArg()}",
-            installCmd,
-            "STATUS=$?",
-            "rm -f ${targetTmpPath.escapeShellArg()}",
-            "exit \$STATUS"
-        )
-        val script = commands.joinToString(" && ")
+        val script = buildApkPmScript(apkFile.absolutePath, targetTmpPath, installCmd)
 
         val result = try {
-            Shell.cmd(script).exec()
+            Shell.cmd(script.inSubshell()).exec()
         } catch (e: Exception) {
             return@withContext false to context.getString(R.string.om_install_root_shell_error_format, e.message ?: "")
         }
@@ -414,15 +419,7 @@ object ApkInstallHelper {
         val bypassLowTargetFlag = if (Build.VERSION.SDK_INT >= 34) "--bypass-low-target-sdk-block " else ""
         val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${targetTmpPath.escapeShellArg()}"
 
-        val commands = listOf(
-            "cp ${apkFile.absolutePath.escapeShellArg()} ${targetTmpPath.escapeShellArg()}",
-            "chmod 644 ${targetTmpPath.escapeShellArg()}",
-            installCmd,
-            "STATUS=$?",
-            "rm -f ${targetTmpPath.escapeShellArg()}",
-            "exit \$STATUS"
-        )
-        val script = commands.joinToString(" && ")
+        val script = buildApkPmScript(apkFile.absolutePath, targetTmpPath, installCmd)
 
         val result = try {
             ShizukuShell.exec(script, timeoutSeconds = 60)

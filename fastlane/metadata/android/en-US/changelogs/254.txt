@@ -1,0 +1,3 @@
+• Fixed "Failed to install with Root: Error code: -1" when the app had been installed, with single and split APKs
+• A failed root install now shows the reason Android gives and leaves no temporary copy
+• Root app backups also show why they fail

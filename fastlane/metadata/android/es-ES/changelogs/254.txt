@@ -1,0 +1,3 @@
+• Arreglado «Failed to install with Root: Error code: -1» cuando la app sí se había instalado, con APK normales y divididos
+• Si la instalación con root falla, se ve el motivo que da Android y no queda ninguna copia temporal
+• Las copias de apps con root también muestran por qué fallan
