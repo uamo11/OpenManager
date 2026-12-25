@@ -1,241 +1,273 @@
 <p align="center">
-  <img src="art/launcher_icon.png" width="128" height="128" alt="OpenManager Icon" />
+  <img src="art/launcher_icon.png" width="128" height="128" alt="OpenManager icon" />
 </p>
 
 <h1 align="center">OpenManager</h1>
-<p align="center"><b>Open-source dual-pane file manager and reverse engineering suite for Android</b></p>
-<p align="center"><i>Complete, modern, and 100% free alternative to MT Manager</i></p>
+<p align="center"><b>Dual-panel file manager and reverse engineering tools for Android</b></p>
+<p align="center"><i>A free alternative to MT Manager: open source, no ads and no paid features</i></p>
 
 <p align="center">
-  <a href="https://uamo11.github.io/OpenManager/"><img src="https://img.shields.io/badge/Website-OpenManager-blue.svg?logo=googlechrome&logoColor=white" alt="Official Website" /></a>
-  <a href="https://github.com/uamo11/OpenManager/actions/workflows/android.yml"><img src="https://github.com/uamo11/OpenManager/actions/workflows/android.yml/badge.svg" alt="CI Status" /></a>
-  <a href="https://github.com/uamo11/OpenManager/releases"><img src="https://img.shields.io/github/v/release/uamo11/OpenManager?color=green&label=version" alt="Latest Release" /></a>
+  <a href="https://github.com/uamo11/OpenManager/releases/latest"><img src="https://img.shields.io/github/v/release/uamo11/OpenManager?color=green&label=version" alt="Latest version" /></a>
+  <a href="https://github.com/uamo11/OpenManager/actions/workflows/android.yml"><img src="https://github.com/uamo11/OpenManager/actions/workflows/android.yml/badge.svg" alt="CI status" /></a>
+  <img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023)-brightgreen.svg?logo=android" alt="Android 6.0 or later" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="GPLv3 license" /></a>
   <a href="https://t.me/yOpenManager"><img src="https://img.shields.io/badge/Telegram-Channel-26A5E4.svg?logo=telegram&logoColor=white" alt="Telegram channel" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="GPLv3 License" /></a>
-  <img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%2B)-brightgreen.svg?logo=android" alt="Android 6.0+" />
-  <img src="https://img.shields.io/badge/Kotlin-2.0-purple.svg?logo=kotlin" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Root%20%26%20Shizuku-Compatible-orange.svg" alt="Root & Shizuku" />
 </p>
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/uamo11/OpenManager"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="54" alt="Get it on Obtainium" /></a>
+  <a href="https://github.com/uamo11/OpenManager/releases/latest"><b>⬇️ Download</b></a> ·
+  <a href="https://uamo11.github.io/OpenManager/"><b>🌐 Website</b></a> ·
+  <a href="https://github.com/uamo11/OpenManager-Plugins"><b>🧩 Plugins</b></a> ·
+  <a href="RELEASE_NOTES.md"><b>📝 Release notes (Spanish)</b></a><br>
+  <b>English</b> · <a href="README.md">Español</a> · <a href="README_zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
-  🌐 <b>Official Website:</b> <a href="https://uamo11.github.io/OpenManager/"><b>uamo11.github.io/OpenManager</b></a><br>
-  <a href="README_en.md">English</a> · <a href="README.md">Español</a> · <a href="README_zh-CN.md">简体中文</a>
+  <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><img src="art/promo-video-en.jpg" width="720" alt="OpenManager presentation video" /></a><br>
+  ▶️ <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><b>Watch the video</b></a>
 </p>
 
-<p align="center">
-  <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><img src="art/promo-video-en.jpg" width="720" alt="OpenManager promo video" /></a><br>
-  ▶️ <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><b>Watch the video</b></a> (1:03) · <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-9x16.mp4">Portrait</a> (0:31) · <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-es-16x9.mp4">Español</a>
-</p>
+## Contents
 
----
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Getting started](#getting-started)
+- [Features](#features)
+- [Plugins and themes](#plugins-and-themes)
+- [Root and Shizuku: what needs what](#root-and-shizuku-what-needs-what)
+- [Supported formats](#supported-formats)
+- [Privacy](#privacy)
+- [Build](#build)
+- [Contribute](#contribute)
+- [License](#license)
 
-## 📖 Overview
+## Screenshots
 
-**OpenManager** is an advanced Android file manager featuring a **simultaneous dual-pane interface** (full MT Manager-style parity) and an **all-in-one reverse engineering and modding suite** built right into your mobile device.
-
-It lets you smoothly manage internal storage, MicroSD cards, protected system partitions, and remote servers, while packing powerful tools to **decompile to Java, edit Smali/DEX code, inspect binaries with a HEX editor and Data Inspector, edit ARSC/AXML resources, merge split packages (AntiSplit), sign APKs (V1–V3), and run shell scripts in its built-in terminal with Root or Shizuku**—all without needing a PC.
-
-It includes native integration for **Root** (Magisk, KernelSU, KernelSU Next, APatch) and **Shizuku** (rootless ADB access to `Android/data` and `Android/obb`), along with the exclusive **DFROOT / Dead Man** safety shield designed to prevent accidental system bricks.
-
----
-
-## 📸 Screenshots (Preview)
-
-<table align="center" width="100%">
+<table align="center">
   <tr>
-    <td align="center" width="25%">
-      <img src="screenshots/01_dual_panel_audio.jpg" alt="Dual Pane with Floating Audio" /><br>
-      <sub><b>Dual Pane & MP3 Audio</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/02_dual_panel_menu.jpg" alt="Action Menu and Panes" /><br>
-      <sub><b>Management & MT Menu</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/03_code_editor.jpg" alt="C++ Code Editor" /><br>
-      <sub><b>O(N) Code Editor</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/04_syntax_selector.jpg" alt="Syntax Selector" /><br>
-      <sub><b>39-Language Syntax Selector</b></sub>
-    </td>
+    <td align="center" width="25%"><img src="web/screenshots/01_home_dark.webp" alt="Dual panel" /><br><sub><b>Dual panel</b></sub></td>
+    <td align="center" width="25%"><img src="web/screenshots/12_drawer.webp" alt="Side menu" /><br><sub><b>Side menu</b></sub></td>
+    <td align="center" width="25%"><img src="web/screenshots/13_apk_dialog.webp" alt="APK information" /><br><sub><b>APK information</b></sub></td>
+    <td align="center" width="25%"><img src="web/screenshots/14_editor.webp" alt="Code editor" /><br><sub><b>Code editor</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="25%">
-      <img src="screenshots/05_app_manager_apk_tools.jpg" alt="App Manager & APK Tools" /><br>
-      <sub><b>APK, Java & Modding Suite</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/06_running_apps_ram.jpg" alt="RAM & Process Monitor" /><br>
-      <sub><b>RAM & Root Process Monitor</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/07_terminal_root.jpg" alt="Root Terminal and Syscalls" /><br>
-      <sub><b>Root Terminal (#) & Scripts</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="screenshots/08_terminal_script.jpg" alt="Shell Script Execution" /><br>
-      <sub><b>Interactive Shell Execution</b></sub>
-    </td>
+    <td align="center" width="25%"><img src="web/screenshots/50_store.webp" alt="Plugin store" /><br><sub><b>Plugin store</b></sub></td>
+    <td align="center" width="25%"><img src="https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/linux-ubuntu/screenshots/ubuntu-1-git.png" alt="Ubuntu in the terminal" /><br><sub><b>Ubuntu in the terminal</b></sub></td>
+    <td align="center" width="25%"><img src="web/screenshots/33_sqlite.webp" alt="SQLite editor" /><br><sub><b>SQLite editor</b></sub></td>
+    <td align="center" width="25%"><img src="web/screenshots/32_apps_bloatware.webp" alt="Bloatware" /><br><sub><b>Apps and bloatware</b></sub></td>
   </tr>
 </table>
 
----
+There are more on the [website](https://uamo11.github.io/OpenManager/).
 
-## ✨ Key Features
+## Install
 
-### 🗂️ 1. Dual-Pane Explorer (MT Manager Style)
-* **Independent Panes A & B:** View and browse two different directories side by side with instant synchronization and split view.
-* **Direct Cross-Pane Operations:** Fast copying, moving, and syncing of files between opposite panes.
-* **Breadcrumbs Navigation Bar:** Path history with quick jump to parent levels and live disk statistics (folders, files, used and total space).
-* **Quick Management Menu:** Filter, sort, search, select all, set folder as home, bookmarks, and seamless pane swapping.
+**You need** Android 6.0 or later. Root is not required.
 
-### 🛠️ 2. Reverse Engineering & Modding Suite
-* **DEX & DEX Plus Editor:**
-  * Real-time Smali disassembly and assembly powered by Baksmali/Smali.
-  * Hierarchical browser for packages, classes, methods, fields, and global string pool (`string_ids`).
-  * Atomic saving directly back to `.dex` with clean recompilation.
-* **Integrated Java Decompiler:** Inspect readable Java source code from APK and DEX files on the fly.
-* **Virtualized HEX Editor:**
-  * Ultra-smooth row-by-row performance (16 bytes per line with offset, hexadecimal, and ASCII).
-  * **Data Inspector:** Real-time interpretation (Int8, Int16 LE, Int32 LE, Float32, Binary, and ASCII).
-  * Flexible search & replace for text strings or byte sequences.
-  * Undo / Redo history, direct offset jump, and checksum calculation (MD5, SHA-1, SHA-256).
-* **ARSC Resource Editor (`resources.arsc`):**
-  * Tabbed browsing (Strings, Resources, Packages) with direct value editing and automatic chunk recalculation.
-* **Binary AXML Engine:**
-  * Decoding and rebuilding of binary `AndroidManifest.xml` with string pool updates.
+1. Download `OpenManager-vX.X.X-release.apk` from the [latest version](https://github.com/uamo11/OpenManager/releases/latest). The `debug` APK is only for development.
+2. Open it and allow the installation if Android asks.
+3. When the app opens, grant access to your files.
 
-### 📦 3. APK Tools, Signing & AntiSplit
-* **APK Quick Actions Menu (App Manager):**
-  * Direct actions for any app: **Extract APK**, **Locate in explorer**, **Locate Data (`/data/data`)**, **View components (Activities, Services, Permissions)**, **View `AndroidManifest.xml`**, **Quick Edit**, **Decompile to Java**, and **Share APK**.
-* **AntiSplit Engine (Split APK Merger):**
-  * Detects and merges split packages (`APKS`, `.xapk`, or multiple splits) into a single universal, self-signed APK.
-* **Advanced Digital Signing:** Support for **V1 (Jar Signature)**, **V2 (Full APK Signature)**, and **V3 (APK Signature Scheme v3)** with signature and certificate verification.
-* **In-App Keystore Generator (.jks):**
-  * Create custom keystores (RSA 2048 / 4096 bits) directly inside the app via BouncyCastle, without needing a PC or `keytool`.
-* **Apktool Decompile & Rebuild:** Unpack and rebuild resources and manifests right on your phone.
-* **Zipalign Optimization:** 4-byte binary alignment for optimal Android compatibility and execution.
-* **Icon Viewer & Extractor:** High-definition preview and PNG export to `/sdcard/Download/`.
+**Update:** in **Settings → Check for updates**, or with Obtainium:
 
-### 🛡️ 4. Superuser, Shizuku & DFROOT "Dead Man" Protection
-* **Full Root Compatibility:** Integration with **Magisk**, **KernelSU**, **KernelSU Next**, and **APatch** via libsu.
-* **Native Shizuku Support:**
-  * Direct binder communication for rootless administrative access to restricted folders (`/Android/data` and `/Android/obb`) on Android 11–15+.
-  * Shizuku server detection (ADB API vs Root API) and privileged installation of APKs and Split APKs.
-* **DFROOT "Dead Man" Safety System:**
-  * Preventive protection against bricks on devices with **DFRoot / DirtyFlag** and locked bootloaders.
-  * Proactive blocking of dangerous commands (`mount remount`, raw writes to `/dev/block/`, deletion of `/system`, `/vendor`, etc.).
-  * **"DirtyFlag Protection" Dialog:** Forced 5-second countdown with explicit risk warning before allowing changes on critical partitions.
-  * Categorized viewer of protected files (boot images, AVB firmware, startup files, and raw nodes).
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/uamo11/OpenManager"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="54" alt="Get it on Obtainium" /></a>
 
-### 💻 5. High-Performance Code & Text Editor
-* **Background $O(N)$ Tokenizer:** Smooth syntax highlighting for **39 languages** (C/C++, Shell/Bash, SQL, XML, HTML, JSON, YAML, TOML, Markdown, Rust, Go, Python, etc.).
-* **Keyboard Shortcut Bar:** Precision arrow keys, quick indent/unindent, TAB key, Undo/Redo, and search.
-* **Advanced Editing:** Search & replace with regular expressions (regex), case sensitivity, and interactive match counter.
-* **Interactive Status Bar:** Quick **LF ⇄ CRLF** line-ending toggle, encoding selector (UTF-8, GBK, UTF-16, ISO-8859-1), syntax selector, and go-to-line.
+**Check the download** (optional): every version includes `SHA256SUMS.txt`.
 
-### ⚡ 6. Process Manager & Running Apps
-* **Live Memory Monitor:** Real-time RAM usage monitoring (PSS, VmRSS, Java Heap) with status card.
-* **Process Control:** Force stop and kill system or user processes with privilege badges (`🛡️ ROOT` / `⚡ SHIZUKU`).
-* **Category Filters:** Dedicated tabs for **User**, **System**, and **All** processes.
-* **Ultra-Fast APK Extraction:** Zero-copy I/O transfer (`FileChannel.transferTo`).
-
-### 🌐 7. Network, Terminal & Multimedia
-* **Built-in Terminal with Root Support (#):**
-  * Interactive shell with extended terminal keyboard (Esc, Tab, Ctrl, Alt, arrows, PgUp, PgDn, Home, End).
-  * Shell script (`.sh`) execution with interactive output capture, exit-code indicator (`EXIT 0`), and live font zoom.
-  * Support for debugging commands, syscalls, `/data/local/tmp` binaries, and **Termux** integration.
-* **Built-in Document & Media Viewers:** Native **PDF** and **DOCX** readers, floating **MP3/Audio player** (1.0x–2.0x speed, ±10s skip, loop), video player, and high-res image viewer.
-* **Built-in FTP Server:** Share files wirelessly over your local network with any PC or browser.
-* **Multi-Protocol Network Client:** Connect to **FTP, SFTP, SMB (Windows Share), and WebDAV** servers.
-
----
-
-## 📊 Comparison with MT Manager
-
-| Feature | MT Manager (Original) | OpenManager |
-| :--- | :---: | :---: |
-| **License** | Closed Source (Proprietary) | **100% Open Source (GPLv3)** |
-| **Ads & Trackers** | Yes | **Zero Ads / Zero Telemetry** |
-| **Simultaneous Dual Pane** | ✅ | ✅ |
-| **DEX / Smali Editing** | Requires VIP (Paid) | **Completely Free** |
-| **Java Decompilation** | Requires VIP (Paid) | **Completely Free** |
-| **HEX Editor + Data Inspector** | ✅ | ✅ |
-| **ARSC & AXML Editor** | Requires VIP (Paid) | **Completely Free** |
-| **AntiSplit Merger (Split APKs)** | ✅ | ✅ |
-| **Shizuku Support (Rootless)** | Limited / Non-native | **Full Native Integration** |
-| **DFROOT "Dead Man" Protection** | ❌ Not available | **Included out of the box** |
-| **In-App Keystore Generator** | Limited | **RSA 2048/4096 (JKS, BKS, PK8)** |
-
----
-
-## 🚀 Building from Source
-
-### Prerequisites
-* **JDK 21** (Java Development Kit)
-* **Android SDK** with `platforms;android-36` and `build-tools;36.0.0`
-
-### Build Instructions
 ```bash
-# 1. Clone the repository
-git clone https://github.com/uamo11/OpenManager.git
-cd OpenManager
-
-# 2. Build Debug APK
-./gradlew assembleDebug
-
-# Output APK will be generated at:
-# app/build/outputs/apk/debug/app-debug.apk
+sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-To build signed **Release** versions, copy `signing.properties.example` to `signing.properties` and configure your keystore credentials.
+## Getting started
 
----
+| To… | Do this |
+| :--- | :--- |
+| Copy or move | Open the source in one panel and the destination in the other, select, and tap **Copy** or **Move** |
+| Select | Swipe sideways over a file's icon; without lifting your finger, go up or down to select several |
+| See everything you can do with a file | Press and hold it |
+| Open the side menu | Swipe right on the bottom bar |
+| Open the ⋮ menu | Swipe left on the bottom bar |
+| Open the bookmarks | Swipe up on the bottom bar |
+| Change the width of the panels | Drag the handle between them, above the bottom bar. One tap makes them equal again |
+| Connect to a server | Side menu → **Connections** |
+| Add features | Side menu → **Plugins & Themes** |
 
-## 📦 Releases & Downloads
+## Features
 
-Release notes, detailed changelogs, and official builds are published on GitHub Releases:
+### 📁 Files
+- Two independent panels, each with its own sorting, history and bookmarks.
+- Search with wildcards and regular expressions, search for text inside files, and a duplicate finder.
+- Batch rename, file compare, split and merge, symbolic links, permissions and checksums.
+- Optional recycle bin, a gallery view for each folder, and your files offered to other apps in Android's picker.
 
-👉 **[View Releases on GitHub](https://github.com/uamo11/OpenManager/releases)**
+### 🗜️ Archives
+- Enter a ZIP or an APK like a folder: copy, create, edit and delete inside it, also in an archive that is inside another one.
+- Parallel extraction with our own Rust engine, which blocks path traversal (*Zip Slip*).
+- Password and compression level when you create a ZIP.
+- Extracts partitions from `payload.bin`, also inside the ZIP of an OTA.
 
-👉 **[Join the Telegram channel](https://t.me/yOpenManager)** for news, test builds and support.
+### 📦 APK
+- Full information, signature and certificates, and installation of normal and split APKs.
+- **AntiSplit**: merges a split APK into a single one.
+- **Quick edit** of the name, package, version and icon without recompiling.
+- V1, V2 and V3 **signing**, zipalign and key creation (JKS, BKS, PK8).
+- **Apktool** on the phone to decompile and recompile.
 
----
+### 🛠️ DEX, Java and resources
+- DEX editor for several `classes.dex` at once: packages, classes, methods, strings, deep search and Smali editing.
+- Decompiles APK, DEX, JAR and `.class` files to Java.
+- Edits the bytecode of a `.class`, also inside a JAR, and converts between JAR and DEX (JAR to DEX needs Android 8 or later).
+- Editor for `resources.arsc`, with a translation mode and dictionaries, and for binary XML such as `AndroidManifest.xml`.
+- Hex editor with a data inspector, and class-by-class compare of DEX and APK files.
 
-## 🤝 Contributing
+### 📝 Code editor
+- Colors for 39 languages and formats, completion, and find and replace with regular expressions.
+- Several open files, huge files read in parts, and encoding detection.
+- Your own colors and font, and a `.bak` copy when saving.
 
-Contributions, bug reports, and feature requests are always welcome!
+### 💻 Terminal
+- A terminal with extra keys, several sessions, and root if you have it.
+- **SSH** with keys, tunnels and automatic reconnection, and **Telnet**. The server's files open over SFTP on the same connection.
+- Python 3 and our own tools (`grep`, `find`, `tar`, `zstd`, `xxd`…) included, with nothing to install.
+- With the [plugins](#plugins-and-themes), Alpine or Ubuntu with git and thousands more programs.
 
-1. 🐛 **Found a bug?** Submit a detailed report via [New Bug Report](https://github.com/uamo11/OpenManager/issues/new/choose).
-2. 💡 **Have an idea or suggestion?** Open a [Feature Request](https://github.com/uamo11/OpenManager/issues/new/choose).
-3. 🔧 **Want to contribute code?** Fork the repo, create a feature branch, and open a Pull Request.
+### 🌐 Network and connections
+- **SFTP, FTP, SMB and WebDAV** as if they were folders. Videos play while they load.
+- **Access from the browser** of a PC on the same Wi-Fi, protected with a code.
+- **FTP server** with a QR code and temporary credentials.
+- **ADB and fastboot over USB**: control another phone with an OTG cable, without a PC.
 
----
+### 📱 Apps
+- Extract the APK, see its components and manifest, and manage permissions.
+- **Bloatware** rated by risk with the UAD-ng list.
+- **Backup and restore** of an app with its data (root).
+- **Detections**: trackers inside your apps, identity permissions, and folders left behind by uninstalled apps.
+- **Running apps** with their real memory use and what is heating up the phone.
 
-## 🛡️ Security & Privacy
+### 🎬 Watch, read and listen
+- Video up to 4K with AV1, playlists, and a working seek bar also in videos without an index.
+- Photos, and music in the background.
+- PDF, EPUB, FB2, Word, HTML and MHTML, with read aloud for books, PDF, text and web pages.
+- **SQLite** databases: edit cells, rows and tables, and run SQL.
 
-OpenManager runs 100% locally on your mobile device. It never collects, stores, or transmits personal data, files, or telemetry to third-party servers.
+### 🔒 Vault
+- Videos encrypted with XChaCha20-Poly1305 and a key derived with Argon2id. It opens with a password, a PIN or your fingerprint.
+- It is not in any menu: to set it up, press and hold **About** in Settings for 7 seconds.
+- **If you forget the password, there is no way to recover the videos.**
 
-* [Security Policy (SECURITY.md)](SECURITY.md)
-* [Privacy Policy (PRIVACY.md)](PRIVACY.md)
+### 🛡️ Protection
+- **Dead Man and DFRoot** warn or block before a mass deletion or a write to a system partition, also from the terminal and from scripts.
+- **Protected run**: runs a binary or a script under watch in a private folder, with or without internet, and a traffic light tells you what it tried to do.
 
----
+> [!WARNING]
+> These protections reduce the risk, but none of them removes it. Make a backup before you modify the system.
 
-## 📜 License
+### 🎨 Look
+- Light, dark, AMOLED and Material 3 color themes, a background picture and 8 icon styles.
+- **Ultra RAM** for phones with little memory.
+- In English, Spanish, Simplified Chinese, Russian, Brazilian Portuguese, Indonesian and Vietnamese. Other languages are partly translated.
 
-OpenManager is distributed under the terms of the **GNU General Public License v3.0 (GPL v3)**. See [LICENSE](LICENSE) for details.
+## Plugins and themes
+
+Install them from **side menu → Plugins & Themes → Store**. Before installing you see the permissions and, if the plugin brings a program, how much it downloads and takes up. Every package is checked against its SHA-256.
+
+| Plugin | What it adds | Commands |
+| :--- | :--- | :--- |
+| **Linux (Alpine)** | A very small Linux with bash, git, ssh and `apk` | `linux`, `bash`, `git`, `ssh`, `apk`… |
+| **Linux (Ubuntu)** | Ubuntu 26.04 LTS with `apt`. It only sees its own folder unless you give it more access | `ubuntu` |
+| **Pip (uv)** | Full Python with its packages | `python3`, `pip`, `uv` |
+| **Run Python** | Runs a `.py` from the file list | |
+| **Translator** | Translates the text you select in the editor, for free or with your own API | |
+| **NetVex** | Checks which proxies work and how fast | |
+| **OpenCode, Antigravity and Claude Code** | Coding assistants in the terminal | `opencode`, `agy`, `claude` |
+| **Cyber Emerald** | A full theme with its icons | |
+
+The ones that bring a program work **without root and without Termux**, on 64-bit phones.
+
+**The verified badge** marks what [our repository](https://github.com/uamo11/OpenManager-Plugins) publishes. In the **Repos** tab you can add other people's: install only from those you trust.
+
+Want to make one? The format is in [OpenManager-Plugins](https://github.com/uamo11/OpenManager-Plugins).
+
+## Root and Shizuku: what needs what
+
+| | No special access | Shizuku | Root |
+| :--- | :---: | :---: | :---: |
+| Files, archives, editors, APK, network and plugins | ✅ | ✅ | ✅ |
+| `Android/data` and `Android/obb` | Up to Android 10 | ✅ | ✅ |
+| Remove bloatware and manage other apps' permissions | ❌ | ✅ | ✅ |
+| `/data`, `/system` and the rest of the system | ❌ | ❌ | ✅ |
+| Backup of apps with their data | ❌ | ❌ | ✅ |
+
+It works with Magisk, KernelSU, KernelSU Next and APatch. [Shizuku](https://shizuku.rikka.app/) gives ADB permissions without root.
+
+## Supported formats
+
+| Type | Formats |
+| :--- | :--- |
+| Archives (open and extract) | ZIP, 7z, RAR, TAR, GZ, BZ2, XZ, ZST, ISO, CAB |
+| Archives (create) | ZIP, 7z, TAR.XZ |
+| Android | APK, APKS, XAPK, APKM, DEX, ARSC, binary XML, `payload.bin` |
+| Java | JAR, `.class` |
+| Documents and books | PDF, EPUB, FB2, DOCX, DOC, RTF, HTML, MHTML, Markdown, TXT |
+| Other | SQLite, TTF and OTF fonts, ELF and PE binaries |
+
+## Privacy
+
+- **No ads, no telemetry and no accounts.**
+- The app only uses the internet for what you open or turn on: checking for updates on GitHub (you can turn it off), the plugin store, online translation and the servers you add.
+- Online translation sends the text you translate to the service you choose.
+- Programs that you install with a plugin connect on their own and have their own terms.
+
+## Build
+
+**You need** Linux or macOS with:
+- JDK 21.
+- Android SDK with platform 37. Gradle installs the NDK if it is missing.
+- [Rust](https://rustup.rs) with `cargo` and `rustup`: the native engine is built together with the app.
+
+```bash
+git clone https://github.com/uamo11/OpenManager.git
+cd OpenManager
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # unit tests
+```
+
+To sign with your own key, copy `signing.properties.example` to `signing.properties` and fill it in before `./gradlew assembleRelease`.
+
+<details>
+<summary><b>How the code is organized</b></summary>
+
+| Folder | Content |
+| :--- | :--- |
+| `app/src/main/java/…/filelist` | The explorer, its panels and the actions on files |
+| `app/src/main/java/…/provider` | File systems: local, root, archives, SFTP, FTP, SMB and WebDAV |
+| `app/src/main/java/…/viewer` | Editors and viewers: text, DEX, ARSC, hex, SQLite, PDF, video… |
+| `app/src/main/java/…/terminal` | Terminal, SSH, Telnet and protected run |
+| `app/src/main/java/…/extensions`, `linux` | Store, plugins, themes and the plugins' programs |
+| `app/src/main/java/…/appmanager` | Apps, bloatware, backups and detections |
+| `app/src/main/java/…/vault` | Vault |
+| `native/om-extract` | Rust core: extraction, folder walking and binary XML |
+| `native/om-vault` | Encryption of the Vault (Rust) |
+| `native/om-sentinel` | The watcher of protected run (Rust) |
+| `native/om-box`, `om-py`, `om-proot` | Terminal tools, Python, and Linux without root |
+| `tools` | End-to-end tests on the emulator |
+| `web` | The [website](https://uamo11.github.io/OpenManager/) |
+
+</details>
+
+Every change is tested on GitHub Actions: unit tests and real use of the app on an Android emulator, with screenshots.
+
+## Contribute
+
+- 🐛 **Something fails?** [Open a report](https://github.com/uamo11/OpenManager/issues/new/choose) with the steps, the version and the log.
+- 💡 **Have an idea?** Look first at the [most voted requests](https://github.com/uamo11/OpenManager/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc) and vote with 👍: the most voted ones come first.
+- 🔧 **Code?** Fork the repository, create a branch and open a pull request. New texts of the app go in all 7 languages: a test checks it.
+- 💬 **Questions?** Write on [Telegram](https://t.me/yOpenManager).
+
+## License
+
+OpenManager is free software under the [GNU GPL v3](LICENSE) or later.
 
 ```text
-OpenManager - Open Source Dual-Panel File Manager for Android
-Copyright (C) 2018-2026 Hai Zhang, uamo11 & Contributors.
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+Copyright (C) 2018-2026 Hai Zhang, uamo11 and contributors
 ```
