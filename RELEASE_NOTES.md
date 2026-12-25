@@ -1,3 +1,10 @@
+# OpenManager v3.8.13: Nuestro repositorio, verificado en la tienda
+
+### 🛍️ Tienda de plugins
+- En **Repos**, el repositorio oficial y su autor, **uamo11**, llevan el sello de verificado. Cada repositorio dice ahora de quién es.
+- El sello depende de la dirección del repositorio, no de su nombre: una copia con el mismo nombre no lo tiene.
+- Si quitas el repositorio oficial y lo vuelves a añadir como `uamo11/OpenManager-Plugins`, sus plugins conservan el sello: antes lo perdían.
+
 # OpenManager v3.8.12: Ubuntu en la terminal, sin acceso a tus fotos
 
 ### 🟠 Linux (Ubuntu), nuevo en la tienda de plugins

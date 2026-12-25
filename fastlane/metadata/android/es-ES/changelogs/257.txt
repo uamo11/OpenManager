@@ -1,0 +1,3 @@
+• Tienda de plugins: en Repos, nuestro repositorio oficial y su autor, uamo11, llevan el sello de verificado
+• Cada repositorio dice de quién es; una copia con el mismo nombre no tiene el sello
+• Corregido: los plugins oficiales perdían el sello si quitabas nuestro repositorio y lo añadías otra vez como autor/repositorio
