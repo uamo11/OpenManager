@@ -199,25 +199,51 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     /** The line to reveal in the text just loaded by [loadFileLine], once; 0 if none. */
     fun takeLineInPart(): Int = lineInPart.also { lineInPart = 0 }
 
-    /** Cuts the file again (a new part size) and shows the part holding what is on screen now. */
-    fun reloadAtSameOffset() {
-        requestedOffset = page.value?.start
+    /**
+     * What the user chose for this file in "Open in parts": a part size, [WHOLE_FILE], or null to
+     * decide by its size and its lines.
+     */
+    var partChoice: Long? = null
+        private set
+
+    /** Whether this file can be opened in parts: local text bigger than the smallest part. */
+    val canOpenInParts = MutableStateFlow(false)
+
+    /** Cuts the file in parts of [choice] bytes ([WHOLE_FILE]: not at all) and shows [offset]. */
+    fun openInParts(choice: Long, offset: Long) {
+        partChoice = choice
+        requestedOffset = offset
         reload()
     }
 
     /** Opens a file in parts if it is local, readable and over the threshold; null otherwise. */
     private fun readPageIfLarge(file: Path, size: Long, modTime: Long): ByteArray? {
-        if (!file.isLinuxPath) return null
-        val partSize = TextEditorSettings.getPartSize(me.zhanghai.android.files.app.application)
-        val threshold = autoPageThreshold(partSize, maxFileSize)
-        if (size <= threshold) return null
-        val local = file.toFile()
-        if (!local.isFile || !local.canRead()) return null
+        val local = if (file.isLinuxPath) file.toFile() else null
         // A big binary file (NUL bytes at the start) keeps the HEX editor offer instead.
-        if (TextFilePages.looksBinary(local)) return null
+        val canSplit = local != null && size > TextFilePages.PART_SIZES.first() &&
+            local.isFile && local.canRead() && !TextFilePages.looksBinary(local)
+        canOpenInParts.value = canSplit
+        if (local == null || !canSplit) return null
+        val choice = partChoice
+        if (choice == WHOLE_FILE && size <= maxFileSize) {
+            requestedOffset?.let { offset ->
+                // The line that was on screen in the part.
+                if (offset > 0) lineInPart = TextFilePages.linesBefore(local, longArrayOf(0L, offset))[1] + 1
+                requestedOffset = null
+            }
+            return null
+        }
+        val isChosen = choice != null && choice != WHOLE_FILE
+        val partSize = if (choice != null && isChosen) {
+            choice
+        } else {
+            TextEditorSettings.getPartSize(me.zhanghai.android.files.app.application)
+        }
+        if (size <= if (isChosen) partSize else autoPageThreshold(partSize, maxFileSize)) return null
         // Ordinary text up to the limit (a 9 MB log) still loads whole, with its real line
-        // numbers; only a file with a huge line (minified JSON) opens in parts below the limit.
-        if (size <= maxFileSize) {
+        // numbers; only a file with a huge line (minified JSON) opens in parts below the limit,
+        // unless the user asked for it.
+        if (size <= maxFileSize && !isChosen) {
             val longKey = size to modTime
             if (longLineKey != longKey) {
                 longLineFound = TextFilePages.hasLongLine(local, LONG_LINE_PAGE_BYTES)
@@ -800,12 +826,19 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     companion object {
         const val MAX_FILE_SIZE = 20 * 1024 * 1024L
+        /** Word wrap of a huge line is skipped in a text this long that cannot open in parts. */
         const val AUTO_PAGE_THRESHOLD = 2 * 1024 * 1024L
-        // A line this long in a file over AUTO_PAGE_THRESHOLD: the file opens in parts.
+        // A line this long in a file bigger than a part: the file opens in parts.
         const val LONG_LINE_PAGE_BYTES = 64_000
+        /** [partChoice]: do not cut the file. */
+        const val WHOLE_FILE = 0L
 
+        /**
+         * From which size a file with a huge line opens in parts: the part size of Settings. It
+         * was never below 2 MB, so a smaller part size did nothing for a minified file of 160 KB.
+         */
         internal fun autoPageThreshold(partSize: Long, maxLimit: Long = maxFileSize): Long =
-            minOf(maxLimit, maxOf(partSize, AUTO_PAGE_THRESHOLD))
+            minOf(maxLimit, partSize)
 
         /**
          * What the editor loads at most on this phone: [MAX_FILE_SIZE], or a tenth of the heap when

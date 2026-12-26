@@ -61,6 +61,24 @@ class TextFilePagesTest {
     }
 
     @Test
+    fun aMinifiedLineIsCutBetweenTwoValues() {
+        val json = (1..2400).joinToString(",", "[", "]") { "{\"id\":$it,\"name\":\"com.app$it\",\"on\":true}" }
+        val bytes = json.toByteArray()
+        val file = tempFile(bytes)
+        for (partSize in TextFilePages.PART_SIZES.filter { it < bytes.size }) {
+            val starts = TextFilePages.partStarts(file, partSize)
+            assertTrue(starts.size > 1)
+            for (i in 1 until starts.size) {
+                assertEquals(',', bytes[(starts[i] - 1).toInt()].toInt().toChar())
+            }
+            val joined = starts.indices.joinToString("") { i ->
+                String(TextFilePages.readPart(file, starts[i], TextFilePages.partEnd(starts, i, bytes.size.toLong())))
+            }
+            assertEquals(json, joined)
+        }
+    }
+
+    @Test
     fun spliceReplacesOnlyThePart() {
         val text = sampleText(3000)
         val bytes = text.toByteArray()

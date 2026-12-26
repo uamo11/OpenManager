@@ -12,17 +12,23 @@ import me.zhanghai.android.files.provider.linux.SdCardAccess
 
 /**
  * A text file too big for the editor, opened in parts as MT Manager does: each part is about
- * [partSize] bytes, ends after a line break (or, in a line longer than the search window, on a
- * UTF-8 character boundary), so no character and, when possible, no line is cut in two. Only the
+ * [partSize] bytes, ends after a line break (or, in a line longer than the search window, between
+ * two values or on a UTF-8 character boundary), so no character and, when possible, no line is cut
+ * in two. Only the
  * part on screen is in memory; saving a part splices its new bytes into the file.
  */
 object TextFilePages {
-    /** Part sizes offered in the editor's Preferences. */
-    val PART_SIZES = longArrayOf(512 * 1024L, 1024 * 1024L, 2 * 1024 * 1024L)
+    /** Part sizes offered in Settings and in the editor's "Open in parts". */
+    val PART_SIZES = longArrayOf(
+        64 * 1024L, 128 * 1024L, 256 * 1024L, 512 * 1024L, 1024 * 1024L, 2 * 1024 * 1024L
+    )
     const val DEFAULT_PART_SIZE = 1024 * 1024L
 
     /** How far past the nominal cut a line break is looked for. */
     internal const val LINE_SEARCH = 64 * 1024
+
+    /** In a line longer than that, how far a comma, space, semicolon or tag end is looked for. */
+    internal const val SEPARATOR_SEARCH = 4 * 1024
 
     /**
      * Start offsets of every part of a file of [size] bytes. [readAt] fills the buffer from a
@@ -54,7 +60,14 @@ object TextFilePages {
         for (i in 0 until n) {
             if (window[i] == '\n'.code.toByte()) return from + i + 1
         }
-        // One very long line: cut it on a character boundary (never inside a UTF-8 sequence).
+        // One very long line (minified JSON, JavaScript or HTML): between two of its values. These
+        // bytes are never part of a longer character, neither in UTF-8 nor in GBK or Shift JIS.
+        for (i in 0 until minOf(n, SEPARATOR_SEARCH)) {
+            when (window[i].toInt().toChar()) {
+                ',', ';', '>', ' ', '\t' -> return from + i + 1
+            }
+        }
+        // Nothing to cut at: on a character boundary (never inside a UTF-8 sequence).
         for (i in 0 until minOf(n, 4)) {
             if (window[i].toInt() and 0xC0 != 0x80) return from + i
         }

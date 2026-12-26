@@ -1823,6 +1823,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.menu.findItem(R.id.action_smali_reference)?.isVisible = currentLanguage == SyntaxLanguage.SMALI
         menuBinding.menu.findItem(R.id.action_translation_mode)?.isVisible = isJsonDocument() && !isDraft
         menuBinding.menu.findItem(R.id.action_translation_mode)?.isEnabled = !isReadOnly
+        menuBinding.menu.findItem(R.id.action_open_in_parts)?.isVisible =
+            viewModel.canOpenInParts.value && !isDraft && !viewModel.isAxml.value && !viewModel.isAbx.value
         menuBinding.toggleCommentItem.isEnabled = !isReadOnly
         menuBinding.formatCodeItem.isEnabled = !isReadOnly
         menuBinding.minifyCodeItem.isEnabled = !isReadOnly
@@ -1894,6 +1896,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 SmaliReference.show(requireContext(), if (isReadOnly) null else { opcode ->
                     insertIfEditable { editor.insertText(opcode, opcode.length) }
                 })
+                true
+            }
+            R.id.action_open_in_parts -> {
+                showOpenInPartsDialog()
                 true
             }
             R.id.action_goto_line -> {
@@ -2230,6 +2236,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         // E2E: a file opened in parts goes to the given part (1-based) first; the
                         // edit below is then made in that part.
+                        val demoPartsKb = args.intent.getIntExtra("DEMO_OPEN_IN_PARTS_KB", 0)
+                        if (demoPartsKb > 0) {
+                            args.intent.removeExtra("DEMO_OPEN_IN_PARTS_KB")
+                            android.util.Log.d("OMEditorPart", "offered=${viewModel.canOpenInParts.value}")
+                            viewModel.openInParts(demoPartsKb * 1024L, 0L)
+                            return
+                        }
                         val demoPart = args.intent.getIntExtra("DEMO_PART", 0)
                         if (demoPart > 0 && viewModel.page.value != null) {
                             args.intent.removeExtra("DEMO_PART")
@@ -2350,8 +2363,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         return true
     }
 
-    /** Part to open once the running save of this part has finished. */
-    private var pendingPartAfterSave: Int? = null
+    /** What to open (another part, other part sizes) once the running save has finished. */
+    private var pendingAfterSave: (() -> Unit)? = null
 
     private fun setupPartBar() {
         binding.partPrevButton.setOnClickListener { viewModel.page.value?.let { goToPart(it.index - 1) } }
@@ -2404,18 +2417,23 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private fun goToPart(index: Int) {
         val page = viewModel.page.value ?: return
         if (index !in 0 until page.count || index == page.index) return
+        afterUnsavedEdits { openPart(index) }
+    }
+
+    /** Runs [open], which replaces the text on screen, asking first about its unsaved edits. */
+    private fun afterUnsavedEdits(open: () -> Unit) {
         if (!viewModel.isTextChanged.value) {
-            openPart(index)
+            open()
             return
         }
         MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.om_text_editor_part_unsaved)
             .setPositiveButton(R.string.save) { _, _ ->
-                pendingPartAfterSave = index
+                pendingAfterSave = open
                 save()
-                if (viewModel.writeFileState.value !is ActionState.Running) pendingPartAfterSave = null
+                if (viewModel.writeFileState.value !is ActionState.Running) pendingAfterSave = null
             }
-            .setNegativeButton(R.string.discard) { _, _ -> openPart(index) }
+            .setNegativeButton(R.string.discard) { _, _ -> open() }
             .setNeutralButton(android.R.string.cancel, null)
             .show()
     }
@@ -2446,31 +2464,54 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 input.text.toString().toIntOrNull()?.let { goToPart((it - 1).coerceIn(0, page.count - 1)) }
             }
-            .setNeutralButton(R.string.om_text_editor_part_size) { _, _ -> showPartSizeDialog() }
+            .setNeutralButton(R.string.om_text_editor_open_in_parts) { _, _ -> showOpenInPartsDialog() }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
     }
 
-    private fun showPartSizeDialog() {
+    /** How this file is opened: whole, or in parts of the chosen size (any local text file). */
+    private fun showOpenInPartsDialog() {
         val ctx = requireContext()
-        val sizes = TextFilePages.PART_SIZES
-        val current = sizes.indexOf(TextEditorSettings.getPartSize(ctx))
+        val page = viewModel.page.value
+        val fileSize = page?.fileSize ?: viewModel.fileSize.value
+        val choices = buildList {
+            if (fileSize <= TextEditorViewModel.maxFileSize) add(TextEditorViewModel.WHOLE_FILE)
+            addAll(TextFilePages.PART_SIZES.filter { it < fileSize })
+        }
+        val partSize = viewModel.partChoice?.takeIf { it != TextEditorViewModel.WHOLE_FILE }
+            ?: TextEditorSettings.getPartSize(ctx)
+        val current = choices.indexOf(if (page == null) TextEditorViewModel.WHOLE_FILE else partSize)
+        val labels = choices.map {
+            if (it == TextEditorViewModel.WHOLE_FILE) {
+                getString(R.string.om_text_editor_whole_file, formatBinaryFileSize(fileSize, short = true))
+            } else {
+                getString(R.string.om_text_editor_parts_of, formatBinaryFileSize(it, short = true))
+            }
+        }
         MaterialAlertDialogBuilder(ctx)
-            .setTitle(R.string.om_text_editor_part_size)
-            .setSingleChoiceItems(sizes.map { formatBinaryFileSize(it, short = true) }.toTypedArray(), current) { dialog, which ->
+            .setTitle(R.string.om_text_editor_open_in_parts)
+            .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
                 dialog.dismiss()
                 if (which == current) return@setSingleChoiceItems
-                if (viewModel.isTextChanged.value) {
-                    // Cut again, the unsaved edits of this part would be lost.
-                    showToast(R.string.om_text_editor_part_unsaved)
-                    return@setSingleChoiceItems
+                afterUnsavedEdits {
+                    viewModel.isTextChanged.value = false
+                    pendingRestore = null
+                    viewModel.openInParts(choices[which], approximateFileOffset())
                 }
-                TextEditorSettings.setPartSize(ctx, sizes[which])
-                viewModel.reloadAtSameOffset()
             }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Where the cursor is in the file, in bytes: near enough to find the part that holds it. */
+    private fun approximateFileOffset(): Long {
+        val page = viewModel.page.value
+        val start = page?.start ?: 0L
+        val length = (page?.end ?: viewModel.fileSize.value) - start
+        val chars = editor.text.length
+        return if (chars == 0) start else start + length * editor.cursor.left / chars
     }
 
     private fun describeLoadError(throwable: Throwable): String {
@@ -2703,9 +2744,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 // Typed while it was being written: those edits are not in the file yet.
                 if (viewModel.isSavedTextCurrent) viewModel.isTextChanged.value = false
                 updateSubtitle()
-                pendingPartAfterSave?.let { part ->
-                    pendingPartAfterSave = null
-                    if (!viewModel.isTextChanged.value) openPart(part)
+                pendingAfterSave?.let { open ->
+                    pendingAfterSave = null
+                    if (!viewModel.isTextChanged.value) open()
                 }
                 val written = viewModel.lastArchiveWrite.value
                 if (written != null && written.signatureRemoved) {
@@ -2724,7 +2765,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             is ActionState.Error -> {
                 closeAfterSave = false
-                pendingPartAfterSave = null
+                pendingAfterSave = null
                 val compile = state.throwable as? me.zhanghai.android.files.viewer.dex.DexSmaliEditing.CompileException
                 if (compile != null) {
                     viewModel.finishWritingFile()

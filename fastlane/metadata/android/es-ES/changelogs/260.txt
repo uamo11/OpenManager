@@ -1,0 +1,3 @@
+• Editor: los archivos de una sola línea larguísima (JSON, JS o HTML minificado) se desplazan con fluidez con el ajuste de línea, y escribir en ellos es rápido
+• Editor: «Abrir por partes» en el menú, para cualquier texto de más de 64 KB, en partes de 64 KB a 2 MB
+• El tamaño de parte de Ajustes ahora también vale para archivos pequeños con una línea larguísima

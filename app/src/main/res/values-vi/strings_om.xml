@@ -3263,7 +3263,10 @@
     <string name="om_text_editor_part_go_to_hint">Phần (1–%1$d)</string>
     <string name="om_text_editor_part_unsaved">Phần này có thay đổi chưa lưu. Lưu trước khi mở phần khác?</string>
     <string name="om_text_editor_part_size">Kích thước phần cho tệp lớn</string>
-    <string name="om_text_editor_part_size_summary">Tệp lớn hơn %1$s được mở theo từng phần %2$s, không tải toàn bộ tệp</string>
+    <string name="om_text_editor_part_size_summary">Tệp lớn hơn %1$s được mở theo từng phần %2$s. Tệp nhỏ hơn có dòng rất dài cũng vậy, từ kích thước phần đó trở lên. Với tệp khác: Mở theo từng phần, trong menu trình soạn thảo</string>
+    <string name="om_text_editor_open_in_parts">Mở theo từng phần</string>
+    <string name="om_text_editor_whole_file">Toàn bộ tệp (%1$s)</string>
+    <string name="om_text_editor_parts_of">Từng phần %1$s</string>
     <string name="om_text_editor_part_save_as">Không thể Lưu thành với tệp mở theo phần: Lưu sẽ ghi phần này vào tệp</string>
     <string name="om_text_editor_part_read_only">Không thể ghi tệp này ở đây, nên các phần của nó chỉ đọc.</string>
     <string name="settings_category_text_editor_title">Trình soạn thảo văn bản</string>

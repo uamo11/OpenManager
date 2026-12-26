@@ -1,0 +1,3 @@
+• Editor: files with one very long line (minified JSON, JS or HTML) scroll smoothly with word wrap, and typing in them is fast
+• Editor: "Open in parts" in the menu, for any text file over 64 KB, in parts of 64 KB to 2 MB
+• The part size of Settings now also works for small files with a very long line

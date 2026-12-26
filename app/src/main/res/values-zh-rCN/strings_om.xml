@@ -3168,7 +3168,10 @@
     <string name="om_text_editor_part_go_to_hint">部分（1–%1$d）</string>
     <string name="om_text_editor_part_unsaved">此部分有未保存的更改。打开其他部分前要保存吗？</string>
     <string name="om_text_editor_part_size">大文件分段大小</string>
-    <string name="om_text_editor_part_size_summary">超过 %1$s 的文件按 %2$s 分段打开，不加载整个文件</string>
+    <string name="om_text_editor_part_size_summary">超过 %1$s 的文件按 %2$s 分段打开。含有超长行的较小文件超过该分段大小时也会分段。其他文件：在编辑器菜单中选择“分段打开”</string>
+    <string name="om_text_editor_open_in_parts">分段打开</string>
+    <string name="om_text_editor_whole_file">整个文件（%1$s）</string>
+    <string name="om_text_editor_parts_of">每段 %1$s</string>
     <string name="om_text_editor_part_save_as">分段打开的文件不能“另存为”：“保存”会把此部分写回文件</string>
     <string name="om_text_editor_part_read_only">此处无法写入该文件，因此其各部分为只读。</string>
     <string name="settings_category_text_editor_title">文本编辑器</string>

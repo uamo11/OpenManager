@@ -5592,6 +5592,45 @@ at=$(find_text "Previous position") && log "      Previous position is a key of 
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -f $BIG
 
+log "=== Text editor: a JSON of 160 KB in one line opens whole with word wrap, and in parts (a1165) ==="
+ONE=/sdcard/om_one_line.json
+python3 - "$OUT/om_one_line.json" <<'EOF'
+import sys
+open(sys.argv[1], "w").write("[" + ",".join('{"id":%d,"name":"com.app%d","on":true,"list":["a","b"]}' % (i, i) for i in range(1, 2700)) + "]")
+EOF
+adb push "$OUT/om_one_line.json" $ONE >/dev/null
+one_md5=$(md5sum "$OUT/om_one_line.json" | awk '{print $1}')
+adb logcat -c
+adb shell am start -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file://$ONE" >/dev/null
+for _ in $(seq 1 40); do adb logcat -d -s OMEditor 2>/dev/null | grep -q "huge=true" && break; sleep 0.5; done
+sleep 2
+shot 63k1_editor_one_line
+one_line=$(adb logcat -d -s OMEditor 2>/dev/null | grep "longest line=" | tail -1)
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file://$ONE" --ei DEMO_OPEN_IN_PARTS_KB 64 >/dev/null
+one_part=""
+for _ in $(seq 1 40); do one_part=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=1/" | tail -1); [ -n "$one_part" ] && break; sleep 0.5; done
+at=$(node_center_by_id partNextButton) && adb shell input tap $at
+one_part2=""
+for _ in $(seq 1 30); do one_part2=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "part=2/" | tail -1); [ -n "$one_part2" ] && break; sleep 0.5; done
+sleep 1
+shot 63k2_editor_one_line_part2
+offered=$(adb logcat -d -s OMEditorPart 2>/dev/null | grep "offered=" | tail -1)
+dev_md5=$(adb shell md5sum $ONE 2>/dev/null | awk '{print $1}')
+log "      ${one_line#*OMEditor*: } · ${offered#*OMEditorPart: } · ${one_part#*OMEditorPart: } · ${one_part2#*OMEditorPart: }"
+adb logcat -d > "$OUT/logcat_one_line.txt" 2>/dev/null
+if printf '%s' "$one_line" | grep -q "huge=true" && printf '%s' "$offered" | grep -q "offered=true" &&
+    [ -n "$one_part" ] && [ -n "$one_part2" ] && [ "$dev_md5" = "$one_md5" ] && ! app_crashed "$OUT/logcat_one_line.txt"; then
+    pass "a JSON of one line opens whole, and in parts of 64 KB when asked; the file is unchanged"
+else
+    fail "the one-line JSON did not open in parts (${offered:-not offered}; ${one_part:-no part 1}; ${one_part2:-no part 2})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f $ONE
+
 log "=== Text editor: a big app's manifest is shown in colors in Ultra RAM mode; ⋮ > Syntax highlighting (a565) ==="
 # About 120 K characters of manifest: past the old 48 K Ultra RAM limit that left it monochrome.
 python3 - "$OUT/AndroidManifest.xml" <<'EOF'

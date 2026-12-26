@@ -73,6 +73,14 @@
     *** getAttributeUnitSize();
 }
 
+# OmCodeEditor replaces these two private members of the editor library by reflection.
+-keepclassmembers class io.github.rosemoe.sora.widget.EditorRenderer {
+    io.github.rosemoe.sora.graphics.Paint paintGeneral;
+}
+-keepclassmembers class io.github.rosemoe.sora.widget.layout.WordwrapLayout {
+    java.util.List rowTable;
+}
+
 # --- OpenManager: R8 shrinks the libraries only ---
 # OpenManager's own code is kept whole: Rust and C call it back by name (extractor, walker, vault,
 # dav1d), and it uses reflection on itself and on the framework. Names stay as they are (crash logs

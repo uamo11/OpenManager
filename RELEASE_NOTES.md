@@ -1,3 +1,17 @@
+# OpenManager v3.8.21: El editor, fluido con líneas larguísimas
+
+### ⚡ Archivos de una sola línea
+- Un JSON, un JavaScript o un HTML minificado, todo en una línea, se desplazaba **a tirones con el ajuste de línea activado**. Ahora cada fila se dibuja de una vez, no letra por letra.
+- **Escribir** en una de esas líneas tampoco se frena: el coste ya no crece con el cuadrado de su longitud.
+- Sin ajuste de línea, ya no queda un hueco enorme al final de la línea.
+
+### ✂️ Abrir por partes, en cualquier archivo de texto
+- Nuevo en el menú ⋮ del editor: **Abrir por partes**. Elige partes de 64 KB a 2 MB, o vuelve al archivo entero. Sirve para cualquier archivo de texto del teléfono de más de 64 KB, con o sin ajuste de línea.
+- En Ajustes, el **tamaño de parte** ahora también vale para los archivos pequeños con una línea larguísima. Antes no hacía nada por debajo de 2 MB.
+- En una línea larguísima, el corte se hace entre dos valores, no en medio de uno.
+
+---
+
 # OpenManager v3.8.20: Más plugins, más ligera y más estable
 
 ### 🆕 Nueve plugins nuevos en la tienda

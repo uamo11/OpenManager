@@ -18,14 +18,17 @@ import io.github.rosemoe.sora.text.ContentLine
 import io.github.rosemoe.sora.text.FunctionCharacters
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorRenderer
+import io.github.rosemoe.sora.widget.layout.WordwrapLayout
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 
 /**
- * The sora editor with two fixes for big files:
+ * The sora editor with some fixes for big files and very long lines:
  * - accessibility (TalkBack, autofill, screen readers) got a copy of the WHOLE text on every
  *   query; above [A11Y_FULL_TEXT_LIMIT] it gets the lines on screen instead;
  * - [onLayoutReady] tells when the background layout of a long text (word wrap) is done, so a
- *   jump made before it can be scrolled into view again.
+ *   jump made before it can be scrolled into view again;
+ * - a huge line is drawn row by row and not character by character (see [OmTextPaint]), and typing
+ *   in it does not cost the square of its rows (see [GapList]).
  */
 class OmCodeEditor : CodeEditor {
     constructor(context: Context) : super(context)
@@ -42,7 +45,16 @@ class OmCodeEditor : CodeEditor {
         private set
 
     override fun onCreateRenderer(): EditorRenderer = object : EditorRenderer(this) {
+        // Set before anything is measured: the fonts and sizes are applied to it afterwards.
+        private val hasExactWidths = try {
+            PAINT_FIELD.set(this, OmTextPaint(isRenderFunctionCharacters).apply { isAntiAlias = true })
+            paintGeneral is OmTextPaint
+        } catch (e: Exception) {
+            android.util.Log.w(LOG_TAG, "Exact text widths are not available", e)
+            false
+        }
         private val offsetBuf = FloatArray(2)
+        private val wrapPaints = ThreadLocal<Pair<SoraPaint, OmTextPaint>>()
         private val fastCache = object : ThreadLocal<PaintAsciiCache>() {
             override fun initialValue(): PaintAsciiCache = PaintAsciiCache()
         }
@@ -102,7 +114,8 @@ class OmCodeEditor : CodeEditor {
             val line = content?.getLine(lineIndex)
             if (line == null || !FastLineMeasurer.shouldUseFastPath(line.length, basicDisplayMode)) {
                 return super.findFirstVisibleCharForWordwrap(
-                    target, lineIndex, start, end, contextStart, paint
+                    target, lineIndex, start, end, contextStart,
+                    if (basicDisplayMode && hasExactWidths) exactPaintFor(paint) else paint
                 )
             }
             val res = FastLineMeasurer.findWrapBreak(
@@ -131,8 +144,93 @@ class OmCodeEditor : CodeEditor {
             return CharPosDesc.make(res.offset, res.width)
         }
 
+        /** The background layout measures with its own copy of the paint, which rounds widths up. */
+        private fun exactPaintFor(paint: SoraPaint): SoraPaint {
+            if (paint is OmTextPaint) return paint
+            wrapPaints.get()?.let { (source, exact) -> if (source === paint) return exact }
+            val exact = OmTextPaint(paint.isRenderFunctionCharacters)
+            exact.set(paint)
+            exact.onAttributeUpdate()
+            wrapPaints.set(paint to exact)
+            return exact
+        }
+
+        override fun drawTextRunDirect(
+            canvas: Canvas,
+            src: CharArray,
+            index: Int,
+            count: Int,
+            contextStart: Int,
+            contextCount: Int,
+            offX: Float,
+            offY: Float,
+            isRtl: Boolean
+        ) {
+            if (!basicDisplayMode || !hasExactWidths) {
+                super.drawTextRunDirect(
+                    canvas, src, index, count, contextStart, contextCount, offX, offY, isRtl
+                )
+                return
+            }
+            val paint = paintGeneral
+            val measurer = measurerFor(paint)
+            val end = minOf(index + count, src.size)
+            var x = offX
+            var i = index
+            while (i < end) {
+                val runEnd = FastLineMeasurer.simpleRunEnd(src, i, end)
+                if (runEnd > i) {
+                    x += drawSimpleRun(canvas, src, i, runEnd, x, offY, paint, measurer)
+                    i = runEnd
+                } else {
+                    val step = FastLineMeasurer.clusterLength(src, i, end)
+                    canvas.drawTextRun(src, i, step, i, step, x, offY, false, paint)
+                    x += FastLineMeasurer.clusterWidth(src, i, step, measurer)
+                    i += step
+                }
+            }
+        }
+
+        /**
+         * Draws characters that do not change shape next to each other with one call when the font
+         * puts them where the cursor, the selection and the wrapping expect them (the sum of their
+         * widths); where a font does otherwise, in halves.
+         */
+        private fun drawSimpleRun(
+            canvas: Canvas,
+            src: CharArray,
+            start: Int,
+            end: Int,
+            x: Float,
+            y: Float,
+            paint: SoraPaint,
+            measurer: PaintAsciiCache
+        ): Float {
+            val count = end - start
+            val width = FastLineMeasurer.measureRange(src, src.size, start, end, measurer)
+            if (count == 1 ||
+                kotlin.math.abs(paint.measureText(src, start, count) - width) <= MAX_RUN_DRIFT_PX
+            ) {
+                canvas.drawTextRun(src, start, count, start, count, x, y, false, paint)
+                return width
+            }
+            val middle = start + count / 2
+            val left = drawSimpleRun(canvas, src, start, middle, x, y, paint, measurer)
+            drawSimpleRun(canvas, src, middle, end, x + left, y, paint, measurer)
+            return width
+        }
+
         override fun measureText(text: ContentLine, line: Int, index: Int, count: Int): Float {
             if (!FastLineMeasurer.shouldUseFastPath(text.length, basicDisplayMode)) {
+                // Asked several times per colored word and frame: when the widths of the line are
+                // up to date, the answer is one subtraction.
+                if (index >= 0 && count > 0) {
+                    val item = renderContext.cache.queryMeasureCache(line)
+                    val widths = item?.widths
+                    if (widths != null && item.updateTimestamp >= timestamp && index + count < widths.size) {
+                        return widths[index + count] - widths[index]
+                    }
+                }
                 return super.measureText(text, line, index, count)
             }
             if (index < 0 || count <= 0) return 0f
@@ -155,6 +253,7 @@ class OmCodeEditor : CodeEditor {
         private val ascii = FloatArray(128) { -1f }
         private val bmpKeys = IntArray(256) { -1 }
         private val bmpVals = FloatArray(256)
+        private val single = CharArray(1)
 
         fun bind(paint: SoraPaint, tabWidthSpaces: Int) {
             val tf = paint.typeface
@@ -179,10 +278,8 @@ class OmCodeEditor : CodeEditor {
                 renderFuncChars = rfc
                 ascii.fill(-1f)
                 bmpKeys.fill(-1)
-                val spaceW = paint.spaceWidth.let { if (it > 0f) it else paint.measureText(" ") }
-                ascii[' '.code] = spaceW
                 ascii['\t'.code] = paint.measureText("\t").let {
-                    if (it > 0f) it else spaceW * tabWidthSpaces.coerceAtLeast(1)
+                    if (it > 0f) it else paint.measureText(" ") * tabWidthSpaces.coerceAtLeast(1)
                 }
             }
         }
@@ -195,7 +292,8 @@ class OmCodeEditor : CodeEditor {
             val width = if (renderFuncChars && FunctionCharacters.isEditorFunctionChar(ch)) {
                 paint.measureText(FunctionCharacters.getNameForFunctionCharacter(ch))
             } else {
-                paint.measureText(ASCII_STRINGS[code])
+                single[0] = ch
+                OmTextPaint.exactWidth(paint, single, 0, 1)
             }
             ascii[code] = width
             return width
@@ -207,12 +305,12 @@ class OmCodeEditor : CodeEditor {
                 val code = chars[offset].code
                 val slot = code and 255
                 if (bmpKeys[slot] == code) return bmpVals[slot]
-                val w = paint.measureText(chars, offset, 1)
+                val w = OmTextPaint.exactWidth(paint, chars, offset, 1)
                 bmpKeys[slot] = code
                 bmpVals[slot] = w
                 return w
             }
-            return paint.measureText(chars, offset, count)
+            return OmTextPaint.exactWidth(paint, chars, offset, count)
         }
     }
 
@@ -286,6 +384,62 @@ class OmCodeEditor : CodeEditor {
         }
     }
 
+    override fun setBasicDisplayMode(enabled: Boolean) {
+        super.setBasicDisplayMode(enabled)
+        if (enabled) setFontFeatureSettings(BASIC_MODE_FONT_FEATURES) else setLigatureEnabled(isLigatureEnabled)
+    }
+
+    override fun createLayout(clearWordwrapCache: Boolean) {
+        super.createLayout(clearWordwrapCache)
+        val wrapped = layout as? WordwrapLayout ?: return
+        try {
+            val rows = ROWS_FIELD.get(wrapped)
+            if (rows !is GapList<*>) ROWS_FIELD.set(wrapped, GapList(rows as? List<*> ?: emptyList<Any?>()))
+        } catch (e: Exception) {
+            android.util.Log.w(LOG_TAG, "The rows stay in a plain list", e)
+        }
+    }
+
+    private var exactWidthVersion = -1L
+    private var exactWidthTimestamp = -1L
+    private var exactWidth = 0f
+
+    /**
+     * Without word wrap, the engine adds up rounded widths: on a line of 140 000 characters that
+     * left some 70 000 empty pixels to scroll after its end.
+     */
+    override fun getScrollMaxX(): Int {
+        val max = super.getScrollMaxX()
+        if (isWordwrap || !isBasicDisplayMode || max == 0) return max
+        val exact = exactHugeLineWidth()
+        if (exact <= 0f) return max
+        return minOf(max, (exact + measureTextRegionOffset() - width / 2f).toInt().coerceAtLeast(0))
+    }
+
+    /** At least the width of the widest line, exact for the huge ones; 0 if there are none. */
+    private fun exactHugeLineWidth(): Float {
+        val content = text
+        val version = content.documentVersion
+        val timestamp = renderer.timestamp
+        if (version == exactWidthVersion && timestamp == exactWidthTimestamp) return exactWidth
+        var widest = 0f
+        var longestOther = 0
+        for (line in 0 until content.lineCount) {
+            val length = content.getColumnCount(line)
+            if (FastLineMeasurer.shouldUseFastPath(length, true)) {
+                widest = maxOf(widest, renderer.measureText(content.getLine(line), line, 0, length))
+            } else if (length > longestOther) {
+                longestOther = length
+            }
+        }
+        // No character is wider than two times the text size: enough for the other lines.
+        if (widest > 0f) widest = maxOf(widest, longestOther * textSizePx * 2f)
+        exactWidthVersion = version
+        exactWidthTimestamp = timestamp
+        exactWidth = widest
+        return widest
+    }
+
     override fun setLayoutBusy(busy: Boolean) {
         val finished = isLayingOut && !busy
         isLayingOut = busy
@@ -331,7 +485,21 @@ class OmCodeEditor : CodeEditor {
 
     private companion object {
         const val A11Y_FULL_TEXT_LIMIT = 32 * 1024
-        val ASCII_STRINGS = Array(128) { i -> Char(i).toString() }
+        const val LOG_TAG = "OMEditor"
+
+        /** How far a run drawn at once may end from the sum of the widths of its characters. */
+        const val MAX_RUN_DRIFT_PX = 0.5f
+
+        /** Kerning moves a letter depending on the next one: a sum of widths cannot know it. */
+        const val BASIC_MODE_FONT_FEATURES =
+            "'kern' 0,'liga' 0,'calt' 0,'hlig' 0,'dlig' 0,'clig' 0"
+
+        val PAINT_FIELD: java.lang.reflect.Field by lazy {
+            EditorRenderer::class.java.getDeclaredField("paintGeneral").apply { isAccessible = true }
+        }
+        val ROWS_FIELD: java.lang.reflect.Field by lazy {
+            WordwrapLayout::class.java.getDeclaredField("rowTable").apply { isAccessible = true }
+        }
 
         /**
          * Control characters of binary files (NUL, ESC…) are not valid in the XML that screen

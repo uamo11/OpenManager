@@ -3194,7 +3194,10 @@
     <string name="om_text_editor_part_go_to_hint">Часть (1–%1$d)</string>
     <string name="om_text_editor_part_unsaved">В этой части есть несохранённые изменения. Сохранить перед открытием другой части?</string>
     <string name="om_text_editor_part_size">Размер части для больших файлов</string>
-    <string name="om_text_editor_part_size_summary">Файлы больше %1$s открываются частями по %2$s, без загрузки всего файла</string>
+    <string name="om_text_editor_part_size_summary">Файлы больше %1$s открываются частями по %2$s. Файлы поменьше с очень длинной строкой — тоже, если они больше этого размера части. Для остальных: «Открыть по частям» в меню редактора</string>
+    <string name="om_text_editor_open_in_parts">Открыть по частям</string>
+    <string name="om_text_editor_whole_file">Весь файл (%1$s)</string>
+    <string name="om_text_editor_parts_of">Части по %1$s</string>
     <string name="om_text_editor_part_save_as">«Сохранить как» недоступно для файла, открытого частями: «Сохранить» записывает эту часть в файл</string>
     <string name="om_text_editor_part_read_only">Этот файл нельзя записать здесь, поэтому его части доступны только для чтения.</string>
     <string name="settings_category_text_editor_title">Текстовый редактор</string>

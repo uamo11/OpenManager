@@ -59,9 +59,11 @@ class TextEditorLoadTest {
     @Test
     fun largeJsonOpensInPartsBeforeMaxHeapLimitAndSkipsHugeLineWrap() {
         val threshold = TextEditorViewModel.autoPageThreshold(partSize = 1 * mb, maxLimit = 20 * mb)
-        assertEquals(2 * mb, threshold)
+        assertEquals(1 * mb, threshold)
         assertTrue("4 MB JSON should paginate automatically", 4 * mb > threshold)
         assertEquals(2 * mb, TextEditorViewModel.autoPageThreshold(partSize = 2 * mb, maxLimit = 20 * mb))
+        // A small part size must also do something for a minified file of 160 KB.
+        assertEquals(64 * 1024L, TextEditorViewModel.autoPageThreshold(partSize = 64 * 1024L, maxLimit = 20 * mb))
         assertEquals(64_000, TextEditorFragment.AUTO_DISABLE_WRAP_LINE_CHARS)
     }
 }

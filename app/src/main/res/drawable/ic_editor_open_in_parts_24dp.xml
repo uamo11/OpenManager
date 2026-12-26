@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page cut in three parts, for the text editor's menu. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:tint="?colorControlNormal"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,3h12c0.55,0 1,0.45 1,1v3H5V4C5,3.45 5.45,3 6,3zM5,10h14v4H5V10zM5,17h14v3c0,0.55 -0.45,1 -1,1H6c-0.55,0 -1,-0.45 -1,-1V17z" />
+</vector>

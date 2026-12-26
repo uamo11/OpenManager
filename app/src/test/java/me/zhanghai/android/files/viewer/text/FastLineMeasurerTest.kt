@@ -52,6 +52,19 @@ class FastLineMeasurerTest {
     }
 
     @Test
+    fun simpleRunEnd_stopsAtCharactersThatDependOnTheirNeighbours() {
+        fun end(text: String) = FastLineMeasurer.simpleRunEnd(text.toCharArray(), 0, text.length)
+        assertEquals(19, end("{\"id\":1,\"a\":[1, 2]}"))
+        assertEquals(12, end("ñandú Привет"))
+        assertEquals(4, end("漢字한글"))
+        assertEquals(1, end("e\u0301"))          // combining accent
+        assertEquals(2, end("ab\uD83D\uDE00"))    // emoji
+        assertEquals(0, end("\u0645\u0631"))      // Arabic letters join
+        assertEquals(1, end("a\tb"))
+        assertEquals(1, end("a\u0000b"))
+    }
+
+    @Test
     fun wrapTwoMegabyteBase64Line_completesQuicklyWithoutSkippingChars() {
         val len = 2_000_000
         val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

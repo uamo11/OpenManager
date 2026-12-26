@@ -61,6 +61,29 @@ object FastLineMeasurer {
     }
 
     /**
+     * End of the characters from [start] that look the same alone and next to each other, so that
+     * several can be drawn at once. The others (joining scripts, combining marks, emoji, control
+     * characters) are drawn one by one in the basic display mode.
+     */
+    @JvmStatic
+    fun simpleRunEnd(chars: CharArray, start: Int, end: Int): Int {
+        var i = start
+        while (i < end && isSimple(chars[i].code)) i++
+        return i
+    }
+
+    private fun isSimple(code: Int): Boolean = when {
+        code < 0x7F -> code >= 0x20
+        code < 0x300 -> code > 0xA0 && code != 0xAD
+        // Greek and Cyrillic, without their combining marks.
+        code < 0x530 -> code in 0x370..0x482 || code >= 0x48A
+        code < 0x3000 -> false
+        code < 0x3100 -> code != 0x3099 && code != 0x309A && code !in 0x302A..0x302F
+        else -> code in 0x3400..0x4DBF || code in 0x4E00..0x9FFF || code in 0xAC00..0xD7A3 ||
+            code in 0xFF01..0xFF60
+    }
+
+    /**
      * Measures `chars[start until end)` without scanning beyond `end`.
      */
     @JvmStatic

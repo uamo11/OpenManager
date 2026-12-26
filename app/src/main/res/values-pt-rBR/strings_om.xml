@@ -3177,7 +3177,10 @@
     <string name="om_text_editor_part_go_to_hint">Parte (1–%1$d)</string>
     <string name="om_text_editor_part_unsaved">Esta parte tem alterações não salvas. Salvar antes de abrir outra parte?</string>
     <string name="om_text_editor_part_size">Tamanho da parte em arquivos grandes</string>
-    <string name="om_text_editor_part_size_summary">Arquivos acima de %1$s abrem em partes de %2$s, sem carregar o arquivo inteiro</string>
+    <string name="om_text_editor_part_size_summary">Arquivos acima de %1$s abrem em partes de %2$s. Os menores com uma linha muito longa também, a partir desse tamanho de parte. Para qualquer outro: Abrir em partes, no menu do editor</string>
+    <string name="om_text_editor_open_in_parts">Abrir em partes</string>
+    <string name="om_text_editor_whole_file">Arquivo inteiro (%1$s)</string>
+    <string name="om_text_editor_parts_of">Partes de %1$s</string>
     <string name="om_text_editor_part_save_as">Salvar como não está disponível em um arquivo aberto em partes: Salvar grava esta parte no arquivo</string>
     <string name="om_text_editor_part_read_only">Este arquivo não pode ser gravado aqui, então suas partes são somente leitura.</string>
     <string name="settings_category_text_editor_title">Editor de texto</string>

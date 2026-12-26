@@ -132,6 +132,15 @@
         android:title="@string/om_text_editor_id2name"
         app:showAsAction="never" />
 
+    <!-- Any local text file, whatever its size: a very long line is easier to work with in parts. -->
+    <item
+        android:id="@+id/action_open_in_parts"
+        android:icon="@drawable/ic_editor_open_in_parts_24dp"
+        android:orderInCategory="79"
+        android:title="@string/om_text_editor_open_in_parts"
+        android:visible="false"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_word_wrap"
         android:icon="@drawable/ic_editor_wrap_text_24dp"

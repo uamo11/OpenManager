@@ -3169,7 +3169,10 @@
     <string name="om_text_editor_part_go_to_hint">Bagian (1–%1$d)</string>
     <string name="om_text_editor_part_unsaved">Bagian ini memiliki perubahan yang belum disimpan. Simpan sebelum membuka bagian lain?</string>
     <string name="om_text_editor_part_size">Ukuran bagian untuk file besar</string>
-    <string name="om_text_editor_part_size_summary">File di atas %1$s dibuka per bagian %2$s, tanpa memuat seluruh file</string>
+    <string name="om_text_editor_part_size_summary">File di atas %1$s dibuka per bagian %2$s. File lebih kecil dengan baris sangat panjang juga, mulai dari ukuran bagian itu. Untuk file lain: Buka per bagian, di menu editor</string>
+    <string name="om_text_editor_open_in_parts">Buka per bagian</string>
+    <string name="om_text_editor_whole_file">Seluruh file (%1$s)</string>
+    <string name="om_text_editor_parts_of">Bagian %1$s</string>
     <string name="om_text_editor_part_save_as">Simpan sebagai tidak tersedia untuk file yang dibuka per bagian: Simpan menulis bagian ini ke file</string>
     <string name="om_text_editor_part_read_only">File ini tidak dapat ditulis di sini, jadi bagiannya hanya-baca.</string>
     <string name="settings_category_text_editor_title">Editor teks</string>
