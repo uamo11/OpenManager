@@ -108,7 +108,8 @@ object OmCloud {
         val name = account.name.escapeShellArg()
         val values = options.filterValues { it.isNotEmpty() }.entries.joinToString("") { " ${it.key.escapeShellArg()} ${it.value.escapeShellArg()}" }
         // The user is in the browser meanwhile: without a notification some phones freeze the app.
-        OmToolInstallService.start(context, account.name)
+        val key = OmToolInstallService.ACCOUNT + account.name
+        OmToolInstallService.start(context, key, account.name)
         try {
             OmLinux.runTool(context, "exec rclone config create $name ${account.type}$values --obscure") { line ->
                 LINK.find(line)?.let { onLink(it.value) }
@@ -118,7 +119,7 @@ object OmCloud {
             scope.launch { runCatching { OmLinux.runTool(context, "exec rclone config delete $name") } }
             throw if (e is IOException) IOException(cleanError(e.message.orEmpty())) else e
         } finally {
-            OmToolInstallService.stop(context)
+            OmToolInstallService.stop(context, key)
         }
     }
 

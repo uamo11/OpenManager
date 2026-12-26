@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.NotificationIds
+import me.zhanghai.android.files.cloud.OmCloudActivity
 import me.zhanghai.android.files.extensions.OmStoreActivity
 import me.zhanghai.android.files.util.NotificationChannelTemplate
 import me.zhanghai.android.files.util.NotificationTemplate
@@ -83,6 +84,8 @@ class OmToolInstallService : Service() {
         private const val EXTRA_NAME = "name"
         /** Before the id of a voice in a key: that of a program is the id of its plugin. */
         const val VOICE = "voice:"
+        /** The same, of an account of the cloud drives while the user signs in on its website. */
+        const val ACCOUNT = "account:"
 
         /** What is being installed, in order: the notification tells of the first one. */
         private val running = LinkedHashSet<String>()
@@ -127,13 +130,19 @@ class OmToolInstallService : Service() {
                 .setContentText(if (percent < 0) step else "$step · $percent%".removePrefix(" · "))
                 .setProgress(100, percent.coerceAtLeast(0), percent < 0)
                 .setContentIntent(open(context, key))
-                .addAction(R.drawable.close_icon_white_24dp, context.getString(android.R.string.cancel), cancel)
+                .apply {
+                    if (!key.startsWith(ACCOUNT)) addAction(R.drawable.close_icon_white_24dp, context.getString(android.R.string.cancel), cancel)
+                }
         }
 
         /** The screen where it is seen how it goes, or what was installed. */
         private fun open(context: Context, key: String): PendingIntent {
-            val intent = if (key.startsWith(VOICE)) OmVoicesActivity.createIntent(context)
-            else OmStoreActivity.createToolIntent(context, key)
+            val intent = when {
+                key.startsWith(VOICE) -> OmVoicesActivity.createIntent(context)
+                // On top of its screen, which is waiting: not another one.
+                key.startsWith(ACCOUNT) -> OmCloudActivity.createIntent(context).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                else -> OmStoreActivity.createToolIntent(context, key)
+            }
             return PendingIntent.getActivity(
                 context, 0, intent.setData(Uri.fromParts("om-install", key, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
