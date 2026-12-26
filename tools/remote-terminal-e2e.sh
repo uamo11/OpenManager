@@ -9657,16 +9657,23 @@ done
 # The class editor of the DEX editor (3.8.20): what is typed survives a turn of the screen, and a
 # class whose smali is over 1 MB does not close the app when it goes to the background.
 class_editor() { # <dex> <descriptor> <title>
+    # Closed first: with the app open, Android only brings its window to the front.
+    adb shell am force-stop $PKG; sleep 1
     adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.dex.DexClassEditorActivity \
         --es extra_dex_path '$1' --es extra_class_descriptor '$2' --es extra_class_name '$3'" >/dev/null 2>&1
+}
+# Not node_text_by_id: it stops at the ">" that smali has in "<init>".
+typed_on_screen() {
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml 2>/dev/null | grep -c omtyped
 }
 adb logcat -c; class_editor /sdcard/om_jar/demo.dex "LDemo;" Demo; sleep 6
 if pos=$(node_center_by_id etSmaliCode); then
     adb shell input tap 300 $(( ${pos#* } - 200 )); sleep 1
     adb shell input text "omtyped"; sleep 1
-    typed=$(node_text_by_id etSmaliCode | grep -c omtyped)
+    typed=$(typed_on_screen)
     adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 7
-    turned=$(node_text_by_id etSmaliCode | grep -c omtyped)
+    turned=$(typed_on_screen)
     shot 95l_class_editor_turned
     adb shell settings put system user_rotation 0; sleep 4
     if [ "$typed" -ge 1 ] && [ "$turned" -ge 1 ]; then
@@ -9679,14 +9686,16 @@ else
 fi
 if adb shell ls /sdcard/om_jar/big/lib.dex >/dev/null 2>&1; then
     adb logcat -c; class_editor /sdcard/om_jar/big/lib.dex "Lkotlin/collections/ArraysKt___ArraysKt;" ArraysKt; sleep 25
+    shown=$(adb logcat -d -s OMClassEditor 2>/dev/null | grep "ArraysKt___ArraysKt" | grep -o "chars=[0-9]*" | tail -1 | cut -d= -f2)
+    log "      the large class on screen: ${shown:-0} characters"
     shot 95m_class_editor_large
     before=$(adb shell pidof $PKG | tr -d '\r')
     adb shell input keyevent KEYCODE_HOME; sleep 6
     after=$(adb shell pidof $PKG | tr -d '\r')
-    if [ -n "$before" ] && [ "$before" = "$after" ] && ! adb logcat -d | grep -q "TransactionTooLargeException"; then
+    if [ "${shown:-0}" -ge 600000 ] && [ -n "$before" ] && [ "$before" = "$after" ] && ! adb logcat -d | grep -q "TransactionTooLargeException"; then
         pass "a class with a very long smali goes to the background without closing the app"
     else
-        fail "the large class in the background: process '$before' -> '$after' (see 95m_class_editor_large)"
+        fail "the large class in the background: ${shown:-0} characters, process '$before' -> '$after' (see 95m_class_editor_large)"
     fi
 fi
 adb logcat -d > "$OUT/logcat_jar.txt" 2>/dev/null || true

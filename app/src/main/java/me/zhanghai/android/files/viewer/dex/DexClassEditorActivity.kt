@@ -237,6 +237,9 @@ class DexClassEditorActivity : AppActivity() {
                 loadedDexModified = modified
                 loadedSmali = smaliText
                 binding.etSmaliCode.setText(colored)
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMClassEditor", "shown $classDescriptor chars=${colored.length}")
+                }
 
                 methodsList.clear()
                 methodsList.addAll(methods)
