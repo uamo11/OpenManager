@@ -26,6 +26,9 @@ Todos funcionan **en el teléfono, sin root y sin Termux**. Mantén pulsado un a
 ### 📱 Cabecera de Aplicaciones más baja
 - En **Aplicaciones** y **Apps en ejecución** ya no queda una franja vacía encima del título, y la barra y las pestañas son más bajas: caben más apps en la pantalla.
 
+### 💬 Abrir archivos desde WhatsApp y otras apps
+- OpenManager aparece también cuando la otra app **no dice de qué tipo es el archivo**. Antes, Android la dejaba fuera y WhatsApp podía avisar de que no había ninguna app para abrirlo.
+
 ### 🔗 Compartir por enlace o QR
 - Mantén pulsados uno o varios archivos → Herramientas → **Compartir por enlace o QR**: el otro teléfono o PC, en la misma Wi-Fi, escanea el código y los descarga sin instalar nada. Las carpetas llegan como ZIP.
 - Solo se ve lo que elegiste y no se puede cambiar nada. Termina al tocar Detener.
