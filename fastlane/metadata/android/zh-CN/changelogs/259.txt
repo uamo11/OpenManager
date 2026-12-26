@@ -1,5 +1,6 @@
 • 新插件：图片文字识别（OCR）、文档转换、FFmpeg、yt-dlp、云盘、离线语音、Il2Cpp Dumper、Lua 和 Key Attestation Checker
-• 插件可在后台下载
+• 插件和应用更新可在后台下载
+• 侧边菜单可选显示双开应用存储
 • 在同一 Wi-Fi 下通过链接或二维码分享文件
 • 编辑器会提示文件中已有的单词
 • Python Runner 和 Text Translator 已随应用内置
