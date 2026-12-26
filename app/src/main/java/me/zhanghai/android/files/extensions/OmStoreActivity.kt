@@ -129,7 +129,10 @@ open class OmStoreActivity : AppActivity() {
         val age = System.currentTimeMillis() - readAt
         // A catalog read by the previous version lacks the plugins that only this one can install.
         val updatedAt = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
-        if (age !in 0 until CATALOG_FRESH_MS || readAt < updatedAt) refreshAllRepos(isQuiet = true)
+        if (age !in 0 until CATALOG_FRESH_MS || readAt < updatedAt) {
+            // With nothing to show meanwhile, the store says that it is loading and whether it failed.
+            refreshAllRepos(isQuiet = activeTab != TAB_STORE || catalogs.isNotEmpty())
+        }
 
         // One that is being installed, also in the background, shows how it goes in its own button.
         lifecycleScope.launch {

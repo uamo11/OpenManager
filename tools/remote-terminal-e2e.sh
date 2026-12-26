@@ -2098,7 +2098,8 @@ video_pause_bar() {
 # prints "before after later total enabled", in seconds.
 video_drag() {
     video_pause_bar
-    before=$(video_bar) || { echo "no bar"; return; }
+    # The first tap hides the controls when they were still on screen: once more in that case.
+    before=$(video_bar) || { video_pause_bar; before=$(video_bar); } || { shot "12s_$1_no_bar"; echo "no bar"; return; }
     read -r bx1 bx2 by bel btotal benabled <<< "$before"
     adb shell input swipe $((bx1 + (bx2 - bx1) / 4)) $by $((bx1 + (bx2 - bx1) * 3 / 4)) $by 900; sleep 4
     shot "12s_$1_sought"
@@ -12423,7 +12424,12 @@ EOF
     demo_bg termex_dialog; sleep 2
     shot 54b_termex_dialog
     if pos=$(find_text "Linux with git"); then adb shell input tap $pos; sleep 8; fi
-    for _ in 1 2 3 4 5 6; do find_contains "Linux (Alpine)" >/dev/null && break; sleep 5; done
+    for i in 1 2 3 4 5 6 7 8; do
+        find_contains "Linux (Alpine)" >/dev/null && break
+        # GitHub did not answer: the screen offers to try again, as a person would do.
+        [ $i = 4 ] && pos=$(find_text "Refresh") && adb shell input tap $pos
+        sleep 5
+    done
     shot 54c_store_alpine
     if find_contains "Linux (Alpine)" >/dev/null; then
         pass "the dialog of the extension leads to the plugin with git"
@@ -12443,13 +12449,16 @@ adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 3
 adb logcat -c
 mk_seed=${GITHUB_RUN_NUMBER:-3101}
 adb shell monkey -p $PKG -s $mk_seed --throttle 120 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 \
-    -v 4000 > "$OUT/monkey.txt" 2>&1
+    --ignore-crashes -v 4000 > "$OUT/monkey.txt" 2>&1
 mk_end=$(grep -E "Monkey finished|// CRASH|// NOT RESPONDING|aborted" "$OUT/monkey.txt" | head -3 | tr '\n' ' ')
 log "      monkey seed $mk_seed: ${mk_end:-?}"
-adb logcat -d -b crash 2>/dev/null | grep -A14 "FATAL EXCEPTION" | head -30 > "$OUT/monkey_crash.txt"
-if grep -q "// CRASH" "$OUT/monkey.txt" || [ -s "$OUT/monkey_crash.txt" ]; then
+adb logcat -d -b crash 2>/dev/null | grep -A14 "FATAL EXCEPTION" > "$OUT/monkey_crash.txt"
+# Only OpenManager counts: the keyboard of the emulator (com.android.inputmethod.latin) crashes too.
+grep -qE "Process: $PKG(:|,|$)" "$OUT/monkey_crash.txt" || : > "$OUT/monkey_crash.txt"
+grep "// CRASH" "$OUT/monkey.txt" | grep -v "CRASH: $PKG" | sort | uniq -c | sed 's/^/      not OpenManager: /' | tee -a "$REPORT"
+if grep -q "// CRASH: $PKG" "$OUT/monkey.txt" || [ -s "$OUT/monkey_crash.txt" ]; then
     sed 's/^/      /' "$OUT/monkey_crash.txt" | head -20 | tee -a "$REPORT"
-    grep -A12 "// CRASH" "$OUT/monkey.txt" | head -14 | sed 's/^/      /' | tee -a "$REPORT"
+    grep -A12 "// CRASH: $PKG" "$OUT/monkey.txt" | head -14 | sed 's/^/      /' | tee -a "$REPORT"
     fail "the monkey found a crash (seed $mk_seed, see monkey.txt)"
 elif grep -q "// NOT RESPONDING" "$OUT/monkey.txt"; then
     grep -A6 "// NOT RESPONDING" "$OUT/monkey.txt" | head -8 | sed 's/^/      /' | tee -a "$REPORT"

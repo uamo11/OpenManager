@@ -18,6 +18,13 @@ Todos funcionan **en el teléfono, sin root y sin Termux**. Mantén pulsado un a
 ### ⬇️ Descargas en segundo plano
 - Al instalar el programa de un plugin o una voz, toca **En segundo plano** y sigue usando el teléfono: una notificación dice por dónde va y desde ella se puede cancelar. Al terminar, otra avisa y abre el plugin.
 - En la tienda, el botón del plugin muestra el porcentaje; tócalo para volver a ver los detalles.
+- **La actualización de OpenManager** también: su ventana tiene ahora **En segundo plano** (o el botón Atrás) y la descarga sigue aunque cambies de pantalla. Para volver a verla, toca Buscar actualizaciones.
+
+### 📂 Almacenamiento de apps duales (opcional)
+- En Ajustes → Marcadores y Barra de Acciones → **Mostrar el almacenamiento dual**, el menú lateral añade el de las apps clonadas, como el 999 de Xiaomi, OnePlus u OPPO. Viene apagado. Algunos teléfonos solo lo permiten con root.
+
+### 📱 Cabecera de Aplicaciones más baja
+- En **Aplicaciones** y **Apps en ejecución** ya no queda una franja vacía encima del título, y la barra y las pestañas son más bajas: caben más apps en la pantalla.
 
 ### 🔗 Compartir por enlace o QR
 - Mantén pulsados uno o varios archivos → Herramientas → **Compartir por enlace o QR**: el otro teléfono o PC, en la misma Wi-Fi, escanea el código y los descarga sin instalar nada. Las carpetas llegan como ZIP.
