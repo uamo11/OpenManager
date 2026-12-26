@@ -183,7 +183,9 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | **yt-dlp** | Descarga vídeos y música en la carpeta que elijas | `download`, `yt-dlp` |
 | **Cloud Drives (rclone)** | Dropbox, OneDrive, Google Drive, MEGA, pCloud, Box y Yandex Disk, como carpetas de la app | `rclone` |
 | **Offline Voices** | Más de 160 voces sin conexión para el lector y para todo el teléfono | |
-| **Unity · Il2Cpp Classes** | Clases, campos y métodos de los juegos hechos con Unity | `il2cpp` |
+| **Il2Cpp Dumper (Rodroid)** | Clases, campos y métodos de los juegos hechos con Unity | `il2cpp` |
+| **Lua 5.4** | Scripts `.lua` y consola de Lua | `lua`, `luac` |
+| **Key Attestation Checker** | Bootloader, nivel de seguridad y certificados del chip del teléfono | |
 | **Run Python** | Ejecuta un `.py` desde la lista de archivos | |
 | **Traductor** | Traduce el texto que selecciones en el editor, gratis o con tu propia API | |
 | **NetVex** | Comprueba qué proxies funcionan y su velocidad | |

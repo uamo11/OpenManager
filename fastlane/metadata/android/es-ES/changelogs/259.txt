@@ -1,7 +1,8 @@
-• Plugins nuevos: texto de imágenes (OCR), conversor de documentos, FFmpeg, yt-dlp, nubes, voces sin conexión y clases de Unity
+• Plugins nuevos: OCR, conversor de documentos, FFmpeg, yt-dlp, nubes, voces sin conexión, Il2Cpp Dumper, Lua y Key Attestation Checker
+• Se descargan en segundo plano
 • Comparte archivos por enlace o QR en la misma Wi-Fi
 • El editor sugiere las palabras del archivo
 • Python Runner y Text Translator vienen con la app
-• App más ligera: las herramientas de Java son un plugin que se descarga una vez (Android 7 o posterior)
-• Corregido: se cerraba con miles de archivos seleccionados
+• App más ligera: las herramientas de Java son un plugin (Android 7+)
+• Corregido: se cerraba con miles de archivos elegidos
 • Avisa si un servidor FTP o WebDAV deja de responder

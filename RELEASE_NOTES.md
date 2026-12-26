@@ -1,6 +1,6 @@
 # OpenManager v3.8.20: Más plugins, más ligera y más estable
 
-### 🆕 Siete plugins nuevos en la tienda
+### 🆕 Nueve plugins nuevos en la tienda
 Todos funcionan **en el teléfono, sin root y sin Termux**. Mantén pulsado un archivo o una carpeta y elige. Necesitan un teléfono de 64 bits.
 - **Text from Images (OCR)**: saca el texto de una foto, una captura o un PDF escaneado, o crea un PDF en el que se puede buscar y copiar.
 - **Document Converter**: pasa `.doc`, `.docx`, `.odt`, `.rtf`, `.xls` y `.xlsx` a PDF, Word, Excel, web o texto. El motor ligero es AbiWord y Gnumeric; LibreOffice es opcional, mucho más grande, y añade las presentaciones.
@@ -8,7 +8,16 @@ Todos funcionan **en el teléfono, sin root y sin Termux**. Mantén pulsado un a
 - **yt-dlp**: mantén pulsada una carpeta, pega el enlace y descarga el vídeo o solo el sonido.
 - **Cloud Drives (rclone)**: Dropbox, OneDrive, Google Drive, MEGA, pCloud, Box y Yandex Disk como carpetas de la app. Google Drive te pide tu propio identificador de cliente. Los demás servicios de rclone (S3, B2…) se añaden desde la terminal con `rclone config` y salen en la misma lista.
 - **Offline Voices**: más de 160 voces sin conexión para el lector y para todo el teléfono, porque también aparecen en los ajustes de voz de Android.
-- **Unity · Il2Cpp Classes**: las clases, campos y métodos de un juego hecho con Unity, también si está dividido en varios APK.
+- **Il2Cpp Dumper (Rodroid)**: las clases, campos y métodos de un juego hecho con Unity, con sus direcciones. Mantén pulsado el APK (también si está dividido en varios) o `libil2cpp.so` y `global-metadata.dat`. Eliges qué sacar (`dump.cs`, o también `script.json`, `il2cpp.h` y las DLL), el modo CODM y un filtro; ves cómo va y al terminar `dump.cs` se abre en el editor.
+- **Lua 5.4**: ejecuta scripts `.lua` desde su menú, con argumentos, o abre la consola en una carpeta. Ocupa menos de 1 MB y trae `lfs`, `cjson` y `lpeg`.
+
+### 🔑 Key Attestation Checker
+- Otro plugin de la tienda: lo que **certifica el chip de seguridad** de tu teléfono. Bootloader bloqueado o no, nivel de las claves (TEE, StrongBox o software), Verified Boot, parches y la cadena de certificados hasta la raíz de Google.
+- Dice si el **keybox está revocado**, con la lista de Google que trae dentro (se puede actualizar con un botón). Todo lo demás funciona sin conexión, y el resultado se guarda en un archivo. Android 7 o posterior.
+
+### ⬇️ Descargas en segundo plano
+- Al instalar el programa de un plugin o una voz, toca **En segundo plano** y sigue usando el teléfono: una notificación dice por dónde va y desde ella se puede cancelar. Al terminar, otra avisa y abre el plugin.
+- En la tienda, el botón del plugin muestra el porcentaje; tócalo para volver a ver los detalles.
 
 ### 🔗 Compartir por enlace o QR
 - Mantén pulsados uno o varios archivos → Herramientas → **Compartir por enlace o QR**: el otro teléfono o PC, en la misma Wi-Fi, escanea el código y los descarga sin instalar nada. Las carpetas llegan como ZIP.

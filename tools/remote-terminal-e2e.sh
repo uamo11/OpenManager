@@ -6239,6 +6239,9 @@ sg_type() {  # <text>: on the empty line of the file, opened again
     adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
         --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/Suggest.js" --ei EXTRA_GOTO_LINE 2 >/dev/null
     sleep 5
+    # On the second line, with the keyboard: a key typed before the editor has it goes nowhere.
+    set -- "$1" $(node_attr codeEditor bounds | tr -c '0-9\n' ' ')
+    adb shell input tap $2 $(( $5 + $(adb shell wm density | tr -dc '0-9\n' | tail -1) * 32 / 160 )); sleep 2
     # One key at a time, as a person: the list follows what is typed.
     for c in $(printf '%s' "$1" | grep -o .); do adb shell input text "$c"; sleep 0.4; done
     sleep 2
@@ -6258,7 +6261,9 @@ if printf '%s' "$sg_picked" | grep -q "^calculateTotal"; then
 else
     fail "the suggestion was not written: '$sg_picked' (see 62s)"
 fi
-if printf '%s' "$sg_enter" | grep -q "calculateTotal"; then
+if [ "${sg_enter#calc}" = "$sg_enter" ]; then
+    fail "what was typed is not in the editor: '$sg_enter'"
+elif printf '%s' "$sg_enter" | grep -q "calculateTotal"; then
     fail "Enter wrote a suggestion that nobody chose: '$sg_enter'"
 else
     pass "Enter without choosing a suggestion is only a new line"
@@ -11416,7 +11421,7 @@ else
 fi
 plugin_settings key_plugin_python
 shot 54b_python_settings
-if find_text "Python engine" "Motor de Python" >/dev/null && pos=$(find_text "Enabled" "Activado"); then
+if wait_contains 20 "Python engine" "Motor de Python" >/dev/null && pos=$(wait_contains 10 "Enabled" "Activado"); then
     adb shell input tap $pos; sleep 1
     pos=$(find_text "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
     py_state=$(bundled_state org.openmanager.run-python)
@@ -11473,6 +11478,8 @@ if fm_select_all; then
         if pos=$(find_text "Another app"); then
             pass "Translate answers inside the editor and offers another app"
             adb shell input tap $pos; sleep 3; shot 54h_translate_other_app
+            # Android's list of apps would stay on top of what comes next.
+            adb shell input keyevent KEYCODE_BACK; sleep 1
         else
             fail "Translate did not open the translation of the plugin (see 54g)"
         fi

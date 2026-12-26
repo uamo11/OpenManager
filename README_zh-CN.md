@@ -183,7 +183,9 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | **yt-dlp** | 将视频和音乐下载到你选择的文件夹 | `download`、`yt-dlp` |
 | **Cloud Drives (rclone)** | 将 Dropbox、OneDrive、Google Drive、MEGA、pCloud、Box 和 Yandex Disk 作为应用内的文件夹 | `rclone` |
 | **Offline Voices** | 160 多种离线语音，可用于阅读器和整部手机 | |
-| **Unity · Il2Cpp Classes** | 查看 Unity 游戏的类、字段和方法 | `il2cpp` |
+| **Il2Cpp Dumper (Rodroid)** | 查看 Unity 游戏的类、字段和方法 | `il2cpp` |
+| **Lua 5.4** | 运行 `.lua` 脚本和 Lua 控制台 | `lua`, `luac` |
+| **Key Attestation Checker** | 查看手机安全芯片的 Bootloader 状态、安全级别和证书 | |
 | **Run Python** | 从文件列表运行 `.py` | |
 | **翻译** | 翻译编辑器中选中的文本，可免费使用或使用自己的 API | |
 | **NetVex** | 检测哪些代理可用及其速度 | |
