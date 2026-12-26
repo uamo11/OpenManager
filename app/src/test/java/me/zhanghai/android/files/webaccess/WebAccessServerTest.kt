@@ -112,6 +112,31 @@ class WebAccessServerTest {
     }
 
     @Test
+    fun sharingSomeFilesShowsOnlyThoseAndChangesNothing() {
+        server.stop()
+        File(root, "DCIM/trip").mkdirs()
+        File(root, "DCIM/trip/map.txt").writeText("mapa")
+        server = WebAccessServer(root, code, "<html>INDEX</html>", "Test phone", setOf("DCIM"))
+        server.start(0..0)
+        val list = call("GET", "/api/ls", mapOf("p" to "/")).body
+        assertTrue(list.contains("\"DCIM\""))
+        assertFalse(list.contains("notes.txt"))
+        assertEquals(200, call("GET", "/api/dl", mapOf("p" to "/DCIM/photo.jpg")).status)
+        assertEquals(403, call("GET", "/api/dl", mapOf("p" to "/notes.txt")).status)
+        assertEquals(403, call("GET", "/api/dl", mapOf("p" to "/DCIM/../notes.txt")).status)
+        assertEquals(404, call("PUT", "/api/up", mapOf("p" to "/DCIM", "n" to "a.txt"), body = byteArrayOf(1)).status)
+        assertEquals(404, call("POST", "/api/rm", mapOf("p" to "/DCIM/photo.jpg")).status)
+        assertTrue(File(root, "DCIM/photo.jpg").exists())
+        assertTrue(call("GET", "/api/info").body.contains("\"readOnly\":true"))
+        val zip = call("GET", "/api/zip", mapOf("p" to "/"))
+        assertEquals(200, zip.status)
+        val names = java.util.zip.ZipInputStream(zip.body.toByteArray(Charsets.ISO_8859_1).inputStream()).use { input ->
+            generateSequence { input.nextEntry }.map { it.name to input.readBytes().size }.toList()
+        }
+        assertEquals(listOf("DCIM/" to 0, "DCIM/photo.jpg" to 1000, "DCIM/trip/" to 0, "DCIM/trip/map.txt" to 4), names)
+    }
+
+    @Test
     fun downloadsWithRanges() {
         val full = call("GET", "/api/dl", mapOf("p" to "/DCIM/photo.jpg"))
         assertEquals(200, full.status)

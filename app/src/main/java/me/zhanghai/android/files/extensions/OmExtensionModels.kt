@@ -104,7 +104,11 @@ data class OmPluginAction(
     /** Lowercase, without the dot. Empty (or `"*"`) means any file. */
     val extensions: List<String> = emptyList(),
     val icon: String = "",
-    val runner: OmRunner
+    val runner: OmRunner,
+    /** Asked in a dialog before each run: `{input.key}` in the command. */
+    val inputs: List<OmPluginSetting> = emptyList(),
+    /** Only in the menu of a long press: a tap opens the file as always. */
+    val isMenuOnly: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -112,6 +116,8 @@ data class OmPluginAction(
         put("title", title)
         put("extensions", JSONArray(extensions))
         put("icon", icon)
+        if (inputs.isNotEmpty()) put("inputs", JSONArray().apply { inputs.forEach { put(it.toJson()) } })
+        if (isMenuOnly) put("menuOnly", true)
         put("runner", runner.toJson())
     }
 
@@ -124,7 +130,9 @@ data class OmPluginAction(
             icon = json.stringOrNull("icon").orEmpty(),
             runner = OmRunner.fromJson(
                 json.opt("runner") as? JSONObject ?: throw OmFormatException("Missing \"runner\"")
-            )
+            ),
+            inputs = json.objectList("inputs").map { OmPluginSetting.fromJson(it) },
+            isMenuOnly = json.optBoolean("menuOnly", false)
         )
     }
 }
@@ -136,8 +144,11 @@ object OmSettingType {
     const val INT = "int"
     /** A folder of the phone, chosen with the app's own picker. Empty: the one open in the panel. */
     const val FOLDER = "folder"
+    /** Of the inputs of an action: a web address, already filled in if one was copied. */
+    const val LINK = "link"
 
     val ALL = setOf(STRING, BOOL, SELECT, INT, FOLDER)
+    val INPUTS = setOf(STRING, BOOL, SELECT, INT, LINK)
 }
 
 data class OmPluginSetting(
@@ -231,8 +242,8 @@ data class OmTool(
     /** `uv`: the settings also manage Python packages. */
     val packageManager: String = "",
     /**
-     * `proxy_check`: a screen of the app instead of the terminal. Such a program is not a command
-     * and can only open connections: see native/om-box, applets/netbox.rs.
+     * A screen of the app instead of the terminal: `cloud`, `voices` or `proxy_check`. The program
+     * of the last one can only open connections: see native/om-box, applets/netbox.rs.
      */
     val ui: String = "",
     /** [SYSTEM]: the file system of each of [abis], a .tar.gz from its official site. */
@@ -244,7 +255,8 @@ data class OmTool(
 
     val isSystem: Boolean get() = runtime == SYSTEM
 
-    val isLocked: Boolean get() = ui.isNotEmpty()
+    /** Not a command of the terminal: only its screen uses it. */
+    val isLocked: Boolean get() = ui == UI_PROXY_CHECK || ui == UI_VOICES
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("runtime", runtime)
@@ -271,6 +283,8 @@ data class OmTool(
         const val ANDROID = "android"
         const val PACKAGE_MANAGER_UV = "uv"
         const val UI_PROXY_CHECK = "proxy_check"
+        const val UI_CLOUD = "cloud"
+        const val UI_VOICES = "voices"
 
         fun fromJson(json: JSONObject) = OmTool(
             runtime = json.requireString("runtime"),
@@ -333,7 +347,10 @@ data class OmCredit(
     }
 }
 
-/** Texts of the plugin in other languages: `{"es": {"description": "..."}}`. */
+/**
+ * Texts of the plugin in other languages: `{"es": {"description": "..."}}`. Also `action.ID`,
+ * `setting.KEY`, `setting.KEY.description` and `option.KEY.VALUE`; an input of an action is a setting.
+ */
 internal fun JSONObject.localizedTexts(): Map<String, Map<String, String>> {
     val json = opt("translations") as? JSONObject ?: return emptyMap()
     val result = LinkedHashMap<String, Map<String, String>>()

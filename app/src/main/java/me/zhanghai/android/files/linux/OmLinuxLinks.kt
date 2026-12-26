@@ -12,11 +12,18 @@ import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java8.nio.file.Paths
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.guessFromPath
+import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.filelist.OpenFileActivity
 import java.io.File
+import java.util.Locale
 
 /**
- * Opens in the phone's browser the pages that a tool of the terminal asks for (to sign in, mostly):
- * its `xdg-open` leaves the address in a folder that is watched here.
+ * Opens what a tool of the terminal asks for: pages in the phone's browser (to sign in, mostly), and
+ * in the app the files and folders it makes. Its `xdg-open` leaves the address or the path in a
+ * folder that is watched here.
  */
 internal object OmLinuxLinks {
     private const val PREFIX = "url."
@@ -42,7 +49,14 @@ internal object OmLinuxLinks {
                 val file = File(dir, path)
                 val url = runCatching { file.takeIf { it.length() <= MAX_LENGTH }?.readText()?.trim() }.getOrNull()
                 file.delete()
-                if (url != null && isWebAddress(url)) Handler(Looper.getMainLooper()).post { open(app, url) }
+                if (url == null) return
+                if (isWebAddress(url)) {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    Handler(Looper.getMainLooper()).post { start(app, intent) }
+                } else {
+                    val result = sharedFile(url) ?: return
+                    Handler(Looper.getMainLooper()).post { start(app, viewIntent(result)) }
+                }
             }
         }.also { it.startWatching() }
         watched = dir
@@ -51,9 +65,32 @@ internal object OmLinuxLinks {
     internal fun isWebAddress(url: String): Boolean =
         (url.startsWith("https://") || url.startsWith("http://")) && url.none { it.isISOControl() || it.isWhitespace() }
 
-    private fun open(context: Context, url: String) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { Log.w("OMLinux", "Could not open the browser: $it") }
+    /**
+     * The file or folder of [path] if it is in the shared storage. Never an app: installing one is
+     * something the user starts.
+     */
+    internal fun sharedFile(path: String, storage: String = STORAGE): File? {
+        if (!path.startsWith("/") || path.any { it.isISOControl() }) return null
+        val file = runCatching {
+            File(if (path == "/sdcard" || path.startsWith("/sdcard/")) storage + path.removePrefix("/sdcard") else path).canonicalFile
+        }.getOrNull() ?: return null
+        if (!file.path.startsWith("/storage/") && !file.startsWith(File(storage))) return null
+        if (file.extension.lowercase(Locale.ROOT) in PACKAGES) return null
+        return file.takeIf { it.isDirectory || it.isFile }
     }
+
+    private fun viewIntent(file: File): Intent {
+        val path = Paths.get(file.path)
+        return if (file.isDirectory) FileListActivity.createViewIntent(path)
+        else OpenFileActivity.createIntent(path, MimeType.guessFromPath(file.path))
+    }
+
+    private fun start(context: Context, intent: Intent) {
+        runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { Log.w("OMLinux", "Could not open it: $it") }
+    }
+
+    private const val STORAGE = "/storage/emulated/0"
+    private val PACKAGES = setOf("apk", "apks", "apkm", "xapk")
 }

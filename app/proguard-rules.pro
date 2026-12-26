@@ -84,6 +84,8 @@
 -keep class me.zhanghai.android.files.** { *; }
 -keep interface me.zhanghai.android.files.** { *; }
 -keep class com.termux.** { *; }
+# The speech engine of the Offline Voices plugin reads and creates these by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
 # Patched library classes compiled from this app's sources.
 -keep class androidx.media3.decoder.av1.** { *; }
 # dav1d_jni.cc reads and writes the decoder buffers' fields and methods by name.

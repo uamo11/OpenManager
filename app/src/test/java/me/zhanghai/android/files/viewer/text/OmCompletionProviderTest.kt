@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** MT-style suggestions while typing XML and Smali (ag14379030653050290, a875). */
+/** MT-style suggestions while typing XML, Smali and code (ag14379030653050290, a875). */
 class OmCompletionProviderTest {
 
     private fun xml(text: String) = OmCompletionProvider.suggest(text, SyntaxLanguage.XML)
@@ -169,7 +169,7 @@ class OmCompletionProviderTest {
     fun otherLanguagesAndLimits() {
         assertTrue(OmCompletionProvider.suggest("<activity android:exported=\"", SyntaxLanguage.HTML).isEmpty())
         assertTrue(OmCompletionProvider.suggest("ret", SyntaxLanguage.PLAIN_TEXT).isEmpty())
-        assertFalse(OmCompletionProvider.supports(SyntaxLanguage.JAVASCRIPT))
+        assertTrue(OmCompletionProvider.supports(SyntaxLanguage.JAVASCRIPT))
         assertTrue(OmCompletionProvider.supports(SyntaxLanguage.XML))
         assertTrue(OmCompletionProvider.supports(SyntaxLanguage.SMALI))
         assertTrue(xml("<application android:").size <= OmCompletionProvider.MAX_SUGGESTIONS)
@@ -183,5 +183,23 @@ class OmCompletionProviderTest {
         repeat(200) { xml(long) }
         val ms = (System.nanoTime() - started) / 1_000_000
         assertTrue("took $ms ms", ms < 3_000)
+    }
+
+    @Test
+    fun codeOffersTheWordsAroundAndTheLanguage() {
+        fun kotlin(line: String, vararg nearby: String) =
+            OmCompletionProvider.suggestWords(line, SyntaxLanguage.KOTLIN, nearby.asSequence())
+        val s = kotlin("    val x = comp", "fun computeTotal() = computed + Compare", "val other = 1")
+        assertEquals(listOf("computeTotal", "computed", "companion", "Compare"), labels(s))
+        assertTrue(s.all { it.prefixLength == 4 && it.commit == it.label })
+        assertEquals("keyword", s.single { it.label == "companion" }.detail)
+        // One letter, a number, a finished word or a comment: nothing to offer.
+        assertTrue(kotlin("c", "computeTotal").isEmpty())
+        assertTrue(kotlin("12", "12345").isEmpty())
+        assertTrue(kotlin("computeTotal", "computeTotal").isEmpty())
+        assertTrue(kotlin("// comp", "computeTotal").isEmpty())
+        assertTrue(OmCompletionProvider.supports(SyntaxLanguage.PYTHON))
+        assertFalse(OmCompletionProvider.supports(SyntaxLanguage.PLAIN_TEXT))
+        assertEquals(OmCompletionProvider.MAX_SUGGESTIONS, kotlin("wo", (1..200).joinToString(" ") { "word$it" }).size)
     }
 }

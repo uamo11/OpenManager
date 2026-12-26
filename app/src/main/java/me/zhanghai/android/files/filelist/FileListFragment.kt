@@ -3282,10 +3282,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         if (!file.attributes.isDirectory && !file.path.isArchivePath && file.path.isLinuxPath) {
             val pluginActions = me.zhanghai.android.files.extensions.OmPluginManager.fileActionsFor(ext)
+                .filter { (_, action) -> !action.isMenuOnly }
             if (pluginActions.isNotEmpty()) {
-                val labels = ArrayList<String>(pluginActions.size + 1)
-                for ((plugin, action) in pluginActions) {
-                    labels.add("${action.title} · ${plugin.name}")
+                val actionUi = me.zhanghai.android.files.extensions.OmPluginActionUi
+                val labels = pluginActions.mapTo(ArrayList<String>()) { (plugin, action) ->
+                    actionUi.title(requireContext(), plugin, action) + " · " + plugin.name
                 }
                 labels.add(getString(R.string.om_ext_open_default))
                 MaterialAlertDialogBuilder(requireContext())
@@ -3293,22 +3294,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     .setItems(labels.toTypedArray()) { _, which ->
                         if (which < pluginActions.size) {
                             val (plugin, action) = pluginActions[which]
-                            runCatching {
-                                val settings = me.zhanghai.android.files.extensions.OmPluginManager.settingsFor(plugin.id)
-                                val (cmd, cwd) = me.zhanghai.android.files.extensions.OmActionExecutor
-                                    .buildTerminalInvocation(action, pathString, settings)
-                                val forceRoot = settings["use_root"]?.equals("true", ignoreCase = true)
-                                startActivity(
-                                    me.zhanghai.android.files.terminal.TerminalActivity.createIntent(
-                                        requireContext(),
-                                        path = cwd,
-                                        command = cmd,
-                                        forceRoot = if (forceRoot == true) true else null
-                                    )
-                                )
-                            }.onFailure { err ->
-                                showToast(err.message ?: err.toString())
-                            }
+                            actionUi.run(requireActivity() as androidx.appcompat.app.AppCompatActivity, plugin, action, pathString)
                         } else {
                             openFileDefault(file)
                         }

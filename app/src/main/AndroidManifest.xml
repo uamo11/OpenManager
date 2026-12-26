@@ -550,6 +550,50 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.MaterialFiles" />
 
+        <!-- The sign-in is in the browser: turning the phone there must not end it. -->
+        <activity
+            android:name="me.zhanghai.android.files.cloud.OmCloudActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:label="@string/om_cloud_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="me.zhanghai.android.files.voices.OmVoicesActivity"
+            android:exported="false"
+            android:label="@string/om_voices_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <!-- Both are off until the Offline Voices plugin is installed. -->
+        <activity
+            android:name="me.zhanghai.android.files.voices.OmVoiceDataActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="me.zhanghai.android.files.voices.OmVoiceService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/om_voices_engine"
+            android:process=":voice">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech.tts"
+                android:resource="@xml/om_voice_engine" />
+        </service>
+
         <activity
             android:name="me.zhanghai.android.files.proxycheck.ProxyCheckActivity"
             android:exported="false"

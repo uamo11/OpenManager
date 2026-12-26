@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.webaccess
 
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -24,6 +25,9 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Small HTTP server to manage the phone's files from a browser on the same network: browse,
@@ -33,13 +37,15 @@ import java.util.concurrent.atomic.AtomicInteger
  * - every request needs the access code shown on the phone (header `X-OM-Key` or `?k=`), and the
  *   server locks itself after [MAX_FAILED_CODES] wrong codes, so it cannot be guessed;
  * - paths are resolved inside [root] only (no `..` or symlink escapes);
- * - uploaded pages are never served inline, so a file cannot run script with the code's rights.
+ * - uploaded pages are never served inline, so a file cannot run script with the code's rights;
+ * - with [shared], names in [root], only those can be seen and nothing can be changed.
  */
 class WebAccessServer(
     private val root: File,
     private val code: String,
     private val indexHtml: String,
-    private val deviceName: String = "Android"
+    private val deviceName: String = "Android",
+    private val shared: Set<String>? = null
 ) {
     private var serverSocket: ServerSocket? = null
     private var pool: ExecutorService? = null
@@ -174,37 +180,44 @@ class WebAccessServer(
                 "GET" to "/api/info" -> sendJson(out, infoJson())
                 "GET" to "/api/ls" -> sendJson(out, listJson(resolve(request.query["p"])))
                 "GET" to "/api/dl" -> download(request, out)
-                "PUT" to "/api/up" -> upload(request, out)
-                "POST" to "/api/mkdir" -> {
-                    val dir = resolve(request.query["p"])
-                    val created = File(dir, validName(request.query["n"]))
-                    if (created.exists()) throw ApiError(409, "exists")
-                    if (!created.mkdir()) throw ApiError(500, "mkdir failed")
-                    onChange?.invoke(dir)
-                    sendJson(out, """{"ok":true}""")
-                }
-                "POST" to "/api/mv" -> {
-                    val source = resolve(request.query["p"])
-                    if (source == rootCanonical) throw ApiError(403, "root")
-                    val target = File(source.parentFile, validName(request.query["n"]))
-                    if (target.exists() && !target.path.equals(source.path, ignoreCase = true)) throw ApiError(409, "exists")
-                    if (!source.renameTo(target)) throw ApiError(500, "rename failed")
-                    onChange?.invoke(source.parentFile!!)
-                    sendJson(out, """{"ok":true}""")
-                }
-                "POST" to "/api/rm" -> {
-                    val target = resolve(request.query["p"])
-                    if (target == rootCanonical) throw ApiError(403, "root")
-                    if (!target.exists()) throw ApiError(404, "missing")
-                    // Does not follow folder symlinks: deletes the link, not what it points to.
-                    if (!deleteTree(target)) throw ApiError(500, "delete failed")
-                    onChange?.invoke(target.parentFile!!)
-                    sendJson(out, """{"ok":true}""")
-                }
-                else -> throw ApiError(404, "not found")
+                "GET" to "/api/zip" -> downloadFolder(request, out)
+                else -> if (shared == null) handleChange(request, out) else throw ApiError(404, "not found")
             }
         } catch (e: ApiError) {
             send(out, e.status, "application/json", """{"error":${json(e.message ?: "")}}""")
+        }
+    }
+
+    private fun handleChange(request: Request, out: OutputStream) {
+        when (request.method to request.path) {
+            "PUT" to "/api/up" -> upload(request, out)
+            "POST" to "/api/mkdir" -> {
+                val dir = resolve(request.query["p"])
+                val created = File(dir, validName(request.query["n"]))
+                if (created.exists()) throw ApiError(409, "exists")
+                if (!created.mkdir()) throw ApiError(500, "mkdir failed")
+                onChange?.invoke(dir)
+                sendJson(out, """{"ok":true}""")
+            }
+            "POST" to "/api/mv" -> {
+                val source = resolve(request.query["p"])
+                if (source == rootCanonical) throw ApiError(403, "root")
+                val target = File(source.parentFile, validName(request.query["n"]))
+                if (target.exists() && !target.path.equals(source.path, ignoreCase = true)) throw ApiError(409, "exists")
+                if (!source.renameTo(target)) throw ApiError(500, "rename failed")
+                onChange?.invoke(source.parentFile!!)
+                sendJson(out, """{"ok":true}""")
+            }
+            "POST" to "/api/rm" -> {
+                val target = resolve(request.query["p"])
+                if (target == rootCanonical) throw ApiError(403, "root")
+                if (!target.exists()) throw ApiError(404, "missing")
+                // Does not follow folder symlinks: deletes the link, not what it points to.
+                if (!deleteTree(target)) throw ApiError(500, "delete failed")
+                onChange?.invoke(target.parentFile!!)
+                sendJson(out, """{"ok":true}""")
+            }
+            else -> throw ApiError(404, "not found")
         }
     }
 
@@ -220,6 +233,9 @@ class WebAccessServer(
         val file = File(rootCanonical, clean.trimStart('/')).canonicalFile
         val inside = file == rootCanonical || file.path.startsWith(rootCanonical.path + File.separator)
         if (!inside) throw ApiError(403, "outside")
+        if (shared != null && file != rootCanonical && relativeOf(file).substring(1).substringBefore('/') !in shared) {
+            throw ApiError(403, "not shared")
+        }
         return file
     }
 
@@ -237,12 +253,13 @@ class WebAccessServer(
     private fun infoJson(): String {
         val total = rootCanonical.totalSpace
         val free = rootCanonical.usableSpace
-        return """{"device":${json(deviceName)},"free":$free,"total":$total}"""
+        return """{"device":${json(deviceName)},"free":$free,"total":$total,"readOnly":${shared != null}}"""
     }
 
     private fun listJson(dir: File): String {
         if (!dir.isDirectory) throw ApiError(404, "not a folder")
         val entries = (dir.listFiles() ?: throw ApiError(403, "unreadable"))
+            .filter { shared == null || dir != rootCanonical || it.name in shared }
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
         val sb = StringBuilder()
         sb.append("""{"path":""").append(json(relativeOf(dir))).append(""","entries":[""")
@@ -284,10 +301,8 @@ class WebAccessServer(
             status = 206
         }
         val count = if (length == 0L) 0L else end - start + 1
-        val disposition = (if (inline) "inline" else "attachment") +
-            "; filename*=UTF-8''" + URLEncoder.encode(file.name, "UTF-8").replace("+", "%20")
         val headers = mutableMapOf(
-            "Content-Disposition" to disposition,
+            "Content-Disposition" to disposition(file.name, inline),
             "Accept-Ranges" to "bytes"
         )
         if (status == 206) headers["Content-Range"] = "bytes $start-$end/$length"
@@ -298,6 +313,38 @@ class WebAccessServer(
             copy(input, out, count)
         }
     }
+
+    /** A folder as a ZIP written while it is sent, without compressing: it goes at the speed of the network. */
+    private fun downloadFolder(request: Request, out: OutputStream) {
+        val dir = resolve(request.query["p"])
+        if (!dir.isDirectory) throw ApiError(404, "not a folder")
+        val name = (if (dir == rootCanonical) deviceName else dir.name) + ".zip"
+        writeHead(out, 200, "application/zip", null, mapOf("Content-Disposition" to disposition(name, false)))
+        val zip = ZipOutputStream(BufferedOutputStream(out, 1 shl 16))
+        zip.setLevel(Deflater.NO_COMPRESSION)
+        fun add(folder: File, prefix: String) {
+            for (file in folder.listFiles().orEmpty().sortedBy { it.name }) {
+                if (shared != null && folder == rootCanonical && file.name !in shared) continue
+                // A link could lead out of the folder, or back into it for ever.
+                if (isSymlink(file)) continue
+                if (file.isDirectory) {
+                    zip.putNextEntry(ZipEntry("$prefix${file.name}/").apply { time = file.lastModified() })
+                    zip.closeEntry()
+                    add(file, "$prefix${file.name}/")
+                } else if (file.isFile && file.canRead()) {
+                    zip.putNextEntry(ZipEntry(prefix + file.name).apply { time = file.lastModified() })
+                    FileInputStream(file).use { it.copyTo(zip, 1 shl 16) }
+                    zip.closeEntry()
+                }
+            }
+        }
+        add(dir, "")
+        zip.finish()
+        zip.flush()
+    }
+
+    private fun disposition(name: String, inline: Boolean): String = (if (inline) "inline" else "attachment") +
+        "; filename*=UTF-8''" + URLEncoder.encode(name, "UTF-8").replace("+", "%20")
 
     private fun upload(request: Request, out: OutputStream) {
         val length = request.headers["content-length"]?.toLongOrNull() ?: throw ApiError(411, "length required")
@@ -367,11 +414,12 @@ class WebAccessServer(
         out.write(bytes)
     }
 
-    private fun writeHead(out: OutputStream, status: Int, type: String, length: Long, extra: Map<String, String>) {
+    private fun writeHead(out: OutputStream, status: Int, type: String, length: Long?, extra: Map<String, String>) {
         val sb = StringBuilder()
         sb.append("HTTP/1.1 ").append(status).append(' ').append(reason(status)).append("\r\n")
         sb.append("Content-Type: ").append(type).append("\r\n")
-        sb.append("Content-Length: ").append(length).append("\r\n")
+        // Without it, the end of the connection is the end of the answer.
+        if (length != null) sb.append("Content-Length: ").append(length).append("\r\n")
         sb.append("Connection: close\r\n")
         sb.append("Cache-Control: no-store\r\n")
         sb.append("X-Content-Type-Options: nosniff\r\n")

@@ -323,7 +323,7 @@ object OmPackageSecurity {
 
     // region Commands
 
-    private val PLACEHOLDER = Regex("\\{(path|dir|name|stem|ext|setting\\.[a-z0-9_]{1,40})\\}")
+    private val PLACEHOLDER = Regex("\\{(path|dir|name|stem|ext|(?:setting|input)\\.[a-z0-9_]{1,40})\\}")
     private val SETTING_KEY = Regex("^[a-z0-9_]{1,40}$")
 
     /**
@@ -343,7 +343,8 @@ object OmPackageSecurity {
         path: String,
         dir: String,
         name: String,
-        settings: Map<String, String> = emptyMap()
+        settings: Map<String, String> = emptyMap(),
+        inputs: Map<String, String> = emptyMap()
     ): String {
         validateCommandTemplate(template)
         val dot = name.lastIndexOf('.')
@@ -360,6 +361,7 @@ object OmPackageSecurity {
                     token == "stem" -> notAnOption(stem)
                     token == "ext" -> ext
                     token.startsWith("setting.") -> settings[token.removePrefix("setting.")].orEmpty()
+                    token.startsWith("input.") -> inputs[token.removePrefix("input.")].orEmpty()
                     else -> ""
                 }
             )
@@ -519,7 +521,7 @@ object OmPackageSecurity {
             if (manifest.tool != null || manifest.actions.isNotEmpty() || manifest.permissions.isNotEmpty()) {
                 throw OmFormatException("A plugin with code for the app has no tool, actions or permissions")
             }
-        } else if (manifest.actions.size !in (if (isLocked) 0..0 else 1..32)) {
+        } else if (manifest.actions.size !in (if (isLocked) 0..0 else if (manifest.tool?.ui.isNullOrEmpty()) 1..32 else 0..32)) {
             throw OmFormatException(if (isLocked) "A tool with its own screen has no actions" else "A plugin needs 1 to 32 actions")
         }
         if (manifest.actions.distinctBy { it.id }.size != manifest.actions.size) {
@@ -549,22 +551,13 @@ object OmPackageSecurity {
             val missing = needed - manifest.permissions.toSet()
             if (missing.isNotEmpty()) throw OmSecurityException("The tool needs the permission ${missing.joinToString()}")
         }
-        if (manifest.settings.size > 24) throw OmFormatException("Too many plugin settings")
-        val seenKeys = HashSet<String>()
-        for (setting in manifest.settings) {
-            if (!SETTING_KEY.matches(setting.key)) throw OmFormatException("Invalid setting key \"${setting.key}\"")
-            if (!seenKeys.add(setting.key)) throw OmFormatException("Repeated setting key \"${setting.key}\"")
-            if (setting.type !in OmSettingType.ALL) throw OmFormatException("Unknown setting type \"${setting.type}\"")
-            checkText("title", setting.title, 80, required = true)
-            checkText("description", setting.description, 300)
-            if (setting.optionsCommand.isNotEmpty() &&
-                (manifest.tool == null || setting.optionsCommand.length > 500 || setting.optionsCommand.any { it.isISOControl() })
-            ) {
-                throw OmFormatException("Invalid optionsCommand of \"${setting.key}\"")
+        validateSettings(manifest.settings, OmSettingType.ALL, manifest.tool != null)
+        for (action in manifest.actions) {
+            // With no program of its own they would only be a longer way of typing a command.
+            if (action.inputs.isNotEmpty() && action.runner.kind != OmRunnerKind.TERMINAL_COMMAND) {
+                throw OmFormatException("Only a terminal_command has \"inputs\"")
             }
-            if (setting.type == OmSettingType.SELECT && setting.options.isEmpty()) {
-                throw OmFormatException("Select setting \"${setting.key}\" needs options")
-            }
+            validateSettings(action.inputs, OmSettingType.INPUTS, manifest.tool != null)
         }
         if (manifest.icon.isNotEmpty()) {
             if (!isSafeRelativePath(manifest.icon)) throw OmSecurityException("Path outside the package: ${manifest.icon}")
@@ -574,7 +567,31 @@ object OmPackageSecurity {
         }
         if (manifest.translations.size > 40) throw OmFormatException("Too many translations")
         for (texts in manifest.translations.values) {
-            texts["description"]?.let { checkText("description", it, 2_000) }
+            if (texts.size > 200) throw OmFormatException("Too many translations")
+            for ((key, text) in texts) {
+                if (key == "description") checkText("description", text, 2_000)
+                else checkText("title", text, if (key.endsWith(".description")) 300 else 80)
+            }
+        }
+    }
+
+    private fun validateSettings(settings: List<OmPluginSetting>, types: Set<String>, hasTool: Boolean) {
+        if (settings.size > 24) throw OmFormatException("Too many plugin settings")
+        val seenKeys = HashSet<String>()
+        for (setting in settings) {
+            if (!SETTING_KEY.matches(setting.key)) throw OmFormatException("Invalid setting key \"${setting.key}\"")
+            if (!seenKeys.add(setting.key)) throw OmFormatException("Repeated setting key \"${setting.key}\"")
+            if (setting.type !in types) throw OmFormatException("Unknown setting type \"${setting.type}\"")
+            checkText("title", setting.title, 80, required = true)
+            checkText("description", setting.description, 300)
+            if (setting.optionsCommand.isNotEmpty() &&
+                (!hasTool || setting.optionsCommand.length > 500 || setting.optionsCommand.any { it.isISOControl() })
+            ) {
+                throw OmFormatException("Invalid optionsCommand of \"${setting.key}\"")
+            }
+            if (setting.type == OmSettingType.SELECT && setting.options.isEmpty()) {
+                throw OmFormatException("Select setting \"${setting.key}\" needs options")
+            }
         }
     }
 
@@ -623,7 +640,7 @@ object OmPackageSecurity {
         } else if (tool.install.isBlank()) {
             throw OmFormatException("Missing \"install\"")
         }
-        if (tool.install.length > 4_000 || tool.install.any { it.isISOControl() && it != '\n' }) {
+        if (tool.install.length > 16_000 || tool.install.any { it.isISOControl() && it != '\n' }) {
             throw OmFormatException("Invalid \"install\"")
         }
         if (tool.version.length > 200 || tool.version.any { it.isISOControl() }) throw OmFormatException("Invalid \"version\"")
@@ -632,9 +649,16 @@ object OmPackageSecurity {
                 throw OmSecurityException("Variable not allowed: $name")
             }
         }
-        if (tool.isLocked && (tool.ui != OmTool.UI_PROXY_CHECK || !tool.isAndroid || tool.commands.size != 1)) {
-            throw OmFormatException("Unknown ui \"${tool.ui}\"")
+        val isScreenValid = when (tool.ui) {
+            "" -> true
+            OmTool.UI_PROXY_CHECK -> tool.isAndroid && tool.commands.size == 1
+            // The app runs this command by its name.
+            OmTool.UI_CLOUD -> tool.runtime == OmTool.LINUX && "rclone" in tool.commands
+            // A library that the app loads.
+            OmTool.UI_VOICES -> tool.isAndroid && tool.commands.values.toList() == listOf("libsherpa-onnx-jni.so")
+            else -> false
         }
+        if (!isScreenValid) throw OmFormatException("Unknown ui \"${tool.ui}\"")
         if (tool.packageManager.isNotEmpty() && tool.packageManager != OmTool.PACKAGE_MANAGER_UV) {
             throw OmFormatException("Unknown packageManager \"${tool.packageManager}\"")
         }

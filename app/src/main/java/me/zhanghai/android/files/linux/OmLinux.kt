@@ -26,6 +26,7 @@ import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * The small Alpine Linux where the plugins' tools run without root and without Termux, and the
@@ -189,24 +190,32 @@ object OmLinux {
     private fun writeSystemFiles(context: Context, root: File) {
         writeDns(context, listOf(root))
         File(root, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
+        writeOpener(root)
+    }
+
+    /** Also in an Alpine of an older version of the app, which only opened addresses. */
+    private fun writeOpener(root: File) {
         val open = File(root, "usr/local/bin/xdg-open")
+        if (!root.isDirectory || runCatching { open.readText() }.getOrNull() == OPENER) return
         open.parentFile!!.mkdirs()
-        open.writeText(
-            """
-            #!/bin/sh
-            # Asks OpenManager to open an address in the phone's browser.
-            for a in "${'$'}@"; do
-                case "${'$'}a" in
-                    http://*|https://*)
-                        printf '%s' "${'$'}a" > /run/om-open/.${'$'}${'$'} && mv /run/om-open/.${'$'}${'$'} /run/om-open/url.${'$'}${'$'}
-                        exit ;;
-                esac
-            done
-            exit 1
-            """.trimIndent() + "\n"
-        )
+        open.writeText(OPENER)
         open.setExecutable(true, false)
     }
+
+    private val OPENER = """
+        #!/bin/sh
+        # Asks OpenManager to open an address in the phone's browser, or a file or folder of its storage.
+        for a in "${'$'}@"; do
+            case "${'$'}a" in
+                http://*|https://*) ;;
+                -*) continue ;;
+                *) a=${'$'}(readlink -f -- "${'$'}a") && [ -e "${'$'}a" ] || continue ;;
+            esac
+            printf '%s' "${'$'}a" > /run/om-open/.${'$'}${'$'} && mv /run/om-open/.${'$'}${'$'} /run/om-open/url.${'$'}${'$'}
+            exit
+        done
+        exit 1
+        """.trimIndent() + "\n"
 
     /** Alpine has no access to Android's resolver: the DNS servers of the current network. */
     private fun writeDns(
@@ -244,6 +253,7 @@ object OmLinux {
     fun prepareSession(context: Context): File? {
         if (toolsDir(context).list().isNullOrEmpty() || abi(context) == null) return null
         writeDns(context)
+        writeOpener(rootfs(context))
         refreshLinks(context)
         OmLinuxLinks.start(context)
         return binDir(context)
@@ -283,23 +293,28 @@ object OmLinux {
         else listOf("--system", system, "sh", "-c", "set -e\n$script")
         return runProcess(
             listOf(launcher(context).path, "om-linux") + command,
-            env + mapOf("OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb"),
+            env + mapOf(
+                "OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb",
+                "LANGUAGE" to Locale.getDefault().run { language + if (country.isEmpty()) "" else "_$country" }
+            ),
             dir(context), onLine = onLine
         )
     }
 
     /** Runs an installed command of the terminal (`agy --version`). */
-    suspend fun runTool(context: Context, command: String): String {
+    suspend fun runTool(
+        context: Context, command: String, env: Map<String, String> = emptyMap(), input: String = "", onLine: (String) -> Unit = {}
+    ): String {
         // Without a terminal since the app was updated, they still point to the old version.
-        refreshLinks(context)
+        prepareSession(context)
         return runProcess(
             listOf("/system/bin/sh", "-c", command),
-            mapOf(
+            env + mapOf(
                 "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb",
                 "PATH" to "${binDir(context)}:${System.getenv("PATH") ?: "/system/bin"}"
             ),
-            dir(context)
-        ) {}
+            dir(context), input.toByteArray(), onLine
+        )
     }
 
     /**
@@ -326,7 +341,7 @@ object OmLinux {
             try {
                 awaitCancellation()
             } finally {
-                process.destroy()
+                end(process)
             }
         }
         try {
@@ -349,6 +364,22 @@ object OmLinux {
             watcher.cancel()
         }
     }
+
+    /**
+     * proot ignores the signal that `destroy()` sends, and what it runs would go on by itself: with
+     * this one it ends everything it started.
+     */
+    private fun end(process: Process) {
+        val isRunning = runCatching { process.exitValue() }.isFailure
+        if (isRunning) {
+            pidOf(process.toString())?.let { pid -> runCatching { Os.kill(pid, OsConstants.SIGABRT) } }
+        }
+        process.destroy()
+    }
+
+    /** Android does not give it in another way: `Process[pid=1234, hasExited=false]`. */
+    internal fun pidOf(process: String): Int? =
+        Regex("\\b(?:pid|id)=(\\d+)").find(process)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 1 }
 
     private fun readOutput(process: Process, onLine: (String) -> Unit): String {
         val output = StringBuilder()

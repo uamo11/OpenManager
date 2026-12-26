@@ -34,16 +34,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.cloud.OmCloudActivity
 import me.zhanghai.android.files.extensions.OmActionExecutor
 import me.zhanghai.android.files.extensions.OmActionType
 import me.zhanghai.android.files.extensions.OmBundledPlugins
 import me.zhanghai.android.files.extensions.OmIconTile
 import me.zhanghai.android.files.extensions.OmMediaCache
 import me.zhanghai.android.files.extensions.OmPluginAction
+import me.zhanghai.android.files.extensions.OmPluginActionUi
 import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmPluginManifest
 import me.zhanghai.android.files.extensions.OmPluginSetting
 import me.zhanghai.android.files.extensions.OmTool
+import me.zhanghai.android.files.extensions.textFor
 import me.zhanghai.android.files.proxycheck.ProxyCheckActivity
 import me.zhanghai.android.files.terminal.ScriptExecutionManager
 import me.zhanghai.android.files.terminal.TerminalActivity
@@ -51,6 +54,7 @@ import me.zhanghai.android.files.terminal.TerminalStatus
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.escapeShellArg
+import me.zhanghai.android.files.voices.OmVoicesActivity
 import java.io.File
 
 /** Everything the user sees of the plugins' programs: installing, opening, packages, side bar. */
@@ -73,16 +77,22 @@ object OmToolUi {
 
     /** It has something to open: a session in a folder, or a screen of its own. */
     fun canOpen(manifest: OmPluginManifest): Boolean =
-        manifest.tool != null && (folderAction(manifest) != null || manifest.tool.isLocked)
+        manifest.tool != null && (folderAction(manifest) != null || manifest.tool.ui.isNotEmpty())
+
+    /** It is only used from the menu of the files it works with: there is nothing to open. */
+    fun isOnlyForFiles(manifest: OmPluginManifest): Boolean =
+        manifest.tool != null && !canOpen(manifest) && manifest.tool.packageManager.isEmpty()
 
     /** The names of the settings that several tools share, in the phone's language. */
     fun settingTitle(context: Context, manifest: OmPluginManifest, setting: OmPluginSetting): String =
         SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.first) }
-            ?: OmBundledPlugins.settingTitle(context, manifest.id, setting.key) ?: setting.title
+            ?: OmBundledPlugins.settingTitle(context, manifest.id, setting.key)
+            ?: manifest.translations.textFor("setting.${setting.key}") ?: setting.title
 
     fun settingDescription(context: Context, manifest: OmPluginManifest, setting: OmPluginSetting): String =
         SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.second) }
-            ?: OmBundledPlugins.settingDescription(context, manifest.id, setting.key) ?: setting.description
+            ?: OmBundledPlugins.settingDescription(context, manifest.id, setting.key)
+            ?: manifest.translations.textFor("setting.${setting.key}.description") ?: setting.description
 
     private val SETTING_TEXTS = mapOf(
         SETTING_START_DIR to (R.string.om_tool_set_start_dir to R.string.om_tool_set_start_dir_desc),
@@ -99,22 +109,31 @@ object OmToolUi {
      * Opens the program, or offers to install it first. [folder]: where the user is; the folder of
      * its settings wins unless [isFolderChosen].
      */
-    fun open(activity: AppCompatActivity, manifest: OmPluginManifest, folder: String?, isFolderChosen: Boolean = false) {
+    fun open(
+        activity: AppCompatActivity, manifest: OmPluginManifest, folder: String?, isFolderChosen: Boolean = false,
+        action: OmPluginAction? = folderAction(manifest)
+    ) {
         if (!OmTools.isReady(activity, manifest)) {
-            confirmInstall(activity, manifest) { open(activity, manifest, folder, isFolderChosen) }
+            confirmInstall(activity, manifest) { open(activity, manifest, folder, isFolderChosen, action) }
             return
         }
-        if (manifest.tool?.ui == OmTool.UI_PROXY_CHECK) {
-            activity.startActivity(ProxyCheckActivity.createIntent(activity, manifest.id))
+        val screen = when (manifest.tool?.ui) {
+            OmTool.UI_PROXY_CHECK -> ProxyCheckActivity.createIntent(activity, manifest.id)
+            OmTool.UI_CLOUD -> OmCloudActivity.createIntent(activity)
+            OmTool.UI_VOICES -> OmVoicesActivity.createIntent(activity)
+            else -> null
+        }
+        if (screen != null) {
+            activity.startActivity(screen)
             return
         }
-        val action = folderAction(manifest)
         if (action == null) {
             if (manifest.tool?.packageManager == OmTool.PACKAGE_MANAGER_UV) showPackages(activity, manifest)
+            else if (isOnlyForFiles(manifest)) showHowToUse(activity, manifest)
             return
         }
         if (manifest.tool?.isSystem == true && !OmLinux.isAccessChosen(activity, manifest.id)) {
-            askAccess(activity, manifest) { open(activity, manifest, folder, isFolderChosen) }
+            askAccess(activity, manifest) { open(activity, manifest, folder, isFolderChosen, action) }
             return
         }
         val settings = OmPluginManager.settingsFor(manifest.id)
@@ -122,8 +141,27 @@ object OmToolUi {
         val target = systemFolder(activity, manifest, folder.takeIf { isFolderChosen }) ?: sequenceOf(own, folder ?: panelFolder, @Suppress("DEPRECATION") Environment.getExternalStorageDirectory().path)
             .filterNotNull().firstOrNull { it != "/" && File(it).isDirectory } ?: "/"
         if (own != null && target != own) activity.toast(activity.getString(R.string.om_tool_folder_missing_format, own))
+        OmPluginActionUi.ask(activity, manifest, action) { start(activity, manifest, action, target, settings, it) }
+    }
+
+    private fun showHowToUse(activity: AppCompatActivity, manifest: OmPluginManifest) {
+        val actions = manifest.actions.filter { it.type == OmActionType.FILE_ACTION }.joinToString("\n\n") { action ->
+            val extensions = action.extensions.take(14).joinToString(", ") + if (action.extensions.size > 14) "…" else ""
+            "• " + OmPluginActionUi.title(activity, manifest, action) + if (extensions.isEmpty()) "" else "\n$extensions"
+        }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(manifest.name)
+            .setMessage(activity.getString(R.string.om_tool_how_text) + "\n\n" + actions)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    private fun start(
+        activity: AppCompatActivity, manifest: OmPluginManifest, action: OmPluginAction, target: String,
+        settings: Map<String, String>, inputs: Map<String, String>
+    ) {
         runCatching {
-            val (run, cwd) = OmActionExecutor.buildTerminalInvocation(action, target, settings)
+            val (run, cwd) = OmActionExecutor.buildTerminalInvocation(action, target, settings, inputs)
             // They take a couple of seconds to draw their screen.
             val opening = TerminalStatus.format(
                 TerminalStatus.Mark.INFO, activity.getString(R.string.om_tool_opening_format, manifest.name)

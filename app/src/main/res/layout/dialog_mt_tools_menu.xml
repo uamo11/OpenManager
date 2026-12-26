@@ -358,6 +358,35 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <!-- Compartir por enlace -->
+            <LinearLayout
+                android:id="@+id/toolShareLink"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/ivShareLinkIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/om_qr_code"
+                    app:tint="#E0E0E0" />
+
+                <TextView
+                    android:id="@+id/tvShareLinkLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="16dp"
+                    android:text="@string/om_web_share_action"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
             <!-- Copiar ruta -->
             <LinearLayout
                 android:id="@+id/toolCopyPath"

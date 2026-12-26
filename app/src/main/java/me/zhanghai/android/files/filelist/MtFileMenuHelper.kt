@@ -26,8 +26,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isVisible
 import me.zhanghai.android.files.R
-import me.zhanghai.android.files.extensions.OmActionExecutor
-import me.zhanghai.android.files.extensions.OmPluginAction
+import me.zhanghai.android.files.extensions.OmPluginActionUi
 import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmRunnerKind
 import me.zhanghai.android.files.file.FileItem
@@ -37,10 +36,11 @@ import me.zhanghai.android.files.file.formatMtDate
 import me.zhanghai.android.files.file.formatSelectionSize
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
-import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.dismissSafely
+import me.zhanghai.android.files.util.startActivitySafe
+import me.zhanghai.android.files.webaccess.WebAccessActivity
 
 object MtFileMenuHelper {
 
@@ -363,10 +363,11 @@ object MtFileMenuHelper {
         dialog: AppCompatDialog
     ) {
         val isDirectory = file.attributes.isDirectory
-        val actions = if (isDirectory) OmPluginManager.folderActions() else {
+        // One row for each plugin: with several actions, it asks which.
+        val actions = (if (isDirectory) OmPluginManager.folderActions() else {
             OmPluginManager.fileActionsFor(file.extension)
                 .filter { (_, action) -> action.runner.kind == OmRunnerKind.TERMINAL_COMMAND }
-        }
+        }).groupBy({ it.first }, { it.second }).toList()
         if (actions.isEmpty()) return
         val context = root.context
         fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
@@ -378,7 +379,7 @@ object MtFileMenuHelper {
         val ripple = TypedValue().also {
             context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
         }.resourceId
-        for ((plugin, action) in actions) {
+        for ((plugin, choices) in actions) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -386,31 +387,19 @@ object MtFileMenuHelper {
                 setBackgroundResource(ripple)
                 setOnClickListener {
                     dialog.dismissSafely()
-                    if (isDirectory && plugin.tool != null) {
-                        val activity = fragment.activity as? androidx.appcompat.app.AppCompatActivity
-                        activity?.let { OmToolUi.open(it, plugin, file.path.toString(), isFolderChosen = true) }
-                    } else if (plugin.tool != null) {
-                        val activity = fragment.activity as? androidx.appcompat.app.AppCompatActivity
-                        activity?.let {
-                            OmToolUi.runOnFile(it, plugin, file.path.toString()) { runPluginAction(fragment, file, plugin, action) }
-                        }
-                    } else {
-                        runPluginAction(fragment, file, plugin, action)
+                    (fragment.activity as? androidx.appcompat.app.AppCompatActivity)?.let {
+                        OmPluginActionUi.choose(it, plugin, choices, file.path.toString())
                     }
                 }
             }
             row.addView(if (plugin.tool != null) OmToolUi.icon(context, plugin, 24) else ImageView(context).apply {
                 setImageResource(
-                    if (action.icon == "terminal") R.drawable.terminal_icon_white_24dp else R.drawable.ic_perf_bolt_24dp
+                    if (choices[0].icon == "terminal") R.drawable.terminal_icon_white_24dp else R.drawable.ic_perf_bolt_24dp
                 )
                 imageTintList = ColorStateList.valueOf(0xFFE0E0E0.toInt())
             }, LinearLayout.LayoutParams(dp(22), dp(22)))
             row.addView(TextView(context).apply {
-                text = if (plugin.tool != null) context.getString(R.string.om_tool_open_in_format, plugin.name)
-                else {
-                    val title = me.zhanghai.android.files.extensions.OmBundledPlugins.actionTitle(context, plugin, action)
-                    "$title · ${plugin.name}"
-                }
+                text = OmPluginActionUi.menuTitle(context, plugin, choices)
                 setTextColor(Color.WHITE)
                 textSize = 14f
                 setPaddingRelative(dp(12), 0, 0, 0)
@@ -431,30 +420,6 @@ object MtFileMenuHelper {
             root.childCount - 1,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
         )
-    }
-
-    private fun runPluginAction(
-        fragment: FileListFragment,
-        file: FileItem,
-        plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
-        action: OmPluginAction
-    ) {
-        val context = fragment.context ?: return
-        runCatching {
-            val settings = me.zhanghai.android.files.extensions.OmPluginManager.settingsFor(plugin.id)
-            val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, file.path.toString(), settings)
-            val forceRoot = settings["use_root"]?.equals("true", ignoreCase = true)
-            fragment.startActivity(
-                TerminalActivity.createIntent(
-                    context,
-                    path = cwd,
-                    command = command,
-                    forceRoot = if (forceRoot == true) true else null
-                )
-            )
-        }.onFailure {
-            Toast.makeText(context, it.message ?: it.toString(), Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun showToolsMenu(
@@ -628,6 +593,20 @@ object MtFileMenuHelper {
         toolCopyPath.setOnClickListener {
             dialog.dismissSafely()
             fragment.copyPath(file)
+        }
+
+        // Compartir por enlace
+        val toolShareLink = view.findViewById<LinearLayout>(R.id.toolShareLink)
+        val shared = if (isArchivePath || isBlockPartition) emptyList()
+        else targetFiles.filter { it.path.isLinuxPath }.map { it.path.toFile() }.filter { it.canRead() }
+        if (shared.size == targetFiles.size && shared.mapTo(HashSet()) { it.parent }.size == 1) {
+            toolShareLink.setOnClickListener {
+                dialog.dismissSafely()
+                fragment.startActivitySafe(WebAccessActivity.createShareIntent(context, shared.map { it.path }))
+            }
+        } else {
+            toolShareLink.alpha = 0.4f
+            toolShareLink.isEnabled = false
         }
 
         val isApk = !isDirectory && file.name.endsWith(".apk", ignoreCase = true)

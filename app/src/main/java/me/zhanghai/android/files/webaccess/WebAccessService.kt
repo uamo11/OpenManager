@@ -26,6 +26,7 @@ import me.zhanghai.android.files.util.NotificationChannelTemplate
 import me.zhanghai.android.files.util.NotificationTemplate
 import me.zhanghai.android.files.util.WakeWifiLock
 import me.zhanghai.android.files.util.getLocalAddress
+import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.Executors
 
@@ -54,7 +55,9 @@ class WebAccessService : Service() {
         val url: String? = null,
         val code: String? = null,
         val locked: Boolean = false,
-        val error: String? = null
+        val error: String? = null,
+        /** The only files that can be seen, or null for all the storage. */
+        val shared: List<String>? = null
     ) {
         /** The address with the code, to open directly (copied or shared on purpose by the user). */
         val directLink: String? get() = if (url != null && code != null) "$url/?k=$code" else null
@@ -72,11 +75,23 @@ class WebAccessService : Service() {
         wakeWifiLock = WakeWifiLock(WebAccessService::class.java.simpleName)
         wakeWifiLock.isAcquired = true
         startForeground(NotificationIds.WEB_ACCESS, buildNotification(Status()))
-        executor.execute { startServer() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) stopSelf()
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val shared = intent?.getStringArrayListExtra(EXTRA_SHARED)
+        // The address of what was shared before is no longer the one to show.
+        if (shared != null) _status.value = Status()
+        executor.execute {
+            // Opening the screen again does not change the code. Other files do.
+            if (server != null && shared == null) return@execute
+            server?.stop()
+            server = null
+            startServer(shared)
+        }
         return START_NOT_STICKY
     }
 
@@ -96,15 +111,15 @@ class WebAccessService : Service() {
         _status.value = Status()
     }
 
-    private fun startServer() {
+    private fun startServer(shared: List<String>?) {
         val status = try {
             val index = assets.open("om_web/index.html").use { it.readBytes().toString(Charsets.UTF_8) }
             val code = WebAccessServer.newCode()
             val device = listOfNotNull(Build.MANUFACTURER?.replaceFirstChar { it.uppercase() }, Build.MODEL)
                 .distinct().joinToString(" ")
             @Suppress("DEPRECATION")
-            val root = Environment.getExternalStorageDirectory()
-            val webServer = WebAccessServer(root, code, index, device)
+            val root = shared?.let { File(it.first()).parentFile } ?: Environment.getExternalStorageDirectory()
+            val webServer = WebAccessServer(root, code, index, device, shared?.mapTo(HashSet()) { File(it).name })
             webServer.onLocked = { mainExecutorCompat.execute { publish(_status.value!!.copy(locked = true)) } }
             webServer.start()
             server = webServer
@@ -114,7 +129,7 @@ class WebAccessService : Service() {
                 return
             }
             val host = InetAddress::class.getLocalAddress()?.hostAddress
-            Status(running = true, url = host?.let { "http://$it:${webServer.port}" }, code = code)
+            Status(running = true, url = host?.let { "http://$it:${webServer.port}" }, code = code, shared = shared)
         } catch (e: Exception) {
             Status(error = e.message ?: e.toString())
         }
@@ -140,6 +155,8 @@ class WebAccessService : Service() {
             this, 1, Intent(this, WebAccessService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val title = if (status.shared == null) getString(R.string.om_web_access_title)
+        else getString(R.string.om_web_share_active_format, sharedNames(status.shared))
         val text = when {
             status.locked -> getString(R.string.om_web_access_locked)
             status.url != null -> getString(R.string.om_web_access_notification_text, status.url, status.code)
@@ -147,6 +164,7 @@ class WebAccessService : Service() {
             else -> getString(R.string.om_web_access_starting)
         }
         return webAccessNotificationTemplate.createBuilder(this)
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
@@ -160,9 +178,19 @@ class WebAccessService : Service() {
         private val _status = MutableLiveData(Status())
         val status: LiveData<Status> get() = _status
 
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, WebAccessService::class.java))
+        private const val EXTRA_SHARED = "me.zhanghai.android.files.webaccess.extra.SHARED"
+
+        /** [shared]: files and folders of the same folder, or null for all the storage. */
+        fun start(context: Context, shared: List<String>? = null) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, WebAccessService::class.java).apply {
+                    if (shared != null) putStringArrayListExtra(EXTRA_SHARED, ArrayList(shared))
+                }
+            )
         }
+
+        fun sharedNames(shared: List<String>): String =
+            File(shared.first()).name + if (shared.size > 1) " +${shared.size - 1}" else ""
 
         fun stop(context: Context) {
             context.stopService(Intent(context, WebAccessService::class.java))

@@ -28,7 +28,7 @@ class OmCodeLanguage(
     private val theme: EditorTheme,
     private val highlighting: Boolean,
     private val autoClosePairs: Boolean,
-    /** Suggestions while typing (XML, Smali); off in performance mode. */
+    /** Suggestions while typing; off in performance mode. */
     private val autoComplete: Boolean = true
 ) : EmptyLanguage() {
 
@@ -89,13 +89,30 @@ class OmCodeLanguage(
             }
         }
         before.append(content.getLine(line), 0, column)
-        val suggestions = OmCompletionProvider.suggest(before, language)
+        val suggestions = if (OmCompletionProvider.hasOwnRules(language)) OmCompletionProvider.suggest(before, language)
+        else if (OmCompletionProvider.wordPrefix(before) == null) return
+        else OmCompletionProvider.suggestWords(before, language, nearbyLines(content, line))
         if (suggestions.isEmpty()) return
         val items = ArrayList<CompletionItem>(suggestions.size)
         for (s in suggestions) {
             items += SimpleCompletionItem(s.label, s.detail, s.prefixLength, s.commit)
         }
         publisher.addItems(items)
+    }
+
+    /** The lines around [line], the closest first, without the very long ones. */
+    private fun nearbyLines(content: ContentReference, line: Int): Sequence<CharSequence> = sequence {
+        var chars = 0
+        for (distance in 0..OmCompletionProvider.MAX_NEARBY_LINES) {
+            for (l in if (distance == 0) intArrayOf(line) else intArrayOf(line - distance, line + distance)) {
+                if (l < 0 || l >= content.lineCount) continue
+                val count = content.getColumnCount(l)
+                if (count > FastSyntaxScanner.HUGE_LINE_CHARS) continue
+                chars += count
+                if (chars > OmCompletionProvider.MAX_NEARBY_CHARS) return@sequence
+                yield(content.getLine(l))
+            }
+        }
     }
 
     private inner class Analyzer : SimpleAnalyzeManager<Unit>() {

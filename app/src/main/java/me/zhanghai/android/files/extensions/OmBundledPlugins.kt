@@ -62,7 +62,7 @@ object OmBundledPlugins {
         when (manifest.id) {
             PYTHON -> context.getString(R.string.om_plugin_python_run)
             TRANSLATOR -> context.getString(R.string.om_editor_action_translate)
-            else -> action.title
+            else -> manifest.translations.textFor("action.${action.id}") ?: action.title
         }
 
     fun settingTitle(context: Context, pluginId: String, key: String): String? =
@@ -71,8 +71,8 @@ object OmBundledPlugins {
     fun settingDescription(context: Context, pluginId: String, key: String): String? =
         SETTING_TEXTS["$pluginId/$key"]?.let { context.getString(it.second) }
 
-    fun optionLabel(context: Context, pluginId: String, key: String, option: String): String? =
-        if (pluginId != PYTHON || key != "engine") null else when (option) {
+    fun optionLabel(context: Context, manifest: OmPluginManifest, key: String, option: String): String? =
+        if (manifest.id != PYTHON || key != "engine") manifest.translations.textFor("option.$key.$option") else when (option) {
             "auto" -> context.getString(R.string.om_plugin_python_engine_auto)
             "embedded" -> context.getString(R.string.om_plugin_python_engine_embedded)
             "system" -> context.getString(R.string.om_plugin_python_engine_system)

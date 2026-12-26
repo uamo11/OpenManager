@@ -37,11 +37,13 @@ import java.net.UnknownHostException
 import java.time.Instant
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.TimeUnit
 import java8.nio.channels.SeekableByteChannel
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.okHttpClient
+import me.zhanghai.android.files.cloud.OmCloud
 import me.zhanghai.android.files.provider.common.DelegateOutputStream
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedOutputStream
@@ -74,6 +76,8 @@ object Client {
 
     @Throws(IOException::class)
     private fun getClient(authority: Authority): OkHttpClient {
+        val isCloud = OmCloud.isOwn(authority)
+        if (isCloud) OmCloud.ensureRunning(authority)
         synchronized(clients) {
             var client = clients[authority]
             if (client == null) {
@@ -85,6 +89,8 @@ object Client {
                     .cookieJar(MemoryCookieJar())
                     .addNetworkInterceptor(authenticatorInterceptor)
                     .authenticator(authenticatorInterceptor)
+                    // It answers to an upload when the cloud drive has the whole file.
+                    .apply { if (isCloud) readTimeout(30, TimeUnit.MINUTES) }
                     .build()
                 clients[authority] = client
             }

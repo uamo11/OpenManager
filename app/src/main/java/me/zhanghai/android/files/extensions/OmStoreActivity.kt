@@ -656,6 +656,7 @@ open class OmStoreActivity : AppActivity() {
         when {
             !OmTools.isReady(this, m) -> R.string.install
             OmToolUi.canOpen(m) -> R.string.om_action_open
+            OmToolUi.isOnlyForFiles(m) -> R.string.om_tool_how
             else -> R.string.om_pip_title
         }
     )
@@ -1211,7 +1212,7 @@ open class OmStoreActivity : AppActivity() {
                         val rb = RadioButton(this).apply {
                             id = View.generateViewId()
                             text = if (m.isTranslator && def.key == "default_lang") OmTranslateLanguages.displayName(opt)
-                            else OmBundledPlugins.optionLabel(this@OmStoreActivity, m.id, def.key, opt) ?: opt
+                            else OmBundledPlugins.optionLabel(this@OmStoreActivity, m, def.key, opt) ?: opt
                             setTextColor(palette.textPrimary)
                             isChecked = (opt == value)
                         }

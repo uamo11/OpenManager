@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.cloud.OmCloud
 import me.zhanghai.android.files.extensions.OmExtensionStorage
 import me.zhanghai.android.files.extensions.OmFormatException
 import me.zhanghai.android.files.extensions.OmJson
@@ -34,6 +35,7 @@ import me.zhanghai.android.files.extensions.OmRegistryItem
 import me.zhanghai.android.files.extensions.OmTool
 import me.zhanghai.android.files.extensions.requireString
 import me.zhanghai.android.files.proxycheck.ProxyCheck
+import me.zhanghai.android.files.voices.OmVoices
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -157,8 +159,9 @@ object OmTools {
             )
         )
         OmLinux.dir(context).mkdirs()
+        var released = ""
         if (tool.isAndroid) {
-            installAndroid(context, manifest, tool) { show(R.string.om_tool_step_program, it) }
+            released = installAndroid(context, manifest, tool) { show(R.string.om_tool_step_program, it) }
         } else if (tool.isSystem) {
             show(R.string.om_tool_step_program)
             OmLinux.ensureSystem(context, manifest.id, tool.images.getValue(OmLinux.abi(context)!!)) {
@@ -173,10 +176,12 @@ object OmTools {
             OmLinux.ensureInstalled(context) { show(R.string.om_tool_step_linux, it) }
             show(R.string.om_tool_step_packages)
             if (tool.packages.isNotEmpty()) {
-                OmLinux.runScript(context, "apk add -q --no-progress ${tool.packages.joinToString(" ")}")
+                // As a group of its own: removing the plugin removes what nobody else needs.
+                OmLinux.runScript(context, "apk add -q --no-progress -U -u -t ${packageGroup(manifest.id)} ${tool.packages.joinToString(" ")}")
             }
             show(R.string.om_tool_step_program)
-            OmLinux.runScript(context, tool.install, tool.env + settingsOf(manifest)) { line ->
+            val env = tool.env + settingsOf(manifest) + (EXTRA_GROUP to packageGroup(manifest.id) + "-extra")
+            OmLinux.runScript(context, tool.install, env) { line ->
                 show(R.string.om_tool_step_program, percentOf(line), if (percentOf(line) < 0) line else "")
             }
         }
@@ -184,23 +189,28 @@ object OmTools {
         for ((name, program) in tool.commands) {
             if (!exists(context, manifest.id, tool, program)) throw IOException("$name was not installed")
         }
-        val output = if (tool.isLocked) {
-            // Not a command of the terminal, and never without its lock, not even now.
+        val output = if (tool.ui == OmTool.UI_PROXY_CHECK) {
+            // Never without its lock, not even now.
             OmLinux.runLocked(context, program(context, manifest)!!, listOf("version"))
+        } else if (tool.isLocked) {
+            released
         } else {
             writeCommands(context, manifest, tool)
             if (tool.version.isNotEmpty()) OmLinux.runTool(context, tool.version) else ""
         }
         versionFile(context, manifest.id).apply { parentFile!!.mkdirs() }
             .writeText(versionOf(output))
+        if (tool.ui == OmTool.UI_VOICES) OmVoices.setOffered(context, true)
     }
+
+    private fun packageGroup(pluginId: String) = ".$pluginId"
 
     private fun settingsOf(manifest: OmPluginManifest): Map<String, String> =
         OmPluginManager.settingsFor(manifest.id).mapKeys { "SETTING_${it.key.uppercase(Locale.ROOT)}" }
 
     private suspend fun installAndroid(
         context: Context, manifest: OmPluginManifest, tool: OmTool, onProgress: (Int) -> Unit
-    ) {
+    ): String {
         val release = withContext(Dispatchers.IO) { readRelease(context, tool) }
         val url = release.requireString("url")
         if (!OmPackageSecurity.isSafeHttpsUrl(url)) throw OmFormatException("Address not allowed: $url")
@@ -219,6 +229,7 @@ object OmTools {
             if (!staging.renameTo(dir)) throw IOException("Cannot create $dir")
             releaseFile(context, manifest.id).apply { parentFile!!.mkdirs() }.writeText(sha512)
             File(OmLinux.dir(context), "home").mkdirs()
+            return release.requireString("version")
         } finally {
             archive.delete()
             OmLinux.deleteTree(staging)
@@ -289,11 +300,21 @@ object OmTools {
         val installation = synchronized(jobs) { jobs[manifest.id] }
         installation?.cancelAndJoin()
         if (tool.ui == OmTool.UI_PROXY_CHECK) ProxyCheck.clear(context)
+        if (tool.ui == OmTool.UI_VOICES) {
+            OmVoices.setOffered(context, false)
+            OmVoices.clear(context)
+        }
+        if (tool.ui == OmTool.UI_CLOUD) OmCloud.clear()
         lock.withLock {
             val files = filesOf(context, manifest)
             val hadAlpine = OmLinux.isInstalled(context)
             OmLinux.stopProcesses(files)
             for (file in files) OmLinux.deleteTree(file)
+            if (tool.runtime == OmTool.LINUX && OmLinux.isInstalled(context)) {
+                val group = packageGroup(manifest.id)
+                // One that was never installed is an error for apk.
+                runCatching { OmLinux.runScript(context, "for g in $group $group-extra; do apk del -q --no-progress ${'$'}g || :; done") }
+            }
             if (OmLinux.dir(context).isDirectory) {
                 if (hadAlpine && !OmLinux.isInstalled(context)) {
                     for (name in SHARED_COMMANDS) File(OmLinux.toolsDir(context), name).delete()
@@ -355,6 +376,8 @@ object OmTools {
         PERCENT.findAll(line).lastOrNull()?.groupValues?.get(1)?.toDoubleOrNull()?.toInt()?.takeIf { it in 0..100 } ?: -1
 
     private const val TAG = "OMTools"
+    /** The group for the packages that an install script adds by itself: `apk add -t "$EXTRA_GROUP" ...`. */
+    private const val EXTRA_GROUP = "EXTRA_GROUP"
     /** Settings, sessions and sign-ins that the first versions of these plugins do not list. */
     private val SAVED_FILES = mapOf(
         "org.openmanager.opencode" to listOf(

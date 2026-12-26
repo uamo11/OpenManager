@@ -265,6 +265,87 @@ class OmToolTest {
         }
     }
 
+    /** 3.8.20: actions that ask for something first, and texts in the language of the phone. */
+    @Test
+    fun anActionAsksForItsInputs() {
+        fun convert(command: String, inputs: String, key: String = "setting.quality") = OmPluginManifest.parse(
+            """
+            {"format": "omplugin", "schemaVersion": 1, "id": "org.test.ff", "name": "FF", "version": "1.0.0",
+             "permissions": ["terminal.exec", "network.https"], "tool": $TOOL,
+             "translations": {"es": {"action.convert": "Convertir", "$key": "Calidad"}},
+             "actions": [{"id": "convert", "type": "file_action", "title": "Convert", "extensions": ["mp4"], "menuOnly": true,
+                          "inputs": $inputs, "runner": {"kind": "terminal_command", "commandTemplate": "$command"}}]}
+            """.trimIndent()
+        )
+        val quality = """[{"key": "quality", "title": "Quality", "type": "select", "options": ["high", "low"], "defaultValue": "high"},
+            {"key": "link", "title": "Link", "type": "link"}]"""
+        val manifest = convert("ai convert {input.quality} {path} {input.link}", quality)
+        OmPackageSecurity.validatePluginManifest(manifest)
+        assertEquals(manifest, OmPluginManifest.parse(manifest.toJson().toString()))
+        assertTrue(manifest.actions.single().isMenuOnly)
+        assertTrue(OmToolUi.isOnlyForFiles(manifest))
+        val (command, _) = OmActionExecutor.buildTerminalInvocation(
+            manifest.actions.single(), "/sdcard/a b.mp4", emptyMap(), mapOf("quality" to "low", "link" to "https://x.y/?a=1&b=\$(reboot)")
+        )
+        assertTrue(command, "'https://x.y/?a=1&b=\$(reboot)'" in command)
+        assertTrue(command, "low" in command)
+        for (bad in listOf(
+            """[{"key": "a", "title": "A", "type": "folder"}]""", """[{"key": "a", "title": "A", "type": "select"}]""",
+            """[{"key": "A b", "title": "A"}]""", """[{"key": "a", "title": "A"}, {"key": "a", "title": "B"}]"""
+        )) {
+            assertTrue(bad, runCatching { OmPackageSecurity.validatePluginManifest(convert("ai {path}", bad)) }.isFailure)
+        }
+    }
+
+    @Test
+    fun aScreenOfTheAppNeedsItsProgram() {
+        fun check(ui: String, runtime: String, command: String, program: String) = runCatching {
+            val source = if (runtime == "android") "\"release\": \"https://a.b/{abi}.json\"" else "\"install\": \"true\""
+            val permissions = if (ui == "voices") "\"network.https\"" else "\"terminal.exec\", \"network.https\""
+            OmPackageSecurity.validatePluginManifest(OmPluginManifest.parse(
+                """{"format": "omplugin", "schemaVersion": 1, "id": "org.test.ui", "name": "UI", "version": "1.0.0",
+                    "permissions": [$permissions], "actions": [],
+                    "tool": {"runtime": "$runtime", "ui": "$ui", "abis": ["arm64-v8a"], $source, "commands": {"$command": "$program"}}}"""
+            ))
+        }.isSuccess
+        assertTrue(check("cloud", "linux", "rclone", "/usr/bin/rclone"))
+        assertTrue(check("voices", "android", "om-voices", "libsherpa-onnx-jni.so"))
+        assertFalse(check("cloud", "linux", "other", "/usr/bin/rclone"))
+        assertFalse(check("voices", "android", "om-voices", "libother.so"))
+        assertFalse(check("voices", "linux", "om-voices", "/usr/lib/libsherpa-onnx-jni.so"))
+        assertFalse(check("other", "linux", "rclone", "/usr/bin/rclone"))
+    }
+
+    @Test
+    fun onlyFilesOfTheStorageAreOpened() {
+        val storage = java.nio.file.Files.createTempDirectory("storage").toFile().canonicalFile
+        val outside = File.createTempFile("private", ".txt")
+        try {
+            val result = File(storage, "a b.pdf").apply { writeText("x") }
+            File(storage, "app.APK").writeText("x")
+            java.nio.file.Files.createSymbolicLink(File(storage, "link.txt").toPath(), outside.toPath())
+            assertEquals(result, OmLinuxLinks.sharedFile(result.path, storage.path))
+            assertEquals(result, OmLinuxLinks.sharedFile("/sdcard/a b.pdf", storage.path))
+            assertEquals(storage, OmLinuxLinks.sharedFile("/sdcard", storage.path))
+            for (bad in listOf(
+                outside.path, "$storage/../${outside.name}", "$storage/app.APK", "$storage/link.txt", "$storage/missing", "a b.pdf", "/sdcardx"
+            )) {
+                assertNull(bad, OmLinuxLinks.sharedFile(bad, storage.path))
+            }
+        } finally {
+            storage.deleteRecursively()
+            outside.delete()
+        }
+    }
+
+    @Test
+    fun findsTheProcessToEnd() {
+        assertEquals(1234, OmLinux.pidOf("Process[pid=1234, hasExited=false]"))
+        assertEquals(77, OmLinux.pidOf("Process[pid=77]"))
+        assertNull(OmLinux.pidOf("java.lang.Process@1f2e"))
+        assertNull(OmLinux.pidOf("Process[pid=-1]"))
+    }
+
     @Test
     fun onlyWebAddressesReachTheBrowser() {
         assertTrue(OmLinuxLinks.isWebAddress("https://a.b/c?d=e"))

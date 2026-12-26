@@ -341,11 +341,21 @@ fn prepare_proc(dir: &Path) -> Vec<(PathBuf, &'static str)> {
     out
 }
 
-/// `xdg-open URL` (also `termux-open-url`): the app opens it in the browser.
+/// `xdg-open URL|FILE` (also `termux-open-url`): the app opens the address in the browser, and the
+/// file or folder itself.
 pub fn main_open(args: &[OsString]) -> i32 {
-    let url = args.iter().skip(1).map(|a| a.to_string_lossy()).find(|a| a.starts_with("https://") || a.starts_with("http://"));
-    let (Some(url), Some(dir)) = (url, dir()) else {
-        eprintln!("xdg-open: only http:// and https:// addresses");
+    let target = args.iter().skip(1).find_map(|a| {
+        let text = a.to_string_lossy();
+        if text.starts_with("https://") || text.starts_with("http://") {
+            return Some(text.into_owned());
+        }
+        if text.starts_with('-') {
+            return None;
+        }
+        std::fs::canonicalize(a).ok()?.to_str().map(str::to_string)
+    });
+    let (Some(url), Some(dir)) = (target, dir()) else {
+        eprintln!("xdg-open: it needs an address or a file that exists");
         return 1;
     };
     let folder = dir.join("open");

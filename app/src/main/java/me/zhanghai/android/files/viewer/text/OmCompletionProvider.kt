@@ -11,7 +11,8 @@ import java.util.Locale
  * Suggestions while typing, as MT Manager shows them (users ag14379030653050290, a875): in XML
  * (AndroidManifest.xml, layouts) tag names after `<`, `android:` attributes, and the values of an
  * attribute inside its quotes (`android:debuggable="` → `true`, `false`); in Smali directives and
- * Dalvik opcodes. Pure Kotlin, so the rules are unit tested; [OmCodeLanguage] turns the result into
+ * Dalvik opcodes; in the other languages the words of the text around the cursor and the ones of
+ * the language. Pure Kotlin, so the rules are unit tested; [OmCodeLanguage] turns the result into
  * the editor's completion items on the editor's completion thread.
  */
 object OmCompletionProvider {
@@ -33,7 +34,17 @@ object OmCompletionProvider {
     /** At most this many characters before the cursor are looked at for the enclosing XML tag. */
     const val MAX_CONTEXT_CHARS = 4_000
 
-    fun supports(language: SyntaxLanguage): Boolean =
+    /** With one letter almost every word would be offered. */
+    private const val MIN_WORD_PREFIX = 2
+
+    /** The lines on each side of the cursor whose words are offered, and how much is read of them. */
+    const val MAX_NEARBY_LINES = 1_000
+    const val MAX_NEARBY_CHARS = 100_000
+
+    fun supports(language: SyntaxLanguage): Boolean = hasOwnRules(language) || language.keywords.isNotEmpty()
+
+    /** XML and Smali: their suggestions depend on the place, not on the words of the text. */
+    fun hasOwnRules(language: SyntaxLanguage): Boolean =
         language == SyntaxLanguage.XML || language == SyntaxLanguage.SMALI
 
     /**
@@ -45,6 +56,53 @@ object OmCompletionProvider {
         SyntaxLanguage.SMALI -> suggestSmali(currentLine(textBefore))
         else -> emptyList()
     }
+
+    /**
+     * The words that start as the one being written at the end of [line]: first the ones of
+     * [nearby] (the lines around, the closest first), then the ones of the [language].
+     */
+    fun suggestWords(line: CharSequence, language: SyntaxLanguage, nearby: Sequence<CharSequence>): List<Suggestion> {
+        val prefix = wordPrefix(line) ?: return emptyList()
+        // Prose, not code.
+        language.commentLine?.let { if (line.trimStart().startsWith(it)) return emptyList() }
+        val found = LinkedHashMap<String, String>()
+        for (text in nearby) {
+            var i = 0
+            while (i < text.length && found.size < MAX_SUGGESTIONS) {
+                if (!isWordChar(text[i])) {
+                    i++
+                    continue
+                }
+                val start = i
+                while (i < text.length && isWordChar(text[i])) i++
+                // Shorter or the same: nothing to complete.
+                if (i - start <= prefix.length || i - start > MAX_WORD || !text.startsWith(prefix, start, ignoreCase = true)) continue
+                val word = text.subSequence(start, i).toString()
+                if (word !in language.keywords && word !in language.types) found[word] = ""
+            }
+            if (found.size >= MAX_SUGGESTIONS) break
+        }
+        for ((words, detail) in listOf(language.keywords to "keyword", language.types to "type")) {
+            for (word in words) {
+                if (word.length > prefix.length && word.all(::isWordChar) && word.startsWith(prefix, ignoreCase = true)) found[word] = detail
+            }
+        }
+        // What is written in the same case is more likely to be the one.
+        return found.entries.sortedByDescending { it.key.startsWith(prefix) }.take(MAX_SUGGESTIONS)
+            .map { Suggestion(it.key, it.key, prefix.length, it.value) }
+    }
+
+    /** The word being written at the end of [line], if there is enough of it. */
+    fun wordPrefix(line: CharSequence): String? {
+        var start = line.length
+        while (start > 0 && isWordChar(line[start - 1])) start--
+        if (line.length - start !in MIN_WORD_PREFIX..MAX_WORD || line[start].isDigit()) return null
+        return line.subSequence(start, line.length).toString()
+    }
+
+    private const val MAX_WORD = 80
+
+    private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '$'
 
     private fun currentLine(text: CharSequence): CharSequence {
         var i = text.length
