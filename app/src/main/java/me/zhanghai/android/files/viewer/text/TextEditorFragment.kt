@@ -15,6 +15,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -343,8 +344,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }.onFailure { android.util.Log.w("OMEditor", "floating menu not replaced", it) }
         // A jump made while a long text was still being laid out lands in the right place.
         editor.onLayoutReady = {
-            if (this::binding.isInitialized && revealWhenLaidOut) {
-                revealWhenLaidOut = false
+            if (this::binding.isInitialized && SystemClock.uptimeMillis() < revealUntil) {
+                revealUntil = 0L
                 runCatching { editor.ensureSelectionVisible() }
             }
         }
@@ -386,21 +387,20 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
     }
 
-    // Set when the cursor was moved while the editor was still laying out a long text.
-    private var revealWhenLaidOut = false
+    // Until when a finished layout scrolls to the cursor: set when the cursor was moved while the
+    // editor was still laying out a long text. A time and not a delayed message to forget it: the
+    // message could not be taken back in onDestroyView (the view has left its window by then), and
+    // it kept a closed document of 9 MB in memory (about 80 MB) for those 15 seconds.
+    private var revealUntil = 0L
 
     /** Puts the cursor at [line]:[column] and keeps it in view, also after a pending layout. */
     private fun selectAndReveal(line: Int, column: Int) {
         editor.setSelection(line, column, true)
         // The background layout of a long wrapped text may start just after this call.
         if (editor.isLayingOut || (editor.isWordwrap && editor.text.length > LONG_TEXT_CHARS)) {
-            revealWhenLaidOut = true
-            binding.zoomIndicator.removeCallbacks(forgetRevealRunnable)
-            binding.zoomIndicator.postDelayed(forgetRevealRunnable, 15_000)
+            revealUntil = SystemClock.uptimeMillis() + 15_000
         }
     }
-
-    private val forgetRevealRunnable = Runnable { revealWhenLaidOut = false }
 
     private val saveFontSizeRunnable = Runnable {
         context?.let { TextEditorSettings.setFontSize(it, currentFontSizeSp) }
@@ -538,7 +538,6 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (this::binding.isInitialized) {
             binding.zoomIndicator.removeCallbacks(hideZoomIndicatorRunnable)
             binding.zoomIndicator.removeCallbacks(saveFontSizeRunnable)
-            binding.zoomIndicator.removeCallbacks(forgetRevealRunnable)
             binding.root.viewTreeObserver.removeOnGlobalLayoutListener(imeLayoutListener)
             // Rotation or theme change: the new view continues with this document and its undo
             // history. Leaving the editor: nothing to keep.

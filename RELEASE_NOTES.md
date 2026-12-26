@@ -10,6 +10,7 @@
 - Una copia desde **WebDAV** que se corta por falta de respuesta también avisa: antes terminaba en silencio, como si la hubieras cancelado.
 - Una tarea que falla por falta de memoria se muestra como fallida, y ya no deja el teléfono despierto.
 - Editor de clases DEX: una clase muy grande ya no cierra la app al salir de ella, y **lo que has escrito se conserva al girar la pantalla**.
+- Al cerrar un **texto muy grande**, su memoria se libera enseguida: antes seguía ocupada hasta 15 segundos, y abrir varios seguidos la iba acumulando.
 - Pasar un script de CRLF a LF ya no estropea los que no están en UTF-8, como GBK o Latin-1.
 
 ### ⚡ Rendimiento
