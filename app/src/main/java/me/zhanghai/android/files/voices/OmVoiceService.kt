@@ -5,7 +5,6 @@
 
 package me.zhanghai.android.files.voices
 
-import android.app.Activity
 import android.content.Intent
 import android.media.AudioFormat
 import android.os.Bundle
@@ -17,6 +16,7 @@ import android.speech.tts.TextToSpeechService
 import android.speech.tts.Voice
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineTts
+import me.zhanghai.android.files.app.AppActivity
 import java.util.Locale
 
 /**
@@ -152,7 +152,7 @@ class OmVoiceService : TextToSpeechService() {
 }
 
 /** Android's settings ask an engine what it can speak before letting the user choose it. */
-class OmVoiceDataActivity : Activity() {
+class OmVoiceDataActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val voices = OmVoices.installed(this).map { id ->

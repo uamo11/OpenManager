@@ -572,7 +572,7 @@
             android:name="me.zhanghai.android.files.voices.OmVoiceDataActivity"
             android:enabled="false"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay">
+            android:theme="@style/Theme.MaterialFiles.Translucent">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
                 <category android:name="android.intent.category.DEFAULT" />
