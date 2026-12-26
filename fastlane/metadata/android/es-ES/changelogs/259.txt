@@ -1,5 +1,7 @@
-• App más ligera: las herramientas de Java (JAR a DEX, DEX a JAR, código Java) son un plugin que se descarga la primera vez que las usas (Android 7 o posterior)
-• Corregido: se cerraba con miles de archivos seleccionados o con una clase muy grande
-• Si un servidor FTP o WebDAV deja de responder durante una copia, ahora avisa
-• El editor de clases conserva lo escrito al girar la pantalla
-• Un texto muy grande libera su memoria al cerrarlo, y salir de la app ya no descarta las carpetas preparadas
+• Plugins nuevos: texto de imágenes (OCR), conversor de documentos, FFmpeg, yt-dlp, nubes, voces sin conexión y clases de Unity
+• Comparte archivos por enlace o QR en la misma Wi-Fi
+• El editor sugiere las palabras del archivo
+• Python Runner y Text Translator vienen con la app
+• App más ligera: las herramientas de Java son un plugin que se descarga una vez (Android 7 o posterior)
+• Corregido: se cerraba con miles de archivos seleccionados
+• Avisa si un servidor FTP o WebDAV deja de responder

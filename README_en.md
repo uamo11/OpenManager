@@ -121,7 +121,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 - Hex editor with a data inspector, and class-by-class compare of DEX and APK files.
 
 ### 📝 Code editor
-- Colors for 39 languages and formats, completion, and find and replace with regular expressions.
+- Colors for 39 languages and formats, suggestions from the language and from the words of the file, and find and replace with regular expressions.
 - Several open files, huge files read in parts, and encoding detection.
 - Your own colors and font, and a `.bak` copy when saving.
 
@@ -134,6 +134,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ### 🌐 Network and connections
 - **SFTP, FTP, SMB and WebDAV** as if they were folders. Videos play while they load.
 - **Access from the browser** of a PC on the same Wi-Fi, protected with a code.
+- **Share by link or QR** only the files you choose, with nothing to install on the other side.
 - **FTP server** with a QR code and temporary credentials.
 - **ADB and fastboot over USB**: control another phone with an OTG cable, without a PC.
 
@@ -176,6 +177,13 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | **Linux (Alpine)** | A very small Linux with bash, git, ssh and `apk` | `linux`, `bash`, `git`, `ssh`, `apk`… |
 | **Linux (Ubuntu)** | Ubuntu 26.04 LTS with `apt`. It only sees its own folder unless you give it more access | `ubuntu` |
 | **Pip (uv)** | Full Python with its packages | `python3`, `pip`, `uv` |
+| **Text from Images (OCR)** | Gets the text of photos and scanned PDFs, or makes a PDF with text | `ocr`, `tesseract` |
+| **Document Converter** | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls` and `.xlsx` to PDF, Word, Excel, web page or text | `document` |
+| **FFmpeg** | Converts, compresses and cuts video and sound | `media`, `ffmpeg`, `ffprobe` |
+| **yt-dlp** | Downloads videos and music into the folder you choose | `download`, `yt-dlp` |
+| **Cloud Drives (rclone)** | Dropbox, OneDrive, Google Drive, MEGA, pCloud, Box and Yandex Disk, as folders of the app | `rclone` |
+| **Offline Voices** | More than 160 offline voices for the reader and for the whole phone | |
+| **Unity · Il2Cpp Classes** | Classes, fields and methods of games made with Unity | `il2cpp` |
 | **Run Python** | Runs a `.py` from the file list | |
 | **Translator** | Translates the text you select in the editor, for free or with your own API | |
 | **NetVex** | Checks which proxies work and how fast | |

@@ -1,5 +1,7 @@
-• Smaller app: the Java tools (JAR to DEX, DEX to JAR, Java code) are now a plugin, downloaded once the first time you use them (Android 7 or later)
-• Fixed: closing with thousands of files selected, or with a very large class open
+• New plugins: text from images (OCR), document converter, FFmpeg, yt-dlp, cloud drives, offline voices and Unity classes
+• Share files by link or QR on the same Wi-Fi
+• The editor suggests the words of the file
+• Python Runner and Text Translator come with the app
+• Smaller app: the Java tools are now a plugin, downloaded once (Android 7 or later)
+• Fixed: closing with thousands of files selected or a very large class
 • A copy whose FTP or WebDAV server stops answering now says so
-• The class editor keeps what you typed when the screen turns
-• A closed long text frees its memory at once, and leaving the app no longer discards the folders it had ready

@@ -121,7 +121,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 - Editor hexadecimal con inspector de datos, y comparación de DEX y APK por clases.
 
 ### 📝 Editor de código
-- Colores para 39 lenguajes y formatos, autocompletado, búsqueda y reemplazo con expresiones regulares.
+- Colores para 39 lenguajes y formatos, sugerencias con las palabras del lenguaje y del archivo, búsqueda y reemplazo con expresiones regulares.
 - Varios archivos abiertos, archivos enormes por partes y detección de la codificación.
 - Tus colores y tu fuente, y copia `.bak` al guardar.
 
@@ -134,6 +134,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ### 🌐 Red y conexiones
 - **SFTP, FTP, SMB y WebDAV** como si fueran carpetas. Los vídeos se ven mientras cargan.
 - **Acceso desde el navegador** de un PC en la misma Wi-Fi, protegido con un código.
+- **Compartir por enlace o QR** solo los archivos que elijas, sin instalar nada en el otro equipo.
 - **Servidor FTP** con código QR y credenciales temporales.
 - **ADB y fastboot por USB**: controla otro teléfono con un cable OTG, sin PC.
 
@@ -176,6 +177,13 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | **Linux (Alpine)** | Un Linux muy pequeño con bash, git, ssh y `apk` | `linux`, `bash`, `git`, `ssh`, `apk`… |
 | **Linux (Ubuntu)** | Ubuntu 26.04 LTS con `apt`. Solo ve su carpeta, salvo que le des más acceso | `ubuntu` |
 | **Pip (uv)** | Python completo con sus paquetes | `python3`, `pip`, `uv` |
+| **Text from Images (OCR)** | Saca el texto de fotos y PDF escaneados, o crea un PDF con texto | `ocr`, `tesseract` |
+| **Document Converter** | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls` y `.xlsx` a PDF, Word, Excel, web o texto | `document` |
+| **FFmpeg** | Convierte, comprime y corta vídeos y sonido | `media`, `ffmpeg`, `ffprobe` |
+| **yt-dlp** | Descarga vídeos y música en la carpeta que elijas | `download`, `yt-dlp` |
+| **Cloud Drives (rclone)** | Dropbox, OneDrive, Google Drive, MEGA, pCloud, Box y Yandex Disk, como carpetas de la app | `rclone` |
+| **Offline Voices** | Más de 160 voces sin conexión para el lector y para todo el teléfono | |
+| **Unity · Il2Cpp Classes** | Clases, campos y métodos de los juegos hechos con Unity | `il2cpp` |
 | **Run Python** | Ejecuta un `.py` desde la lista de archivos | |
 | **Traductor** | Traduce el texto que selecciones en el editor, gratis o con tu propia API | |
 | **NetVex** | Comprueba qué proxies funcionan y su velocidad | |

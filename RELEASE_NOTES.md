@@ -1,5 +1,22 @@
 # OpenManager v3.8.20: Más plugins, más ligera y más estable
 
+### 🆕 Siete plugins nuevos en la tienda
+Todos funcionan **en el teléfono, sin root y sin Termux**. Mantén pulsado un archivo o una carpeta y elige. Necesitan un teléfono de 64 bits.
+- **Text from Images (OCR)**: saca el texto de una foto, una captura o un PDF escaneado, o crea un PDF en el que se puede buscar y copiar.
+- **Document Converter**: pasa `.doc`, `.docx`, `.odt`, `.rtf`, `.xls` y `.xlsx` a PDF, Word, Excel, web o texto. El motor ligero es AbiWord y Gnumeric; LibreOffice es opcional, mucho más grande, y añade las presentaciones.
+- **FFmpeg**: convierte vídeos y sonido, los hace más pequeños para compartirlos y se queda con una parte.
+- **yt-dlp**: mantén pulsada una carpeta, pega el enlace y descarga el vídeo o solo el sonido.
+- **Cloud Drives (rclone)**: Dropbox, OneDrive, Google Drive, MEGA, pCloud, Box y Yandex Disk como carpetas de la app. Google Drive te pide tu propio identificador de cliente. Los demás servicios de rclone (S3, B2…) se añaden desde la terminal con `rclone config` y salen en la misma lista.
+- **Offline Voices**: más de 160 voces sin conexión para el lector y para todo el teléfono, porque también aparecen en los ajustes de voz de Android.
+- **Unity · Il2Cpp Classes**: las clases, campos y métodos de un juego hecho con Unity, también si está dividido en varios APK.
+
+### 🔗 Compartir por enlace o QR
+- Mantén pulsados uno o varios archivos → Herramientas → **Compartir por enlace o QR**: el otro teléfono o PC, en la misma Wi-Fi, escanea el código y los descarga sin instalar nada. Las carpetas llegan como ZIP.
+- Solo se ve lo que elegiste y no se puede cambiar nada. Termina al tocar Detener.
+
+### ✍️ Sugerencias en el editor
+- Al escribir, el editor propone **las palabras que ya están en el archivo**, además de las del lenguaje. Enter solo acepta una si la has elegido.
+
 ### 🧩 Plugins que vienen con la app
 - **Python Runner** y **Text Translator** ya vienen instalados: no hay que descargarlos de la tienda y ocupan unos 40 KB entre los dos.
 - Se ajustan en **Ajustes → Plugins**, donde también puedes apagarlos. Si ya los tenías, se conservan tus ajustes, y si los tenías apagados, siguen apagados.
@@ -15,6 +32,7 @@
 - Hacen lo mismo que antes. Necesitan Android 7 o posterior; pasar de JAR a DEX, Android 8. **En Android 6 dejan de estar disponibles.**
 
 ### 🛡️ Estabilidad
+- **Cancelar la instalación de un plugin** ahora la detiene de verdad: antes el programa podía seguir descargando por detrás.
 - Con **miles de archivos seleccionados**, salir un momento de la app con el diálogo de borrar o de comprimir abierto ya no la cierra. Compartir demasiados a la vez avisa, en lugar de cerrarse.
 - Si un servidor **FTP deja de responder** (cambias de Wi-Fi, el router se duerme), la carpeta y la copia ya no se quedan esperando para siempre: avisa y vuelve a conectar la próxima vez.
 - Una copia desde **WebDAV** que se corta por falta de respuesta también avisa: antes terminaba en silencio, como si la hubieras cancelado.

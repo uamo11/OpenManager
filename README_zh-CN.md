@@ -121,7 +121,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 - 带数据检查器的十六进制编辑器；按类比较 DEX 和 APK。
 
 ### 📝 代码编辑器
-- 39 种语言和格式的语法高亮、自动补全、正则查找与替换。
+- 39 种语言和格式的语法高亮、根据语言和文件内单词的输入建议、正则查找与替换。
 - 同时打开多个文件，超大文件分段读取，自动识别编码。
 - 自定义颜色和字体，保存时生成 `.bak` 备份。
 
@@ -134,6 +134,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ### 🌐 网络与连接
 - **SFTP、FTP、SMB 和 WebDAV** 像文件夹一样使用，视频可边加载边播放。
 - 同一 Wi-Fi 下的电脑可**通过浏览器访问**，由访问码保护。
+- **通过链接或二维码分享**：只分享你选择的文件，对方无需安装任何应用。
 - **FTP 服务器**，支持二维码和临时凭据。
 - **USB 上的 ADB 与 fastboot**：用 OTG 线控制另一部手机，无需电脑。
 
@@ -176,6 +177,13 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 | **Linux (Alpine)** | 非常小巧的 Linux，带 bash、git、ssh 和 `apk` | `linux`、`bash`、`git`、`ssh`、`apk`… |
 | **Linux (Ubuntu)** | 带 `apt` 的 Ubuntu 26.04 LTS。除非你授予更多访问权限，否则只能看到自己的文件夹 | `ubuntu` |
 | **Pip (uv)** | 完整的 Python 及其软件包 | `python3`、`pip`、`uv` |
+| **Text from Images (OCR)** | 识别照片和扫描 PDF 中的文字，或生成可搜索的 PDF | `ocr`、`tesseract` |
+| **Document Converter** | 将 `.doc`、`.docx`、`.odt`、`.rtf`、`.xls`、`.xlsx` 转换为 PDF、Word、Excel、网页或文本 | `document` |
+| **FFmpeg** | 转换、压缩和剪辑视频与音频 | `media`、`ffmpeg`、`ffprobe` |
+| **yt-dlp** | 将视频和音乐下载到你选择的文件夹 | `download`、`yt-dlp` |
+| **Cloud Drives (rclone)** | 将 Dropbox、OneDrive、Google Drive、MEGA、pCloud、Box 和 Yandex Disk 作为应用内的文件夹 | `rclone` |
+| **Offline Voices** | 160 多种离线语音，可用于阅读器和整部手机 | |
+| **Unity · Il2Cpp Classes** | 查看 Unity 游戏的类、字段和方法 | `il2cpp` |
 | **Run Python** | 从文件列表运行 `.py` | |
 | **翻译** | 翻译编辑器中选中的文本，可免费使用或使用自己的 API | |
 | **NetVex** | 检测哪些代理可用及其速度 | |
