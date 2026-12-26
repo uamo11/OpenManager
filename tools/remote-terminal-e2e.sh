@@ -11438,7 +11438,8 @@ if wait_contains 20 "Python engine" "Motor de Python" >/dev/null && pos=$(wait_c
         fail "turning Python off in Settings: '$py_state', then '$after' (see 54c)"
     fi
     plugin_settings key_plugin_python
-    pos=$(wait_text 20 "Enabled" "Activado") && adb shell input tap $pos; sleep 1
+    # Up to Android 10 the text of a switch is read with its state: "Enabled OFF".
+    pos=$(wait_contains 20 "Enabled" "Activado") && adb shell input tap $pos; sleep 1
     pos=$(wait_text 10 "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
     py_state=$(bundled_state org.openmanager.run-python)
     [ "${py_state#* }" = True ] || fail "Python cannot be turned on again from Settings: '$py_state'"
