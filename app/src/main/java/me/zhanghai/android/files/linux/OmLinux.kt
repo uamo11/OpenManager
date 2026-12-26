@@ -279,6 +279,9 @@ object OmLinux {
         }
     }
 
+    /** The language of the phone, as Linux programs read it (`es_ES`). */
+    internal fun language(): String = Locale.getDefault().run { language + if (country.isEmpty()) "" else "_$country" }
+
     /** Runs [script] in Alpine, or in the [system] of a plugin, and returns what it printed; throws with its last lines if it fails. */
     suspend fun runScript(
         context: Context,
@@ -295,7 +298,7 @@ object OmLinux {
             listOf(launcher(context).path, "om-linux") + command,
             env + mapOf(
                 "OM_LINUX_DIR" to dir(context).path, "CI" to "1", "NO_COLOR" to "1", "TERM" to "dumb",
-                "LANGUAGE" to Locale.getDefault().run { language + if (country.isEmpty()) "" else "_$country" }
+                "LANGUAGE" to language()
             ),
             dir(context), onLine = onLine
         )
@@ -310,7 +313,7 @@ object OmLinux {
         return runProcess(
             listOf("/system/bin/sh", "-c", command),
             env + mapOf(
-                "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb",
+                "OM_LINUX_DIR" to dir(context).path, "NO_COLOR" to "1", "TERM" to "dumb", "LANGUAGE" to language(),
                 "PATH" to "${binDir(context)}:${System.getenv("PATH") ?: "/system/bin"}"
             ),
             dir(context), input.toByteArray(), onLine

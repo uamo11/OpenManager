@@ -3712,6 +3712,64 @@ else
 fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
 
+log "=== Share by link or QR: one file, nothing else (3.8.20) ==="
+adb shell "mkdir -p /sdcard/om_share/folder; echo shared-text > '/sdcard/om_share/a note.txt'; echo private > /sdcard/om_share/other.txt; echo inside > /sdcard/om_share/folder/x.txt"
+share_open() {  # <file>: Tools > Share by link or QR, in its menu
+    local pos
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG file_menu --es DEMO_FILE "/sdcard/om_share/$1" >/dev/null 2>&1; sleep 5
+    pos=$(find_text "Tools" "Herramientas") && adb shell input tap $pos; sleep 2
+    for _ in 1 2 3; do
+        pos=$(find_text "Share by link or QR") && break
+        adb shell input swipe 540 1700 540 1000 300; sleep 1
+    done
+    [ -n "$pos" ] || return 1
+    adb shell input tap $pos; sleep 4
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_share.xml" 2>/dev/null
+    read -r SH_URL SH_CODE < <(python3 - "$OUT/ui_share.xml" <<'PY'
+import re, sys
+texts = re.findall(r' text="([^"]*)"', open(sys.argv[1], encoding="utf-8", errors="replace").read())
+print(next((t for t in texts if t.startswith("http://")), "-"), next((t for t in texts if re.fullmatch(r"[A-Z2-9]{8}", t)), "-"))
+PY
+)
+    [ "$SH_URL" != "-" ] && [ "$SH_CODE" != "-" ]
+}
+if share_open "'a note.txt'"; then
+    shot 34b_share_link
+    adb forward tcp:18089 tcp:${SH_URL##*:} >/dev/null
+    B=http://127.0.0.1:18089
+    sh_list=$(curl -s -H "X-OM-Key: $SH_CODE" "$B/api/ls?p=/")
+    sh_get=$(curl -s "$B/api/dl?p=/a%20note.txt&k=$SH_CODE")
+    sh_other=$(curl -s -o /dev/null -w "%{http_code}" "$B/api/dl?p=/other.txt&k=$SH_CODE")
+    sh_up=$(curl -s -o /dev/null -w "%{http_code}" -H "X-OM-Key: $SH_CODE" -T "$OUT/ui_share.xml" "$B/api/up?p=/&n=x.xml")
+    sh_none=$(curl -s -o /dev/null -w "%{http_code}" "$B/api/dl?p=/a%20note.txt")
+    adb forward --remove tcp:18089 >/dev/null 2>&1
+    log "      list=$sh_list file=$sh_get other=$sh_other upload=$sh_up without code=$sh_none"
+    if [ "$sh_get" = "shared-text" ] && printf '%s' "$sh_list" | grep -q "a note.txt" && ! printf '%s' "$sh_list" | grep -q "other.txt" \
+        && [ "$sh_other" = 403 ] && [ "$sh_up" = 404 ] && [ "$sh_none" = 401 ]; then
+        pass "sharing a file by link shows a QR and gives only that file, read only (see 34b)"
+    else
+        fail "sharing by link: file=$sh_get other=$sh_other upload=$sh_up without code=$sh_none"
+    fi
+    pos=$(find_text "Stop" "STOP") && adb shell input tap $pos; sleep 2
+else
+    shot 34b_share_link
+    fail "Share by link or QR did not show an address and a code (see 34b)"
+fi
+if share_open folder; then
+    adb forward tcp:18089 tcp:${SH_URL##*:} >/dev/null
+    curl -s -o "$OUT/share.zip" "http://127.0.0.1:18089/api/zip?p=/&k=$SH_CODE"
+    adb forward --remove tcp:18089 >/dev/null 2>&1
+    names=$(python3 -c "import sys, zipfile; print(','.join(zipfile.ZipFile(sys.argv[1]).namelist()))" "$OUT/share.zip" 2>&1 | tail -1)
+    [ "$names" = "folder/,folder/x.txt" ] && pass "a folder shared by link is downloaded as a ZIP ($names)" || fail "the ZIP of a shared folder has: $names"
+    pos=$(find_text "Stop" "STOP") && adb shell input tap $pos; sleep 2
+else
+    fail "a folder could not be shared by link"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_share
+
 log "=== Bookmarks: add one, swipe up on the bottom bar, open it, see it in the drawer ==="
 # node_with <id suffix> <text>: center of the node with that id and exactly that text.
 node_with() {
@@ -4864,8 +4922,12 @@ timeout 20 adb shell am force-stop $PKG; sleep 1
 timeout 30 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_icons" >/dev/null 2>&1; sleep 6
 timeout 30 adb exec-out screencap > "$OUT/apk_icon_light.raw" 2>/dev/null
 shot 41e_apk_icon_light
-timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
+for _ in 1 2 3; do
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_apk_icon.xml" 2>/dev/null
+    [ -s "$OUT/ui_apk_icon.xml" ] && break
+    sleep 3
+done
 edge=$(python3 - "$OUT/apk_icon_light.raw" "$OUT/ui_apk_icon.xml" <<'PY'
 import re, struct, sys
 raw = open(sys.argv[1], "rb").read()
@@ -6167,6 +6229,40 @@ else
     fail "the editor renderer failed to read spans $span_errors times"
 fi
 adb shell am force-stop $PKG; sleep 1
+
+log "=== Text editor: suggestions of the words of the file, as MT (3.8.20) ==="
+adb shell mkdir -p /sdcard/om_editor_test
+printf 'const calculateTotal = 1;\n\n' > "$OUT/Suggest.js"
+adb push "$OUT/Suggest.js" /sdcard/om_editor_test/Suggest.js >/dev/null
+sg_type() {  # <text>: on the empty line of the file, opened again
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/Suggest.js" --ei EXTRA_GOTO_LINE 2 >/dev/null
+    sleep 5
+    # One key at a time, as a person: the list follows what is typed.
+    for c in $(printf '%s' "$1" | grep -o .); do adb shell input text "$c"; sleep 0.4; done
+    sleep 2
+}
+sg_line() { node_text_by_id codeEditor | python3 -c "import html, sys; print(html.unescape(sys.stdin.read()).split('\n', 1)[-1].strip())"; }
+sg_type calc
+shot 62s_editor_suggestions
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+adb shell input keyevent KEYCODE_ENTER; sleep 1
+sg_picked=$(sg_line)
+sg_type calc
+adb shell input keyevent KEYCODE_ENTER; sleep 1
+sg_enter=$(sg_line)
+log "      picked: '$sg_picked' · only Enter: '$sg_enter'"
+if printf '%s' "$sg_picked" | grep -q "^calculateTotal"; then
+    pass "typing the start of a word of the file offers it, and it is written when chosen (see 62s)"
+else
+    fail "the suggestion was not written: '$sg_picked' (see 62s)"
+fi
+if printf '%s' "$sg_enter" | grep -q "calculateTotal"; then
+    fail "Enter wrote a suggestion that nobody chose: '$sg_enter'"
+else
+    pass "Enter without choosing a suggestion is only a new line"
+fi
 
 log "=== Text editor: a line deep in a file opened in parts opens its part (3.6.8) ==="
 # Minified data (a 70 000-char first line) makes a 3 MB file open in 1 MB parts; a jump to a line
@@ -7722,7 +7818,13 @@ bloat_open() {  # [extra am args]: opens Applications on the bloatware tab, wait
     sleep 3
 }
 bloat_search_egg() {
-    pos=$(node_center_by_id action_search) && adb shell input tap $pos && sleep 1 && adb shell input text egg && sleep 2
+    # On a slow emulator the list is still loading: the search box may open late.
+    for _ in 1 2 3; do
+        pos=$(node_center_by_id action_search) && adb shell input tap $pos && sleep 1
+        node_center_by_id search_src_text >/dev/null && break
+        sleep 4
+    done
+    adb shell input text egg; sleep 3
 }
 bloat_open --ez DEMO_DEBLOAT_CHECK true
 full=$(adb logcat -d -s OMDebloat 2>/dev/null | grep "Full list" | tail -1 | sed 's/.*OMDebloat: //')

@@ -29,6 +29,7 @@ macro_rules! say {
 }
 
 const LINUX_PATH: &str = "/root/.local/bin:/root/.venv/bin:/root/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const FONTS: &str = "/system/fonts";
 const STORAGE: &str = "/storage/emulated/0";
 /// Where each Linux with its own storage has its folder.
 const FOLDERS: &str = "/storage/emulated/0/OM2";
@@ -239,6 +240,10 @@ pub fn proot_args(dir: &Path, root: &Path, access: &Access, cwd: &Path, fakes: &
     bind(&dir.join("open"), "/run/om-open");
     for (host, guest) in fakes {
         bind(host, guest);
+    }
+    // The fonts of the phone have every alphabet: a program that writes documents needs no others.
+    if exists(Path::new(FONTS)) {
+        bind(Path::new(FONTS), FONTS);
     }
     match access {
         Access::All => {

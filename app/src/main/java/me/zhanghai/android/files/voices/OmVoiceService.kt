@@ -9,6 +9,7 @@ import android.app.Activity
 import android.content.Intent
 import android.media.AudioFormat
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
@@ -92,6 +93,7 @@ class OmVoiceService : TextToSpeechService() {
                 }
             }
             callback.start(speaker.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+            val start = SystemClock.elapsedRealtime()
             val text = speakable(request.charSequenceText?.toString().orEmpty())
             if (text.any { it.isLetterOrDigit() }) {
                 val speed = (request.speechRate / 100f).coerceIn(0.25f, 4f)
@@ -99,6 +101,8 @@ class OmVoiceService : TextToSpeechService() {
                     override fun invoke(samples: FloatArray): Int = if (play(samples, callback)) 1 else 0
                 })
             }
+            // The text itself is never written to the log.
+            Log.i("OMVoices", "Spoke with $voice in ${SystemClock.elapsedRealtime() - start} ms${if (isStopped) ", stopped" else ""}")
             callback.done()
         } catch (e: Throwable) {
             // Also a library that does not load: this process must answer, not end.

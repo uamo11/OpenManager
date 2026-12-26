@@ -618,7 +618,10 @@ object TerminalExpansionManager {
         val linuxBin = if (asRoot && isRootAvailable()) null else me.zhanghai.android.files.linux.OmLinux.prepareSession(context)
         val toolsPath = (linuxBin?.let { ":${it.absolutePath}" } ?: "") + omBoxPath
         val linuxEnv = if (linuxBin == null) emptyArray() else {
-            arrayOf("OM_LINUX_DIR=" + me.zhanghai.android.files.linux.OmLinux.dir(context).absolutePath)
+            arrayOf(
+                "OM_LINUX_DIR=" + me.zhanghai.android.files.linux.OmLinux.dir(context).absolutePath,
+                "LANGUAGE=" + me.zhanghai.android.files.linux.OmLinux.language()
+            )
         }
 
         val shellCmd = if (initialCommand != null) {
