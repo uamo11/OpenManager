@@ -2320,7 +2320,8 @@ if [ -f /tmp/om_4k_av1.mp4 ]; then
         adb shell am start -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
             -a android.intent.action.VIEW -d "file:///sdcard/Movies/om_4k_av1.mp4" -t video/mp4 \
             --es DEMO_AV1_DECODER $dec >/dev/null
-        sleep 16
+        # Before the clip ends: the next one of the folder starts by itself and the counters go back to 0.
+        sleep 11
         shot "12h_av1_4k_$dec"
         adb shell input keyevent KEYCODE_HOME; sleep 2
         adb logcat -d -s OMVideoPlayer > "$OUT/av1_$dec.log" 2>/dev/null || true
@@ -11437,8 +11438,10 @@ if wait_contains 20 "Python engine" "Motor de Python" >/dev/null && pos=$(wait_c
         fail "turning Python off in Settings: '$py_state', then '$after' (see 54c)"
     fi
     plugin_settings key_plugin_python
-    pos=$(find_text "Enabled" "Activado") && adb shell input tap $pos; sleep 1
-    pos=$(find_text "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
+    pos=$(wait_text 20 "Enabled" "Activado") && adb shell input tap $pos; sleep 1
+    pos=$(wait_text 10 "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
+    py_state=$(bundled_state org.openmanager.run-python)
+    [ "${py_state#* }" = True ] || fail "Python cannot be turned on again from Settings: '$py_state'"
 else
     fail "the settings of Python did not open from Settings (see 54b)"
 fi
