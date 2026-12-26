@@ -219,7 +219,8 @@ fn access_of(dir: &Path, system: &System) -> Access {
 }
 
 pub fn proot_args(dir: &Path, root: &Path, access: &Access, cwd: &Path, fakes: &[(PathBuf, &'static str)], exists: impl Fn(&Path) -> bool) -> Vec<OsString> {
-    let mut out: Vec<OsString> = ["--kill-on-exit", "--link2symlink", "-0", "-L", "-r"].iter().map(OsString::from).collect();
+    // -v -1: only its errors. It also tells of a program ended by a signal, as in `ffmpeg -version | head -n 1`.
+    let mut out: Vec<OsString> = ["-v", "-1", "--kill-on-exit", "--link2symlink", "-0", "-L", "-r"].iter().map(OsString::from).collect();
     out.push(root.into());
     let mut bind = |host: &Path, guest: &str| {
         let mut spec = host.as_os_str().to_os_string();
