@@ -388,25 +388,12 @@ class InstalledAppsActivity : AppActivity() {
         runCatching { supportRequestWindowFeature(android.view.Window.FEATURE_ACTION_MODE_OVERLAY) }
         setContentView(binding.root)
 
-        // 2. Query status bar height directly from framework dimensions
-        val resId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        val statusBarHeight = if (resId > 0) {
-            resources.getDimensionPixelSize(resId)
-        } else {
-            (28 * resources.displayMetrics.density).toInt()
-        }
-
-        // 3. Set top padding immediately so Toolbar is NEVER obscured by notifications/status bar
-        binding.appBarLayout.updatePadding(top = statusBarHeight)
-
-        // 4. React dynamically to window insets for display cutouts, notches, and navigation bar
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            // The framework's height is only a guess until here: on many phones it is taller than the
-            // real bar and left an empty strip above the title.
-            val topInset = maxOf(statusBars.top, displayCutout.top).takeIf { it > 0 } ?: statusBarHeight
-            binding.appBarLayout.updatePadding(top = topInset)
+            // 0 up to Android 14, where the system already leaves its bar out of this window: adding the
+            // height of the bar there left an empty strip above the title.
+            binding.appBarLayout.updatePadding(top = maxOf(statusBars.top, displayCutout.top))
 
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             binding.recyclerView.updatePadding(bottom = navBars.bottom + (16 * resources.displayMetrics.density).toInt())
