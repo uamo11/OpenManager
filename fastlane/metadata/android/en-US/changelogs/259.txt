@@ -2,4 +2,4 @@
 • Fixed: closing with thousands of files selected, or with a very large class open
 • A copy whose FTP or WebDAV server stops answering now says so
 • The class editor keeps what you typed when the screen turns
-• Faster return to the app, and less work at start-up
+• A closed long text frees its memory at once, and leaving the app no longer discards the folders it had ready

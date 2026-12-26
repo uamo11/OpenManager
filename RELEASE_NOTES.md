@@ -1,4 +1,4 @@
-# OpenManager v3.8.20: Más ligera, más estable y más rápida al volver
+# OpenManager v3.8.20: Más ligera y más estable
 
 ### 🪶 La app pesa menos
 - Las **herramientas de Java** (JAR a DEX, DEX a JAR y ver el código Java) pasan a ser un plugin. La app te ofrece descargarlo la primera vez que las uses: unos 3,5 MB, **una sola vez**, y después funcionan sin conexión.
@@ -13,8 +13,8 @@
 - Al cerrar un **texto muy grande**, su memoria se libera enseguida: antes seguía ocupada hasta 15 segundos, y abrir varios seguidos la iba acumulando.
 - Pasar un script de CRLF a LF ya no estropea los que no están en UTF-8, como GBK o Latin-1.
 
-### ⚡ Rendimiento
-- Al **volver a la app** ya no se cargan otra vez las carpetas y los iconos: antes se borraban cada vez que salías, aunque sobrara memoria.
+### ⚡ Menos trabajo repetido
+- Salir de la app ya no borra las carpetas y la lista de apps que tenía preparadas: antes se perdían cada vez que salías, aunque sobrara memoria, y había que leerlas otra vez.
 - Al arrancar ya no se leen los nombres de todas las apps instaladas: solo los que salen en pantalla.
 
 # OpenManager v3.8.14: Restaurar una app borrada, ahora sí
