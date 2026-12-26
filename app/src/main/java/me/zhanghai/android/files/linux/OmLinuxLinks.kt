@@ -82,7 +82,7 @@ internal object OmLinuxLinks {
     private fun viewIntent(file: File): Intent {
         val path = Paths.get(file.path)
         return if (file.isDirectory) FileListActivity.createViewIntent(path)
-        else OpenFileActivity.createIntent(path, MimeType.guessFromPath(file.path))
+        else OpenFileActivity.createIntent(path, MimeType.guessFromPath(file.path), isInApp = true)
     }
 
     private fun start(context: Context, intent: Intent) {
