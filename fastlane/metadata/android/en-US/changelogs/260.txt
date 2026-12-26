@@ -1,4 +1,0 @@
-• Python Runner and Text Translator now come with the app: nothing to download
-• Their settings are in Settings → Plugins, where you can also turn them off
-• Translate in the editor's selection menu answers right there, and "Another app" sends the text to your usual translator
-• It translates into the app's language and remembers the last one you choose

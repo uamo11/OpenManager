@@ -11283,7 +11283,7 @@ else
     fail "no vertical clips for the vault's Shorts row"
 fi
 
-log "=== Plugins that come with the app: Python and the translator, with their settings in Settings (owner request, 3.8.21) ==="
+log "=== Plugins that come with the app: Python and the translator, with their settings in Settings (owner request, 3.8.20) ==="
 bundled_state() {  # <id>: "version enabled" of the installed plugin
     adb shell "run-as $PKG cat files/om_extensions/index.json" 2>/dev/null | python3 -c '
 import json, sys

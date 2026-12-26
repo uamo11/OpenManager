@@ -1,4 +1,0 @@
-• Python Runner y Text Translator ya vienen con la app: no hay que descargarlos
-• Se ajustan en Ajustes → Plugins, donde también puedes apagarlos
-• Traducir, en el menú de selección del editor, responde ahí mismo, y «Otra app» envía el texto a tu traductor de siempre
-• Traduce al idioma de la app y recuerda el último que elijas

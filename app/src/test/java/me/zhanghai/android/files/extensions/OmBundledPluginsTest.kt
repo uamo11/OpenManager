@@ -12,7 +12,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Locale
 
-/** 3.8.21: Python Runner and Text Translator come inside the app. */
+/** 3.8.20: Python Runner and Text Translator come inside the app. */
 class OmBundledPluginsTest {
     private val assets = listOf(File("src/main/assets"), File("app/src/main/assets")).first { it.isDirectory }
 
