@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.extensions.OmActionExecutor
 import me.zhanghai.android.files.extensions.OmActionType
+import me.zhanghai.android.files.extensions.OmBundledPlugins
 import me.zhanghai.android.files.extensions.OmIconTile
 import me.zhanghai.android.files.extensions.OmMediaCache
 import me.zhanghai.android.files.extensions.OmPluginAction
@@ -76,10 +77,12 @@ object OmToolUi {
 
     /** The names of the settings that several tools share, in the phone's language. */
     fun settingTitle(context: Context, manifest: OmPluginManifest, setting: OmPluginSetting): String =
-        SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.first) } ?: setting.title
+        SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.first) }
+            ?: OmBundledPlugins.settingTitle(context, manifest.id, setting.key) ?: setting.title
 
     fun settingDescription(context: Context, manifest: OmPluginManifest, setting: OmPluginSetting): String =
-        SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.second) } ?: setting.description
+        SETTING_TEXTS[setting.key]?.takeIf { manifest.tool != null }?.let { context.getString(it.second) }
+            ?: OmBundledPlugins.settingDescription(context, manifest.id, setting.key) ?: setting.description
 
     private val SETTING_TEXTS = mapOf(
         SETTING_START_DIR to (R.string.om_tool_set_start_dir to R.string.om_tool_set_start_dir_desc),

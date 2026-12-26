@@ -70,7 +70,7 @@ import java.io.File
  * icon squares, screenshot detail previews, per-plugin settings (`settings` gear),
  * SHA-256 verification, permission previews, and local file import.
  */
-class OmStoreActivity : AppActivity() {
+open class OmStoreActivity : AppActivity() {
 
     private lateinit var palette: OpenManagerPalette
     private lateinit var toolbar: MaterialToolbar
@@ -109,6 +109,10 @@ class OmStoreActivity : AppActivity() {
         palette = OpenManagerPalette.from(this)
         OmPluginManager.initialize(this)
         OmThemeManager.initialize(this)
+        intent.getStringExtra(EXTRA_SETTINGS)?.let {
+            showSettingsOnly(it)
+            return
+        }
         repos = OmExtensionStorage.loadRepos(filesDir).toMutableList()
         catalogs = OmExtensionStorage.loadCatalogCache(filesDir).toMutableMap()
 
@@ -142,6 +146,17 @@ class OmStoreActivity : AppActivity() {
             val file = File(path)
             if (file.isFile) confirmAndInstallLocalFile(file)
         }
+    }
+
+    /** The settings of one plugin over the screen that asked for them: see [OmPluginSettingsActivity]. */
+    private fun showSettingsOnly(pluginId: String) {
+        fun find() = OmPluginManager.installedPlugins().firstOrNull { it.manifest.id == pluginId }
+        val rec = find() ?: run {
+            OmBundledPlugins.ensureInstalled(this)
+            find()
+        }
+        if (rec == null || !rec.manifest.isConfigurable) finish()
+        else showPluginSettingsDialog(rec, isOnly = true)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -383,7 +398,8 @@ class OmStoreActivity : AppActivity() {
 
     /** Installed ones, by their checksum: another package with the same id does not pass. */
     private fun isOfficial(id: String, isPlugin: Boolean, sha256: String?): Boolean = sha256 != null &&
-        officialItems.any { it.id == id && it.isPlugin == isPlugin && it.sha256 == sha256 }
+        (officialItems.any { it.id == id && it.isPlugin == isPlugin && it.sha256 == sha256 } ||
+            isPlugin && OmBundledPlugins.isBundledPackage(id, sha256))
 
     private fun makeRemoveButton(name: String, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
         setImageResource(R.drawable.om_store_remove)
@@ -515,6 +531,7 @@ class OmStoreActivity : AppActivity() {
     }
 
     private fun render() {
+        if (!::listContainer.isInitialized) return
         updateTabs()
         listContainer.removeAllViews()
         when (activeTab) {
@@ -615,7 +632,11 @@ class OmStoreActivity : AppActivity() {
             setTextColor(palette.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        meta.addView(makeRemoveButton(m.name) {
+        if (OmBundledPlugins.isBundled(m.id)) meta.addView(TextView(this).apply {
+            setText(R.string.om_ext_included)
+            textSize = 11f
+            setTextColor(palette.textSecondary)
+        }) else meta.addView(makeRemoveButton(m.name) {
             val uninstall = {
                 OmPluginManager.uninstall(this, m.id)
                 setResult(RESULT_OK)
@@ -1129,13 +1150,29 @@ class OmStoreActivity : AppActivity() {
             .show()
     }
 
-    private fun showPluginSettingsDialog(rec: OmExtensionStorage.InstalledPluginRecord) {
+    /** [isOnly]: there is no card behind it with the switch, and nothing to go back to. */
+    private fun showPluginSettingsDialog(rec: OmExtensionStorage.InstalledPluginRecord, isOnly: Boolean = false) {
         val m = rec.manifest
         if (!m.isConfigurable) return
         val current = OmPluginManager.settingsFor(m.id).toMutableMap()
+        if (m.isTranslator) {
+            // The one the translations really use: the last one picked, or the app's.
+            val action = m.actions.first { it.runner.kind == OmRunnerKind.HTTP_TRANSLATE }
+            current["default_lang"] = OmTranslateLanguages.load(this, action.runner.defaultTargetLang)
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(4))
+        }
+        val enabled = if (!isOnly) null else SwitchCompat(this).apply {
+            setText(R.string.om_plugin_enabled)
+            textSize = 15f
+            setTextColor(palette.textPrimary)
+            minHeight = dp(48)
+            isChecked = rec.enabled
+            form.addView(this, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
         }
         val readers = LinkedHashMap<String, () -> String>()
         val service = if (m.isTranslator) TranslateServiceForm(rec, form) else null
@@ -1173,7 +1210,8 @@ class OmStoreActivity : AppActivity() {
                     for (opt in def.options) {
                         val rb = RadioButton(this).apply {
                             id = View.generateViewId()
-                            text = if (m.isTranslator && def.key == "default_lang") OmTranslateLanguages.displayName(opt) else opt
+                            text = if (m.isTranslator && def.key == "default_lang") OmTranslateLanguages.displayName(opt)
+                            else OmBundledPlugins.optionLabel(this@OmStoreActivity, m.id, def.key, opt) ?: opt
                             setTextColor(palette.textPrimary)
                             isChecked = (opt == value)
                         }
@@ -1230,11 +1268,13 @@ class OmStoreActivity : AppActivity() {
             .setNegativeButton(android.R.string.cancel, null)
             .show()
         dismiss = { dialog.dismiss() }
+        if (isOnly) dialog.setOnDismissListener { finish() }
         reset.isVisible = m.settings.isNotEmpty() || m.isTranslator
         reset.setOnClickListener {
             OmPluginManager.saveSettings(this, m.id, emptyMap())
             applyAccess(m)
             OmTranslateApi.clear(this, m.id)
+            if (m.isTranslator) OmTranslateLanguages.clear(this)
             toast(getString(R.string.om_ext_settings_saved))
             dialog.dismiss()
         }
@@ -1243,6 +1283,7 @@ class OmStoreActivity : AppActivity() {
             if (service != null && !service.save()) return@setOnClickListener
             val saved = readers.mapValues { (_, getter) -> getter() }
             OmPluginManager.saveSettings(this, m.id, saved)
+            enabled?.let { OmPluginManager.setEnabled(this, m.id, it.isChecked) }
             applyAccess(m)
             if (m.isTranslator) {
                 saved["default_lang"]?.takeIf { it.isNotBlank() }?.let { OmTranslateLanguages.save(this, it) }
@@ -1702,6 +1743,7 @@ class OmStoreActivity : AppActivity() {
     companion object {
         private const val EXTRA_INSTALL_PATH = "om.ext.install_path"
         private const val EXTRA_SEARCH = "om.ext.search"
+        private const val EXTRA_SETTINGS = "om.ext.settings"
         private const val TAB_INSTALLED = 0
         private const val TAB_STORE = 1
         private const val TAB_REPOS = 2
@@ -1718,5 +1760,12 @@ class OmStoreActivity : AppActivity() {
             if (installPath != null) intent.putExtra(EXTRA_INSTALL_PATH, installPath)
             context.startActivity(intent)
         }
+
+        fun startSettings(context: Context, pluginId: String) = context.startActivity(
+            Intent(context, OmPluginSettingsActivity::class.java).putExtra(EXTRA_SETTINGS, pluginId)
+        )
     }
 }
+
+/** Only the settings of a plugin, see-through: opened from the app's settings. */
+class OmPluginSettingsActivity : OmStoreActivity()

@@ -157,4 +157,27 @@
     <string name="om_java_tools_turn_on">Activar</string>
     <string name="om_java_tools_missing">El plugin Herramientas de Java no está instalado</string>
     <string name="om_java_tools_needs_android_7">Las herramientas de Java necesitan Android 7 o posterior</string>
+    <string name="settings_category_plugins_title">Plugins</string>
+    <string name="settings_category_plugins_summary">Python, traductor y la tienda</string>
+    <string name="settings_plugin_translator_title">Traductor de texto</string>
+    <string name="settings_plugin_python_summary">Ejecuta archivos .py desde su menú</string>
+    <string name="settings_plugin_translator_summary">Traduce el texto seleccionado en el editor</string>
+    <string name="settings_plugins_all_summary">Más plugins, temas y repositorios</string>
+    <string name="om_ext_included">Incluido en OpenManager</string>
+    <string name="om_ext_translate_other_app">Otra app</string>
+    <string name="om_plugin_enabled">Activado</string>
+    <string name="om_plugin_python_run">Ejecutar Python</string>
+    <string name="om_plugin_python_engine">Motor de Python</string>
+    <string name="om_plugin_python_engine_desc">Automático: el Python del plugin Pip (uv), del sistema o de Termux y, si no hay ninguno, el integrado.</string>
+    <string name="om_plugin_python_engine_auto">Automático</string>
+    <string name="om_plugin_python_engine_embedded">Integrado (PocketPy)</string>
+    <string name="om_plugin_python_engine_system">Sistema o Termux</string>
+    <string name="om_plugin_python_bin">Ruta de Python</string>
+    <string name="om_plugin_python_bin_desc">Opcional, por ejemplo /data/data/com.termux/files/usr/bin/python3. Vacío: se busca solo.</string>
+    <string name="om_plugin_python_unbuffered">Mostrar la salida al instante</string>
+    <string name="om_plugin_python_unbuffered_desc">Ejecuta Python con -u, sin retener el texto.</string>
+    <string name="om_plugin_python_root">Ejecutar como root</string>
+    <string name="om_plugin_python_root_desc">Para usar el Python de Termux. Necesita root.</string>
+    <string name="om_plugin_translator_lang">Idioma al que traducir</string>
+    <string name="om_plugin_translator_lang_desc">Se recuerda el último que elijas al traducir.</string>
 </resources>

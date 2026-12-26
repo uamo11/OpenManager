@@ -32,6 +32,7 @@ object OmPluginManager {
     var lastLoadDurationMs: Long = 0L
         private set
 
+    @Synchronized
     fun initialize(context: Context): Long {
         val startNs = System.nanoTime()
         rebuildFrom(OmExtensionStorage.getIndex(context.filesDir))
@@ -67,6 +68,13 @@ object OmPluginManager {
         snapshot = Snapshot(index.plugins, byExt, wildcards, editors, folders)
     }
 
+    /** Together, or two changes at once could leave the older one in memory. */
+    @Synchronized
+    private fun updateIndex(
+        filesDir: File,
+        transform: (OmExtensionStorage.ExtensionIndex) -> OmExtensionStorage.ExtensionIndex
+    ) = rebuildFrom(OmExtensionStorage.updateIndex(filesDir, transform))
+
     fun installedPlugins(): List<OmExtensionStorage.InstalledPluginRecord> = snapshot.records
 
     fun settingsFor(pluginId: String): Map<String, String> {
@@ -79,14 +87,13 @@ object OmPluginManager {
     }
 
     fun saveSettings(context: Context, pluginId: String, values: Map<String, String>) {
-        val updated = OmExtensionStorage.updateIndex(context.filesDir) { idx ->
+        updateIndex(context.filesDir) { idx ->
             idx.copy(
                 plugins = idx.plugins.map { rec ->
                     if (rec.manifest.id == pluginId) rec.copy(settingsValues = values) else rec
                 }
             )
         }
-        rebuildFrom(updated)
     }
 
     fun localIconFile(context: Context, pluginId: String): File? {
@@ -123,7 +130,7 @@ object OmPluginManager {
             if (manifest.code.isNotEmpty()) OmPluginCode.unpack(staging, manifest.code)
         }
         val sha = OmPackageSecurity.sha256Hex(zipBytes)
-        val updated = OmExtensionStorage.updateIndex(filesDir) { idx ->
+        updateIndex(filesDir) { idx ->
             val previous = idx.plugins.firstOrNull { it.manifest.id == manifest.id }
             val rest = idx.plugins.filterNot { it.manifest.id == manifest.id }
             idx.copy(
@@ -136,7 +143,6 @@ object OmPluginManager {
                 )
             )
         }
-        rebuildFrom(updated)
         manifest
     }
 
@@ -153,22 +159,20 @@ object OmPluginManager {
     }
 
     fun setEnabled(context: Context, pluginId: String, enabled: Boolean) {
-        val updated = OmExtensionStorage.updateIndex(context.filesDir) { idx ->
+        updateIndex(context.filesDir) { idx ->
             idx.copy(
                 plugins = idx.plugins.map { rec ->
                     if (rec.manifest.id == pluginId) rec.copy(enabled = enabled) else rec
                 }
             )
         }
-        rebuildFrom(updated)
     }
 
     fun uninstall(context: Context, pluginId: String) {
         runCatching { OmExtensionStorage.pluginDir(context.filesDir, pluginId).deleteRecursively() }
-        val updated = OmExtensionStorage.updateIndex(context.filesDir) { idx ->
+        updateIndex(context.filesDir) { idx ->
             idx.copy(plugins = idx.plugins.filterNot { it.manifest.id == pluginId })
         }
         OmTranslateApi.clear(context, pluginId)
-        rebuildFrom(updated)
     }
 }

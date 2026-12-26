@@ -157,4 +157,27 @@
     <string name="om_java_tools_turn_on">启用</string>
     <string name="om_java_tools_missing">未安装“Java 工具”插件</string>
     <string name="om_java_tools_needs_android_7">Java 工具需要 Android 7 或更高版本</string>
+    <string name="settings_category_plugins_title">插件</string>
+    <string name="settings_category_plugins_summary">Python、翻译和商店</string>
+    <string name="settings_plugin_translator_title">文本翻译</string>
+    <string name="settings_plugin_python_summary">从文件菜单运行 .py 文件</string>
+    <string name="settings_plugin_translator_summary">翻译编辑器中选中的文本</string>
+    <string name="settings_plugins_all_summary">更多插件、主题和仓库</string>
+    <string name="om_ext_included">OpenManager 自带</string>
+    <string name="om_ext_translate_other_app">其他应用</string>
+    <string name="om_plugin_enabled">启用</string>
+    <string name="om_plugin_python_run">运行 Python</string>
+    <string name="om_plugin_python_engine">Python 引擎</string>
+    <string name="om_plugin_python_engine_desc">自动：使用 Pip (uv) 插件、系统或 Termux 的 Python；都没有时使用内置引擎。</string>
+    <string name="om_plugin_python_engine_auto">自动</string>
+    <string name="om_plugin_python_engine_embedded">内置 (PocketPy)</string>
+    <string name="om_plugin_python_engine_system">系统或 Termux</string>
+    <string name="om_plugin_python_bin">Python 路径</string>
+    <string name="om_plugin_python_bin_desc">可选，例如 /data/data/com.termux/files/usr/bin/python3。留空则自动查找。</string>
+    <string name="om_plugin_python_unbuffered">立即显示输出</string>
+    <string name="om_plugin_python_unbuffered_desc">使用 -u 运行 Python，不缓冲文本。</string>
+    <string name="om_plugin_python_root">以 root 身份运行</string>
+    <string name="om_plugin_python_root_desc">用于使用 Termux 的 Python。需要 root。</string>
+    <string name="om_plugin_translator_lang">目标语言</string>
+    <string name="om_plugin_translator_lang_desc">会记住您上次翻译时选择的语言。</string>
 </resources>

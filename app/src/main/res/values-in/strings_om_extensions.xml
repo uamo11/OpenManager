@@ -157,4 +157,27 @@
     <string name="om_java_tools_turn_on">Aktifkan</string>
     <string name="om_java_tools_missing">Plugin Alat Java belum terpasang</string>
     <string name="om_java_tools_needs_android_7">Alat Java memerlukan Android 7 atau yang lebih baru</string>
+    <string name="settings_category_plugins_title">Plugin</string>
+    <string name="settings_category_plugins_summary">Python, penerjemah, dan toko</string>
+    <string name="settings_plugin_translator_title">Penerjemah teks</string>
+    <string name="settings_plugin_python_summary">Menjalankan berkas .py dari menunya</string>
+    <string name="settings_plugin_translator_summary">Menerjemahkan teks yang dipilih di editor</string>
+    <string name="settings_plugins_all_summary">Plugin, tema, dan repositori lainnya</string>
+    <string name="om_ext_included">Termasuk dalam OpenManager</string>
+    <string name="om_ext_translate_other_app">Aplikasi lain</string>
+    <string name="om_plugin_enabled">Aktif</string>
+    <string name="om_plugin_python_run">Jalankan Python</string>
+    <string name="om_plugin_python_engine">Mesin Python</string>
+    <string name="om_plugin_python_engine_desc">Otomatis: Python dari plugin Pip (uv), sistem, atau Termux; jika tidak ada, yang bawaan.</string>
+    <string name="om_plugin_python_engine_auto">Otomatis</string>
+    <string name="om_plugin_python_engine_embedded">Bawaan (PocketPy)</string>
+    <string name="om_plugin_python_engine_system">Sistem atau Termux</string>
+    <string name="om_plugin_python_bin">Lokasi Python</string>
+    <string name="om_plugin_python_bin_desc">Opsional, misalnya /data/data/com.termux/files/usr/bin/python3. Kosong: dicari otomatis.</string>
+    <string name="om_plugin_python_unbuffered">Tampilkan keluaran langsung</string>
+    <string name="om_plugin_python_unbuffered_desc">Menjalankan Python dengan -u, tanpa menahan teks.</string>
+    <string name="om_plugin_python_root">Jalankan sebagai root</string>
+    <string name="om_plugin_python_root_desc">Untuk memakai Python dari Termux. Perlu root.</string>
+    <string name="om_plugin_translator_lang">Bahasa tujuan terjemahan</string>
+    <string name="om_plugin_translator_lang_desc">Bahasa terakhir yang Anda pilih saat menerjemahkan akan diingat.</string>
 </resources>

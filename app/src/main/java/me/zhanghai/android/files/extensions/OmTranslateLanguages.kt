@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.extensions
 
 import android.content.Context
+import androidx.core.os.ConfigurationCompat
 import java.util.Locale
 
 /** The target languages offered by the translation dialog of `http_translate` plugins. */
@@ -21,10 +22,13 @@ object OmTranslateLanguages {
         return if (own.isEmpty() || match(own, CODES) != null) CODES else CODES + own
     }
 
-    /** The last language picked if it is still offered, else the plugin's default, else English. */
-    fun resolve(saved: String?, pluginDefault: String?): String {
+    /**
+     * The last language picked if it is still offered, else the [app]'s, else the plugin's
+     * default, else English.
+     */
+    fun resolve(saved: String?, pluginDefault: String?, app: String? = null): String {
         val options = optionsFor(pluginDefault)
-        return match(saved, options) ?: match(pluginDefault, options) ?: "en"
+        return match(saved, options) ?: match(app, options) ?: match(pluginDefault, options) ?: "en"
     }
 
     /** The language's name in that language ("Español", "中文"), as in any language picker. */
@@ -35,8 +39,16 @@ object OmTranslateLanguages {
     }
 
     fun load(context: Context, pluginDefault: String?): String = resolve(
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TARGET, null), pluginDefault
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TARGET, null), pluginDefault,
+        ConfigurationCompat.getLocales(context.resources.configuration)[0]?.let(::tagOf)
     )
+
+    /** Without the script: Android says `zh-Hans-CN` for the `zh-CN` offered. */
+    internal fun tagOf(locale: Locale): String = Locale(locale.language, locale.country).toLanguageTag()
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_TARGET).apply()
+    }
 
     fun save(context: Context, code: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TARGET, code).apply()

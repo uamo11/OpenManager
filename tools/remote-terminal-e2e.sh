@@ -11283,6 +11283,104 @@ else
     fail "no vertical clips for the vault's Shorts row"
 fi
 
+log "=== Plugins that come with the app: Python and the translator, with their settings in Settings (owner request, 3.8.21) ==="
+bundled_state() {  # <id>: "version enabled" of the installed plugin
+    adb shell "run-as $PKG cat files/om_extensions/index.json" 2>/dev/null | python3 -c '
+import json, sys
+for p in json.load(sys.stdin)["plugins"]:
+    if p["manifest"]["id"] == sys.argv[1]: print(p["manifest"]["version"], p["enabled"])' "$1" 2>/dev/null
+}
+adb shell am force-stop $PKG; sleep 1
+# As on a phone that never had them, and without a connection to get them from.
+adb shell "run-as $PKG rm -rf files/om_extensions"
+adb shell svc wifi disable; adb shell svc data disable
+adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
+py_state=$(bundled_state org.openmanager.run-python); tr_state=$(bundled_state org.openmanager.text-translator)
+adb shell svc wifi enable; adb shell svc data enable
+log "      after the first start: python '$py_state', translator '$tr_state'"
+if [ "${py_state#* }" = True ] && [ "${tr_state#* }" = True ]; then
+    pass "Python and the translator are there from the first start, without a connection"
+else
+    fail "the included plugins were not installed (python '$py_state', translator '$tr_state')"
+fi
+plugin_settings() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $SETTINGS --es DEMO_CATEGORY key_category_plugins --es DEMO_OPEN_PREF "$1" >/dev/null 2>&1; sleep 5; }
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $SETTINGS --es DEMO_CATEGORY key_category_plugins >/dev/null 2>&1; sleep 4
+shot 54a_settings_plugins
+if find_text "Run Python" "Ejecutar Python" >/dev/null && find_text "Text translator" "Traductor de texto" >/dev/null; then
+    pass "Settings has the plugins in a section of its own"
+else
+    fail "no Plugins section in Settings (see 54a)"
+fi
+plugin_settings key_plugin_python
+shot 54b_python_settings
+if find_text "Python engine" "Motor de Python" >/dev/null && pos=$(find_text "Enabled" "Activado"); then
+    adb shell input tap $pos; sleep 1
+    pos=$(find_text "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
+    py_state=$(bundled_state org.openmanager.run-python)
+    find_text "Off" "Desactivado" >/dev/null; off_seen=$?
+    shot 54c_python_off
+    adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
+    after=$(bundled_state org.openmanager.run-python)
+    log "      turned off: '$py_state', after another start: '$after'"
+    if [ "${py_state#* }" = False ] && [ "$off_seen" = 0 ] && [ "${after#* }" = False ]; then
+        pass "a plugin turned off in Settings stays off after starting the app again"
+    else
+        fail "turning Python off in Settings: '$py_state', then '$after' (see 54c)"
+    fi
+    plugin_settings key_plugin_python
+    pos=$(find_text "Enabled" "Activado") && adb shell input tap $pos; sleep 1
+    pos=$(find_text "Save" "Guardar" "SAVE" "GUARDAR") && adb shell input tap $pos; sleep 2
+else
+    fail "the settings of Python did not open from Settings (see 54b)"
+fi
+plugin_settings key_plugin_translator
+shot 54d_translator_settings
+if find_text "DeepL" >/dev/null; then pass "the settings of the translator open from Settings"
+else fail "the settings of the translator did not open from Settings (see 54d)"; fi
+# A script, from the menu of its file.
+adb shell mkdir -p /sdcard/om_plug
+printf 'with open("/sdcard/om_plug/out.txt", "w") as f:\n    f.write("PY " + str(6 * 7))\nprint("PY", 6 * 7)\n' > "$OUT/hello.py"
+adb push "$OUT/hello.py" /sdcard/om_plug/hello.py >/dev/null
+adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 4
+jump_to /sdcard/om_plug/
+if pos=$(wait_text 15 "hello.py"); then
+    set -- $pos; adb shell input swipe $1 $2 $1 $2 1000; sleep 3
+    shot 54e_python_menu
+    if pos=$(find_contains "Run Python" || find_contains "Ejecutar Python"); then adb shell input tap $pos; sleep 6; fi
+fi
+shot 54f_python_output
+py_out=$(adb shell cat /sdcard/om_plug/out.txt 2>/dev/null | tr -d '\r')
+if [ "$py_out" = "PY 42" ]; then pass "a .py runs from its menu with the Python of the app"
+else fail "the script did not run from its menu ('$py_out', see 54e and 54f)"; fi
+# One Translate button, in place, with the other apps one tap away.
+printf 'Good morning\n' > "$OUT/FloatMenu.sh"
+adb shell mkdir -p /sdcard/om_editor_test
+adb push "$OUT/FloatMenu.sh" /sdcard/om_editor_test/FloatMenu.sh >/dev/null
+adb shell "run-as $PKG rm -f shared_prefs/om_plugin_translate.xml"
+# How many buttons were chosen before, if any.
+fm_actions=$(prefs_xml | grep -c "text_editor_floating_actions")
+fm_open
+if fm_select_all; then
+    one=$(fm_line | tr ';' '\n' | grep -c -i "translat")
+    log "      menu ($fm_actions saved): $(fm_line)"
+    if [ "$one" = 1 ]; then pass "the selection menu has a single Translate button"
+    else fail "the selection menu has $one Translate buttons"; fi
+    if fm_tap "Translate"; then
+        sleep 6; shot 54g_translation
+        if pos=$(find_text "Another app"); then
+            pass "Translate answers inside the editor and offers another app"
+            adb shell input tap $pos; sleep 3; shot 54h_translate_other_app
+        else
+            fail "Translate did not open the translation of the plugin (see 54g)"
+        fi
+    fi
+else
+    fail "could not select the text to translate"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_plug /sdcard/om_editor_test/FloatMenu.sh
+
 log "=== Text editor: floating menu with Delete, Share, Translate, Comment, Open link and Customize (Valknut_77, 3.0.9) ==="
 adb shell mkdir -p /sdcard/om_editor_test
 printf 'https://example.org/docs\n' > "$OUT/FloatMenu.sh"

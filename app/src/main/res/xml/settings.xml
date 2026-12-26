@@ -463,6 +463,33 @@
             app:iconSpaceReserved="true" />
     </PreferenceCategory>
 
+    <!-- PLUGINS -->
+    <PreferenceCategory
+        android:key="key_category_plugins"
+        android:title="@string/settings_category_plugins_title"
+        android:summary="@string/settings_category_plugins_summary"
+        app:layout="@layout/preference_category_mp"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="key_plugin_python"
+            android:title="@string/om_plugin_python_run"
+            android:summary="@string/settings_plugin_python_summary"
+            app:iconSpaceReserved="true" />
+
+        <Preference
+            android:key="key_plugin_translator"
+            android:title="@string/settings_plugin_translator_title"
+            android:summary="@string/settings_plugin_translator_summary"
+            app:iconSpaceReserved="true" />
+
+        <Preference
+            android:key="key_plugins_all"
+            android:title="@string/om_ext_store_title"
+            android:summary="@string/settings_plugins_all_summary"
+            app:iconSpaceReserved="true" />
+    </PreferenceCategory>
+
     <!-- VIBRATION / VIBRACIÓN -->
     <PreferenceCategory
         android:key="key_category_vibration"

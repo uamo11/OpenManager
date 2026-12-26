@@ -108,6 +108,17 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             true
         }
 
+        for ((key, pluginId) in PLUGIN_PREFERENCES) {
+            findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                me.zhanghai.android.files.extensions.OmStoreActivity.startSettings(requireContext(), pluginId)
+                true
+            }
+        }
+        findPreference<Preference>("key_plugins_all")?.setOnPreferenceClickListener {
+            me.zhanghai.android.files.extensions.OmStoreActivity.start(requireContext())
+            true
+        }
+
         // Text editor: the same settings as the editor's own preferences dialog.
         findPreference<Preference>(getString(R.string.pref_key_editor_selection_menu))?.let { pref ->
             pref.summary = me.zhanghai.android.files.viewer.text.OmTextActionWindow.summary(requireContext())
@@ -760,6 +771,21 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         )
     }
 
+    /** What each one does, or that it is turned off: also after closing its settings. */
+    private fun refreshPluginSummaries() {
+        val off = me.zhanghai.android.files.extensions.OmPluginManager.installedPlugins()
+            .filter { !it.enabled }.map { it.manifest.id }
+        for ((key, pluginId) in PLUGIN_PREFERENCES) {
+            findPreference<Preference>(key)?.setSummary(
+                when {
+                    pluginId in off -> R.string.om_text_editor_off
+                    key == "key_plugin_python" -> R.string.settings_plugin_python_summary
+                    else -> R.string.settings_plugin_translator_summary
+                }
+            )
+        }
+    }
+
     override fun onResume() {
         super.onResume()
 
@@ -767,6 +793,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         findPreference<SuperuserStatusPreference>("key_superuser_status")?.refresh()
         findPreference<AppearancePerformanceHubPreference>("key_appearance_performance_hub")?.refreshState()
         refreshUpdateCheckSummary()
+        refreshPluginSummaries()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             localePreference.notifyChanged()
@@ -856,3 +883,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         )
     }
 }
+
+private val PLUGIN_PREFERENCES = listOf(
+    "key_plugin_python" to me.zhanghai.android.files.extensions.OmBundledPlugins.PYTHON,
+    "key_plugin_translator" to me.zhanghai.android.files.extensions.OmBundledPlugins.TRANSLATOR
+)

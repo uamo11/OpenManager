@@ -270,6 +270,11 @@ object SettingsIconHelper {
             "key_add_bottom_margin" -> IconSpec(R.drawable.ic_aspect_ratio_24dp, COLOR_TEAL)
             "key_bottom_margin_size" -> IconSpec(R.drawable.ic_aspect_ratio_24dp, COLOR_INDIGO)
 
+            // Plugins
+            "key_plugin_python" -> IconSpec(R.drawable.terminal_icon_white_24dp, COLOR_BLUE)
+            "key_plugin_translator" -> IconSpec(R.drawable.omedit_translate, COLOR_EMERALD)
+            "key_plugins_all" -> IconSpec(R.drawable.ic_apps_white_24dp, COLOR_VIOLET)
+
             // External Storage
             "key_load_thumbnails_external" -> IconSpec(R.drawable.sd_card_icon_white_24dp, COLOR_EMERALD)
             "key_optimize_external_transfer" -> IconSpec(R.drawable.ic_perf_bolt_24dp, COLOR_AMBER)

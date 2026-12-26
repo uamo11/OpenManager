@@ -407,7 +407,10 @@ object MtFileMenuHelper {
             }, LinearLayout.LayoutParams(dp(22), dp(22)))
             row.addView(TextView(context).apply {
                 text = if (plugin.tool != null) context.getString(R.string.om_tool_open_in_format, plugin.name)
-                else "${action.title} · ${plugin.name}"
+                else {
+                    val title = me.zhanghai.android.files.extensions.OmBundledPlugins.actionTitle(context, plugin, action)
+                    "$title · ${plugin.name}"
+                }
                 setTextColor(Color.WHITE)
                 textSize = 14f
                 setPaddingRelative(dp(12), 0, 0, 0)

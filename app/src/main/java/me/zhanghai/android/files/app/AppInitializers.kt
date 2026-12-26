@@ -165,6 +165,9 @@ private fun initializePerformanceMode() {
 
 private fun initializeCustomTheme() {
     runCatching { me.zhanghai.android.files.extensions.OmPluginManager.initialize(application) }
+    AsyncTask.THREAD_POOL_EXECUTOR.execute {
+        me.zhanghai.android.files.extensions.OmBundledPlugins.ensureInstalled(application)
+    }
     runCatching { me.zhanghai.android.files.extensions.OmThemeManager.initialize(application) }
     CustomThemeHelper.initialize(application)
 }

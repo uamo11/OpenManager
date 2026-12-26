@@ -86,6 +86,8 @@ class OmTextActionWindow(
                 me.zhanghai.android.files.extensions.OmPluginManager.editorSelectionActions()
             }.getOrDefault(emptyList())
             for ((plugin, action) in pluginActions) {
+                // Not two Translate buttons: this one is behind the usual one.
+                if (action === translator()?.second) continue
                 val iconRes = if (action.icon == "translate") R.drawable.omedit_translate else R.drawable.ic_perf_bolt_24dp
                 val pBtn = ImageButton(codeEditor.context).apply {
                     layoutParams = LinearLayout.LayoutParams(size, size)
@@ -139,6 +141,10 @@ class OmTextActionWindow(
             btn.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
         }
     }
+
+    /** The plugin that translates here, without leaving the editor, or null to use another app. */
+    private fun translator() = me.zhanghai.android.files.extensions.OmPluginManager.editorSelectionActions()
+        .firstOrNull { it.second.runner.kind == me.zhanghai.android.files.extensions.OmRunnerKind.HTTP_TRANSLATE }
 
     private fun selectedText(): String {
         val cursor = codeEditor.cursor
@@ -219,7 +225,8 @@ class OmTextActionWindow(
         when (key) {
             DELETE -> if (codeEditor.cursor.isSelected && codeEditor.isEditable) codeEditor.deleteText()
             SHARE -> host.share(text)
-            TRANSLATE -> host.translate(text)
+            TRANSLATE -> translator()?.let { (plugin, action) -> host.runPluginAction(plugin, action, text) }
+                ?: host.translate(text)
             COMMENT -> host.toggleComment()
             LINK -> linkIn(text)?.let { host.openLink(it) }
         }

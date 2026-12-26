@@ -157,4 +157,27 @@
     <string name="om_java_tools_turn_on">Bật</string>
     <string name="om_java_tools_missing">Chưa cài plugin Công cụ Java</string>
     <string name="om_java_tools_needs_android_7">Công cụ Java cần Android 7 trở lên</string>
+    <string name="settings_category_plugins_title">Plugin</string>
+    <string name="settings_category_plugins_summary">Python, trình dịch và cửa hàng</string>
+    <string name="settings_plugin_translator_title">Trình dịch văn bản</string>
+    <string name="settings_plugin_python_summary">Chạy tệp .py từ menu của tệp</string>
+    <string name="settings_plugin_translator_summary">Dịch văn bản đã chọn trong trình soạn thảo</string>
+    <string name="settings_plugins_all_summary">Thêm plugin, giao diện và kho</string>
+    <string name="om_ext_included">Có sẵn trong OpenManager</string>
+    <string name="om_ext_translate_other_app">Ứng dụng khác</string>
+    <string name="om_plugin_enabled">Đã bật</string>
+    <string name="om_plugin_python_run">Chạy Python</string>
+    <string name="om_plugin_python_engine">Bộ máy Python</string>
+    <string name="om_plugin_python_engine_desc">Tự động: Python của plugin Pip (uv), hệ thống hoặc Termux; nếu không có thì dùng bản tích hợp.</string>
+    <string name="om_plugin_python_engine_auto">Tự động</string>
+    <string name="om_plugin_python_engine_embedded">Tích hợp (PocketPy)</string>
+    <string name="om_plugin_python_engine_system">Hệ thống hoặc Termux</string>
+    <string name="om_plugin_python_bin">Đường dẫn Python</string>
+    <string name="om_plugin_python_bin_desc">Tùy chọn, ví dụ /data/data/com.termux/files/usr/bin/python3. Để trống: tự động tìm.</string>
+    <string name="om_plugin_python_unbuffered">Hiện kết quả ngay</string>
+    <string name="om_plugin_python_unbuffered_desc">Chạy Python với -u, không giữ lại văn bản.</string>
+    <string name="om_plugin_python_root">Chạy bằng root</string>
+    <string name="om_plugin_python_root_desc">Để dùng Python của Termux. Cần root.</string>
+    <string name="om_plugin_translator_lang">Ngôn ngữ đích</string>
+    <string name="om_plugin_translator_lang_desc">Ngôn ngữ bạn chọn lần cuối khi dịch sẽ được ghi nhớ.</string>
 </resources>

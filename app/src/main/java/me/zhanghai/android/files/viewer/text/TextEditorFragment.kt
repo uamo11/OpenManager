@@ -2834,16 +2834,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             startTextIntent(Intent.createChooser(send, getString(R.string.om_editor_action_share)))
         }
 
-        override fun translate(text: String) {
-            // Translators (Google Translate, DeepL…) take selected text the way Android's own
-            // selection menu passes it.
-            val process = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
-                .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
-                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-            startTextIntent(
-                Intent.createChooser(process, getString(R.string.om_editor_action_translate))
-            )
-        }
+        override fun translate(text: String) = translateWithApp(text)
 
         override fun openLink(url: String) {
             startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
@@ -2925,7 +2916,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val translations = HashMap<String, String>()
         var job: Job? = null
 
-        val pill = TextView(ctx).apply {
+        fun makePill() = TextView(ctx).apply {
             textSize = 13f
             setTextColor(accent)
             gravity = Gravity.CENTER_VERTICAL
@@ -2942,6 +2933,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             val ripple = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x33))
             background = android.graphics.drawable.RippleDrawable(ripple, outline, mask)
         }
+        val pill = makePill()
+        val otherApp = makePill().apply { setText(R.string.om_ext_translate_other_app) }
         val result = TextView(ctx).apply {
             textSize = 16f
             setTextIsSelectable(true)
@@ -2950,9 +2943,15 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), 0)
-            addView(pill, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
+            addView(LinearLayout(ctx).apply {
+                addView(pill, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+                addView(View(ctx), LinearLayout.LayoutParams(dp(8), 0, 1f))
+                addView(otherApp, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+            })
             // Which service gets the text, when it is the user's own.
             me.zhanghai.android.files.extensions.OmTranslateApi.providerOf(ctx, plugin.id).label?.let { service ->
                 addView(TextView(ctx).apply {
@@ -2968,7 +2967,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             ))
         }
         val builder = MaterialAlertDialogBuilder(ctx)
-            .setTitle(action.title)
+            .setTitle(me.zhanghai.android.files.extensions.OmBundledPlugins.actionTitle(ctx, plugin, action))
             .setView(content)
             .setNeutralButton(R.string.copy) { _, _ ->
                 val output = translations[target] ?: return@setNeutralButton
@@ -3015,6 +3014,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
         }
 
+        otherApp.setOnClickListener {
+            dialog.dismiss()
+            translateWithApp(source)
+        }
         pill.setOnClickListener {
             val popup = androidx.appcompat.widget.PopupMenu(ctx, pill)
             options.forEachIndexed { index, code ->
@@ -3033,6 +3036,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         dialog.show()
         dialog.bindToLifecycle(viewLifecycleOwner)
         translate(target)
+    }
+
+    /** Translators (Google Translate, DeepL…) take selected text the way Android's own selection menu passes it. */
+    private fun translateWithApp(text: String) {
+        val process = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        startTextIntent(Intent.createChooser(process, getString(R.string.om_editor_action_translate)))
     }
 
     private fun startTextIntent(intent: Intent) {
