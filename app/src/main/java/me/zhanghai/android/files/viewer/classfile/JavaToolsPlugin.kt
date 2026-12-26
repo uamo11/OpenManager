@@ -7,11 +7,8 @@ package me.zhanghai.android.files.viewer.classfile
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
-import android.util.Log
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
-import dalvik.system.DexClassLoader
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
@@ -19,7 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.extensions.OmExtensionStorage
@@ -39,10 +35,6 @@ object JavaToolsPlugin {
     private const val DOWNLOAD_URL =
         "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/dist/java-tools-1.0.0.omplugin"
     private const val DOWNLOAD_SIZE = "4 MB"
-    private const val IMPLEMENTATION = "me.zhanghai.android.files.javatools.JavaToolsImpl"
-
-    /** dex2jar uses what Java got in Android 7. */
-    private val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
     @Volatile
     private var loaded: JavaTools? = null
@@ -51,7 +43,7 @@ object JavaToolsPlugin {
 
     private fun isInstalled(context: Context): Boolean = OmPluginCode.isReady(folder(context), OmPluginCode.JAVA_TOOLS)
 
-    fun isReady(context: Context): Boolean = isSupported && isInstalled(context) &&
+    fun isReady(context: Context): Boolean = OmPluginCode.isSupported && isInstalled(context) &&
         OmPluginManager.installedPlugins().any { it.manifest.id == ID && it.enabled }
 
     /** Loads them the first time: call off the main thread, after [require]. */
@@ -65,21 +57,7 @@ object JavaToolsPlugin {
 
     private fun load(context: Context): JavaTools {
         if (!isReady(context)) throw IOException(context.getString(R.string.om_java_tools_missing))
-        val start = System.nanoTime()
-        val path = OmPluginCode.dexFiles(folder(context)).joinToString(File.pathSeparator) { it.path }
-        val optimized = File(context.codeCacheDir, "java_tools").apply { mkdirs() }
-        val tools = try {
-            DexClassLoader(path, optimized.path, null, JavaTools::class.java.classLoader)
-                .loadClass(IMPLEMENTATION).getConstructor().newInstance() as JavaTools
-        } catch (e: ReflectiveOperationException) {
-            throw IOException("${context.getString(R.string.om_java_tools_name)}: $e", e)
-        } catch (e: LinkageError) {
-            throw IOException("${context.getString(R.string.om_java_tools_name)}: $e", e)
-        }
-        if (BuildConfig.DEBUG) {
-            Log.i("OMClass", "Java tools loaded in ${(System.nanoTime() - start) / 1_000_000} ms")
-        }
-        return tools
+        return OmPluginCode.load(context, folder(context), OmPluginCode.JAVA_TOOLS) as JavaTools
     }
 
     /** Runs [onReady] now if the plugin is there, or once the user has let it be downloaded. */
@@ -88,7 +66,7 @@ object JavaToolsPlugin {
             onReady()
             return
         }
-        if (!isSupported) {
+        if (!OmPluginCode.isSupported) {
             Toast.makeText(activity, R.string.om_java_tools_needs_android_7, Toast.LENGTH_LONG).show()
             return
         }

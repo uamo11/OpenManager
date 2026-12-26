@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.extensions.OmFormatException
 import me.zhanghai.android.files.extensions.OmJson
 import me.zhanghai.android.files.extensions.OmPackageSecurity
@@ -125,18 +126,29 @@ object OmVoices {
             if (jobs[voice.id]?.isActive == true) return
             _downloads.update { it + (voice.id to Download(-1)) }
             jobs[voice.id] = scope.launch {
-                OmToolInstallService.start(app, voice.label)
+                val key = OmToolInstallService.VOICE + voice.id
+                OmToolInstallService.start(app, key, voice.label)
                 try {
-                    install(app, voice) { percent -> _downloads.update { it + (voice.id to Download(percent)) } }
+                    install(app, voice) { percent ->
+                        _downloads.update { it + (voice.id to Download(percent)) }
+                        OmToolInstallService.progress(app, key, voice.label, "", percent)
+                    }
                     prefer(app, voice.id)
                     _downloads.update { it - voice.id }
+                    if (!OmVoicesActivity.isShown) {
+                        OmToolInstallService.ended(app, key, voice.label, app.getString(R.string.om_tool_ready_format, voice.label, "").replace("  ", " "))
+                    }
                 } catch (e: CancellationException) {
                     _downloads.update { it - voice.id }
                     throw e
                 } catch (e: Exception) {
-                    _downloads.update { it + (voice.id to Download(-1, e.message ?: e.toString())) }
+                    val error = e.message ?: e.toString()
+                    _downloads.update { it + (voice.id to Download(-1, error)) }
+                    if (!OmVoicesActivity.isShown) {
+                        OmToolInstallService.ended(app, key, "${voice.label}: ${app.getString(R.string.om_tool_failed)}", error)
+                    }
                 } finally {
-                    synchronized(jobs) { if (jobs.values.count { it.isActive } <= 1) OmToolInstallService.stop(app) }
+                    OmToolInstallService.stop(app, key)
                 }
             }
         }

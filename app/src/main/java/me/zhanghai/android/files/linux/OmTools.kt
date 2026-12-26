@@ -123,7 +123,7 @@ object OmTools {
             if (jobs[id]?.isActive == true) return
             _progress.update { it + (id to Progress(app.getString(R.string.om_tool_step_wait))) }
             jobs[id] = scope.launch {
-                OmToolInstallService.start(app, manifest.name)
+                OmToolInstallService.start(app, id, manifest.name)
                 try {
                     lock.withLock { doInstall(app, manifest) }
                     report(app, manifest, Progress(app.getString(R.string.om_tool_ready_format, manifest.name, version(app, id)), 100, isDone = true))
@@ -134,7 +134,7 @@ object OmTools {
                     Log.w(TAG, "Could not install ${manifest.id}: $e")
                     report(app, manifest, Progress("", error = e.message ?: e.toString()))
                 } finally {
-                    synchronized(jobs) { if (jobs.values.count { it.isActive } <= 1) OmToolInstallService.stop(app) }
+                    OmToolInstallService.stop(app, id)
                 }
             }
         }
@@ -146,7 +146,14 @@ object OmTools {
 
     private fun report(context: Context, manifest: OmPluginManifest, progress: Progress) {
         _progress.update { it + (manifest.id to progress) }
-        if (progress.isRunning) OmToolInstallService.progress(context, manifest.name, progress)
+        if (progress.isRunning) {
+            OmToolInstallService.progress(context, manifest.id, manifest.name, progress.step, progress.percent)
+        } else if (!OmToolUi.isWatched(manifest.id)) {
+            if (progress.isDone) OmToolInstallService.ended(context, manifest.id, manifest.name, progress.step)
+            else OmToolInstallService.ended(
+                context, manifest.id, "${manifest.name}: ${context.getString(R.string.om_tool_failed)}", progress.error.orEmpty()
+            )
+        }
     }
 
     private suspend fun doInstall(context: Context, manifest: OmPluginManifest) {

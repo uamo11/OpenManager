@@ -260,7 +260,11 @@ class OmPackageSecurityTest {
             "id":"org.openmanager.java-tools","name":"Java tools","version":"1.0.0","author":"uamo11",
             "description":"d","permissions":[],"actions":[],"code":"$name"$extra}""".toByteArray()
         val known = OmPluginCode.trusted
-        assertTrue(known.getValue(OmPluginCode.JAVA_TOOLS).matches(Regex("[0-9a-f]{64}")))
+        assertEquals(setOf(OmPluginCode.JAVA_TOOLS, OmPluginCode.KEY_ATTESTATION), known.keys)
+        for (sha256 in known.values) assertTrue(sha256.matches(Regex("[0-9a-f]{64}")) && sha256 != "0".repeat(64))
+        // One is part of the viewers, the other a screen that the store opens.
+        assertFalse(OmPluginCode.hasScreen(OmPluginCode.JAVA_TOOLS))
+        assertTrue(OmPluginCode.hasScreen(OmPluginCode.KEY_ATTESTATION))
         val filesDir = tempFolder.newFolder()
         val folder = OmExtensionStorage.pluginDir(filesDir, "org.openmanager.java-tools")
         try {

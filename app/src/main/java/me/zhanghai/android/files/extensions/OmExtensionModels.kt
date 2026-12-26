@@ -146,9 +146,11 @@ object OmSettingType {
     const val FOLDER = "folder"
     /** Of the inputs of an action: a web address, already filled in if one was copied. */
     const val LINK = "link"
+    /** Of the inputs of an action: a file of the phone, chosen with the app's own picker. */
+    const val FILE = "file"
 
     val ALL = setOf(STRING, BOOL, SELECT, INT, FOLDER)
-    val INPUTS = setOf(STRING, BOOL, SELECT, INT, LINK)
+    val INPUTS = setOf(STRING, BOOL, SELECT, INT, LINK, FILE)
 }
 
 data class OmPluginSetting(

@@ -29,6 +29,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -42,8 +43,10 @@ import me.zhanghai.android.files.extensions.OmIconTile
 import me.zhanghai.android.files.extensions.OmMediaCache
 import me.zhanghai.android.files.extensions.OmPluginAction
 import me.zhanghai.android.files.extensions.OmPluginActionUi
+import me.zhanghai.android.files.extensions.OmPluginCode
 import me.zhanghai.android.files.extensions.OmPluginManager
 import me.zhanghai.android.files.extensions.OmPluginManifest
+import me.zhanghai.android.files.extensions.OmPluginScreenActivity
 import me.zhanghai.android.files.extensions.OmPluginSetting
 import me.zhanghai.android.files.extensions.OmTool
 import me.zhanghai.android.files.extensions.textFor
@@ -56,6 +59,7 @@ import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.escapeShellArg
 import me.zhanghai.android.files.voices.OmVoicesActivity
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** Everything the user sees of the plugins' programs: installing, opening, packages, side bar. */
 object OmToolUi {
@@ -76,7 +80,7 @@ object OmToolUi {
         manifest.actions.firstOrNull { it.type == OmActionType.FOLDER_ACTION }
 
     /** It has something to open: a session in a folder, or a screen of its own. */
-    fun canOpen(manifest: OmPluginManifest): Boolean =
+    fun canOpen(manifest: OmPluginManifest): Boolean = OmPluginCode.hasScreen(manifest.code) ||
         manifest.tool != null && (folderAction(manifest) != null || manifest.tool.ui.isNotEmpty())
 
     /** It is only used from the menu of the files it works with: there is nothing to open. */
@@ -115,6 +119,10 @@ object OmToolUi {
     ) {
         if (!OmTools.isReady(activity, manifest)) {
             confirmInstall(activity, manifest) { open(activity, manifest, folder, isFolderChosen, action) }
+            return
+        }
+        if (OmPluginCode.hasScreen(manifest.code)) {
+            activity.startActivity(OmPluginScreenActivity.createIntent(activity, manifest.id))
             return
         }
         val screen = when (manifest.tool?.ui) {
@@ -270,6 +278,19 @@ object OmToolUi {
         showProgress(activity, manifest, onReady)
     }
 
+    /** The screens with the progress of an installation, by plugin. */
+    private val watchers = ConcurrentHashMap<String, Lifecycle>()
+
+    /** Whether the user is seeing how the installation of the program goes. */
+    fun isWatched(pluginId: String): Boolean = watchers[pluginId]?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+
+    /** From its notification: how the installation goes or what went wrong, or the program once it is ready. */
+    fun openEnded(activity: AppCompatActivity, manifest: OmPluginManifest, onReady: () -> Unit) {
+        val progress = OmTools.progress.value[manifest.id]
+        if (progress != null && !progress.isDone) showProgress(activity, manifest, onReady) else open(activity, manifest, null)
+    }
+
+    /** It goes on if this is closed, and a notification says when it ends. */
     private fun showProgress(activity: AppCompatActivity, manifest: OmPluginManifest, onReady: () -> Unit) {
         val palette = OpenManagerPalette.from(activity)
         val step = TextView(activity).apply {
@@ -299,11 +320,13 @@ object OmToolUi {
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(manifest.name)
             .setView(body)
-            .setCancelable(false)
             .setPositiveButton(R.string.om_tool_background, null)
             .setNegativeButton(android.R.string.cancel) { _, _ -> OmTools.cancel(manifest.id) }
             .create()
+        // Back leaves it in the background too, but not a touch by accident.
+        dialog.setCanceledOnTouchOutside(false)
         dialog.show()
+        watchers[manifest.id] = activity.lifecycle
         val job = activity.lifecycleScope.launch {
             OmTools.progress.collect { all ->
                 val progress = all[manifest.id]
@@ -337,7 +360,10 @@ object OmToolUi {
                 }
             }
         }
-        dialog.setOnDismissListener { job.cancel() }
+        dialog.setOnDismissListener {
+            watchers.remove(manifest.id, activity.lifecycle)
+            job.cancel()
+        }
     }
 
     fun confirmRemove(activity: AppCompatActivity, manifest: OmPluginManifest, onRemoved: () -> Unit) {

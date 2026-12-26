@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.linux.OmToolInstallService
 import me.zhanghai.android.files.linux.OmToolScreen
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.startActivitySafe
@@ -38,6 +39,17 @@ class OmVoicesActivity : OmToolScreen() {
             // The first screen is what is there; then only what changes.
             OmVoices.downloads.collect { render(it) }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isShown = true
+        for (id in OmVoices.installed(this)) OmToolInstallService.cancelEnded(this, OmToolInstallService.VOICE + id)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        isShown = false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -154,6 +166,11 @@ class OmVoicesActivity : OmToolScreen() {
 
     companion object {
         private const val STATE_LANGUAGE = "language"
+        /** Whether the user is seeing how the downloads go. */
+        @Volatile
+        var isShown = false
+            private set
+
         private val SAMPLES = setOf("en", "es", "zh", "ru", "pt", "id", "in", "vi")
 
         fun createIntent(context: Context): Intent = Intent(context, OmVoicesActivity::class.java)

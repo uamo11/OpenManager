@@ -53,6 +53,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.linux.OmLinux
+import me.zhanghai.android.files.linux.OmToolInstallService
 import me.zhanghai.android.files.linux.OmToolUi
 import me.zhanghai.android.files.linux.OmTools
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -130,22 +131,39 @@ open class OmStoreActivity : AppActivity() {
         val updatedAt = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
         if (age !in 0 until CATALOG_FRESH_MS || readAt < updatedAt) refreshAllRepos(isQuiet = true)
 
-        // A program that ends installing (also one left in the background) gets its Open button.
+        // One that is being installed, also in the background, shows how it goes in its own button.
         lifecycleScope.launch {
-            var ended = OmTools.progress.value.count { it.value.isDone }
+            fun Map<String, OmTools.Progress>.running() = filterValues { it.isRunning }.keys
+            var running = OmTools.progress.value.running()
             OmTools.progress.collect { all ->
-                val now = all.count { it.value.isDone }
-                if (now != ended) {
-                    ended = now
+                val now = all.running()
+                if (now != running) {
+                    running = now
                     render()
+                } else {
+                    for ((id, pill) in installingPills) all[id]?.let { pill.text = percentLabel(it) }
                 }
             }
         }
 
+        if (savedInstanceState == null) openToolOf(intent)
         intent.getStringExtra(EXTRA_INSTALL_PATH)?.let { path ->
             val file = File(path)
             if (file.isFile) confirmAndInstallLocalFile(file)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openToolOf(intent)
+    }
+
+    /** From the notification of the program of a plugin. */
+    private fun openToolOf(intent: Intent) {
+        val id = intent.getStringExtra(EXTRA_TOOL) ?: return
+        val manifest = OmPluginManager.installedPlugins().firstOrNull { it.manifest.id == id }?.manifest ?: return
+        OmToolInstallService.cancelEnded(this, id)
+        OmToolUi.openEnded(this, manifest) { render() }
     }
 
     /** The settings of one plugin over the screen that asked for them: see [OmPluginSettingsActivity]. */
@@ -534,6 +552,7 @@ open class OmStoreActivity : AppActivity() {
         if (!::listContainer.isInitialized) return
         updateTabs()
         listContainer.removeAllViews()
+        installingPills.clear()
         when (activeTab) {
             TAB_INSTALLED -> renderInstalled()
             TAB_STORE -> renderStore()
@@ -647,12 +666,12 @@ open class OmStoreActivity : AppActivity() {
         })
         card.addView(meta)
         updateFor(m.id, true, m.version)?.let { card.addView(makeUpdatePill(it)) }
-        if (m.tool != null) card.addView(makeOpenPill(m))
+        if (m.tool != null || OmToolUi.canOpen(m)) card.addView(makeOpenPill(m))
         return card
     }
 
     /** What is left to do with the plugin's program: download it, open it, or see its packages. */
-    private fun openLabel(m: OmPluginManifest): String = getString(
+    private fun openLabel(m: OmPluginManifest): String = installing(m)?.let { percentLabel(it) } ?: getString(
         when {
             !OmTools.isReady(this, m) -> R.string.install
             OmToolUi.canOpen(m) -> R.string.om_action_open
@@ -661,9 +680,21 @@ open class OmStoreActivity : AppActivity() {
         }
     )
 
+    /** The buttons of the plugins whose program is being installed: only their text changes. */
+    private val installingPills = HashMap<String, TextView>()
+
+    private fun installing(m: OmPluginManifest): OmTools.Progress? = OmTools.progress.value[m.id]?.takeIf { it.isRunning }
+
+    private fun percentLabel(progress: OmTools.Progress): String = if (progress.percent < 0) "…" else "${progress.percent} %"
+
+    /** Opens the program, or how its installation goes. */
+    private fun openTool(m: OmPluginManifest) =
+        if (installing(m) != null) OmToolUi.openEnded(this, m) { render() } else OmToolUi.open(this, m, null)
+
     private fun makeOpenPill(m: OmPluginManifest): TextView =
-        makePill(openLabel(m), true) { OmToolUi.open(this, m, null) }.apply {
-            if (!OmTools.isReady(context, m)) text = withLeadingIcon(text, R.drawable.om_store_install_24dp, currentTextColor)
+        makePill(openLabel(m), true) { openTool(m) }.apply {
+            if (installing(m) != null) installingPills[m.id] = this
+            else if (!OmTools.isReady(context, m)) text = withLeadingIcon(text, R.drawable.om_store_install_24dp, currentTextColor)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
@@ -846,10 +877,11 @@ open class OmStoreActivity : AppActivity() {
                 row.addView(makeSettingsGearButton { showPluginSettingsDialog(installedPlugin) })
             }
             val isUpdate = installedVer != null && UpdateChecker.isVersionNewer(item.version, installedVer)
-            val tool = installedPlugin?.manifest?.takeIf { it.tool != null && !isUpdate }
+            val tool = installedPlugin?.manifest?.takeIf { (it.tool != null || OmToolUi.canOpen(it)) && !isUpdate }
             if (tool != null) {
-                row.addView(makePill(openLabel(tool), true) { OmToolUi.open(this, tool, null) }.apply {
-                    if (!OmTools.isReady(this@OmStoreActivity, tool)) withIcon(R.drawable.om_store_install_24dp)
+                row.addView(makePill(openLabel(tool), true) { openTool(tool) }.apply {
+                    if (installing(tool) != null) installingPills[tool.id] = this
+                    else if (!OmTools.isReady(this@OmStoreActivity, tool)) withIcon(R.drawable.om_store_install_24dp)
                 })
             } else {
                 row.addView(makePill(installLabel(item, installedVer), installedVer == null || isUpdate) {
@@ -886,7 +918,7 @@ open class OmStoreActivity : AppActivity() {
         installedVersion: String?
     ) {
         val tool = installedPlugin?.manifest
-            ?.takeIf { it.tool != null && !UpdateChecker.isVersionNewer(item.version, it.version) }
+            ?.takeIf { (it.tool != null || OmToolUi.canOpen(it)) && !UpdateChecker.isVersionNewer(item.version, it.version) }
         val localIcon = installedPlugin?.takeIf { installedVersion == item.version }
             ?.let { OmPluginManager.localIconFile(this, it.manifest.id) }
         val perms = if (item.permissions.isEmpty()) getString(R.string.om_ext_no_permissions)
@@ -906,7 +938,7 @@ open class OmStoreActivity : AppActivity() {
             isPlugin = item.isPlugin,
             settingsRecord = installedPlugin,
             primaryLabel = if (tool != null) openLabel(tool) else installLabel(item, installedVersion),
-            onPrimary = { if (tool != null) OmToolUi.open(this, tool, null) else confirmAndInstallRemoteItem(item) }
+            onPrimary = { if (tool != null) openTool(tool) else confirmAndInstallRemoteItem(item) }
         )
     }
 
@@ -936,13 +968,13 @@ open class OmStoreActivity : AppActivity() {
             settingsRecord = rec,
             primaryLabel = when {
                 update != null -> getString(R.string.om_ext_update_to_format, update.version)
-                m.tool != null -> openLabel(m)
+                m.tool != null || OmToolUi.canOpen(m) -> openLabel(m)
                 m.isConfigurable -> getString(R.string.om_ext_plugin_settings)
                 else -> null
             },
             onPrimary = when {
                 update != null -> ({ confirmAndInstallRemoteItem(update) })
-                m.tool != null -> ({ OmToolUi.open(this, m, null) })
+                m.tool != null || OmToolUi.canOpen(m) -> ({ openTool(m) })
                 m.isConfigurable -> ({ showPluginSettingsDialog(rec) })
                 else -> null
             }
@@ -1745,6 +1777,7 @@ open class OmStoreActivity : AppActivity() {
         private const val EXTRA_INSTALL_PATH = "om.ext.install_path"
         private const val EXTRA_SEARCH = "om.ext.search"
         private const val EXTRA_SETTINGS = "om.ext.settings"
+        private const val EXTRA_TOOL = "om.ext.tool"
         private const val TAB_INSTALLED = 0
         private const val TAB_STORE = 1
         private const val TAB_REPOS = 2
@@ -1761,6 +1794,10 @@ open class OmStoreActivity : AppActivity() {
             if (installPath != null) intent.putExtra(EXTRA_INSTALL_PATH, installPath)
             context.startActivity(intent)
         }
+
+        /** For the notification of the program of a plugin. */
+        fun createToolIntent(context: Context, pluginId: String): Intent =
+            Intent(context, OmStoreActivity::class.java).putExtra(EXTRA_TOOL, pluginId)
 
         fun startSettings(context: Context, pluginId: String) = context.startActivity(
             Intent(context, OmPluginSettingsActivity::class.java).putExtra(EXTRA_SETTINGS, pluginId)

@@ -66,7 +66,9 @@
     <string name="om_tool_step_check">Đang kiểm tra khởi chạy</string>
     <string name="om_tool_ready_format">%1$s %2$s đã sẵn sàng</string>
     <string name="om_tool_failed">Không thể cài đặt</string>
-    <string name="om_tool_background">Ẩn</string>
+    <string name="om_tool_background">Chạy nền</string>
+    <string name="om_plugin_code_outdated">Plugin này không khớp với phiên bản OpenManager này: hãy cập nhật trong cửa hàng.</string>
+    <string name="om_plugin_code_android_7">Cần Android 7 trở lên.</string>
     <string name="om_tool_unsupported">Cần điện thoại 64-bit (arm64) chạy Android 7 trở lên.</string>
     <string name="om_tool_first_time_format">%1$s sẽ được tải từ trang chính thức (khoảng %2$d MB). Hoạt động không cần root hay Termux.</string>
     <string name="om_tool_first_time_size_format">%1$s sẽ được tải từ trang chính thức: %2$s, và chiếm %3$s sau khi cài. Hoạt động không cần root hay Termux.</string>

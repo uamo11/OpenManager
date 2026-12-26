@@ -1,0 +1,32 @@
+name: Key Attestation plugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'feature/**', 'plugin/**' ]
+    paths: [ 'tools/key-attestation/**', 'app/src/main/java/me/zhanghai/android/files/extensions/PluginScreen.java', '.github/workflows/key-attestation.yml' ]
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: 17 }
+    - name: Build the plugin's code
+      run: sh tools/key-attestation/build.sh out
+    - name: It is the one the app trusts
+      run: grep -q "$(sha256sum out/code.jar | cut -d' ' -f1)" app/src/main/java/me/zhanghai/android/files/extensions/OmPluginCode.kt
+    - name: Test it with the certificates of real phones
+      run: |
+        mkdir chains
+        curl -sSfL --retry 5 --retry-all-errors https://api.github.com/repos/android/keyattestation/tarball/a933713 |
+          tar xz -C chains --strip-components=1 --wildcards '*/testdata/*'
+        android=$(ls -d "$ANDROID_HOME"/platforms/android-[0-9]* | sort -V | tail -1)/android.jar
+        javac -Xlint:-options -cp "$android:out/api:out/impl" -d out/test tools/key-attestation/test/ChainTest.java
+        java -cp out/api:out/impl:out/test me.zhanghai.android.files.keyattestation.ChainTest chains/testdata
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: { name: key-attestation, path: out/code.jar }

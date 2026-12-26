@@ -25,6 +25,7 @@ import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 abstract class OmToolScreen : AppActivity() {
     protected lateinit var palette: OpenManagerPalette
     protected lateinit var content: LinearLayout
+    protected lateinit var toolbar: MaterialToolbar
 
     protected fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -33,7 +34,7 @@ abstract class OmToolScreen : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         palette = OpenManagerPalette.from(this)
-        val toolbar = MaterialToolbar(this).apply {
+        toolbar = MaterialToolbar(this).apply {
             title = this@OmToolScreen.title
             setBackgroundColor(palette.toolbarBg)
             setTitleTextColor(palette.textPrimary)

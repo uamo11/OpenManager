@@ -8,6 +8,7 @@ package me.zhanghai.android.files.extensions
 import android.content.ClipboardManager
 import android.content.Context
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -17,13 +18,17 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.getSystemService
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.linux.OmToolUi
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import java.io.File
@@ -142,7 +147,7 @@ object OmPluginActionUi {
             } else {
                 val isLink = input.type == OmSettingType.LINK
                 val field = EditText(activity).apply {
-                    setText(if (isLink) copiedLink(activity) else last)
+                    setText(if (isLink) copiedLink(activity) else if (isOfOneTime(input)) "" else last)
                     setSingleLine(true)
                     textSize = 15f
                     setTextColor(palette.textPrimary)
@@ -155,7 +160,17 @@ object OmPluginActionUi {
                     }
                     minHeight = dp(48)
                 }
-                form.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                if (input.type == OmSettingType.FILE) {
+                    form.addView(LinearLayout(activity).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(OmToolUi.pill(activity, palette, activity.getString(R.string.om_tool_choose), false) {
+                            chooseFile(activity) { field.setText(it) }
+                        })
+                    })
+                } else {
+                    form.addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
                 fields[input] = field
                 readers[input] = { field.text.toString().trim() }
             }
@@ -180,12 +195,23 @@ object OmPluginActionUi {
                 return@setOnClickListener
             }
             saved.edit().apply {
-                // An address is of one time, and it says what the user looks at.
-                for ((input, value) in values) if (input.type != OmSettingType.LINK) putString(savedKey(input), value)
+                for ((input, value) in values) if (!isOfOneTime(input)) putString(savedKey(input), value)
             }.apply()
             dialog.dismiss()
             onReady(values.mapKeys { it.key.key })
         }
+    }
+
+    /** An address or a file is not offered again: it says what the user looks at. */
+    private fun isOfOneTime(input: OmPluginSetting): Boolean = input.type == OmSettingType.LINK || input.type == OmSettingType.FILE
+
+    private fun chooseFile(activity: AppCompatActivity, onChosen: (String) -> Unit) {
+        var picker: ActivityResultLauncher<List<MimeType>>? = null
+        picker = activity.activityResultRegistry.register("om_plugin_file", FileListActivity.OpenFileContract()) { path ->
+            picker?.unregister()
+            if (path != null && path.isLinuxPath) onChosen(path.toFile().path)
+        }
+        picker.launch(listOf(MimeType.ANY))
     }
 
     internal fun isLink(text: String): Boolean =

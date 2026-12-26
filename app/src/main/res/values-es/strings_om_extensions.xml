@@ -66,7 +66,9 @@
     <string name="om_tool_step_check">Comprobando que arranca</string>
     <string name="om_tool_ready_format">%1$s %2$s está listo</string>
     <string name="om_tool_failed">No se pudo instalar</string>
-    <string name="om_tool_background">Ocultar</string>
+    <string name="om_tool_background">En segundo plano</string>
+    <string name="om_plugin_code_outdated">Este plugin no es el que funciona con esta versión de OpenManager: actualízalo en la tienda.</string>
+    <string name="om_plugin_code_android_7">Necesita Android 7 o posterior.</string>
     <string name="om_tool_unsupported">Necesita un teléfono de 64 bits (arm64) con Android 7 o posterior.</string>
     <string name="om_tool_first_time_format">Se descargará %1$s de su web oficial (unos %2$d MB). Funciona sin root y sin Termux.</string>
     <string name="om_tool_first_time_size_format">Se descargará %1$s de su web oficial: %2$s, y ocupa %3$s una vez instalado. Funciona sin root y sin Termux.</string>

@@ -567,6 +567,12 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.MaterialFiles" />
 
+        <!-- The screen that a plugin brings: its title is the name of the plugin. -->
+        <activity
+            android:name="me.zhanghai.android.files.extensions.OmPluginScreenActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
         <!-- Both are off until the Offline Voices plugin is installed. -->
         <activity
             android:name="me.zhanghai.android.files.voices.OmVoiceDataActivity"
