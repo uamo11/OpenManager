@@ -3192,7 +3192,7 @@
     <string name="om_text_editor_part_short">часть %1$d/%2$d из %3$s</string>
     <string name="om_text_editor_part_go_to">Перейти к части</string>
     <string name="om_text_editor_part_go_to_hint">Часть (1–%1$d)</string>
-    <string name="om_text_editor_part_unsaved">В этой части есть несохранённые изменения. Сохранить перед открытием другой части?</string>
+    <string name="om_text_editor_part_unsaved">Есть несохранённые изменения. Сначала сохранить их?</string>
     <string name="om_text_editor_part_size">Размер части для больших файлов</string>
     <string name="om_text_editor_part_size_summary">Файлы больше %1$s открываются частями по %2$s. Файлы поменьше с очень длинной строкой — тоже, если они больше этого размера части. Для остальных: «Открыть по частям» в меню редактора</string>
     <string name="om_text_editor_open_in_parts">Открыть по частям</string>

@@ -3,11 +3,13 @@
 ### ⚡ Archivos de una sola línea
 - Un JSON, un JavaScript o un HTML minificado, todo en una línea, se desplazaba **a tirones con el ajuste de línea activado**. Ahora cada fila se dibuja de una vez, no letra por letra.
 - **Escribir** en una de esas líneas tampoco se frena: el coste ya no crece con el cuadrado de su longitud.
-- Sin ajuste de línea, ya no queda un hueco enorme al final de la línea.
+- **Sin ajuste de línea**, desplazarse cerca del final de la línea va igual de ligero que al principio, y ya no queda un hueco enorme después del final.
+- Al tocar, el cursor cae en la letra que tocas. En estos archivos caía una letra antes.
 
 ### ✂️ Abrir por partes, en cualquier archivo de texto
 - Nuevo en el menú ⋮ del editor: **Abrir por partes**. Elige partes de 64 KB a 2 MB, o vuelve al archivo entero. Sirve para cualquier archivo de texto del teléfono de más de 64 KB, con o sin ajuste de línea.
 - En Ajustes, el **tamaño de parte** ahora también vale para los archivos pequeños con una línea larguísima. Antes no hacía nada por debajo de 2 MB.
+- Sigues en el mismo punto del texto al pasar a partes o volver al archivo entero.
 - En una línea larguísima, el corte se hace entre dos valores, no en medio de uno.
 
 ---

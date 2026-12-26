@@ -59,8 +59,37 @@ class OmCodeEditor : CodeEditor {
             override fun initialValue(): PaintAsciiCache = PaintAsciiCache()
         }
 
+        init {
+            (paintGeneral as? OmTextPaint)?.longRuns = object : OmTextPaint.LongRuns {
+                override fun width(chars: CharArray, start: Int, end: Int): Float =
+                    widthOf(chars, chars.size, start, end)
+
+                override fun offsetAt(line: ContentLine, start: Int, end: Int, advance: Float): Int =
+                    findChar(line.backingCharArray, line.length, start, end, advance, false).offset
+            }
+        }
+
         private fun measurerFor(paint: SoraPaint): PaintAsciiCache =
             fastCache.get()!!.also { it.bind(paint, tabWidth) }
+
+        private fun widthOf(chars: CharArray, length: Int, start: Int, end: Int): Float {
+            val measurer = measurerFor(paintGeneral)
+            return measurer.lines.range(chars, length, start, end, text.documentVersion, measurer.metrics)
+        }
+
+        private fun findChar(
+            chars: CharArray,
+            length: Int,
+            start: Int,
+            end: Int,
+            target: Float,
+            forLast: Boolean
+        ): FastLineMeasurer.OffsetWidth {
+            val measurer = measurerFor(paintGeneral)
+            return measurer.lines.find(
+                chars, length, start, end, target, forLast, text.documentVersion, measurer.metrics
+            )
+        }
 
         override fun drawSideBlockLine(canvas: Canvas) {
             super.drawSideBlockLine(canvas)
@@ -138,9 +167,7 @@ class OmCodeEditor : CodeEditor {
                     target, lineIndex, start, end, contextStart, forLast
                 )
             }
-            val res = FastLineMeasurer.findDesiredVisibleChar(
-                line.backingCharArray, line.length, start, end, target, forLast, measurerFor(paintGeneral)
-            )
+            val res = findChar(line.backingCharArray, line.length, start, end, target, forLast)
             return CharPosDesc.make(res.offset, res.width)
         }
 
@@ -234,9 +261,7 @@ class OmCodeEditor : CodeEditor {
                 return super.measureText(text, line, index, count)
             }
             if (index < 0 || count <= 0) return 0f
-            return FastLineMeasurer.measureRange(
-                text.backingCharArray, text.length, index, index + count, measurerFor(paintGeneral)
-            )
+            return widthOf(text.backingCharArray, text.length, index, index + count)
         }
     }
 
@@ -254,6 +279,11 @@ class OmCodeEditor : CodeEditor {
         private val bmpKeys = IntArray(256) { -1 }
         private val bmpVals = FloatArray(256)
         private val single = CharArray(1)
+
+        /** Changes when the widths do. */
+        var metrics = 0
+            private set
+        val lines = HugeLineWidths(this)
 
         fun bind(paint: SoraPaint, tabWidthSpaces: Int) {
             val tf = paint.typeface
@@ -278,9 +308,9 @@ class OmCodeEditor : CodeEditor {
                 renderFuncChars = rfc
                 ascii.fill(-1f)
                 bmpKeys.fill(-1)
-                ascii['\t'.code] = paint.measureText("\t").let {
-                    if (it > 0f) it else paint.measureText(" ") * tabWidthSpaces.coerceAtLeast(1)
-                }
+                metrics++
+                // As the library draws them.
+                ascii['\t'.code] = paint.measureText(" ") * tabWidthSpaces.coerceAtLeast(1)
             }
         }
 

@@ -2269,6 +2269,16 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     viewModel.releaseLoaded()
                     pendingRestore?.let { restoreSelection(it[0], it[1]) }
                     pendingRestore = null
+                    // A new text starts at its first character, and the engine does not say so.
+                    currentCursorLine = editor.cursor.leftLine + 1
+                    currentCursorCol = editor.cursor.leftColumn + 1
+                    val place = viewModel.takePlaceInText()
+                    if (place > 0) {
+                        val at = editor.text.indexer.getCharPosition(
+                            (place * editor.text.length).toInt().coerceIn(0, editor.text.length)
+                        )
+                        restoreSelection(at.line, at.column)
+                    }
                     val lineInPart = viewModel.takeLineInPart()
                     if (lineInPart > 0) {
                         editor.post { if (this::binding.isInitialized) jumpToLine(lineInPart) }

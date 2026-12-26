@@ -3261,7 +3261,7 @@
     <string name="om_text_editor_part_short">phần %1$d/%2$d / %3$s</string>
     <string name="om_text_editor_part_go_to">Đi tới phần</string>
     <string name="om_text_editor_part_go_to_hint">Phần (1–%1$d)</string>
-    <string name="om_text_editor_part_unsaved">Phần này có thay đổi chưa lưu. Lưu trước khi mở phần khác?</string>
+    <string name="om_text_editor_part_unsaved">Có thay đổi chưa lưu. Lưu trước?</string>
     <string name="om_text_editor_part_size">Kích thước phần cho tệp lớn</string>
     <string name="om_text_editor_part_size_summary">Tệp lớn hơn %1$s được mở theo từng phần %2$s. Tệp nhỏ hơn có dòng rất dài cũng vậy, từ kích thước phần đó trở lên. Với tệp khác: Mở theo từng phần, trong menu trình soạn thảo</string>
     <string name="om_text_editor_open_in_parts">Mở theo từng phần</string>

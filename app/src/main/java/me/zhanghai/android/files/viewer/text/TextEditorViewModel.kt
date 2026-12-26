@@ -119,6 +119,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     private var requestedOffset: Long? = null
     private var requestedLine = 0
     private var lineInPart = 0
+    private var placeInText = -1.0
     private var longLineKey: Pair<Long, Long>? = null
     private var longLineFound = false
 
@@ -199,6 +200,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     /** The line to reveal in the text just loaded by [loadFileLine], once; 0 if none. */
     fun takeLineInPart(): Int = lineInPart.also { lineInPart = 0 }
 
+    /** Where to put the cursor in the text just loaded by [openInParts] (0..1), once; < 0: nowhere. */
+    fun takePlaceInText(): Double = placeInText.also { placeInText = -1.0 }
+
     /**
      * What the user chose for this file in "Open in parts": a part size, [WHOLE_FILE], or null to
      * decide by its size and its lines.
@@ -227,8 +231,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         val choice = partChoice
         if (choice == WHOLE_FILE && size <= maxFileSize) {
             requestedOffset?.let { offset ->
-                // The line that was on screen in the part.
-                if (offset > 0) lineInPart = TextFilePages.linesBefore(local, longArrayOf(0L, offset))[1] + 1
+                placeInText = offset.toDouble() / size
                 requestedOffset = null
             }
             return null
@@ -256,10 +259,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
             partStarts = it
             partStartsKey = key
         }
-        requestedOffset?.let { offset ->
-            requestedPart = starts.indexOfLast { it <= offset }.coerceAtLeast(0)
-            requestedOffset = null
-        }
+        val offset = requestedOffset
+        requestedOffset = null
+        if (offset != null) requestedPart = starts.indexOfLast { it <= offset }.coerceAtLeast(0)
         if (requestedLine > 0) {
             // Counted only for a jump (search results, a Smali line): one pass over the file.
             val before = TextFilePages.linesBefore(local, starts)
@@ -272,6 +274,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         requestedPart = index
         val start = starts[index]
         val end = TextFilePages.partEnd(starts, index, size)
+        if (offset != null && end > start) placeInText = (offset - start).toDouble() / (end - start)
         val writable = local.canWrite() && local.parentFile?.canWrite() == true || SdCardAccess.isWritable(local)
         page.value = Page(index, starts.size, start, end, size, writable)
         return TextFilePages.readPart(local, start, end)

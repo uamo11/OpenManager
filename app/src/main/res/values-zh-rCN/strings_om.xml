@@ -3166,7 +3166,7 @@
     <string name="om_text_editor_part_short">第 %1$d/%2$d 部分，共 %3$s</string>
     <string name="om_text_editor_part_go_to">转到部分</string>
     <string name="om_text_editor_part_go_to_hint">部分（1–%1$d）</string>
-    <string name="om_text_editor_part_unsaved">此部分有未保存的更改。打开其他部分前要保存吗？</string>
+    <string name="om_text_editor_part_unsaved">有未保存的更改。要先保存吗？</string>
     <string name="om_text_editor_part_size">大文件分段大小</string>
     <string name="om_text_editor_part_size_summary">超过 %1$s 的文件按 %2$s 分段打开。含有超长行的较小文件超过该分段大小时也会分段。其他文件：在编辑器菜单中选择“分段打开”</string>
     <string name="om_text_editor_open_in_parts">分段打开</string>

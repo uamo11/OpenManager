@@ -3175,7 +3175,7 @@
     <string name="om_text_editor_part_short">parte %1$d/%2$d de %3$s</string>
     <string name="om_text_editor_part_go_to">Ir para a parte</string>
     <string name="om_text_editor_part_go_to_hint">Parte (1–%1$d)</string>
-    <string name="om_text_editor_part_unsaved">Esta parte tem alterações não salvas. Salvar antes de abrir outra parte?</string>
+    <string name="om_text_editor_part_unsaved">Há alterações não salvas. Salvar antes?</string>
     <string name="om_text_editor_part_size">Tamanho da parte em arquivos grandes</string>
     <string name="om_text_editor_part_size_summary">Arquivos acima de %1$s abrem em partes de %2$s. Os menores com uma linha muito longa também, a partir desse tamanho de parte. Para qualquer outro: Abrir em partes, no menu do editor</string>
     <string name="om_text_editor_open_in_parts">Abrir em partes</string>

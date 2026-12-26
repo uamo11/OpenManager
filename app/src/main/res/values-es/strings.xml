@@ -4053,7 +4053,7 @@
     <string name="om_text_editor_part_short">parte %1$d/%2$d de %3$s</string>
     <string name="om_text_editor_part_go_to">Ir a la parte</string>
     <string name="om_text_editor_part_go_to_hint">Parte (1–%1$d)</string>
-    <string name="om_text_editor_part_unsaved">Esta parte tiene cambios sin guardar. ¿Guardarla antes de abrir otra parte?</string>
+    <string name="om_text_editor_part_unsaved">Hay cambios sin guardar. ¿Guardarlos antes?</string>
     <string name="om_text_editor_part_size">Tamaño de parte en archivos grandes</string>
     <string name="om_text_editor_part_size_summary">Los archivos de más de %1$s se abren por partes de %2$s. También los más pequeños con una línea larguísima, a partir de ese tamaño de parte. Para cualquier otro: Abrir por partes, en el menú del editor</string>
     <string name="om_text_editor_open_in_parts">Abrir por partes</string>

@@ -4160,7 +4160,7 @@
     <string name="om_text_editor_part_short">part %1$d/%2$d of %3$s</string>
     <string name="om_text_editor_part_go_to">Go to part</string>
     <string name="om_text_editor_part_go_to_hint">Part (1–%1$d)</string>
-    <string name="om_text_editor_part_unsaved">This part has unsaved changes. Save it before opening another part?</string>
+    <string name="om_text_editor_part_unsaved">There are unsaved changes. Save them first?</string>
     <string name="om_text_editor_part_size">Part size for large files</string>
     <string name="om_text_editor_part_size_summary">Files over %1$s open in parts of %2$s. Smaller files with a very long line also do, from that part size on. For any other file: Open in parts, in the editor\'s menu</string>
     <string name="om_text_editor_open_in_parts">Open in parts</string>
