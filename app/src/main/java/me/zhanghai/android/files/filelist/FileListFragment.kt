@@ -69,6 +69,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.clipboardManager
+import me.zhanghai.android.files.cloud.OmCloudException
 import me.zhanghai.android.files.compat.checkSelfPermissionCompat
 import me.zhanghai.android.files.compat.setGroupDividerEnabledCompat
 import me.zhanghai.android.files.databinding.FileListFragmentAppBarIncludeBinding
@@ -1661,10 +1662,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                                 R.string.path_error_title
                             }
                         )
-                        val redirected = generateSequence(throwable as Throwable) { it.cause }
-                            .firstOrNull { it is RedirectedSignInException }
-                        binding.errorText.text = if (redirected != null) {
-                            redirected.message
+                        // They say what happened themselves.
+                        val explained = generateSequence(throwable as Throwable) { it.cause }
+                            .firstOrNull { it is RedirectedSignInException || it is OmCloudException }
+                        binding.errorText.text = if (explained != null) {
+                            explained.message
                         } else if (isAccessDenied || isServerPermissionError(throwable)) {
                             getString(R.string.om_remote_files_error_denied)
                         } else {

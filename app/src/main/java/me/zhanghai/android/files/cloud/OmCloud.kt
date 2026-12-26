@@ -8,14 +8,17 @@ package me.zhanghai.android.files.cloud
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.okHttpClient
 import me.zhanghai.android.files.linux.OmLinux
@@ -29,6 +32,7 @@ import me.zhanghai.android.files.storage.WebDavServer
 import me.zhanghai.android.files.util.escapeShellArg
 import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -39,6 +43,9 @@ import kotlin.random.Random
 
 /** An account of the Cloud Drives plugin: [type] is the one rclone gives it, such as `dropbox`. */
 data class OmCloudAccount(val name: String, val type: String)
+
+/** rclone could not serve an account: [message] is its own explanation. */
+class OmCloudException(override val message: String, cause: Throwable) : IOException(message, cause)
 
 /**
  * The accounts of the Cloud Drives plugin as folders of the app. rclone, in Alpine, serves each as a
@@ -55,6 +62,7 @@ object OmCloud {
     private const val ID_PREFIX = "id/"
     private const val IDLE_MILLIS = 10 * 60_000L
     private const val START_MILLIS = 60_000L
+    private const val END_MILLIS = 10_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -70,6 +78,7 @@ object OmCloud {
 
     /** By port. */
     private val servers = ConcurrentHashMap<Int, Server>()
+    private val ending = ConcurrentHashMap<Int, Job>()
     private val locks = ConcurrentHashMap<Int, Any>()
 
     private val preferences: SharedPreferences
@@ -190,12 +199,20 @@ object OmCloud {
             }
         }
         synchronized(locks.getOrPut(port) { Any() }) {
-            if (servers[port]?.let { it.isReady && it.process.isActive } == true) return
-            start(port, nameOf(port) ?: throw IOException("Unknown account"))
+            try {
+                // Whoever asked for it may have stopped waiting, as a list that is loaded again does:
+                // the one that is starting is good for the next.
+                val server = servers[port]?.takeIf { it.process.isActive } ?: start(port, nameOf(port) ?: throw IOException("Unknown account"))
+                if (!server.isReady) awaitReady(port, server)
+            } catch (e: InterruptedException) {
+                throw InterruptedIOException().apply { initCause(e) }
+            }
         }
     }
 
-    private fun start(port: Int, name: String) {
+    private fun start(port: Int, name: String): Server {
+        // The one before leaves the port when it ends, and until then it would answer for this one.
+        ending.remove(port)?.let { runBlocking { withTimeoutOrNull(END_MILLIS) { it.join() } } }
         // Without a cache of its own a copy ends when the file is in the cloud, or fails with its error.
         val command = "exec rclone serve webdav ${"$name:".escapeShellArg()} --addr $HOST:$port --dir-cache-time 1m " +
             "--vfs-cache-mode off --contimeout 20s"
@@ -204,6 +221,11 @@ object OmCloud {
             OmLinux.runTool(application, command, mapOf("RCLONE_USER" to USER, "RCLONE_PASS" to password())) { server.lastError = it }
         }
         servers[port] = server
+        scope.launch { stopWhenIdle(port, server) }
+        return server
+    }
+
+    private fun awaitReady(port: Int, server: Server) {
         val deadline = SystemClock.elapsedRealtime() + START_MILLIS
         try {
             while (true) {
@@ -217,14 +239,16 @@ object OmCloud {
                 if (SystemClock.elapsedRealtime() > deadline) throw IOException("rclone does not answer: ${server.lastError}")
                 Thread.sleep(150)
             }
+        } catch (e: InterruptedException) {
+            throw e
         } catch (e: Exception) {
             stop(port)
-            if (e is InterruptedException) throw java.io.InterruptedIOException()
-            throw IOException(cleanError(e.message ?: e.toString()), e)
+            val message = cleanError(e.message ?: e.toString())
+            Log.w("OMCloud", "Could not start: $message")
+            throw OmCloudException(message, e)
         }
         server.lastUse = SystemClock.elapsedRealtime()
         server.isReady = true
-        scope.launch { stopWhenIdle(port, server) }
     }
 
     private suspend fun stopWhenIdle(port: Int, server: Server) {
@@ -238,7 +262,9 @@ object OmCloud {
     }
 
     private fun stop(port: Int) {
-        servers.remove(port)?.process?.cancel()
+        val process = servers.remove(port)?.process ?: return
+        ending[port] = process
+        process.cancel()
     }
 
     // endregion
