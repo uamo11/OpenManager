@@ -169,7 +169,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ## Plugins and themes
 
-Install them from **side menu → Plugins & Themes → Store**. Before installing you see the permissions and, if the plugin brings a program, how much it downloads and takes up. Every package is checked against its SHA-256.
+**Python Runner** and **Text Translator** come with the app, with their settings in **Settings → Plugins**. Install the others from **side menu → Plugins & Themes → Store**. Before installing you see the permissions and, if the plugin brings a program, how much it downloads and takes up. Every package is checked against its SHA-256.
 
 | Plugin | What it adds | Commands |
 | :--- | :--- | :--- |

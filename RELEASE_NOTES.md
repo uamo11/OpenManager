@@ -1,3 +1,15 @@
+# OpenManager v3.8.21: Python y traductor, ya incluidos
+
+### 🧩 Plugins que vienen con la app
+- **Python Runner** y **Text Translator** ya vienen instalados: no hay que descargarlos de la tienda y ocupan unos 40 KB entre los dos.
+- Se ajustan en **Ajustes → Plugins**, donde también puedes apagarlos. Si ya los tenías, se conservan tus ajustes, y si los tenías apagados, siguen apagados.
+- Sus ajustes están ahora en los 7 idiomas de la app.
+
+### 🌐 Traducir en el editor
+- Selecciona un texto y toca **Traducir**: la traducción sale ahí mismo, y puedes reemplazar el texto con ella. Con **Otra app** la envías a tu traductor de siempre, como antes.
+- Traduce al idioma de la app, y recuerda el último que elijas. Antes empezaba siempre en español.
+- El texto solo se envía al tocar Traducir: a Google, o al servicio que tú pongas en los ajustes. Si prefieres que se use siempre otra app, apaga el traductor en Ajustes → Plugins.
+
 # OpenManager v3.8.20: Más ligera y más estable
 
 ### 🪶 La app pesa menos

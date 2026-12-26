@@ -129,8 +129,9 @@ if [ -n "$pos" ]; then
         # Under the fixed header (search box and category chips): a tap there hits a chip, which
         # scrolls the list to its section instead of opening Language. Bring it down first.
         if [ "${pos#* }" -lt 600 ]; then
-            adb shell input swipe 540 900 540 1500 400; sleep 2
-            pos=$(find_contains "Language" "Idioma") || break
+            # Slowly: a fling went past it, and the test gave up without tapping.
+            adb shell input swipe 540 900 540 1400 1500; sleep 2
+            pos=$(find_contains "Language" "Idioma") || pos=$(scroll_to 6 "Language" "Idioma") || break
         fi
         adb shell input tap $pos; sleep 2
         find_contains "Cancel" "Cancelar" >/dev/null && break
