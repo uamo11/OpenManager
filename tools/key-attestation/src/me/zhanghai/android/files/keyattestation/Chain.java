@@ -104,7 +104,7 @@ final class Chain {
 
     private static boolean isSignedBy(X509Certificate certificate, X509Certificate issuer) {
         try {
-            if (!certificate.getIssuerX500Principal().equals(issuer.getSubjectX500Principal())) return false;
+            // Not their names: in Android 7 the key says "Android Keymaster" and it is not the name of the next one.
             certificate.verify(issuer.getPublicKey());
             return true;
         } catch (GeneralSecurityException | RuntimeException e) {

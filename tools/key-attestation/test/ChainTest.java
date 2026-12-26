@@ -116,6 +116,7 @@ public final class ChainTest {
         System.arraycopy(good, 0, longer, 1, good.length);
         longer[0] = good[1];
         check(Chain.check(longer, list, now).isAttestationMisplaced, "an attestation that is not of the key");
+        check(Chain.check(read(new File(arguments[1])), list, now).links.get(0).isSigned, "a key of Android 7");
         System.out.println(compared + " chains compared, " + failures + " failures");
         System.exit(failures == 0 ? 0 : 1);
     }

@@ -26,7 +26,7 @@ jobs:
           tar xz -C chains --strip-components=1 --wildcards '*/testdata/*'
         android=$(ls -d "$ANDROID_HOME"/platforms/android-[0-9]* | sort -V | tail -1)/android.jar
         javac -Xlint:-options -cp "$android:out/api:out/impl" -d out/test tools/key-attestation/test/ChainTest.java
-        java -cp out/api:out/impl:out/test me.zhanghai.android.files.keyattestation.ChainTest chains/testdata
+        java -cp out/api:out/impl:out/test me.zhanghai.android.files.keyattestation.ChainTest chains/testdata tools/key-attestation/test/android7.pem
     - uses: actions/upload-artifact@v4
       if: always()
       with: { name: key-attestation, path: out/code.jar }
