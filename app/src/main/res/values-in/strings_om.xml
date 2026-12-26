@@ -3230,4 +3230,9 @@
     </plurals>
     <string name="om_share_too_many_files">Terlalu banyak file untuk dibagikan sekaligus. Pilih lebih sedikit atau kompres menjadi satu file.</string>
     <string name="om_script_risks_found">⚠️ Risiko ditemukan: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Tampilkan penyimpanan aplikasi ganda</string>
+    <string name="settings_show_dual_app_storage_summary">Menambahkan penyimpanan aplikasi kloning (seperti 999) ke menu samping. Beberapa ponsel hanya mengizinkannya dengan root.</string>
+    <string name="om_dual_storage_name">Penyimpanan aplikasi ganda (%1$d)</string>
+    <string name="om_user_storage_name">Penyimpanan pengguna %1$d</string>
+    <string name="om_dual_storage_none">Penyimpanan aplikasi ganda tidak ditemukan, atau ponsel ini hanya menampilkannya dengan root</string>
 </resources>

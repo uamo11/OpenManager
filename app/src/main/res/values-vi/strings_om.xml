@@ -3324,4 +3324,9 @@
     </plurals>
     <string name="om_share_too_many_files">Quá nhiều tệp để chia sẻ cùng lúc. Hãy chọn ít hơn hoặc nén chúng thành một tệp.</string>
     <string name="om_script_risks_found">⚠️ Rủi ro được phát hiện: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Hiện bộ nhớ ứng dụng kép</string>
+    <string name="settings_show_dual_app_storage_summary">Thêm bộ nhớ của ứng dụng nhân bản (như 999) vào menu bên. Một số điện thoại chỉ cho phép khi có root.</string>
+    <string name="om_dual_storage_name">Bộ nhớ ứng dụng kép (%1$d)</string>
+    <string name="om_user_storage_name">Bộ nhớ của người dùng %1$d</string>
+    <string name="om_dual_storage_none">Không tìm thấy bộ nhớ ứng dụng kép, hoặc điện thoại này chỉ hiện khi có root</string>
 </resources>

@@ -130,11 +130,36 @@ if pos=$(find_text "Download & Install" "Descargar e instalar"); then
     if [ $BRANCH_BUILD -eq 1 ]; then
         # User report: minimizing the app aborted the download ("Software caused connection
         # abort"). The connection is dropped once on purpose and the app goes to the background.
-        adb shell run-as $PKG touch files/om_update_abort_once
+        # Slow on purpose, to use the app meanwhile (user request: "App can be used when downloading").
+        adb shell run-as $PKG touch files/om_update_abort_once files/om_update_slow
         adb logcat -c
         adb shell input tap $pos
-        sleep 3
+        if pos=$(wait_text 20 "Background" "In background" "En segundo plano"); then
+            shot 01e_downloading
+            adb shell input tap $pos
+            sleep 2
+            adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' > "$OUT/notifications_progress.txt"
+            row=$(wait_text 15 "Download")
+            [ -n "$row" ] && adb shell input tap $row
+            sleep 2
+            shot 01f_using_the_app
+            if [ -n "$row" ] && ! find_text "Downloading update…" >/dev/null &&
+                grep -q "\.apk · [0-9]*%" "$OUT/notifications_progress.txt"; then
+                pass "the download goes on in the background: its window closes, a notification shows it and the app can be used"
+            else
+                fail "the app cannot be used while the update is downloaded"
+            fi
+            # Android creates the screen anew: the download belongs to the app, not to that screen.
+            adb shell settings put system font_scale 1.1
+            sleep 4
+        else
+            shot 01e_no_background_button
+            fail "no button to leave the update download in the background"
+        fi
+        adb logcat -d -s OMUpdate 2>/dev/null | grep -q "Update downloaded" && log "      (it ended before leaving the app)"
         adb shell input keyevent KEYCODE_HOME
+        sleep 1
+        adb shell run-as $PKG rm -f files/om_update_slow
         done_line=""
         for _ in $(seq 1 90); do
             done_line=$(adb logcat -d -s OMUpdate 2>/dev/null | grep "Update downloaded" | tail -1)

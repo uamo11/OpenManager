@@ -93,6 +93,7 @@ import me.zhanghai.android.files.compat.pathCompat
 import me.zhanghai.android.files.compat.uuidCompat
 import me.zhanghai.android.files.storage.AddDocumentTreeActivity
 import me.zhanghai.android.files.storage.AddStorageDialogActivity
+import me.zhanghai.android.files.storage.DualAppStorages
 import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.PrimaryStorageVolume
 import me.zhanghai.android.files.storage.SecondaryStorageVolume
@@ -278,6 +279,7 @@ open class FileListActivity : AppActivity() {
             override fun onDrawerOpened(drawerView: View) {
                 drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
                 updateDrawerStats()
+                searchDualAppStorages()
                 refreshCustomStoragesList()
             }
             override fun onDrawerClosed(drawerView: View) {
@@ -2171,9 +2173,40 @@ open class FileListActivity : AppActivity() {
             }
             layoutCustomStorages.addView(itemView)
         }
+        if (Settings.SHOW_DUAL_APP_STORAGE.valueCompat) addDualAppStorages(addedPaths)
         refreshDrawerBookmarks()
         applyDrawerPalette(OpenManagerPalette.from(this))
         logDrawerFit()
+    }
+
+    private fun addDualAppStorages(addedPaths: Set<String>) {
+        for (storage in DualAppStorages.saved(this)) {
+            if (storage.path in addedPaths) continue
+            val itemView = layoutInflater.inflate(R.layout.drawer_custom_storage_item, layoutCustomStorages, false)
+            applyAddedRowTile(itemView, UiIconStyles.current)
+            itemView.findViewById<ImageView>(R.id.ivStorageIcon).setImageResource(R.drawable.directory_icon_white_24dp)
+            itemView.findViewById<TextView>(R.id.tvStorageTitle).text = DualAppStorages.title(this, storage)
+            // On the same partition as the internal storage, which can always be measured.
+            val spaceStats = computeStorageSpaceStats(android.os.Environment.getExternalStorageDirectory().path)
+            val progressView = itemView.findViewById<ProgressBar>(R.id.progressCustomStorage)
+            progressView?.isVisible = spaceStats != null
+            progressView?.progress = spaceStats?.percent ?: 0
+            itemView.findViewById<TextView>(R.id.tvStorageSubtitle).text = spaceStats?.formattedText ?: storage.path
+            itemView.setOnClickListener {
+                drawerLayout.closeDrawer(GravityCompat.START)
+                activeFragment.navigateTo(Paths.get(storage.path))
+            }
+            layoutCustomStorages.addView(itemView)
+        }
+    }
+
+    /** Only when the side menu opens and with its setting on: it costs nothing to everybody else. */
+    private fun searchDualAppStorages() {
+        if (!Settings.SHOW_DUAL_APP_STORAGE.valueCompat) return
+        lifecycleScope.launch {
+            val before = DualAppStorages.saved(this@FileListActivity)
+            if (DualAppStorages.find(this@FileListActivity) != before) refreshCustomStoragesList()
+        }
     }
 
     /**
@@ -2277,6 +2310,7 @@ open class FileListActivity : AppActivity() {
         StorageVolumeListLiveData.observe(this) { refreshCustomStoragesList() }
         Settings.BOOKMARK_DIRECTORIES.observe(this) { refreshCustomStoragesList() }
         Settings.SHOW_BOOKMARKS_SIDEBAR.observe(this) { refreshCustomStoragesList() }
+        Settings.SHOW_DUAL_APP_STORAGE.observe(this) { refreshCustomStoragesList() }
     }
 
     private fun showCustomStorageOptions(storage: Storage) {

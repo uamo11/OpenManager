@@ -16,6 +16,9 @@ object StorageBoundary {
         "/storage/emulated/0"
     )
 
+    /** The storage of another user of the phone, such as the 999 of dual apps. */
+    private val OTHER_USER_ROOT = Regex("/(?:storage/emulated|data/media)/[1-9][0-9]*")
+
     @JvmStatic
     fun normalize(path: String): String =
         path.trimEnd('/').ifEmpty { "/" }
@@ -28,6 +31,7 @@ object StorageBoundary {
     ): Boolean {
         val norm = normalize(pathStr)
         val canon = canonicalPath?.let(::normalize)
+        if (OTHER_USER_ROOT.matches(norm)) return true
         if (norm in KNOWN_PRIMARY_ROOTS || (canon != null && canon in KNOWN_PRIMARY_ROOTS)) {
             return true
         }

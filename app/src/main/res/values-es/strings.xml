@@ -4201,4 +4201,9 @@
     <string name="om_webdav_redirect_not_trusted_format">El servidor redirige a %1$s, que no recibió la contraseña. Para permitirlo, edita este servidor y activa «Iniciar sesión donde redirija el servidor».</string>
     <string name="om_share_too_many_files">Son demasiados archivos para compartirlos a la vez. Selecciona menos o comprímelos en uno solo.</string>
     <string name="om_script_risks_found">⚠️ Riesgos detectados: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Mostrar el almacenamiento dual</string>
+    <string name="settings_show_dual_app_storage_summary">Añade al menú lateral el almacenamiento de las apps clonadas (como el 999). Algunos teléfonos solo lo permiten con root.</string>
+    <string name="om_dual_storage_name">Almacenamiento dual (%1$d)</string>
+    <string name="om_user_storage_name">Almacenamiento del usuario %1$d</string>
+    <string name="om_dual_storage_none">No hay almacenamiento dual, o este teléfono solo lo muestra con root</string>
 </resources>

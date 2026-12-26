@@ -380,6 +380,8 @@ class InstalledAppsActivity : AppActivity() {
                 android.util.Log.d("OMDebloat", "Full list entries=${all.size} levels=$levels")
             }
         }
+        // The selection bar takes its height from the same place as the toolbar it covers.
+        theme.applyStyle(R.style.ThemeOverlay_OmCompactBar, true)
         binding = ActivityInstalledAppsBinding.inflate(layoutInflater)
         // The selection bar covers the toolbar instead of pushing the list down, so a tap lands on
         // the row that was under the finger.
@@ -401,7 +403,9 @@ class InstalledAppsActivity : AppActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            val topInset = maxOf(statusBars.top, displayCutout.top, statusBarHeight)
+            // The framework's height is only a guess until here: on many phones it is taller than the
+            // real bar and left an empty strip above the title.
+            val topInset = maxOf(statusBars.top, displayCutout.top).takeIf { it > 0 } ?: statusBarHeight
             binding.appBarLayout.updatePadding(top = topInset)
 
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())

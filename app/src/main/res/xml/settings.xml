@@ -650,6 +650,13 @@
             app:iconSpaceReserved="true" />
 
         <SwitchPreferenceCompat
+            android:key="@string/pref_key_show_dual_app_storage"
+            android:title="@string/settings_show_dual_app_storage_title"
+            android:summary="@string/settings_show_dual_app_storage_summary"
+            android:defaultValue="@bool/pref_default_value_show_dual_app_storage"
+            app:iconSpaceReserved="true" />
+
+        <SwitchPreferenceCompat
             android:key="@string/pref_key_add_bookmarks_top"
             android:title="@string/settings_add_bookmarks_top_title"
             android:summary="@string/settings_add_bookmarks_top_summary"

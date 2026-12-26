@@ -52,6 +52,11 @@ class UpdateDownloadService : Service() {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
+            ACTION_CANCEL -> {
+                UpdateChecker.cancelDownload()
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
             else -> {
                 val name = intent?.getStringExtra(EXTRA_NAME).orEmpty()
                 val notification = progressBuilder(this, name, -1).build()
@@ -76,6 +81,7 @@ class UpdateDownloadService : Service() {
 
     companion object {
         private const val ACTION_STOP = "me.zhanghai.android.files.update.action.STOP_DOWNLOAD"
+        private const val ACTION_CANCEL = "me.zhanghai.android.files.update.action.CANCEL_DOWNLOAD"
         private const val EXTRA_NAME = "name"
 
         fun start(context: Context, name: String) {
@@ -101,11 +107,7 @@ class UpdateDownloadService : Service() {
         /** Downloaded while the app was in the background: Android only opens the installer from the front. */
         @SuppressLint("MissingPermission")
         fun readyToInstall(context: Context, version: String) {
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-            val pending = PendingIntent.getActivity(
-                context, NotificationIds.UPDATE_READY, launch,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val pending = openApp(context, NotificationIds.UPDATE_READY) ?: return
             val notification = NotificationCompat.Builder(context, updateDownloadNotificationTemplate.channelTemplate.id)
                 .setSmallIcon(R.drawable.notification_icon)
                 .setColor(ContextCompat.getColor(context, R.color.color_primary))
@@ -122,9 +124,27 @@ class UpdateDownloadService : Service() {
             runCatching { NotificationManagerCompat.from(context).cancel(NotificationIds.UPDATE_READY) }
         }
 
+        private fun openApp(context: Context, requestCode: Int): PendingIntent? =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(
+                    context, requestCode, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+
+        private fun cancelIntent(context: Context): PendingIntent =
+            PendingIntent.getService(
+                context, NotificationIds.UPDATE_DOWNLOAD,
+                Intent(context, UpdateDownloadService::class.java).setAction(ACTION_CANCEL),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
         private fun progressBuilder(context: Context, name: String, percent: Int): NotificationCompat.Builder =
             updateDownloadNotificationTemplate.createBuilder(context)
                 .setContentText(if (percent >= 0) "$name · $percent%" else name)
                 .setProgress(100, percent.coerceAtLeast(0), percent < 0)
+                .setContentIntent(openApp(context, NotificationIds.UPDATE_DOWNLOAD))
+                .addAction(
+                    R.drawable.close_icon_white_24dp, context.getString(android.R.string.cancel), cancelIntent(context)
+                )
     }
 }

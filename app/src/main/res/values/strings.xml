@@ -4307,4 +4307,9 @@
     <string name="om_webdav_redirect_not_trusted_format">The server redirects to %1$s, which did not get the password. To allow it, edit this server and turn on “Sign in where the server redirects to”.</string>
     <string name="om_share_too_many_files">Too many files to share at once. Select fewer, or compress them into one file.</string>
     <string name="om_script_risks_found">⚠️ Risks found: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Show dual app storage</string>
+    <string name="settings_show_dual_app_storage_summary">Adds the storage of cloned apps (such as 999) to the side menu. Some phones only allow it with root.</string>
+    <string name="om_dual_storage_name">Dual app storage (%1$d)</string>
+    <string name="om_user_storage_name">User storage (%1$d)</string>
+    <string name="om_dual_storage_none">No dual app storage found, or this phone only shows it with root</string>
 </resources>

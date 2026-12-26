@@ -3264,4 +3264,9 @@
     </plurals>
     <string name="om_share_too_many_files">Слишком много файлов для одновременной отправки. Выберите меньше или упакуйте их в один архив.</string>
     <string name="om_script_risks_found">⚠️ Обнаружено рисков: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Показывать хранилище клонов приложений</string>
+    <string name="settings_show_dual_app_storage_summary">Добавляет в боковое меню хранилище клонированных приложений (например, 999). На некоторых телефонах нужен root.</string>
+    <string name="om_dual_storage_name">Хранилище клонов (%1$d)</string>
+    <string name="om_user_storage_name">Хранилище пользователя %1$d</string>
+    <string name="om_dual_storage_none">Хранилище клонов не найдено, или на этом телефоне нужен root</string>
 </resources>

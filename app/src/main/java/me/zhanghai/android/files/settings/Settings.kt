@@ -403,6 +403,12 @@ object Settings {
             R.bool.pref_default_value_show_bookmarks_sidebar
         )
 
+    val SHOW_DUAL_APP_STORAGE: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_show_dual_app_storage,
+            R.bool.pref_default_value_show_dual_app_storage
+        )
+
     val ADD_BOOKMARKS_TOP: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_add_bookmarks_top,

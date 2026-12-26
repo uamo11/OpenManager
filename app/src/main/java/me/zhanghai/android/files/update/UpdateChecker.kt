@@ -24,6 +24,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
@@ -41,8 +43,11 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java8.nio.file.Paths
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -104,8 +109,36 @@ object UpdateChecker {
     private const val DOWNLOAD_BUFFER_SIZE = 65_536
     private val UPDATE_APK_NAME_REGEX = Regex("(?i)^OpenManager-v([0-9][0-9.]*).*\\.apk$")
 
+    private class DownloadProgress(
+        val downloaded: Long, val total: Long, val speed: Long = 0L,
+        val isResumed: Boolean = false, val isReconnecting: Boolean = false
+    ) {
+        val percent: Int
+            get() = if (total > 0L) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+    }
+
+    /** It belongs to the app and not to the screen that asked for it, which may close meanwhile. */
+    private class UpdateDownload(val release: ReleaseInfo) {
+        val progress = MutableLiveData(DownloadProgress(0L, release.targetAsset.size))
+        var job: Job? = null
+        var temporaryFile: File? = null
+        var dialogRef: WeakReference<AlertDialog>? = null
+        /** The user closed its window to go on using the app. */
+        var isInBackground = false
+        var isCancelledByUser = false
+    }
+
+    private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     @Volatile
-    var isDownloadingUpdate = false
+    private var currentDownload: UpdateDownload? = null
+    private var lastDownloadJob: Job? = null
+
+    val isDownloadingUpdate: Boolean
+        get() = currentDownload != null
+
+    /** The last screen that can open the installer or show how the download went. */
+    private var lastActivityRef: WeakReference<FragmentActivity>? = null
 
     private val isCheckingUpdate = AtomicBoolean(false)
     private var activeUpdateDialogRef: WeakReference<AlertDialog>? = null
@@ -180,9 +213,18 @@ object UpdateChecker {
      * usually keeps the app in memory, so "opening" it again resumes the same activity.
      */
     fun checkOnForeground(activity: FragmentActivity) {
-        if (!isDownloadingUpdate && installDeferred(activity)) return
+        lastActivityRef = WeakReference(activity)
+        val download = currentDownload
+        if (download != null) {
+            // Android created the screen anew and its window went with the old one.
+            if (!download.isInBackground && download.dialogRef?.get()?.isShowing != true) {
+                showDownloadDialog(activity, download)
+            }
+            return
+        }
+        if (installDeferred(activity)) return
         ensureAutoUpdateDefaultMigrated(activity)
-        if (!Settings.AUTO_CHECK_UPDATES.valueCompat || isDownloadingUpdate) return
+        if (!Settings.AUTO_CHECK_UPDATES.valueCompat) return
         if (activeUpdateDialogRef?.get()?.isShowing == true) return
         val pending = unansweredRelease
         if (pending != null && isVersionNewer(pending.version, BuildConfig.VERSION_NAME)) {
@@ -958,6 +1000,12 @@ object UpdateChecker {
     ) {
         ensureAutoUpdateDefaultMigrated(activity)
         if (!activity.isUiAlive) return
+        val download = currentDownload
+        if (download != null) {
+            if (isManual) showDownloadDialog(activity, download)
+            onCheckFinished?.invoke()
+            return
+        }
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(activity)
         val now = System.currentTimeMillis()
@@ -1257,15 +1305,49 @@ object UpdateChecker {
 
     fun downloadAndInstall(activity: FragmentActivity, releaseInfo: ReleaseInfo) {
         if (!activity.isUiAlive) return
+        lastActivityRef = WeakReference(activity)
+        currentDownload?.let {
+            showDownloadDialog(activity, it)
+            return
+        }
+        val download = UpdateDownload(releaseInfo)
+        currentDownload = download
+        showDownloadDialog(activity, download)
+        val context = activity.applicationContext
+        val previous = lastDownloadJob
+        val job = downloadScope.launch {
+            // One just cancelled may still be closing, and it uses the same temporary file.
+            previous?.join()
+            runDownload(context, download)
+        }
+        download.job = job
+        lastDownloadJob = job
+    }
+
+    /** From its window or from its notification. */
+    fun cancelDownload() {
+        val download = currentDownload ?: return
+        currentDownload = null
+        download.isCancelledByUser = true
+        download.job?.cancel()
+        download.dialogRef?.get()?.dismissSafely()
+    }
+
+    private fun showDownloadDialog(activity: FragmentActivity, download: UpdateDownload) {
+        if (!activity.isUiAlive) return
+        download.dialogRef?.get()?.dismissSafely()
+        download.isInBackground = false
 
         val palette = OpenManagerPalette.from(activity)
         val density = activity.resources.displayMetrics.density
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_update_download, null)
         val dialog = MaterialAlertDialogBuilder(activity)
             .setView(view)
-            .setCancelable(false)
+            .setCancelable(true)
             .create()
             .bindToLifecycle(activity)
+        // Back leaves it in the background; a stray touch outside does nothing.
+        dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val rootDownloadCard = view.findViewById<View>(R.id.rootDownloadCard)
@@ -1277,6 +1359,7 @@ object UpdateChecker {
         val tvDownloadSpeed = view.findViewById<TextView>(R.id.tvDownloadSpeed)
         val dividerDownloadBottom = view.findViewById<View>(R.id.dividerDownloadBottom)
         val btnCancelDownload = view.findViewById<Button>(R.id.btnCancelDownload)
+        val btnDownloadBackground = view.findViewById<Button>(R.id.btnDownloadBackground)
 
         rootDownloadCard?.background = makeRoundedBg(palette.dialogBg, palette.dividerLineColor, 16f, density)
         dividerDownloadTop?.setBackgroundColor(palette.dividerLineColor)
@@ -1288,249 +1371,218 @@ object UpdateChecker {
         pbDownloadProgress.setIndicatorColor(palette.accentColor)
         pbDownloadProgress.trackColor = palette.dividerLineColor
 
-        tvDownloadFilename.text = releaseInfo.targetAsset.name
-        pbDownloadProgress.progress = 0
-        val totalExpectedSize = if (releaseInfo.targetAsset.size > 0) formatSize(releaseInfo.targetAsset.size) else "-- MB"
-        tvDownloadStats.text = activity.getString(R.string.update_downloading_format, "0 MB", totalExpectedSize, 0)
-        tvDownloadSpeed.text = activity.getString(R.string.update_download_speed_format, "0 MB")
+        tvDownloadFilename.text = download.release.targetAsset.name
+        btnCancelDownload.setOnClickListener { cancelDownload() }
+        btnDownloadBackground.setOnClickListener { dialog.cancel() }
+        dialog.setOnCancelListener { download.isInBackground = true }
+        download.dialogRef = WeakReference(dialog)
 
-        var downloadJob: Job? = null
-        var userCancelled = false
-
-        btnCancelDownload.setOnClickListener {
-            userCancelled = true
-            downloadJob?.cancel()
-            dialog.dismissSafely()
+        val observer = object : Observer<DownloadProgress> {
+            override fun onChanged(value: DownloadProgress) {
+                if (!dialog.isShowing) {
+                    download.progress.removeObserver(this)
+                    return
+                }
+                pbDownloadProgress.progress = value.percent
+                tvDownloadStats.text = activity.getString(
+                    if (value.isResumed) R.string.update_resuming_format else R.string.update_downloading_format,
+                    formatSize(value.downloaded),
+                    if (value.total > 0L) formatSize(value.total) else "-- MB",
+                    value.percent
+                )
+                tvDownloadSpeed.text = when {
+                    value.isReconnecting -> activity.getString(R.string.update_download_resuming)
+                    value.total > 0L && value.speed > 0L -> activity.getString(
+                        R.string.update_speed_eta_format,
+                        formatSize(value.speed),
+                        formatEtaSeconds(value.total - value.downloaded, value.speed)
+                    )
+                    else -> activity.getString(R.string.update_download_speed_format, formatSize(value.speed))
+                }
+            }
         }
-
         dialog.show()
+        download.progress.observe(activity, observer)
+    }
 
-        downloadJob = activity.lifecycleScope.launch {
-            var tempFile: File? = null
-            var finalFile: File? = null
-            isDownloadingUpdate = true
-            UpdateDownloadService.start(activity, releaseInfo.targetAsset.name)
+    private suspend fun runDownload(context: Context, download: UpdateDownload) {
+        val releaseInfo = download.release
+        UpdateDownloadService.start(context, releaseInfo.targetAsset.name)
+        try {
+            val apk = withContext(Dispatchers.IO) {
+                findExistingValidUpdateApk(context, releaseInfo) ?: fetchApk(context, download)
+            }
+            currentDownload = null
+            download.dialogRef?.get()?.dismissSafely()
+            UpdateDownloadService.stop(context)
+            Toast.makeText(
+                aliveActivity() ?: context, R.string.update_download_success_title, Toast.LENGTH_SHORT
+            ).show()
+            PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putString(PREF_PENDING_UPDATE_APK_PATH, apk.absolutePath)
+                .putString(PREF_PENDING_UPDATE_VERSION, releaseInfo.version)
+                .apply()
+            android.util.Log.i(TAG_DOWNLOAD, "Update downloaded: ${apk.name}")
+            installWhenInFront(context, apk, releaseInfo.version)
+        } catch (e: CancellationException) {
+            if (download.isCancelledByUser) download.temporaryFile?.delete()
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG_DOWNLOAD, "Update download failed", e)
+            currentDownload = null
+            download.dialogRef?.get()?.dismissSafely()
+            val activity = aliveActivity() ?: return
+            val errorMsg = e.localizedMessage ?: e.message ?: e.toString()
+            activity.showSafeDialog {
+                setTitle(R.string.update_download_failed_title)
+                setMessage(activity.getString(R.string.update_download_failed_message, errorMsg))
+                setPositiveButton(R.string.retry) { _, _ -> downloadAndInstall(activity, releaseInfo) }
+                setNegativeButton(android.R.string.cancel, null)
+            }
+        } finally {
+            if (currentDownload === download) currentDownload = null
+            // Another one may have started right after cancelling this one.
+            if (currentDownload == null) UpdateDownloadService.stop(context)
+        }
+    }
+
+    private fun aliveActivity(): FragmentActivity? = lastActivityRef?.get()?.takeIf { it.isUiAlive }
+
+    private suspend fun fetchApk(context: Context, download: UpdateDownload): File {
+        val release = download.release
+        val updatesDir = resolveUpdatesDir(context)
+        val apkName = release.targetAsset.name
+        val destinationFile = File(updatesDir, apkName)
+        val temporaryFile = File(updatesDir, "$apkName.tmp")
+        download.temporaryFile = temporaryFile
+
+        val expectedSize = release.targetAsset.size
+        var totalBytes = expectedSize
+        // Phones cut the network of apps in the background (user report: "Software
+        // caused connection abort" when minimizing): the service below keeps the app in
+        // the foreground, and a dropped connection resumes where it stopped.
+        var attempt = 0
+        while (true) {
             try {
-                withContext(Dispatchers.IO) {
-                    val existingValid = findExistingValidUpdateApk(activity, releaseInfo)
-                    if (existingValid != null) {
-                        finalFile = existingValid
-                        return@withContext
+                var existingTempBytes = if (temporaryFile.exists() && temporaryFile.isFile) temporaryFile.length() else 0L
+                if (expectedSize > 0L && existingTempBytes >= expectedSize) {
+                    temporaryFile.delete()
+                    existingTempBytes = 0L
+                }
+
+                var connection = openConnectionWithRedirects(
+                    release.targetAsset.downloadUrl,
+                    rangeStartBytes = existingTempBytes
+                )
+                try {
+                    var decision = resolveDownloadResume(connection.responseCode, existingTempBytes)
+                    if (decision.resetTempBeforeRetry) {
+                        connection.disconnect()
+                        temporaryFile.delete()
+                        existingTempBytes = 0L
+                        connection = openConnectionWithRedirects(
+                            release.targetAsset.downloadUrl,
+                            rangeStartBytes = 0L
+                        )
+                        decision = resolveDownloadResume(connection.responseCode, 0L)
                     }
 
-                    val updatesDir = resolveUpdatesDir(activity)
-                    val apkName = releaseInfo.targetAsset.name
-                    val destinationFile = File(updatesDir, apkName)
-                    val temporaryFile = File(updatesDir, "$apkName.tmp")
-                    finalFile = destinationFile
-                    tempFile = temporaryFile
+                    val responseCode = connection.responseCode
+                    if (responseCode !in 200..299) {
+                        throw IOException("HTTP $responseCode")
+                    }
 
-                    val expectedSize = releaseInfo.targetAsset.size
-                    var totalBytes = expectedSize
-                    // Phones cut the network of apps in the background (user report: "Software
-                    // caused connection abort" when minimizing): the service below keeps the app in
-                    // the foreground, and a dropped connection resumes where it stopped.
-                    var attempt = 0
-                    while (true) {
-                        try {
-                            var existingTempBytes = if (temporaryFile.exists() && temporaryFile.isFile) temporaryFile.length() else 0L
-                            if (expectedSize > 0L && existingTempBytes >= expectedSize) {
-                                temporaryFile.delete()
-                                existingTempBytes = 0L
-                            }
+                    val responseLen = connection.contentLength.toLong()
+                    totalBytes = when {
+                        decision.append && responseLen > 0L -> decision.startOffset + responseLen
+                        expectedSize > 0L -> expectedSize
+                        else -> responseLen
+                    }
 
-                            var connection = openConnectionWithRedirects(
-                                releaseInfo.targetAsset.downloadUrl,
-                                rangeStartBytes = existingTempBytes
-                            )
-                            try {
-                                var decision = resolveDownloadResume(connection.responseCode, existingTempBytes)
-                                if (decision.resetTempBeforeRetry) {
-                                    connection.disconnect()
-                                    temporaryFile.delete()
-                                    existingTempBytes = 0L
-                                    connection = openConnectionWithRedirects(
-                                        releaseInfo.targetAsset.downloadUrl,
-                                        rangeStartBytes = 0L
+                    var downloadedBytes = decision.startOffset
+                    var lastUpdateTime = SystemClock.elapsedRealtime()
+                    var lastNotifyTime = 0L
+                    var bytesSinceLastUpdate = 0L
+                    var smoothedSpeed = 0L
+                    var isResumedSession = decision.append
+
+                    if (isResumedSession && totalBytes > 0L) {
+                        download.progress.postValue(DownloadProgress(downloadedBytes, totalBytes, isResumed = true))
+                    }
+
+                    connection.inputStream.use { input ->
+                        FileOutputStream(temporaryFile, decision.append).use { output ->
+                            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+                            var read: Int
+                            while (input.read(buffer).also { read = it } != -1) {
+                                currentCoroutineContext().ensureActive()
+                                output.write(buffer, 0, read)
+                                downloadedBytes += read
+                                bytesSinceLastUpdate += read
+                                debugAbortOnce(context, downloadedBytes - decision.startOffset)
+                                debugSlowDown(context)
+
+                                val nowTime = SystemClock.elapsedRealtime()
+                                val timeDiff = nowTime - lastUpdateTime
+                                if (timeDiff >= 150L) {
+                                    val instantSpeed = (bytesSinceLastUpdate * 1000L) / timeDiff
+                                    smoothedSpeed = if (smoothedSpeed <= 0L) {
+                                        instantSpeed
+                                    } else {
+                                        (smoothedSpeed * 3L + instantSpeed) / 4L
+                                    }
+                                    val progress = DownloadProgress(
+                                        downloadedBytes, totalBytes, smoothedSpeed, isResumed = isResumedSession
                                     )
-                                    decision = resolveDownloadResume(connection.responseCode, 0L)
-                                }
-
-                                val responseCode = connection.responseCode
-                                if (responseCode !in 200..299) {
-                                    throw IOException("HTTP $responseCode")
-                                }
-
-                                val responseLen = connection.contentLength.toLong()
-                                totalBytes = when {
-                                    decision.append && responseLen > 0L -> decision.startOffset + responseLen
-                                    expectedSize > 0L -> expectedSize
-                                    else -> responseLen
-                                }
-
-                                var downloadedBytes = decision.startOffset
-                                var lastUpdateTime = SystemClock.elapsedRealtime()
-                                var lastNotifyTime = 0L
-                                var bytesSinceLastUpdate = 0L
-                                var smoothedSpeed = 0L
-                                var isResumedSession = decision.append
-
-                                if (isResumedSession && totalBytes > 0L) {
-                                    val initPct = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
-                                    val curStr = formatSize(downloadedBytes)
-                                    val totStr = formatSize(totalBytes)
-                                    withContext(Dispatchers.Main) {
-                                        if (activity.isUiAlive) {
-                                            pbDownloadProgress.progress = initPct
-                                            tvDownloadStats.text = activity.getString(
-                                                R.string.update_resuming_format,
-                                                curStr,
-                                                totStr,
-                                                initPct
-                                            )
-                                        }
+                                    isResumedSession = false
+                                    download.progress.postValue(progress)
+                                    if (nowTime - lastNotifyTime >= 1000L) {
+                                        lastNotifyTime = nowTime
+                                        UpdateDownloadService.progress(context, apkName, progress.percent)
                                     }
-                                }
-
-                                connection.inputStream.use { input ->
-                                    FileOutputStream(temporaryFile, decision.append).use { output ->
-                                        val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
-                                        var read: Int
-                                        while (input.read(buffer).also { read = it } != -1) {
-                                            coroutineContext.ensureActive()
-                                            output.write(buffer, 0, read)
-                                            downloadedBytes += read
-                                            bytesSinceLastUpdate += read
-                                            debugAbortOnce(activity, downloadedBytes - decision.startOffset)
-
-                                            val nowTime = SystemClock.elapsedRealtime()
-                                            val timeDiff = nowTime - lastUpdateTime
-                                            if (timeDiff >= 150L) {
-                                                val percent = if (totalBytes > 0L) ((downloadedBytes * 100) / totalBytes).toInt() else 0
-                                                val instantSpeed = (bytesSinceLastUpdate * 1000L) / timeDiff
-                                                smoothedSpeed = if (smoothedSpeed <= 0L) {
-                                                    instantSpeed
-                                                } else {
-                                                    (smoothedSpeed * 3L + instantSpeed) / 4L
-                                                }
-                                                val curDownloaded = downloadedBytes
-                                                val etaStr = formatEtaSeconds(totalBytes - curDownloaded, smoothedSpeed)
-                                                val speedNow = smoothedSpeed
-                                                val resumedFlag = isResumedSession
-                                                isResumedSession = false
-                                                withContext(Dispatchers.Main) {
-                                                    if (activity.isUiAlive) {
-                                                        pbDownloadProgress.progress = percent.coerceIn(0, 100)
-                                                        val statsRes = if (resumedFlag) {
-                                                            R.string.update_resuming_format
-                                                        } else {
-                                                            R.string.update_downloading_format
-                                                        }
-                                                        tvDownloadStats.text = activity.getString(
-                                                            statsRes,
-                                                            formatSize(curDownloaded),
-                                                            formatSize(totalBytes),
-                                                            percent
-                                                        )
-                                                        tvDownloadSpeed.text = if (totalBytes > 0L && speedNow > 0L) {
-                                                            activity.getString(
-                                                                R.string.update_speed_eta_format,
-                                                                formatSize(speedNow),
-                                                                etaStr
-                                                            )
-                                                        } else {
-                                                            activity.getString(
-                                                                R.string.update_download_speed_format,
-                                                                formatSize(speedNow)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                if (nowTime - lastNotifyTime >= 1000L) {
-                                                    lastNotifyTime = nowTime
-                                                    UpdateDownloadService.progress(
-                                                        activity, releaseInfo.targetAsset.name, percent.coerceIn(0, 100)
-                                                    )
-                                                }
-                                                lastUpdateTime = nowTime
-                                                bytesSinceLastUpdate = 0L
-                                            }
-                                        }
-                                        output.flush()
-                                    }
-                                }
-
-                                if (totalBytes > 0L && (downloadedBytes != totalBytes || temporaryFile.length() != totalBytes)) {
-                                    throw IOException("Incomplete download ($downloadedBytes / $totalBytes bytes)")
-                                }
-                            } finally {
-                                connection.disconnect()
-                            }
-                            break
-                        } catch (e: IOException) {
-                            attempt++
-                            if (attempt > DOWNLOAD_RETRIES || !isRetryableDownloadError(e)) throw e
-                            android.util.Log.w(TAG_DOWNLOAD, "Update download interrupted (try $attempt): $e; resuming")
-                            withContext(Dispatchers.Main) {
-                                if (activity.isUiAlive) {
-                                    tvDownloadSpeed.text = activity.getString(R.string.update_download_resuming)
+                                    lastUpdateTime = nowTime
+                                    bytesSinceLastUpdate = 0L
                                 }
                             }
-                            delay(1500L * attempt)
-                            waitForNetwork(activity, 30_000L)
+                            output.flush()
                         }
                     }
 
-                    val validationSize = if (totalBytes > 0L) totalBytes else expectedSize
-                    if (!isValidDownloadedApk(activity, temporaryFile, expectedSize = validationSize)) {
-                        temporaryFile.delete()
-                        throw IOException(activity.getString(R.string.update_corrupt_apk_error))
+                    if (totalBytes > 0L && (downloadedBytes != totalBytes || temporaryFile.length() != totalBytes)) {
+                        throw IOException("Incomplete download ($downloadedBytes / $totalBytes bytes)")
                     }
-
-                    if (destinationFile.exists()) {
-                        destinationFile.delete()
-                    }
-                    if (!temporaryFile.renameTo(destinationFile)) {
-                        temporaryFile.copyTo(destinationFile, overwrite = true)
-                        temporaryFile.delete()
-                    }
-                    runCatching { DirectorySnapshotCache.invalidate(Paths.get(updatesDir.absolutePath)) }
+                } finally {
+                    connection.disconnect()
                 }
-
-                dialog.dismissSafely()
-                if (!activity.isUiAlive) return@launch
-                UpdateDownloadService.stop(activity)
-
-                Toast.makeText(activity, activity.getString(R.string.update_download_success_title), Toast.LENGTH_SHORT).show()
-
-                finalFile?.let { installedFile ->
-                    PreferenceManager.getDefaultSharedPreferences(activity).edit()
-                        .putString(PREF_PENDING_UPDATE_APK_PATH, installedFile.absolutePath)
-                        .putString(PREF_PENDING_UPDATE_VERSION, releaseInfo.version)
-                        .apply()
-                    android.util.Log.i(TAG_DOWNLOAD, "Update downloaded: ${installedFile.name}")
-                    installWhenInFront(activity, installedFile, releaseInfo.version)
-                }
-            } catch (e: CancellationException) {
-                dialog.dismissSafely()
-                if (userCancelled) {
-                    tempFile?.delete()
-                }
-            } catch (e: Exception) {
-                dialog.dismissSafely()
-                if (!activity.isUiAlive) return@launch
-                val errorMsg = e.localizedMessage ?: e.message ?: e.toString()
-                activity.showSafeDialog {
-                    setTitle(R.string.update_download_failed_title)
-                    setMessage(activity.getString(R.string.update_download_failed_message, errorMsg))
-                    setPositiveButton(R.string.retry) { _, _ -> downloadAndInstall(activity, releaseInfo) }
-                    setNegativeButton(android.R.string.cancel, null)
-                }
-            } finally {
-                isDownloadingUpdate = false
-                UpdateDownloadService.stop(activity)
+                break
+            } catch (e: IOException) {
+                attempt++
+                if (attempt > DOWNLOAD_RETRIES || !isRetryableDownloadError(e)) throw e
+                android.util.Log.w(TAG_DOWNLOAD, "Update download interrupted (try $attempt): $e; resuming")
+                val last = download.progress.value
+                download.progress.postValue(
+                    DownloadProgress(last?.downloaded ?: 0L, totalBytes, isReconnecting = true)
+                )
+                delay(1500L * attempt)
+                waitForNetwork(context, 30_000L)
             }
         }
+
+        val validationSize = if (totalBytes > 0L) totalBytes else expectedSize
+        if (!isValidDownloadedApk(context, temporaryFile, expectedSize = validationSize)) {
+            temporaryFile.delete()
+            throw IOException(context.getString(R.string.update_corrupt_apk_error))
+        }
+
+        if (destinationFile.exists()) {
+            destinationFile.delete()
+        }
+        if (!temporaryFile.renameTo(destinationFile)) {
+            temporaryFile.copyTo(destinationFile, overwrite = true)
+            temporaryFile.delete()
+        }
+        runCatching { DirectorySnapshotCache.invalidate(Paths.get(updatesDir.absolutePath)) }
+        return destinationFile
     }
 
     private const val TAG_DOWNLOAD = "OMUpdate"
@@ -1538,6 +1590,13 @@ object UpdateChecker {
 
     /** Debug builds: while this file is in the app's files folder, the next download drops once. */
     const val DEBUG_ABORT_FLAG = "om_update_abort_once"
+
+    /** Debug builds: while this file is there the download is slow, to see it on the screen. */
+    const val DEBUG_SLOW_FLAG = "om_update_slow"
+
+    private suspend fun debugSlowDown(context: Context) {
+        if (BuildConfig.DEBUG && File(context.filesDir, DEBUG_SLOW_FLAG).exists()) delay(100L)
+    }
 
     private fun debugAbortOnce(context: Context, bytesThisTry: Long) {
         if (!BuildConfig.DEBUG || bytesThisTry < 1_000_000L) return
@@ -1569,15 +1628,16 @@ object UpdateChecker {
      * notification, and the installer opens when the app is back ([installDeferred], from onStart;
      * saved, because Android may have recreated the screen meanwhile).
      */
-    private fun installWhenInFront(activity: FragmentActivity, apk: File, version: String) {
-        if (activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+    private fun installWhenInFront(context: Context, apk: File, version: String) {
+        val activity = aliveActivity()
+        if (activity != null && activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
             launchApkInstallation(activity, apk)
             return
         }
         android.util.Log.i(TAG_DOWNLOAD, "In the background: installer deferred until the app is back")
-        PreferenceManager.getDefaultSharedPreferences(activity).edit()
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
             .putString(PREF_INSTALL_WHEN_BACK, apk.absolutePath).apply()
-        UpdateDownloadService.readyToInstall(activity, version)
+        UpdateDownloadService.readyToInstall(context, version)
     }
 
     /** An update downloaded in the background: its installer opens once this screen is resumed. */

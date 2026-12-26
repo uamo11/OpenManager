@@ -27,6 +27,7 @@ import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.provider.root.DeadManProtectedRulesDialogFragment
 import me.zhanghai.android.files.provider.root.DfrootProtectedFilesDialogFragment
+import me.zhanghai.android.files.storage.DualAppStorages
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.theme.custom.ThemeColor
@@ -102,6 +103,23 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
 
         setUpCustomBackground()
+
+        findPreference<Preference>(getString(R.string.pref_key_show_dual_app_storage))
+            ?.setOnPreferenceChangeListener { _, isOn ->
+                if (isOn == true) {
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val storages = DualAppStorages.find(requireContext())
+                        showToast(
+                            if (storages.isEmpty()) {
+                                getString(R.string.om_dual_storage_none)
+                            } else {
+                                storages.joinToString { DualAppStorages.title(requireContext(), it) }
+                            }
+                        )
+                    }
+                }
+                true
+            }
 
         findPreference<Preference>(getString(R.string.pref_key_bottom_bar_long_press))?.setOnPreferenceClickListener {
             me.zhanghai.android.files.filelist.BottomBarLongPress.showEditor(requireActivity())

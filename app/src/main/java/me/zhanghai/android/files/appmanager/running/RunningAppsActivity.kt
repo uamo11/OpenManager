@@ -96,6 +96,7 @@ class RunningAppsActivity : AppActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        theme.applyStyle(R.style.ThemeOverlay_OmCompactBar, true)
         binding = ActivityRunningAppsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -115,7 +116,9 @@ class RunningAppsActivity : AppActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            val topInset = maxOf(statusBars.top, displayCutout.top, statusBarHeight)
+            // The framework's height is only a guess until here: on many phones it is taller than the
+            // real bar and left an empty strip above the title.
+            val topInset = maxOf(statusBars.top, displayCutout.top).takeIf { it > 0 } ?: statusBarHeight
             binding.appBarLayout.updatePadding(top = topInset)
 
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())

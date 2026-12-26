@@ -3242,4 +3242,9 @@
     </plurals>
     <string name="om_share_too_many_files">São arquivos demais para compartilhar de uma vez. Selecione menos ou compacte-os em um só.</string>
     <string name="om_script_risks_found">⚠️ Riscos encontrados: %1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">Mostrar o armazenamento duplo</string>
+    <string name="settings_show_dual_app_storage_summary">Adiciona ao menu lateral o armazenamento dos apps clonados (como o 999). Alguns celulares só permitem isso com root.</string>
+    <string name="om_dual_storage_name">Armazenamento duplo (%1$d)</string>
+    <string name="om_user_storage_name">Armazenamento do usuário %1$d</string>
+    <string name="om_dual_storage_none">Nenhum armazenamento duplo encontrado, ou este celular só o mostra com root</string>
 </resources>

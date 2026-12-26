@@ -97,4 +97,9 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">14sp</item>
     </style>
+
+    <!-- Screens with tabs or a card under the title: a lower bar leaves more room for the list. -->
+    <style name="ThemeOverlay.OmCompactBar" parent="">
+        <item name="actionBarSize">48dp</item>
+    </style>
 </resources>

@@ -269,6 +269,8 @@
     <!-- MT Manager Bookmarks & Bottom Bar Preferences -->
     <string name="pref_key_show_bookmarks_sidebar">key_show_bookmarks_sidebar</string>
     <bool name="pref_default_value_show_bookmarks_sidebar">true</bool>
+    <string name="pref_key_show_dual_app_storage">key_show_dual_app_storage</string>
+    <bool name="pref_default_value_show_dual_app_storage">false</bool>
     <string name="pref_key_add_bookmarks_top">key_add_bookmarks_top</string>
     <bool name="pref_default_value_add_bookmarks_top">false</bool>
     <string name="pref_key_bookmark_swipe_aware">key_bookmark_swipe_aware</string>

@@ -3229,4 +3229,9 @@
     </plurals>
     <string name="om_share_too_many_files">文件过多，无法一次分享。请减少所选文件，或将它们压缩为一个文件。</string>
     <string name="om_script_risks_found">⚠️ 发现风险：%1$d  🔍</string>
+    <string name="settings_show_dual_app_storage_title">显示应用双开存储</string>
+    <string name="settings_show_dual_app_storage_summary">在侧边栏中添加双开应用的存储（例如 999）。部分手机需要 root 才能访问。</string>
+    <string name="om_dual_storage_name">应用双开存储（%1$d）</string>
+    <string name="om_user_storage_name">用户 %1$d 的存储</string>
+    <string name="om_dual_storage_none">未找到应用双开存储，或此手机需要 root 才能显示</string>
 </resources>
