@@ -72,7 +72,10 @@ object OmBundledPlugins {
         SETTING_TEXTS["$pluginId/$key"]?.let { context.getString(it.second) }
 
     fun optionLabel(context: Context, manifest: OmPluginManifest, key: String, option: String): String? =
-        if (manifest.id != PYTHON || key != "engine") manifest.translations.textFor("option.$key.$option") else when (option) {
+        if (manifest.id != PYTHON || key != "engine") manifest.translations.run {
+            // An option has no text of its own in the manifest, only its value: the rest see the English one.
+            textFor("option.$key.$option") ?: get("en")?.get("option.$key.$option")
+        } else when (option) {
             "auto" -> context.getString(R.string.om_plugin_python_engine_auto)
             "embedded" -> context.getString(R.string.om_plugin_python_engine_embedded)
             "system" -> context.getString(R.string.om_plugin_python_engine_system)
