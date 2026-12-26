@@ -66,4 +66,24 @@ class TextEditorLoadTest {
         assertEquals(64 * 1024L, TextEditorViewModel.autoPageThreshold(partSize = 64 * 1024L, maxLimit = 20 * mb))
         assertEquals(64_000, TextEditorFragment.AUTO_DISABLE_WRAP_LINE_CHARS)
     }
+
+    /**
+     * The init block starts loading in another thread: what the loading touches must exist by
+     * then, or opening a file fails now and then with a NullPointerException.
+     */
+    @Test
+    fun whatTheLoadingUsesIsDeclaredBeforeItStarts() {
+        val path = "src/main/java/me/zhanghai/android/files/viewer/text/TextEditorViewModel.kt"
+        val source = listOf(java.io.File(path), java.io.File("app/$path")).first { it.isFile }.readText()
+        val init = source.indexOf("\n    init {")
+        assertTrue(init > 0)
+        for (name in listOf(
+            "isPartial", "page", "partStarts", "partStartsKey", "requestedPart", "requestedOffset",
+            "requestedLine", "lineInPart", "placeInText", "longLineKey", "longLineFound",
+            "partChoice", "canOpenInParts"
+        )) {
+            val at = Regex("\n    (private )?va[lr] $name\\b").find(source)?.range?.first ?: -1
+            assertTrue("$name must be declared before the init block", at in 0 until init)
+        }
+    }
 }

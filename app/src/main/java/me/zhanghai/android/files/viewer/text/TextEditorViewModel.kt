@@ -123,6 +123,17 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     private var longLineKey: Pair<Long, Long>? = null
     private var longLineFound = false
 
+    /**
+     * What the user chose for this file in "Open in parts": a part size, [WHOLE_FILE], or null to
+     * decide by its size and its lines. Like the rest of what the loading reads, declared before
+     * the init block below: it already starts loading, in another thread.
+     */
+    var partChoice: Long? = null
+        private set
+
+    /** Whether this file can be opened in parts: local text bigger than the smallest part. */
+    val canOpenInParts = MutableStateFlow(false)
+
     /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
     val isAbx = MutableStateFlow(false)
 
@@ -202,16 +213,6 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     /** Where to put the cursor in the text just loaded by [openInParts] (0..1), once; < 0: nowhere. */
     fun takePlaceInText(): Double = placeInText.also { placeInText = -1.0 }
-
-    /**
-     * What the user chose for this file in "Open in parts": a part size, [WHOLE_FILE], or null to
-     * decide by its size and its lines.
-     */
-    var partChoice: Long? = null
-        private set
-
-    /** Whether this file can be opened in parts: local text bigger than the smallest part. */
-    val canOpenInParts = MutableStateFlow(false)
 
     /** Cuts the file in parts of [choice] bytes ([WHOLE_FILE]: not at all) and shows [offset]. */
     fun openInParts(choice: Long, offset: Long) {

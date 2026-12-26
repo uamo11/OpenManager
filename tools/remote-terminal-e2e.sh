@@ -11989,7 +11989,8 @@ adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_axml_v360
 rm -f "$OUT/v360_manifest.xml" "$OUT/v360_arsc.arsc"
 
-# 3. 2 MB single-line Base64 Word Wrap (a717/a718)
+# 3. 2 MB single-line Base64 Word Wrap (a717/a718). Since 3.8.21 it opens in parts of 1 MB, so
+# the whole file is asked for, as with "Open in parts" > "Whole file".
 python3 - "$OUT/om_b64_e2e.txt" <<'PY'
 import sys
 chunk = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/") * 16 # 1024 bytes
@@ -12000,7 +12001,7 @@ PY
 adb push "$OUT/om_b64_e2e.txt" /sdcard/om_b64_e2e.txt >/dev/null
 adb logcat -c
 adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
-    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_b64_e2e.txt" >/dev/null
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_b64_e2e.txt" --ei DEMO_OPEN_IN_PARTS_KB 0 >/dev/null
 b64_ok=0
 for _ in $(seq 1 25); do
     if adb logcat -d -s OMEditor 2>/dev/null | grep -q "longest line=2097152 huge=true"; then

@@ -2236,8 +2236,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         // E2E: a file opened in parts goes to the given part (1-based) first; the
                         // edit below is then made in that part.
-                        val demoPartsKb = args.intent.getIntExtra("DEMO_OPEN_IN_PARTS_KB", 0)
-                        if (demoPartsKb > 0) {
+                        // 0: the whole file.
+                        val demoPartsKb = args.intent.getIntExtra("DEMO_OPEN_IN_PARTS_KB", -1)
+                        if (demoPartsKb >= 0) {
                             args.intent.removeExtra("DEMO_OPEN_IN_PARTS_KB")
                             android.util.Log.d("OMEditorPart", "offered=${viewModel.canOpenInParts.value}")
                             viewModel.openInParts(demoPartsKb * 1024L, 0L)
