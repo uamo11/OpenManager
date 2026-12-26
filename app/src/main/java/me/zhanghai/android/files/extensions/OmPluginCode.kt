@@ -27,7 +27,7 @@ object OmPluginCode {
     /** The SHA-256 of the [FILE_NAME] that this version of the app was tested with. */
     internal var trusted: Map<String, String> = mapOf(
         JAVA_TOOLS to "b02933769b0dce8c18e50ae5db94a0555aa02082fed627a69684342e0b6213b7",
-        KEY_ATTESTATION to "59a1db5b7d3501248b0161a9200510ea496292150ac8b1a676fc5d392b44648c"
+        KEY_ATTESTATION to "e340cef1016c1b4250882dc677e773004a8cdaf7f6f0f97c7fe4eede5b0c5944"
     )
 
     /** The class in it that the app starts from: a [PluginScreen] for the ones of [SCREENS]. */

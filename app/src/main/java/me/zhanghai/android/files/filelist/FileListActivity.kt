@@ -110,7 +110,7 @@ import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.viewer.text.TextEditorActivity
 
-class FileListActivity : AppActivity() {
+open class FileListActivity : AppActivity() {
 
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var fragmentA: FileListFragment
@@ -5005,7 +5005,7 @@ class FileListActivity : AppActivity() {
 
     class OpenFileContract : ActivityResultContract<List<MimeType>, Path?>() {
         override fun createIntent(context: Context, input: List<MimeType>): Intent =
-            FileListActivity::class.createIntent()
+            FilePickerActivity::class.createIntent()
                 .setAction(Intent.ACTION_OPEN_DOCUMENT)
                 .setType(MimeType.ANY.value)
                 .addCategory(Intent.CATEGORY_OPENABLE)

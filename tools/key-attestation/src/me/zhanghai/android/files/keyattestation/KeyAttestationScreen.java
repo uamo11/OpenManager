@@ -26,6 +26,7 @@ import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
+import java.util.UUID;
 
 import me.zhanghai.android.files.extensions.PluginScreen;
 
@@ -36,7 +37,6 @@ import me.zhanghai.android.files.extensions.PluginScreen;
  */
 public final class KeyAttestationScreen implements PluginScreen {
     private static final String TAG = "OMAttestation";
-    private static final String ALIAS = "om_key_attestation";
     private static final int CONNECTION_TIMEOUT = 20_000;
 
     /** What was found, to show it again when the phone is turned. */
@@ -106,13 +106,15 @@ public final class KeyAttestationScreen implements PluginScreen {
 
     private static Report.Answer ask(boolean isStrongBox, Revoked list) {
         Report.Answer answer = new Report.Answer();
+        // Its own for each check: two at once would delete each other's key.
+        String alias = "om_key_attestation_" + UUID.randomUUID();
         KeyStore store = null;
         try {
             store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);
             byte[] challenge = new byte[32];
             new SecureRandom().nextBytes(challenge);
-            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
+            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
                     .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
                     .setDigests(KeyProperties.DIGEST_SHA256)
                     .setAttestationChallenge(challenge);
@@ -120,7 +122,7 @@ public final class KeyAttestationScreen implements PluginScreen {
             KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
             generator.initialize(spec.build());
             generator.generateKeyPair();
-            Certificate[] certificates = store.getCertificateChain(ALIAS);
+            Certificate[] certificates = store.getCertificateChain(alias);
             if (certificates == null || certificates.length == 0) throw new IOException("AndroidKeyStore: 0 certificates");
             answer.chain = Chain.check(certificates, list, new Date());
             Attestation attestation = answer.chain.attestation;
@@ -133,7 +135,7 @@ public final class KeyAttestationScreen implements PluginScreen {
             answer.error = e + (cause == null ? "" : "\n" + cause);
         } finally {
             try {
-                if (store != null) store.deleteEntry(ALIAS);
+                if (store != null) store.deleteEntry(alias);
             } catch (Exception e) {
                 Log.w(TAG, e);
             }
