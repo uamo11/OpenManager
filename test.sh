@@ -23,9 +23,9 @@ data() { # data <file>: only the data is encrypted
     has "$1: opening a file asks" "password-protected" $1-asks || return
     type_password mal; has "$1: a wrong one is said to be wrong" "Incorrect password" $1-wrong; type_password clave; sleep 3; has "$1: and then it opens" "texto secreto 42" $1-open; shot $1-open; }
 extract() { # extract <file>
-    adb shell "find $D -name grande.bin -delete" ; open ""; hold text $1; retry Tools; sleep 1; retry Extract || retry "Extract…" || retry "Extract..."; sleep 3; shot $1-5-extract
+    adb shell "find $D -name grande.bin -delete" ; open ""; hold text $1; retry Tools; sleep 1; retry "Extract archive"; sleep 3; shot $1-5-extract
     local p; p=$(at resource-id action_paste); [ -n "$p" ] && adb shell input tap $p; sleep 4; has "$1, extract: it asks" "password-protected" $1-x || return
-    adb logcat -c; type_password mal; has "$1, extract: a wrong one is said to be wrong" "Incorrect password" $1-xwrong; type_password clave; sleep 8; shot $1-6-extracted
+    type_password mal; has "$1, extract: a wrong one is said to be wrong" "Incorrect password" $1-xwrong; type_password clave; sleep 8; shot $1-6-extracted
     local f; f=$(adb shell find $D -name grande.bin | tr -d '\r' | head -1); [ -n "$f" ] && [ "$(adb shell md5sum "'$f'" | cut -d' ' -f1)" = "$GOOD" ] && pass "$1: extracted whole, $(adb shell "find $D -name 'nota.txt' -o -name '龙.txt'" | wc -l) small ones" || fail "$1 is not extracted ($f): $(texts | cut -c1-300)"
     echo "      $(adb logcat -d -s OMExtract | tail -3 | cut -c30-260 | tr '\n' '~')"; }
 su_() {
