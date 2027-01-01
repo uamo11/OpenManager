@@ -1,0 +1,33 @@
+name: Screen off and on, both versions
+on: {push: {branches: [ci/hang]}}
+permissions: {contents: read, actions: read}
+jobs:
+  hang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['53100592749', '53118115576']
+        n: [1, 2, 3]
+    steps:
+    - uses: actions/checkout@v4
+    - name: App
+      env: {GH_TOKEN: '${{ github.token }}'}
+      run: |
+        gh run download ${{ matrix.version }} -R uamo11/OpenManager -n OpenManager-debug.apk -D apks
+        find apks -name "*.apk" ! -path apks/app-debug.apk -exec mv {} apks/app-debug.apk \;; ls -l apks
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 29
+        target: default
+        arch: x86_64
+        profile: pixel_6
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio
+        script: bash test.sh
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: 'hang-${{ matrix.version }}-${{ matrix.n }}', path: out/, retention-days: 3}
