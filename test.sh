@@ -55,10 +55,16 @@ F=$(adb shell dumpsys window | grep -m1 mCurrentFocus); echo "      $F"
 [ "$(has 0)" = 0 ] && case "$F" in *ackageinstaller*|*permissioncontroller*|*settings*) pass "with both off Android's own installer opens";; *) fail "what opened is not the system";; esac || fail "installed without asking, with both off"
 else
 echo "=== Hide the recent folders and the back button (#81)"
-side() { adb shell am force-stop $PKG; view file:///storage/emulated/0/Download; sleep 5; view file:///storage/emulated/0/om_next; sleep 5; quiet; X=$(ui); BACK=$(echo "$X" | grep -c 'id/btnMainBack"'); shot "side-$1-top"; adb shell input swipe 2 1200 800 1200 250; sleep 3; shot "side-$1"; X=$(ui); adb shell input swipe 400 1700 400 900 400; sleep 2; X="$X$(ui)"; REC=$(echo "$X" | grep -ci 'text="Recent folders"'); echo "      $1: back button $BACK, recent folders $REC"; }
-side shown; [ $BACK -ge 1 ] && [ $REC -ge 1 ] && pass "both are there by default" || fail "both should be there"
+side() { adb shell am force-stop $PKG; view file:///storage/emulated/0/Download; sleep 6; view file:///storage/emulated/0/om_next; sleep 6; quiet; X=$(ui); BACK=$(echo "$X" | grep -c 'id/btnMainBack"'); shot "side-$1-top"
+  # The menu button, at the left of the title: the edge of the screen is the back gesture of Android.
+  Y=$(echo "$X" | python3 -I -c '
+import re,sys
+n=[n for n in re.findall(r"<node [^>]*>",sys.stdin.read()) if "om_next/\"" in n][0]
+print(sum(map(int,re.search(r"\[\d+,(\d+)\]\[\d+,(\d+)\]",n).groups()))//2)'); adb shell input tap 72 $Y; sleep 3; shot "side-$1"; X=$(ui); echo "$X" | grep -q 'id/btnDrawerSettings"' && OPEN=1 || OPEN=0
+  adb shell input swipe 400 1700 400 900 400; sleep 2; shot "side-$1-down"; X="$X$(ui)"; REC=$(echo "$X" | grep -ci 'text="Recent folders"'); echo "      $1: bar open $OPEN, back button $BACK, recent folders $REC"; }
+side shown; [ $OPEN$BACK = 11 ] && [ $REC -ge 1 ] && pass "both are there by default" || fail "both should be there"
 pref key_show_recent_folders_sidebar false; pref key_show_top_back_button false
-side hidden; [ $BACK = 0 ] && [ $REC = 0 ] && pass "both can be hidden" || fail "something is still there"
+side hidden; [ $OPEN$BACK = 10 ] && [ $REC = 0 ] && pass "both can be hidden" || fail "something is still there"
 echo "=== Open as, on a small screen"
 adb shell wm density 600; sleep 3; open; tap text odd.zzz; sleep 3; shot open-as
 B=$(at text Close); H=$(adb shell wm size | grep -o 'x[0-9]*' | tail -1 | tr -d x); echo "      Close at: $B of $H · $(texts | cut -c1-300)"
