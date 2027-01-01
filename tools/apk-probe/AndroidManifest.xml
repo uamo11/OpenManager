@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small app built like a real one for the Apktool rebuild E2E: it finds a service through
+     META-INF/services (as Kotlin coroutines do) and loads a native library straight from the APK
+     (extractNativeLibs="false", today's default). A rebuilt copy must still start. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.om.apkprobe"
+    android:versionCode="1"
+    android:versionName="1">
+    <application android:label="APK probe" android:extractNativeLibs="false">
+        <activity android:name=".Probe" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
