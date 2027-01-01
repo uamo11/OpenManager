@@ -1,0 +1,40 @@
+{
+  "format": "omplugin",
+  "schemaVersion": 1,
+  "id": "org.openmanager.music",
+  "name": "OM Music",
+  "version": "1.0.0",
+  "author": "uamo11",
+  "category": "Media",
+  "icon": "icon.png",
+  "minVersionCode": 280,
+  "code": "music",
+  "description": "Search and play the songs, albums, artists and playlists of YouTube Music, with your account or without one. The quick picks have a button to play them all, and a radio of similar songs goes on when yours end. If you sign in (on the page of Google: the app does not see your password), they are your own recommendations, playlists and liked songs. Automatic downloads: twice a day, over Wi-Fi and without notifications, it leaves on the phone the songs you are most likely to play and lets go of those you no longer do, in the room that you choose. What you hear stays to be played without a connection. Favorites, your own playlists, lyrics in time with the song (LRCLIB), queue, sleep timer and controls in the notification. Unofficial; it is based on Prism (GPL-3.0). It connects to YouTube and LRCLIB. Android 7 or later.",
+  "screenshots": [
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/music/screenshots/music-1-home.png",
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/music/screenshots/music-2-album.png",
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/music/screenshots/music-3-library.png"
+  ],
+  "permissions": [],
+  "actions": [],
+  "translations": {
+    "es": {
+      "description": "Busca y reproduce las canciones, álbumes, artistas y listas de YouTube Music, con tu cuenta o sin ella. La selección rápida tiene un botón para reproducirla entera, y cuando terminan tus canciones sigue una radio de otras parecidas. Si inicias sesión (en la página de Google: la app no ve tu contraseña), son tus propias recomendaciones, tus listas y las canciones que te gustan. Descargas automáticas: dos veces al día, con Wi-Fi y sin notificaciones, deja en el teléfono las canciones que más probablemente pongas y quita las que dejas de escuchar, en el espacio que elijas. Lo que escuchas se queda para volver a oírlo sin conexión. Favoritas, listas propias, letra sincronizada (LRCLIB), cola, temporizador de apagado y controles en la notificación. No es oficial; está basado en Prism (GPL-3.0). Se conecta a YouTube y a LRCLIB. Android 7 o posterior."
+    },
+    "zh-CN": {
+      "description": "搜索并播放 YouTube Music 的歌曲、专辑、歌手和歌单，登录或不登录均可。“快速挑选”可一键全部播放，你的歌曲播完后会继续播放相似歌曲的电台。登录后（在 Google 的页面上登录，应用看不到你的密码）显示的是你自己的推荐、歌单和喜欢的歌曲。自动下载：每天两次，在 Wi-Fi 下且不显示通知，把你最可能播放的歌曲存到手机，并移除不再听的，占用空间由你决定。听过的歌曲会保留，可离线再听。收藏、自建歌单、同步歌词（LRCLIB）、播放队列、睡眠定时和通知栏控制。非官方；基于 Prism（GPL-3.0）。会连接 YouTube 和 LRCLIB。需要 Android 7 或更高版本。"
+    },
+    "ru": {
+      "description": "Поиск и воспроизведение песен, альбомов, исполнителей и плейлистов YouTube Music — с аккаунтом или без него. Быстрый выбор можно включить целиком одной кнопкой, а когда ваши песни закончатся, продолжит радио похожих. Если войти (на странице Google: приложение не видит пароль), это будут ваши рекомендации, плейлисты и любимые песни. Автоматические загрузки: дважды в день, по Wi-Fi и без уведомлений, на телефоне остаются песни, которые вы скорее всего включите, а то, что вы больше не слушаете, удаляется; место задаёте вы. Прослушанное сохраняется, чтобы включить его без подключения. Избранное, свои плейлисты, текст в такт песне (LRCLIB), очередь, таймер сна и управление из уведомления. Неофициально; на основе Prism (GPL-3.0). Подключается к YouTube и LRCLIB. Android 7 или новее."
+    },
+    "pt-BR": {
+      "description": "Busque e toque as músicas, álbuns, artistas e playlists do YouTube Music, com sua conta ou sem ela. A seleção rápida tem um botão para tocar tudo, e quando suas músicas acabam segue uma rádio de outras parecidas. Se você entrar (na página do Google: o app não vê sua senha), são as suas próprias recomendações, playlists e músicas curtidas. Downloads automáticos: duas vezes por dia, por Wi-Fi e sem notificações, deixa no telefone as músicas que você mais provavelmente vai tocar e remove as que deixou de ouvir, no espaço que você escolher. O que você ouve fica guardado para tocar sem conexão. Favoritas, playlists próprias, letra sincronizada (LRCLIB), fila, timer de sono e controles na notificação. Não oficial; baseado no Prism (GPL-3.0). Conecta-se ao YouTube e ao LRCLIB. Android 7 ou mais recente."
+    },
+    "id": {
+      "description": "Cari dan putar lagu, album, artis, dan playlist YouTube Music, dengan akun Anda atau tanpa akun. Pilihan cepat punya tombol untuk memutar semuanya, dan radio lagu serupa berlanjut saat lagu Anda habis. Jika Anda masuk (di halaman Google: aplikasi tidak melihat sandi Anda), yang tampil adalah rekomendasi, playlist, dan lagu yang Anda sukai. Unduhan otomatis: dua kali sehari, lewat Wi-Fi dan tanpa notifikasi, menyimpan lagu yang paling mungkin Anda putar dan menghapus yang tidak lagi didengar, dalam ruang yang Anda pilih. Yang Anda dengar tetap tersimpan untuk diputar tanpa koneksi. Favorit, playlist sendiri, lirik yang selaras (LRCLIB), antrean, timer tidur, dan kontrol di notifikasi. Tidak resmi; berbasis Prism (GPL-3.0). Terhubung ke YouTube dan LRCLIB. Android 7 atau lebih baru."
+    },
+    "vi": {
+      "description": "Tìm và phát bài hát, album, nghệ sĩ và danh sách phát của YouTube Music, có hoặc không có tài khoản. Mục chọn nhanh có nút phát tất cả, và khi bài của bạn kết thúc sẽ tiếp tục bằng radio các bài tương tự. Nếu đăng nhập (trên trang của Google: ứng dụng không thấy mật khẩu), đó là đề xuất, danh sách phát và bài hát bạn thích. Tự động tải: hai lần mỗi ngày, qua Wi-Fi và không có thông báo, lưu vào điện thoại những bài bạn có khả năng nghe nhất và xóa những bài không còn nghe, trong dung lượng bạn chọn. Những gì bạn nghe được giữ lại để phát khi không có mạng. Yêu thích, danh sách riêng, lời đồng bộ (LRCLIB), hàng đợi, hẹn giờ tắt và điều khiển trong thông báo. Không chính thức; dựa trên Prism (GPL-3.0). Kết nối với YouTube và LRCLIB. Android 7 trở lên."
+    }
+  }
+}
