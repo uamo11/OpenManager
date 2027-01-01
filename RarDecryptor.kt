@@ -539,16 +539,21 @@ internal object RarDecryptor {
             val fields = out.toByteArray()
             val extra = extras.without(isCrypt = keys != null, isHash = isTweaked)
             val isPadded = keys != null && !isStored && size > 0
-            fun header(size: Long) = block(
+            // Each file also says that it goes on from the one before: see main().
+            val fieldsToList = fields.copyOf()
+            (fields.size - rest.size).let { fieldsToList[it] = (fields[it].toInt() and 0x40.inv()).toByte() }
+            fun header(size: Long, view: View?) = block(
                 byteArrayOf(2, if (extra.isEmpty()) 2 else 3) +
-                    (if (extra.isEmpty()) extra else vint(extra.size.toLong())) + wideVint(size) + fields + extra
+                    (if (extra.isEmpty()) extra else vint(extra.size.toLong())) + wideVint(size) +
+                    (if (view?.isForData == false) fieldsToList else fields) + extra
             )
+            val headerSize = header(size, null).size
             if (isPadded) {
                 val padded = PaddedData(data)
-                segments += Bytes(header(size).size) { header(padded.sizeIn(it)) }
+                segments += Bytes(headerSize) { header(padded.sizeIn(it), it) }
                 segments += padded
             } else {
-                segments += Bytes(header(size))
+                segments += Bytes(headerSize) { header(size, it) }
                 segments += data
             }
             files += if (keys == null) null else DecryptedFile(
@@ -845,7 +850,12 @@ internal object RarDecryptor {
             val header = last.copyOf(32) + high + name + last.copyOfRange(saltEnd, last.size)
             putLittle(header, 3, flags.toLong(), 2)
             putLittle(header, 7, size, 4)
-            segments += Bytes(finish(header))
+            finish(header)
+            // Each file also says that it goes on from the one before: see main().
+            val headerToList = header.copyOf()
+            putLittle(headerToList, 3, (flags and 0x10.inv()).toLong(), 2)
+            finish(headerToList)
+            segments += Bytes(header.size) { if (it.isForData) header else headerToList }
             segments += Data(size, file.parts, keys?.key, keys?.iv)
             files += if (keys == null) null else DecryptedFile(i32(last, 16), null, true)
         }
