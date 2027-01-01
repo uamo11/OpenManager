@@ -6,6 +6,7 @@ MAIN=$(adb shell cmd package resolve-activity --brief -c android.intent.category
 for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do adb shell pm grant $PKG android.permission.$p; done
 adb logcat -v threadtime > out/logcat.txt & 
 adb shell 'mkdir -p /sdcard/many; for i in $(seq 1 60); do mkdir -p /sdcard/many/d$i; echo x > /sdcard/many/d$i/f; done'
+adb shell "su 0 sh -c 'echo om_e2e > /sys/power/wake_lock'"; echo "awake: $(adb shell su 0 cat /sys/power/wake_lock)"
 bad=0
 for c in $(seq 1 25); do
   s=$(date +%s)
@@ -31,5 +32,6 @@ for c in $(seq 1 25); do
 done
 rm -f out/s.raw
 grep -aE 'FATAL EXCEPTION|ANR in|Watchdog|GOODBYE' out/logcat.txt | head
+grep -c 'resumed from suspend' out/logcat.txt
 [ $bad = 0 ] && echo "ALL PASSED: 25 cycles"
 exit $bad
