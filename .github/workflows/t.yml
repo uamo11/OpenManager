@@ -1,8 +1,8 @@
-name: Icons without a tile
-on: {push: {branches: [ci/iconos]}}
+name: Archive progress, sizes, installers, EPUB
+on: {push: {branches: [ci/m45]}}
 permissions: {contents: read, actions: read}
 jobs:
-  ico:
+  m45:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -18,6 +18,7 @@ jobs:
       run: |
         gh run download $(cat run) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks
         find apks -name "*.apk" ! -path apks/app-debug.apk -exec mv {} apks/app-debug.apk \;; ls -l apks
+        pip install -q pillow; python3 comic.py apks/comic.epub; ls -l apks
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
     - uses: reactivecircus/android-emulator-runner@v2
@@ -33,4 +34,4 @@ jobs:
         script: bash test.sh
     - uses: actions/upload-artifact@v4
       if: always()
-      with: {name: 'ico-${{ matrix.api }}', path: out/, retention-days: 3}
+      with: {name: 'm45-${{ matrix.api }}', path: out/, retention-days: 3}
