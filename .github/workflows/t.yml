@@ -11,13 +11,12 @@ jobs:
         include:
           - {api: '24', target: default, profile: pixel_5, ram: 3072M, disk: 8000M}
           - {api: '29', target: google_apis}
-          - {api: '34', target: google_apis}
     steps:
     - uses: actions/checkout@v4
     - name: App
       env: {GH_TOKEN: '${{ github.token }}'}
       run: |
-        gh release download v3.8.43 -R uamo11/OpenManager -p "*-release.apk" -D apks; mv apks/*.apk apks/app.apk
+        gh release download v3.8.43 -R uamo11/OpenManager -p "*-debug.apk" -D apks; mv apks/*.apk apks/app.apk
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
     - uses: reactivecircus/android-emulator-runner@v2

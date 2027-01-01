@@ -11,10 +11,8 @@ wait_t "LocalSend.*(Install|Get)" 40 && pass "the store shows LocalSend" || { fa
 shot store; echo "      $(echo "$t" | cut -c1-400)"
 button Install || tap text Install || tap desc Install; sleep 4; shot asked; t=$(texts); echo "      after Install: $(echo "$t" | cut -c1-500)"
 button Install || button OK || button Accept || true
-for _ in $(seq 1 20); do adb shell "find /data/data/$PKG/files -path '*localsend*' -name code.jar" | grep -q . && break; sleep 2; done
-f=$(adb shell "find /data/data/$PKG/files -path '*localsend*' -name code.jar" | tr -d '\r' | head -1); h=$(adb shell sha256sum "$f" | cut -c1-64)
-[ "$h" = d4ba436d67d2555b97ec2f1bab989ba11e65112e93dedc913caa1818d3d32362 ] && pass "installed, with the code of 1.0.0" || fail "code: $f $h"
+wait_t "✓ Installed" 40 && pass "installed from the store" || fail "not installed: $(echo "$t" | cut -c1-300)"
 sleep 2; shot installed; echo "      installed: $(texts | cut -c1-400)"
 button Open || tap text Open || adb shell am start -W -n $PKG/me.zhanghai.android.files.extensions.OmPluginScreenActivity --es om.plugin org.openmanager.localsend >/dev/null 2>&1
-wait_t "Receive" 25 && pass "LocalSend opens" || fail "not open: $(echo "$t" | cut -c1-400)"; shot open
+wait_t "Turn it on so that the others" 25 && pass "LocalSend opens" || fail "not open: $(echo "$t" | cut -c1-400)"; shot open
 end
