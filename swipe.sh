@@ -37,7 +37,7 @@ finger() { adb shell /data/local/tmp/finger $1 $2 $3 $4 $5 $W $H; }
 adb shell setenforce 0; adb push finger /data/local/tmp/finger >/dev/null; adb shell chmod 755 /data/local/tmp/finger
 player; is AudioPlayerActivity "it opens again"; shot 7-again
 finger $X $A $X $((A+H*7/100)) 500; sleep 2; is AudioPlayerActivity "a finger that goes down a little, slowly, does not close it"
-for m in 60 100 160; do player; finger $X $A $X $((A+H*14/100)) $m; sleep 2; is OmPluginScreenActivity "thrown down in $m ms, it closes"; done
+for m in 60 100 160 60 100 160 220; do player; adb logcat -c; finger $X $A $X $((A+H*14/100)) $m; sleep 2; is OmPluginScreenActivity "thrown down in $m ms, it closes"; echo "      $(adb logcat -d -s OMSwipe | tail -1 | cut -c34-)"; done
 player; finger $X $A $X $((A+H*35/100)) 700; sleep 2; is OmPluginScreenActivity "taken far, it closes"
 player; finger $X $((H*55/100)) $X $((H*25/100)) 150; sleep 1; is AudioPlayerActivity "thrown up, nothing"; case "$(texts)" in *"first line"*|*"No lyrics"*) fail "the lyrics opened";; esac
 finger $((W*8/10)) $((H*35/100)) $((W*2/10)) $((H*36/100)) 150; sleep 2; case "$(texts)" in *"line"*|*"No lyrics"*) pass "to the side, the lyrics";; *) fail "to the side: $(texts | cut -c1-200)";; esac; shot 8-lyrics
