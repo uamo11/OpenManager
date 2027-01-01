@@ -1,0 +1,40 @@
+{
+  "format": "omplugin",
+  "schemaVersion": 1,
+  "id": "org.openmanager.localsend",
+  "name": "LocalSend",
+  "version": "1.1.0",
+  "author": "uamo11",
+  "category": "Network",
+  "icon": "icon.png",
+  "minVersionCode": 284,
+  "code": "localsend",
+  "description": "Send and receive files, folders and texts on your local network, with LocalSend on the other device: phones, tablets and computers with Android, iPhone, Windows, macOS or Linux. Hold what you want to send in OpenManager and choose “Send with LocalSend”: also several folders, what is inside a ZIP or what is on a server. Receiving is off until you turn it on, and each delivery is asked before anything is saved; you can also set a PIN. What is sent goes encrypted and straight from one device to the other, without Internet, accounts or servers. While it waits it hardly uses battery. Compatible with the LocalSend protocol; it is not made by LocalSend. Android 7 or later.",
+  "screenshots": [
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/localsend/screenshots/localsend-1-send.png",
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/localsend/screenshots/localsend-2-sending.png",
+    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/localsend/screenshots/localsend-3-receive.png"
+  ],
+  "permissions": [],
+  "actions": [],
+  "translations": {
+    "es": {
+      "description": "Envía y recibe archivos, carpetas y textos en tu red local, con LocalSend en el otro equipo: teléfonos, tabletas y ordenadores con Android, iPhone, Windows, macOS o Linux. Mantén pulsado lo que quieras enviar en OpenManager y elige «Enviar con LocalSend»: también varias carpetas, lo que hay dentro de un ZIP o lo que está en un servidor. Recibir está apagado hasta que lo actives, y en cada envío se te pregunta antes de guardar nada; también puedes poner un PIN. Lo que se envía va cifrado y directo de un equipo al otro, sin Internet, cuentas ni servidores. Mientras espera apenas gasta batería. Compatible con el protocolo de LocalSend; no está hecho por LocalSend. Android 7 o posterior."
+    },
+    "zh-CN": {
+      "description": "在局域网内收发文件、文件夹和文字，对方设备使用 LocalSend 即可：Android、iPhone、Windows、macOS 或 Linux 的手机、平板和电脑。在 OpenManager 中长按要发送的内容并选择“用 LocalSend 发送”：也支持多个文件夹、ZIP 内的内容或服务器上的文件。接收功能默认关闭，开启后每次保存前都会询问你，还可以设置 PIN。内容加密后直接在设备之间传输，无需互联网、账号或服务器。等待时几乎不耗电。兼容 LocalSend 协议，并非由 LocalSend 开发。需要 Android 7 或更高版本。"
+    },
+    "ru": {
+      "description": "Отправляйте и принимайте файлы, папки и тексты в локальной сети: на другом устройстве нужен LocalSend — телефоны, планшеты и компьютеры с Android, iPhone, Windows, macOS или Linux. Удерживайте в OpenManager то, что хотите отправить, и выберите «Отправить через LocalSend»: можно и несколько папок, и содержимое ZIP, и файлы с сервера. Приём выключен, пока вы его не включите, и перед каждым сохранением вас спросят; можно задать и PIN. Данные идут зашифрованными напрямую с устройства на устройство, без Интернета, аккаунтов и серверов. В ожидании батарея почти не расходуется. Совместимо с протоколом LocalSend; сделано не командой LocalSend. Android 7 или новее."
+    },
+    "pt-BR": {
+      "description": "Envie e receba arquivos, pastas e textos na sua rede local, com o LocalSend no outro aparelho: telefones, tablets e computadores com Android, iPhone, Windows, macOS ou Linux. Mantenha pressionado o que quiser enviar no OpenManager e escolha “Enviar com LocalSend”: também várias pastas, o que está dentro de um ZIP ou em um servidor. Receber fica desligado até você ativar, e em cada envio você é consultado antes de salvar qualquer coisa; também dá para definir um PIN. O que é enviado vai criptografado e direto de um aparelho para o outro, sem Internet, contas nem servidores. Enquanto espera, quase não gasta bateria. Compatível com o protocolo do LocalSend; não é feito pelo LocalSend. Android 7 ou mais recente."
+    },
+    "id": {
+      "description": "Kirim dan terima file, folder, dan teks di jaringan lokal Anda, dengan LocalSend di perangkat lain: ponsel, tablet, dan komputer dengan Android, iPhone, Windows, macOS, atau Linux. Tekan lama yang ingin dikirim di OpenManager lalu pilih “Kirim dengan LocalSend”: juga beberapa folder, isi ZIP, atau yang ada di server. Penerimaan mati sampai Anda menyalakannya, dan setiap kiriman ditanyakan sebelum disimpan; Anda juga bisa memasang PIN. Yang dikirim terenkripsi dan langsung dari satu perangkat ke perangkat lain, tanpa Internet, akun, atau server. Saat menunggu hampir tidak memakai baterai. Kompatibel dengan protokol LocalSend; bukan buatan LocalSend. Android 7 atau lebih baru."
+    },
+    "vi": {
+      "description": "Gửi và nhận tệp, thư mục và văn bản trong mạng nội bộ, với LocalSend trên thiết bị kia: điện thoại, máy tính bảng và máy tính dùng Android, iPhone, Windows, macOS hoặc Linux. Nhấn giữ thứ bạn muốn gửi trong OpenManager rồi chọn “Gửi bằng LocalSend”: cả nhiều thư mục, nội dung trong ZIP hoặc tệp trên máy chủ. Chức năng nhận tắt cho đến khi bạn bật, và mỗi lần đều hỏi trước khi lưu; bạn cũng có thể đặt mã PIN. Dữ liệu được mã hóa và đi thẳng từ thiết bị này sang thiết bị kia, không cần Internet, tài khoản hay máy chủ. Khi chờ hầu như không tốn pin. Tương thích với giao thức LocalSend; không phải do LocalSend làm. Android 7 trở lên."
+    }
+  }
+}
