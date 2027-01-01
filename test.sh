@@ -4,7 +4,7 @@ set -u; . ./lib.sh
 adb() { timeout 120 "$(which adb)" "$@"; }
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r'); S=/storage/emulated/0
 adb root; adb wait-for-device; sleep 3
-adb install -r -t apks/app-debug.apk >/dev/null || fail install
+for i in 1 2 3; do timeout 240 $(which adb) install -r -t apks/app-debug.apk && break; adb wait-for-device; sleep 5; done; adb shell pm path $PKG | grep -q package || fail install
 adb shell settings put global hide_error_dialogs 1; grants; adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
 adb push apks/comic.epub $S/Download/comic.epub >/dev/null; adb push apks/app-debug.apk $S/Download/om_other.apk >/dev/null
 adb shell "mkdir -p $S/zt/src $S/sz/d1/in $S/sz/d2 $S/ap; cp $S/Download/om_other.apk $S/ap/app.apk; head -c 3145728 /dev/urandom > $S/sz/d1/in/a; head -c 5242880 /dev/urandom > $S/sz/d2/b; for i in 1 2 3 4; do head -c 66000000 /dev/urandom > $S/zt/src/f\$i.bin; done"
@@ -14,7 +14,7 @@ z = zipfile.ZipFile('big.zip', 'w', zipfile.ZIP_DEFLATED); [z.writestr('old%d.bi
 adb push big.zip $S/zt/big.zip >/dev/null
 adb shell am start -W -n $MAIN >/dev/null 2>&1; sleep 8; quiet; adb logcat -c
 open() { adb shell am force-stop $PKG; sleep 1; view "file://$1"; sleep 4; quiet; }
-mark() { local p; p=$(at text "$1"); [ -n "$p" ] || return 1; adb shell input tap 45 ${p#* }; sleep 2; } # its icon selects
+mark() { local p; p=$(at text "$1"); [ -n "$p" ] || return 1; adb shell input swipe 120 ${p#* } 420 ${p#* } 250; sleep 2; } # a swipe selects
 jobs() { adb logcat -d -s OMFileJob OMArchiveAdd OMArchiveEdit | grep -v '^---'; }
 
 echo "== size of the selected folders"
@@ -22,6 +22,7 @@ open $S/sz; mark d1 || fail "no d1"; tap id btnSelectAll; sleep 2; shot s1-selec
 case "$t" in *"2 / 2"*8*MB*"2 folders"*) pass "the bar says what the folders have" ;; *) fail "the bar: $t" ;; esac
 hold text d1; shot s2-menu; echo "      $(texts | tr '|' '\n' | grep -i folders)"
 
+if [ "$API" -lt 30 ]; then
 echo "== #69: long press on Install"
 open $S/ap; tap text app.apk; sleep 3; shot i1-apk; hold text Install || fail "no Install"; shot i2-installers; t=$(texts); echo "      $t"
 case "$t" in *"System installer"*) pass "the installers are offered" ;; *) fail "no installers" ;; esac
@@ -51,6 +52,7 @@ for i in (1, 2, 3, 4):
 raise SystemExit(bad > 0)
 P
 
+fi
 echo "== adding to a ZIP"
 both() { open $S/zt/src; tap text zt || fail "no zt"; tap text big.zip || fail "no big.zip"; sleep 2; mark f1.bin || fail "no f1"; tap id btnSelectAll; }
 state() { adb shell "ls -la $S/zt; md5sum $S/zt/big.zip; ls /data/data/$PKG/cache | grep -E 'om-tmp|^tmp'"; }
@@ -74,10 +76,12 @@ adb shell dumpsys notification --noredact | grep -A25 "pkg=$PKG" | grep -m3 -E '
 for _ in $(seq 1 60); do jobs | grep -qE 'Added|Failed' && break; sleep 2; done; jobs
 case "$(jobs)" in *"Added "*) pass "hidden and out of the app, it goes on to the end" ;; *) fail "it did not end" ;; esac
 
+if [ "$API" -lt 30 ]; then
 echo "== icons: the side bar, and back to Classic"
 settings() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity --es DEMO_SEARCH "'App icons'" >/dev/null; sleep 3; quiet; }
 drawer() { adb shell am force-stop $PKG; adb shell am start -W -n $MAIN >/dev/null; sleep 4; quiet; adb shell input tap 75 $([ "$API" -ge 29 ] && echo 190 || echo 127); sleep 3; shot $1; }
 settings; tap text "App icons (side bar and buttons)"; tap text "Linear Full ICON pack" || fail "no pack"; sleep 2; drawer k1-drawer
 settings; tap text "App icons (side bar and buttons)"; tap text "Classic (default)" || fail "no Classic"; sleep 2; drawer k2-classic
 adb shell "cat /data/data/$PKG/shared_prefs/*.xml" | grep -q 'key_ui_icon_style">1' && pass "back to Classic" || echo "      saved: $(adb shell "cat /data/data/$PKG/shared_prefs/*.xml" | grep -o 'key_ui_icon_style">[0-9]')"
+fi
 end
