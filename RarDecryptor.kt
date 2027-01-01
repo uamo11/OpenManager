@@ -483,7 +483,11 @@ internal object RarDecryptor {
             if (hasMain) return
             hasMain = true
             // Of all it says, only that it is solid: it has no volumes now.
-            segments += Bytes(block(byteArrayOf(1, 0, (header.vint().toInt() and 4).toByte())))
+            val flags = header.vint().toInt() and 4
+            val main = block(byteArrayOf(1, 0, flags.toByte()))
+            // To list it, not even that: libarchive would unpack every file to get to the next one.
+            val mainToList = block(byteArrayOf(1, 0, 0))
+            segments += Bytes(main.size) { if (it.isForData) main else mainToList }
         }
 
         /** [header] is the last one of the file, with its checksum; the first has how it is encrypted. */
@@ -798,10 +802,14 @@ internal object RarDecryptor {
         private fun main(flags: Int) {
             if (hasMain) return
             hasMain = true
-            val header = ByteArray(13)
-            header[2] = 0x73
-            header[3] = (flags and 8).toByte()
-            segments += Bytes(finish(header))
+            fun header(flags: Int) = finish(ByteArray(13).apply {
+                this[2] = 0x73
+                this[3] = flags.toByte()
+            })
+            val main = header(flags and 8)
+            // libarchive does not unpack the solid ones, but it can list them.
+            val mainToList = header(0)
+            segments += Bytes(main.size) { if (it.isForData) main else mainToList }
         }
 
         /** Sets the size and the checksum of [header]. */
