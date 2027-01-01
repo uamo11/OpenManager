@@ -1,0 +1,2 @@
+mkdir -p lib; cd lib; M=https://repo1.maven.org/maven2; cp ../retrofile.jar .
+for u in com/hierynomus/smbj/0.11.5/smbj-0.11.5 com/hierynomus/asn-one/0.6.0/asn-one-0.6.0 net/engio/mbassador/1.3.0/mbassador-1.3.0 org/bouncycastle/bcprov-jdk15to18/1.86/bcprov-jdk15to18-1.86 org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30 org/jetbrains/kotlin/kotlin-stdlib/2.2.20/kotlin-stdlib-2.2.20 org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0; do curl -sfLO --retry 3 $M/$u.jar & done; wait; ls

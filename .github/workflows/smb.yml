@@ -1,0 +1,25 @@
+name: SMB speed with small blocks
+on: {push: {branches: [ci/smb2]}}
+jobs:
+  samba:
+    strategy:
+      fail-fast: false
+      matrix:
+        block: [65536, 1048576]
+        version: [old, new]
+    name: ${{ matrix.version }} ${{ matrix.block }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+    - run: |
+        bash libs.sh >/dev/null & sudo apt-get update -qq; sudo apt-get install -y -qq samba >/dev/null; wait
+        bash build.sh ${{ matrix.version }}
+        sudo useradd -M smbtest; printf 'Test1234!\nTest1234!\n' | sudo smbpasswd -s -a smbtest
+        mkdir -p /tmp/smbdir; chmod 777 /tmp/smbdir
+        printf '[global]\nsmb2 max read=${{ matrix.block }}\nsmb2 max write=${{ matrix.block }}\n[omshare]\npath=/tmp/smbdir\nread only=no\nforce user=root\n' | sudo tee /etc/samba/smb.conf
+        sudo systemctl restart smbd; sleep 1
+        sudo ethtool -K lo tso off gso off gro off 2>/dev/null || true
+        sudo tc qdisc add dev lo root netem delay 10ms rate 400mbit limit 20000
+        ping -c 2 127.0.0.1 | tail -1
+        java -Xmx1500m -cp "out:$(ls lib/*.jar | tr '\n' ':')" me.zhanghai.android.files.provider.smb.client.HarnessKt 127.0.0.1 445 smbtest 'Test1234!' omshare 30 2>&1 | grep -vi slf4j
