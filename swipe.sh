@@ -33,11 +33,18 @@ adb shell input swipe $X $A $X $((A+H*9/100)) 900; sleep 2; is AudioPlayerActivi
 adb shell input swipe $X $((H*60/100)) $X $((H*20/100)) 300; sleep 1; is AudioPlayerActivity "a swipe up does nothing"; shot 4-up; case "$(texts)" in *"first line"*) fail "a swipe up opened the lyrics";; esac
 adb shell input swipe $X $A $X $((A+H*45/100)) 6000 & sleep 4; shot 5-half; wait; sleep 2
 is OmPluginScreenActivity "a slow swipe shows the music list"; shot 6-list; plays "it goes on playing"; t=$(texts); echo "      $(echo "$t" | cut -c1-200)"
-player; is AudioPlayerActivity "it opens again"; shot 7-again; adb shell input swipe $X $A $X $((A+H*18/100)) 90; sleep 2; is OmPluginScreenActivity "thrown down, it closes too"
-player; adb shell input tap $X $((H*35/100)); sleep 2; shot 8-lyrics; adb shell input swipe $X $A $X $((A+H*40/100)) 500; sleep 2; is AudioPlayerActivity "on the lyrics it only scrolls"; shot 9-lyrics
-adb shell input swipe $((W*2/10)) $((H*35/100)) $((W*9/10)) $((H*36/100)) 250; sleep 2; shot 10-cover
+finger() { adb shell /data/local/tmp/finger $1 $2 $3 $4 $5 $W $H; }
+adb shell setenforce 0; adb push finger /data/local/tmp/finger >/dev/null; adb shell chmod 755 /data/local/tmp/finger
+player; is AudioPlayerActivity "it opens again"; shot 7-again
+finger $X $A $X $((A+H*7/100)) 500; sleep 2; is AudioPlayerActivity "a finger that goes down a little, slowly, does not close it"
+for m in 60 100 160; do player; finger $X $A $X $((A+H*14/100)) $m; sleep 2; is OmPluginScreenActivity "thrown down in $m ms, it closes"; done
+player; finger $X $A $X $((A+H*35/100)) 700; sleep 2; is OmPluginScreenActivity "taken far, it closes"
+player; finger $X $((H*55/100)) $X $((H*25/100)) 150; sleep 1; is AudioPlayerActivity "thrown up, nothing"; case "$(texts)" in *"first line"*|*"No lyrics"*) fail "the lyrics opened";; esac
+finger $((W*8/10)) $((H*35/100)) $((W*2/10)) $((H*36/100)) 150; sleep 2; case "$(texts)" in *"line"*|*"No lyrics"*) pass "to the side, the lyrics";; *) fail "to the side: $(texts | cut -c1-200)";; esac; shot 8-lyrics
+finger $X $A $X $((A+H*30/100)) 120; sleep 2; is AudioPlayerActivity "on the lyrics it only scrolls"
+finger $((W*2/10)) $((H*35/100)) $((W*8/10)) $((H*36/100)) 150; sleep 2; shot 10-cover
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; shot 11-land
-adb shell input swipe $((H/4)) $((W*25/100)) $((H/4)) $((W*85/100)) 600; sleep 2; is OmPluginScreenActivity "on its side too"; shot 12-land-list; adb shell settings put system user_rotation 0; sleep 3
+finger $((W*75/100)) $((H/4)) $((W*45/100)) $((H/4)) 120; sleep 2; is OmPluginScreenActivity "on its side too"; shot 12-land-list; adb shell settings put system user_rotation 0; sleep 3
 else
 adb shell input keyevent 4; sleep 2
 tap text Home; sleep 2; shot 13-home; tap content-desc Back || fail "no arrow"; sleep 2; n=$(top); shot 14-out; [ "$n" != OmPluginScreenActivity ] && [ "$n" != AudioPlayerActivity ] && pass "the arrow leaves OM Music: $n" || fail "still in $n"
