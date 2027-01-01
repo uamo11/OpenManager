@@ -43,10 +43,10 @@ data) adb push files/. $D/ >/dev/null; data v5.rar; data v4.rar; extract v5.rar;
 hidden)
     mkdir -p z; echo KEY=1 > z/.env; echo b > z/b.txt; (cd z; zip -q ../a.zip .env b.txt); echo k > keep.txt; adb push a.zip $D/ >/dev/null; adb push keep.txt $D/ >/dev/null
     tell() { local p; has "$1: it says that it is hidden" "hidden file here" $2; shot $2-told; case "$(texts)" in *"|.env|"*) fail "$1: .env is in the list already" ;; esac; p=$(at resource-id snackbar_text); [ -n "$p" ] && adb shell input tap $p; sleep 3; has "$1: a tap on it shows the file" ".env" $2-shown; shot $2-shown; [ -n "$(adb shell ls -a $3 | grep '^.env')" ] && pass "$1: it is there" || fail "$1: no file in $3"; }
-    for how in Copy Move; do
+    for how in Extract Move; do
         adb shell "rm -f $D/.env /sdcard/.env"; adb shell am force-stop $PKG; adb shell "sed -i '/key_file_list_show_hidden_files/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml"
-        adb push a.zip $D/ >/dev/null; open ""; retry a.zip; sleep 3; has "$how: inside the archive it is seen" ".env" $how-in; hold text .env; shot $how-menu; echo "      $(texts | cut -c1-300)"; retry $how; sleep 2; shot $how-after; echo "      $(texts | cut -c1-300)"
-        if [ -n "$(at resource-id action_paste)" ]; then adb shell input keyevent 4; sleep 2; adb shell input tap $(at resource-id action_paste); W=$D; else button OK || button $how; W=/sdcard; fi
+        adb push a.zip $D/ >/dev/null; open ""; retry a.zip; sleep 3; has "$how: inside the archive it is seen" ".env" $how-in; hold text .env; shot $how-menu; echo "      $(texts | cut -c1-300)"; retry "$how &gt;&gt;"; sleep 2; shot $how-after; echo "      $(texts | cut -c1-300)"
+        if [ -n "$(at resource-id action_paste)" ]; then adb shell input keyevent 4; sleep 2; adb shell input tap $(at resource-id action_paste); W=$D; else case "$(texts)" in *"hidden file here"*) ;; *) button OK || button $how || button Yes ;; esac; W=/sdcard; fi
         sleep 1; tell $how $how $W; done ;;
 root*)
     su_; demo_bg() { timeout 30 adb shell am broadcast -a me.zhanghai.android.files.action.DEMO -p $PKG --es action $1 >/dev/null 2>&1; }
