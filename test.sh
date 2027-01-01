@@ -33,5 +33,5 @@ case "$t" in *"  SHA-256"*) pass "SHA-256 by the name" ;; *) fail "no SHA-256 by
 echo "$t" | tr '|' '\n' | grep -E '  v[0-9]' && fail "a version is still in a title" || pass "no version in the titles"
 if [ "$API" -ge 29 ]; then adb shell cmd uimode night yes; else adb shell am force-stop $PKG; fi
 [ "$API" -ge 29 ] && screens d-dark
-choose Classic e1-options; settings; shot e2-settings-classic; go terminal.remote.ConnectionsActivity --ez me.zhanghai.android.files.terminal.remote.extra.OPEN_ADD true; shot e3-classic
+choose "Classic (default)" e1-options; settings; shot e2-settings-classic; go terminal.remote.ConnectionsActivity --ez me.zhanghai.android.files.terminal.remote.extra.OPEN_ADD true; shot e3-classic
 end
