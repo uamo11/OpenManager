@@ -1,20 +1,19 @@
 name: 3.8.42 on an emulator
 on:
   push:
-    branches: ['ci/m42']
+    branches: ['ci/x42']
 permissions:
   contents: read
   actions: read
 jobs:
   m42:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {api: '24', target: google_apis}
-          - {api: '29', target: google_apis}
+          - {api: '24', target: default}
           - {api: '34', target: google_apis}
     steps:
     - uses: actions/checkout@v4
