@@ -52,7 +52,7 @@ tap text File; pick; tap text grande.bin; sleep 2; shot 4-file; echo "      pick
 has "the file is added" "Files: 5 ·" 12; shot 4-file-added
 tap text Media; pick; shot 5-media; echo "      picking media: $(texts | cut -c1-300)"; tap text foto.png; sleep 2; wait_text "Files:" 3 || { tap text Open || tap content-desc Open || tap content-desc OK || tap text OK; sleep 2; }
 has "the picture is added" "Files: 6 ·" 12
-tap text App; sleep 5; shot 6-apps; tap class android.widget.EditText; adb shell input text Chrome; sleep 2; tap text Chrome || tap text Settings || { adb shell input keyevent 4; }; sleep 3; echo "      after the app: $(texts | cut -c1-300)"; shot 6-app-added
+tap text App; sleep 5; shot 6-apps; tap class android.widget.EditText; adb shell input text com.android.settings; sleep 2; tap text Settings || adb shell input keyevent 4; sleep 3; wait_text "Files: 7 ·" 20 && pass "the app is added" || fail "the app is not added"; echo "      after the app: $(texts | cut -c1-300)"; shot 6-app-added
 mkdir -p dest; (cd dest; timeout 150 python3 ../tui.py $CLI 140 --alias Real --destination $PWD > ../tui.out 2>&1) & sleep 4
 desc "By address"; type_in 10.0.2.2; has "the real one is found by address" "Real" 15; tap text Real; has "all of it is sent" "Done" 40; shot 7-sent; echo "      $(echo "$t" | cut -c1-400)"; ls -l dest | tail -12
 cmp files/grande.bin dest/grande.bin && pass "the file arrived equal" || fail "not equal"; for f in dest/*.apk*; do [ -f "$f" ] && python3 -I -c 'import sys,zipfile; print("      app:",sys.argv[1],zipfile.ZipFile(sys.argv[1]).testzip() is None)' "$f"; done
