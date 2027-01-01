@@ -30,7 +30,7 @@ player() { [ "$(top)" = AudioPlayerActivity ] && return; p=$(at resource-id musi
 player; is AudioPlayerActivity "the player is open"; shot 3-player; plays "it plays"
 if [ "$PART" = gesture ]; then
 adb shell input swipe $X $A $X $((A+H*9/100)) 900; sleep 2; is AudioPlayerActivity "a short swipe goes back up"; shot 4-short
-adb shell input swipe $X $((H*60/100)) $X $((H*20/100)) 300; sleep 1; is AudioPlayerActivity "a swipe up does nothing"
+adb shell input swipe $X $((H*60/100)) $X $((H*20/100)) 300; sleep 1; is AudioPlayerActivity "a swipe up does nothing"; shot 4-up; case "$(texts)" in *"first line"*) fail "a swipe up opened the lyrics";; esac
 adb shell input swipe $X $A $X $((A+H*45/100)) 6000 & sleep 4; shot 5-half; wait; sleep 2
 is OmPluginScreenActivity "a slow swipe shows the music list"; shot 6-list; plays "it goes on playing"; t=$(texts); echo "      $(echo "$t" | cut -c1-200)"
 player; is AudioPlayerActivity "it opens again"; shot 7-again; adb shell input swipe $X $A $X $((A+H*18/100)) 90; sleep 2; is OmPluginScreenActivity "thrown down, it closes too"
