@@ -1,6 +1,7 @@
 #!/bin/bash
 # RARs of the real program, in every way: what comes out of the decryptor has to be unpacked by libarchive and by unrar
 FAILED=0; pass() { echo "PASS  $*"; }; fail() { echo "FAIL  $*"; FAILED=1; }
+bsdtar() { LC_ALL=C.UTF-8 timeout 60 ./la/bin/bsdtar "$@"; }
 mkdir -p src/folder/deep; cd src
 seq 1 60000 > numbers.txt; head -c 5 numbers.txt > five.txt; : > empty.txt; head -c 300000 /dev/urandom > random.bin
 cp /usr/bin/python3.12 program.bin 2>/dev/null || cp /bin/bash program.bin; echo "ñandú 中文" > "folder/ñandú 中文.txt"; seq 5 90 > folder/deep/small.txt; cp numbers.txt folder/deep/again.txt
@@ -13,13 +14,13 @@ one() { # one <rar program> <name> <password> <options...>
   local files; files=$(ls r/$n/*.rar r/$n/*.r[0-9][0-9] 2>/dev/null | sort -V); [ -f r/$n/a.rar ] && files="r/$n/a.rar $(ls r/$n/*.r[0-9][0-9] 2>/dev/null)"
   local o; o=$($J "$p" v/$n.rar $files 2>&1) || { fail "$n: $o"; return; }
   echo "      $n: $o"
-  tar() { command bsdtar "$@"; }; local who ok
+  local who
   for who in bsdtar unrar; do rm -rf x; mkdir x
-    if [ $who = bsdtar ]; then LC_ALL=C.UTF-8 bsdtar -xf v/$n.rar -C x 2> err || true; else ./unrar x -idq v/$n.rar x/ 2> err >/dev/null || true; fi
+    if [ $who = bsdtar ]; then bsdtar -xf v/$n.rar -C x 2> err || true; else ./unrar x -idq v/$n.rar x/ 2> err >/dev/null || true; fi
     (cd x; find . -type f -exec sha256sum {} + | sort -k2) > got.sum
     if cmp -s got.sum good.sum && [ ! -s err ]; then pass "$n with $who"; elif grep -q 'solid archive support' err; then echo "      $n: RAR 4 solid, that $who does not read with or without a password"; else fail "$n with $who: $(head -3 err | tr '\n' '|') $(diff got.sum good.sum | wc -l) lines"; fi
   done
-  LC_ALL=C.UTF-8 bsdtar -tf v/$n.rar.list > list 2> err; [ "$(grep -vc '/$' list)" = "$(wc -l < good.sum)" ] && [ ! -s err ] && pass "$n listed" || fail "$n list: $(head -2 err) $(wc -l < list)"
+  bsdtar -tf v/$n.rar.list > list 2> err; [ "$(wc -l < list)" = "$(find src -mindepth 1 | wc -l)" ] && [ ! -s err ] && pass "$n listed" || fail "$n list: $(head -2 err) $(wc -l < list)"
   $J wrong v/w.rar $files > w 2>&1; echo "      $n, wrong password: $(cut -c1-130 w) -> $(bsdtar -xOf v/w.rar 2>&1 >/dev/null | head -1)"; rm -f v/w.rar
 }
 P5="-ma5"; 
