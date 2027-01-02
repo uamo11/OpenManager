@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.om.docs" android:versionCode="1" android:versionName="1">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33"/>
+<application android:label="Docs" android:debuggable="true">
+<activity android:name=".A" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+<provider android:name=".P" android:authorities="com.om.docs.mt" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS"><intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter></provider>
+<provider android:name=".Q" android:authorities="com.om.docs.plain" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS"><intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter></provider>
+</application></manifest>
