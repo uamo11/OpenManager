@@ -386,6 +386,9 @@ mod tests {
     use crate::json::parse;
     use crate::policy::Blocklist;
 
+    /// Each of these tests has a network of its own, but the folder of the programs is the same.
+    static PROGRAMS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     fn policy(text: &str) -> Policy {
         Policy::from_json(&parse(text).unwrap()).unwrap()
     }
@@ -514,6 +517,7 @@ mod tests {
     #[ignore = "needs root"]
     #[allow(unsafe_code)]
     fn the_kernel_takes_the_addresses_and_the_connections() {
+        let _one_at_a_time = PROGRAMS.lock();
         // SAFETY: it only moves this thread, and what it starts, to an empty network.
         let alone = unsafe { libc::unshare(libc::CLONE_NEWNET) };
         assert_eq!(alone, 0, "without a network of its own it does not go on");
@@ -556,6 +560,7 @@ mod tests {
     #[ignore = "needs root"]
     #[allow(unsafe_code)]
     fn the_kernel_takes_the_rules_and_gives_them_back() {
+        let _one_at_a_time = PROGRAMS.lock();
         // SAFETY: it only moves this thread, and what it starts, to an empty network.
         let alone = unsafe { libc::unshare(libc::CLONE_NEWNET) };
         assert_eq!(alone, 0, "without a network of its own it does not go on");

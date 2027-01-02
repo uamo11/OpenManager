@@ -158,12 +158,22 @@ pub fn load(nets: &[Net], family: Family) -> Result<usize, String> {
             }
         }
     }
-    sys::rename(spare, path).map_err(why("place"))?;
+    let placed = sys::rename(spare, path).or_else(|_| replace(spare, path));
+    sys::remove_file(spare);
+    placed.map_err(why("place"))?;
     Ok(missing)
+}
+
+/// The same where the kernel cannot rename a program (Linux 4.4).
+fn replace(spare: &str, path: &str) -> Result<(), Errno> {
+    let program = sys::bpf_open(spare)?;
+    sys::remove_file(path);
+    sys::bpf_pin(&program, path)
 }
 
 /// The kernel keeps it while a rule asks it.
 pub fn remove(family: Family) {
+    sys::remove_file(family.spare_pinned());
     sys::remove_file(family.pinned());
 }
 
