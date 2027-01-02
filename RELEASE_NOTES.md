@@ -6,6 +6,7 @@
 - **La barra de desplazamiento ya no salta** en carpetas con nombres de una y de dos líneas, y llega hasta el final.
 - **«Ordenar menú de archivos», en Ajustes, ya funciona**: mantén pulsada una opción y arrástrala. Antes no hacía nada.
 - **Las actualizaciones se descargan en la carpeta que elegiste para OpenManager**, y no en `OM2`.
+- **Las listas del firewall ya descargadas muestran una marca ✓** en vez del icono de descargar. Si la tocas, se actualizan.
 
 ### ✨ Novedades
 - **Instalar un APK para otros usuarios del teléfono**: perfil de trabajo, segundo espacio o apps clonadas. Está en los tres puntos del APK y necesita root o Shizuku. Lo normal sigue siendo instalar solo para ti.

@@ -233,7 +233,6 @@ class FirewallBlocklistsActivity : AppActivity() {
         row.switchEnabled.contentDescription = list.name
         row.switchEnabled.setOnClickListener { setEnabled(list, row.switchEnabled.isChecked) }
         row.root.setOnClickListener { row.switchEnabled.performClick() }
-        row.btnDownload.imageTintList = ColorStateList.valueOf(palette.iconTint)
         row.btnDownload.setOnClickListener { download(listOf(list)) }
         if (list.category == BlocklistCategory.CUSTOM) {
             row.tvDescription.isVisible = true
@@ -262,6 +261,12 @@ class FirewallBlocklistsActivity : AppActivity() {
             val row = rows[status.list.id] ?: continue
             val bytes = progress[status.list.id]
             row.switchEnabled.isChecked = status.isEnabled
+            // One that is already in the phone says so; to touch it updates it.
+            row.btnDownload.setImageResource(
+                if (status.isDownloaded) R.drawable.check_icon_control_normal_24dp else R.drawable.download_icon_white_24dp
+            )
+            row.btnDownload.imageTintList =
+                ColorStateList.valueOf(if (status.isDownloaded) palette.accentColor else palette.iconTint)
             row.btnDownload.isEnabled = bytes == null
             row.btnDownload.alpha = if (isOffline || bytes != null) DISABLED_ALPHA else 1f
             row.tvStatus.text = if (bytes != null) getString(R.string.om_bl_downloading, formatBinaryFileSize(bytes)) else metaText(status.meta)
