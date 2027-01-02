@@ -111,7 +111,7 @@ class VariableHeightRecyclerViewHelper(
         val first = firstVisibleChild() ?: return 0
         val offset = view.paddingTop + sumRowHeights(0, first.first) - first.second
         val maxOffset = (getScrollRange() - view.height).coerceAtLeast(0)
-        return offset.coerceIn(0, maxOffset).toInt()
+        return offset.coerceIn(0L, maxOffset.toLong()).toInt()
     }
 
     override fun scrollTo(offset: Int) {
