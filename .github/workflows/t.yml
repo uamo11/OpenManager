@@ -11,6 +11,7 @@ jobs:
     - env: {GH_TOKEN: '${{ github.token }}'}
       run: |
         gh run download $(cat run) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks; mv $(find apks -name '*.apk') app.apk
+        NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}; $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
     - uses: reactivecircus/android-emulator-runner@v2
       with: {api-level: '${{ matrix.api }}', target: google_apis, arch: x86_64, profile: pixel_6, heap-size: 256M, ram-size: 3072M, disable-animations: true, emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio, script: bash test.sh}
