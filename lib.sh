@@ -20,7 +20,7 @@ for n in re.findall(r"<node [^>]*>", sys.stdin.read()):
         a,b,c,d=map(int,re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n).groups()); print((a+c)//2,(b+d)//2); break
 ' "$1"); [ -n "$p" ] || return 1; adb shell input tap $p; sleep 2; }
 hold() { local p; p=$(at "$1" "$2"); [ -n "$p" ] || return 1; adb shell input swipe $p $p 900; sleep 2; }
-view() { timeout 60 adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "'$1'" >/dev/null 2>&1; }
+view() { timeout 60 adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "'file://$(echo "$1" | sed "s#^/sdcard#/storage/emulated/0#")'" >/dev/null 2>&1; }
 grants() { for p in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p >/dev/null 2>&1; done; adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; }
 crash() { adb logcat -d > out/full.txt; grep -q "Process: $PKG" out/full.txt && { fail "the app crashed"; grep -A14 "FATAL EXCEPTION" out/full.txt | head -40; }; }
 end() { crash; [ $FAILED = 0 ] && echo "ALL PASSED" || { echo "SOME FAILED"; exit 1; }; }
