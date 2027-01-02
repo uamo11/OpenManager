@@ -5,6 +5,7 @@
 #   bash tools/create-dialogs-e2e.sh [debug apk to install]
 # Screenshots and dumps go to out/. It fails (exit 1) if any check does.
 set -u
+OM=""
 PKG=com.y.om; MAIN=$PKG/me.zhanghai.android.files.filelist.FileListActivity
 OUT=out; mkdir -p "$OUT"; FAILED=0; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 S=/storage/emulated/0; D=$S/om_dlg; NAME=om_dlg_src
