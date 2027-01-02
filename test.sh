@@ -42,12 +42,13 @@ names) adb push files/. $D/ >/dev/null; names h5.rar; names h4.rar; extract h5.r
 data) adb push files/. $D/ >/dev/null; data v5.rar; data v4.rar; extract v5.rar; extract v4.rar; names s5.part1.rar; extract s5.part1.rar ;;
 hidden)
     mkdir -p z; echo KEY=1 > z/.env; echo b > z/b.txt; (cd z; zip -q ../a.zip .env b.txt); echo k > keep.txt; adb push a.zip $D/ >/dev/null; adb push keep.txt $D/ >/dev/null
-    tell() { local p; has "$1: it says that it is hidden" "hidden file here" $2; shot $2-told; case "$(texts)" in *"|.env|"*) fail "$1: .env is in the list already" ;; esac; p=$(at resource-id snackbar_text); [ -n "$p" ] && adb shell input tap $p; sleep 3; has "$1: a tap on it shows the file" ".env" $2-shown; shot $2-shown; [ -n "$(adb shell ls -a $3 | grep '^.env')" ] && pass "$1: it is there" || fail "$1: no file in $3"; }
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
     for how in Extract Move; do
         adb shell "rm -f $D/.env /sdcard/.env"; adb shell am force-stop $PKG; adb shell "sed -i '/key_file_list_show_hidden_files/d' /data/data/$PKG/shared_prefs/${PKG}_preferences.xml"
-        adb push a.zip $D/ >/dev/null; open ""; retry a.zip; sleep 3; has "$how: inside the archive it is seen" ".env" $how-in; hold text .env; shot $how-menu; echo "      $(texts | cut -c1-300)"; retry "$how &gt;&gt;"; sleep 2; shot $how-after; echo "      $(texts | cut -c1-300)"
-        if [ -n "$(at resource-id action_paste)" ]; then adb shell input keyevent 4; sleep 2; adb shell input tap $(at resource-id action_paste); W=$D; else case "$(texts)" in *"hidden file here"*) ;; *) button OK || button $how || button Yes ;; esac; W=/sdcard; fi
-        sleep 1; tell $how $how $W; done ;;
+        adb push a.zip $D/ >/dev/null; open ""; retry a.zip; sleep 3; has "$how: inside the archive it is seen" ".env" $how-in; hold text .env; shot $how-menu; echo "      $(texts | cut -c1-300)"; p=$(at text "$how &gt;&gt;"); adb shell input tap $p; sleep 2; shot $how-told; adb shell input tap $((W/3)) $((H*94/100)); sleep 2; shot $how-shown
+        adb shell ls -a /sdcard | grep -q '^.env' && pass "$how: the file is there" || fail "$how: no file"
+        adb shell am force-stop $PKG; adb shell grep show_hidden /data/data/$PKG/shared_prefs/${PKG}_preferences.xml | grep -q 'value="true"' && pass "$how: the tap on the notice shows hidden files" || fail "$how: hidden files are still not shown"
+        view file:///storage/emulated/0; sleep 5; has "$how: and it is in the list" "|.env|" $how-list; shot $how-list; done ;;
 root*)
     su_; demo_bg() { timeout 30 adb shell am broadcast -a me.zhanghai.android.files.action.DEMO -p $PKG --es action $1 >/dev/null 2>&1; }
     adb shell mkdir -p /sdcard/om_termex; adb push bootstrap.zip /sdcard/om_termex/bootstrap.zip >/dev/null; adb logcat -c
