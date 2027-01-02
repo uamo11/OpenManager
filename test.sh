@@ -88,7 +88,7 @@ echo "      lookup without lists: $(lookup)"
 echo "=== The two categories"
 adb shell am start -W -n $ACT >/dev/null 2>&1; sleep 6; quiet; shot 1-lists
 press content-desc "Ads, trackers and telemetry"; press content-desc "Malware, phishing and C2"
-files() { adb shell "ls $L" 2>/dev/null | grep -cE '^(hagezi_multi|hagezi_tif_medium|firehol_l1)\.txt'; }
+files() { adb shell "ls $L" 2>/dev/null | grep -cE '^(hagezi_multi|hagezi_tif_mini|firehol_l1)\.txt'; }
 for _ in $(seq 40); do [ "$(files)" = 3 ] && break; sleep 4; done; sleep 4
 [ "$(files)" = 3 ] && pass "each category downloads the lists to begin with" || fail "downloaded: $(adb shell ls $L | tr '\n' ' ')"
 press content-desc "Bitwire Outbound IP Blocklist"; for _ in $(seq 20); do adb shell ls $L | grep -q bitwire && break; sleep 3; done
@@ -104,9 +104,9 @@ if ! adb shell 'grep -q "^0.0.0.0" /system/etc/hosts'; then
     fail "the names are not in /etc/hosts"; tail -60 <(adb shell cat /data/local/tmp/su.log) | cut -c1-400 | sed 's/^/      /'; adb shell 'ls -lZ /data/adb /system/etc/hosts; nsenter -t 1 -m grep hosts /proc/self/mountinfo; getprop ro.build.version.sdk' | sed 's/^/      /'
     press content-desc "Block domains in /etc/hosts"; sleep 12; adb shell 'grep -q "^0.0.0.0" /system/etc/hosts' && echo "      the second time it does"
 fi
-echo "      names in /etc/hosts: $(adb shell 'grep -c 0.0.0.0 /system/etc/hosts') ($(adb shell 'wc -c < /system/etc/hosts') bytes)"
+echo "      names in /etc/hosts: $(adb shell 'grep ^0.0.0.0 /system/etc/hosts | wc -w') in $(adb shell 'grep -c 0.0.0.0 /system/etc/hosts') lines ($(adb shell 'wc -c < /system/etc/hosts') bytes)"
 adb shell am start -W -S -n "$MAIN" --es SHOW_DEMO_DIALOG firewall --es DEMO_FW_BLOCK com.android.camera2,com.android.settings --ez DEMO_FW_ENABLED true >/dev/null; sleep 15; shot 4-firewall
-S=$(status); echo "      $S"; echo "$S" | grep -q '"active":true' && pass "the firewall is on with root" || { fail "the firewall is not on"; adb logcat -d -s OMFirewall | grep -v "	at " | tail -5; }
+S=$(status); echo "      $S"; echo "$S" | grep -q '"blocklist":true' && pass "its rules look at the lists of addresses" || fail "its rules do not look at the lists of addresses"; echo "$S" | grep -q '"active":true' && pass "the firewall is on with root" || { fail "the firewall is not on"; adb logcat -d -s OMFirewall | grep -v "	at " | tail -5; }
 adb shell setenforce 1; sleep 1
 for d in $BAD; do a=$(address $d); case "$a" in "(0.0.0.0)"|"(127.0.0.1)") pass "$d is blocked" ;; *) fail "$d goes to ${a:-nowhere}" ;; esac; done
 adb shell setenforce 0
