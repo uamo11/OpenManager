@@ -3,9 +3,9 @@
 . ./start.sh; [ "${APK:-}" = old.apk ] && OLD=1; adb install -r docs.apk >/dev/null || fail docs; adb shell am start -W -n com.om.docs/.A >/dev/null; sleep 3
 F=/data/data/com.om.docs/files
 ls_() { adb shell "cd $F/$1 && find . | sort" | tr -d '\r' | tr '\n' ' '; }
-open_() { timeout 60 adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "'document:///content%3A%2F%2Fcom.om.docs.$1%2Ftree%2Froot?/${2:-}'" >/dev/null 2>&1; sleep 5; quiet; }
+open_() { adb shell am start -W -n com.om.docs/.A --es open $1 -f 0x10008000 >/dev/null 2>&1; sleep 6; quiet; adb logcat -d -s OmDocs | grep -oE "grant .*" | tail -1 | sed 's/^/      /'; }
 # del <name>: as a person, from the menu, and for good
-del() { hold text "$1" || { fail "$1 is not in the list"; shot no-$1; return; }; tap resource-id btnDelete; sleep 2; shot ask-$K-$1
+del() { hold text "$1" || hold text "$1 ->" || hold text "$1 -&gt;" || { fail "$1 is not in the list"; shot no-$1; return; }; tap resource-id btnDelete; sleep 2; shot ask-$K-$1
   # Not to the recycle bin, if it is offered.
   C=$(ui | grep -oE '<node [^>]*class="android.widget.CheckBox"[^>]*>' | grep 'checked="true"' | grep -oE 'text="[^"]*"' | head -1 | cut -d'"' -f2); [ -n "$C" ] && tap text "$C"; shot ask2-$K-$1
   button Delete || button OK; sleep 6; shot after-$K-$1; echo "      $(texts | cut -c1-200)"; }
