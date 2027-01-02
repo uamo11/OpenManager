@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.SparseIntArray
 import android.view.MotionEvent
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -90,6 +91,13 @@ class VariableHeightRecyclerViewHelper(
 
     override fun getScrollRange(): Int {
         val layoutManager = view.layoutManager as? LinearLayoutManager ?: return 0
+        if (isMultiSpanGrid()) {
+            // Rows contain multiple items, so a per-position height sum does not apply. Use the
+            // RecyclerView's own smooth-scrollbar metrics, which are consistent with getScrollOffset.
+            val extent = view.computeVerticalScrollExtent()
+            if (extent == 0) return 0
+            return (view.computeVerticalScrollRange() - extent + view.height).coerceAtLeast(0)
+        }
         val count = layoutManager.itemCount
         if (count == 0) return 0
         val contentHeight = view.paddingTop + sumRowHeights(0, count) + view.paddingBottom
@@ -97,6 +105,9 @@ class VariableHeightRecyclerViewHelper(
     }
 
     override fun getScrollOffset(): Int {
+        if (isMultiSpanGrid()) {
+            return view.computeVerticalScrollOffset().coerceAtLeast(0)
+        }
         val first = firstVisibleChild() ?: return 0
         val offset = view.paddingTop + sumRowHeights(0, first.first) - first.second
         val maxOffset = (getScrollRange() - view.height).coerceAtLeast(0)
@@ -170,5 +181,10 @@ class VariableHeightRecyclerViewHelper(
         var sum = 0L
         for (position in from until to) sum += rowHeights.get(position, averageHeight)
         return sum
+    }
+
+    private fun isMultiSpanGrid(): Boolean {
+        val layoutManager = view.layoutManager
+        return layoutManager is GridLayoutManager && layoutManager.spanCount > 1
     }
 }
