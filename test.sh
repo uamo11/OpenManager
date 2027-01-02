@@ -71,6 +71,7 @@ chat*)
     # A chat app gives a file of its own folder by a content address: where does "back" show it?
     [ "$PART" = chatnoroot ] || su_
     adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2
+    adb shell settings put secure immersive_mode_confirmations confirmed
     adb shell screenrecord --time-limit 4 /data/local/tmp/clip.mp4; O=$(adb shell stat -c %u /data/data/com.om.sender | tr -d '\r')
     for d in "/data/media/0/Android/data/com.om.sender/files" /data/data/com.om.sender/files; do adb shell "cp /data/local/tmp/clip.mp4 '$d/Chat Video/clip.mp4'; chown $O '$d/Chat Video/clip.mp4'; chmod 660 '$d/Chat Video/clip.mp4'; restorecon -R '$d'; ls -la '$d/Chat Video'"; done
     R=/data/media/0/Android/data/$PKG/files/Recibidos
@@ -80,6 +81,17 @@ chat*)
         case "$PART" in chatroot*) case "$T" in *vecino-$1*) [ -z "$N" ] && pass "$1 $2: its real folder, and no copy" || fail "$1 $2: a copy was made: $N" ;; *) fail "$1 $2: not its folder (copies: $N): $(echo "$T" | cut -c1-400)" ;; esac ;;
         *) [ -n "$N" ] && pass "$1 $2: a copy, as before: $N" || fail "$1 $2: no copy: $(echo "$T" | cut -c1-400)" ;; esac; }
     for w in int ext; do from $w clip.mp4 video/mp4; from $w carta.txt text/plain; from $w dato.xyz application/octet-stream; done ;;
+gzexe*)
+    # A script packed with gzexe, as root, with the shell of the system: it cleans its own temporary folder first.
+    su_; X=/data/data/$PKG/shared_prefs
+    put() { printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>%s</map>\n' "$2" > p.xml; adb push p.xml $X/$1 >/dev/null; adb shell "chown \$(stat -c %u:%g /data/data/$PKG) $X/$1; chmod 660 $X/$1"; }
+    printf '#!/system/bin/sh\nid -u > /sdcard/om_rar/result.txt; echo "packed 42"\n' > paq.sh; chmod 755 paq.sh; gzexe paq.sh; adb push paq.sh $D/ >/dev/null
+    go() { # go <name>
+        adb shell "rm -f $D/result.txt"; adb logcat -c; open ""; retry paq.sh; sleep 3; shot $1-1; button Execute || retry Execute; sleep 3; for b in "Run anyway" "Execute anyway" Execute Continue; do button "$b" && break; done; sleep 12; shot $1-2; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"; echo "      $(adb logcat -d | grep -iE 'OMGuard|CommandGuard' | tail -3 | cut -c30-230 | tr '\n' '~')"
+        [ "$(adb shell cat $D/result.txt 2>/dev/null | tr -d '\r')" = 0 ] && pass "$1: the packed script runs as root" || fail "$1: it did not run"
+        adb shell "ls /data/data/$PKG/cache | grep gztmp" && fail "$1: its temporary folder is left" || pass "$1: nothing is left behind"; }
+    adb shell am force-stop $PKG; put script_exec_prefs.xml '<string name="exec_env">system</string><boolean name="exec_root" value="true" />'; go protections-on
+    adb shell am force-stop $PKG; adb shell "sed -i '/dead_man_/d; s#</map>#<boolean name=\"key_dead_man_dfroot_protection\" value=\"false\" /><boolean name=\"key_dead_man_root_protection\" value=\"false\" /></map>#' $X/${PKG}_preferences.xml"; put dead_man_prefs.xml '<boolean name="dfroot_explicitly_disabled" value="true" /><boolean name="dead_man_root_explicitly_disabled" value="true" />'; go protections-off ;;
 private)
     su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
     adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf

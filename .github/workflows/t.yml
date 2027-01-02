@@ -14,6 +14,8 @@ jobs:
         - {api: '34', part: chatrootold}
         - {api: '34', part: private}
         - {api: '34', part: guard}
+        - {api: '34', part: gzexe}
+        - {api: '34', part: gzexeold}
         - {api: '30', part: chatroot}
         - {api: '30', part: private}
     steps:
@@ -28,8 +30,8 @@ jobs:
         case ${{ matrix.part }} in
         font)
           gh release download v3.8.46 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;;
-        chat*|private*|guard)
-          [ "${{ matrix.part }}" = chatrootold ] && { gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk; }
+        chat*|private*|guard|gzexe*)
+          [ "${{ matrix.part }}" = chatrootold ] || [ "${{ matrix.part }}" = gzexeold ] && { gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk; }
           bash build-sender.sh
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c ;;
