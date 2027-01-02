@@ -1,7 +1,7 @@
 //! The blocked addresses in a program of eBPF that a rule of iptables asks (xt_bpf).
 //!
-//! Android brings no ipset and its kernels have no sets, but since Android 9 all of them have
-//! xt_bpf: the system itself uses it. The networks go in order in an array of the kernel, 16 bytes
+//! Android brings no ipset and its kernels have no sets, but since Linux 4.9 they have xt_bpf with
+//! programs that have a path: the system itself uses it. With an older one the rule is refused. The networks go in order in an array of the kernel, 16 bytes
 //! each, and the program looks for the address by halves: 18 steps for 130 000 of them.
 //!
 //! netd writes the whole table again when it changes something, and then the kernel opens our

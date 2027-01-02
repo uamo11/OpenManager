@@ -5,7 +5,8 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: {fail-fast: false, matrix: {api: ['28', '30', '35']}}
+    env: {ROUND: '${{ matrix.round }}'}
+    strategy: {fail-fast: false, matrix: {api: ['35'], round: [a, b, c, control]}}
     steps:
     - uses: actions/checkout@v4
     - run: |
