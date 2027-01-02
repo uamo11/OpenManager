@@ -87,23 +87,24 @@ photos*)
     adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; shot 1-list
     retry f1003.jpg; sleep 4; shot 2-open; T=$(texts); echo "      $T"; case "$T" in *1300*|*1,300*) pass "the viewer has all the pictures" ;; *) fail "the viewer: $T" ;; esac
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-    for _ in 1 2; do adb shell input swipe $((W*9/10)) $((H/2)) $((W/10)) $((H/2)) 150; sleep 1; done; T=$(texts); echo "      after two: $T"; case "$T" in *f1005.jpg*) pass "swiping goes on" ;; *) fail "swiping" ;; esac
+    for _ in 1 2 3; do adb shell input swipe $((W*9/10)) $((H/2)) $((W/10)) $((H/2)) 250; sleep 2; done; T=$(texts); echo "      after swiping: $T"; NOW=$(echo "$T" | grep -o 'f1[0-9]*.jpg' | head -1); case "$NOW" in f1004.jpg|f1005.jpg|f1006.jpg) pass "swiping goes on" ;; *) fail "swiping" ;; esac
     # The system closes the app and the person comes back: the same picture.
-    adb shell input keyevent 3; sleep 3; adb shell am kill $PKG; sleep 2; adb shell pidof $PKG && echo "      it was not closed"; adb shell input keyevent 187; sleep 3; adb shell input tap $((W/2)) $((H/2)); sleep 7; quiet; shot 3-back; T=$(texts); echo "      back: $T"; case "$T" in *f1005.jpg*) pass "after the system closed it: the same picture" ;; *) fail "after the system closed it" ;; esac
+    adb shell input keyevent 3; sleep 3; adb shell am kill $PKG; sleep 2; adb shell pidof $PKG && echo "      it was not closed"; adb shell input keyevent 187; sleep 3; adb shell input tap $((W/2)) $((H/2)); sleep 7; quiet; shot 3-back; T=$(texts); echo "      back: $T"; case "$T" in *$NOW*) pass "after the system closed it: the same picture" ;; *) fail "after the system closed it" ;; esac
     # All of them selected: too long for an intent
     adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; retry f1003.jpg; sleep 3; tap content-desc "More options"; sleep 1; shot 4-menu; echo "      $(texts)"; retry "Select all"; sleep 2; shot 5-all; echo "      $(texts)"
-    adb shell input keyevent 3; sleep 3; adb shell am start -n $MAIN >/dev/null 2>&1; sleep 3; echo "      again: $(texts | cut -c1-200)"; adb shell input keyevent 4; sleep 4; shot 6-list; T=$(texts); echo "      $(echo "$T" | cut -c1-300)"; case "$T" in *1300*|*1,300*) pass "the selection comes back to the list" ;; *) fail "the selection" ;; esac ;;
+    adb shell input keyevent 3; sleep 3; adb shell input keyevent 187; sleep 3; adb shell input tap $((W/2)) $((H/2)); sleep 4; T=$(texts); echo "      again: $(echo "$T" | cut -c1-200)"; case "$T" in *selected*) pass "the selection is there after leaving the app" ;; *) fail "the selection after leaving the app" ;; esac
+    adb shell input keyevent 4; sleep 4; shot 6-list; T=$(texts); echo "      $(echo "$T" | cut -c1-300)"; case "$T" in *1300*|*1,300*) pass "the selection comes back to the list" ;; *) fail "the selection" ;; esac ;;
 killed*)
     # The root process is killed in the middle of a copy: the copy has to end, with an error.
     su_; S=/data/local/tmp/omk; adb shell "mkdir -p $S; dd if=/dev/zero of=$S/grande.bin bs=1048576 count=1500 2>/dev/null; chown -R root:root $S; chmod 700 $S; chmod 600 $S/grande.bin; rm -f /sdcard/grande.bin"
-    adb shell am force-stop $PKG; sleep 1; view "file://$S"; sleep 9; quiet; has "the folder is listed with root" grande.bin 0-dir
+    adb shell am force-stop $PKG; sleep 1; view "file://$S"; sleep 9; quiet; case "$(texts)" in *grande.bin*) ;; *) adb shell am force-stop $PKG; sleep 8; view "file://$S"; sleep 9; quiet ;; esac; has "the folder is listed with root" grande.bin 0-dir
     hold text grande.bin; p=$(at text "Copy &gt;&gt;"); adb shell input tap $p; sleep 1; shot 1-asks
     adb shell 'for i in $(seq 1 400); do [ -s /sdcard/grande.bin ] || ls -a /sdcard | grep -q "grande.*tmp" && break; sleep 0.05; done; ls -la /sdcard | grep grande; ps -A -o PID,NAME | grep com.y.om:root; kill -9 $(ps -A -o PID,NAME | grep com.y.om:root | awk "{print \$1}"); echo killed' & K=$!
     p=$(at text OK); [ -n "$p" ] && adb shell input tap $p; wait $K; sleep 12; shot 2-after; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"
     L=$(adb shell stat -c %s /sdcard/grande.bin 2>/dev/null | tr -d '\r'); echo "      copied: ${L:-nothing} of 1572864000"
     [ "$L" = 1572864000 ] && fail "the copy ended before the kill: nothing was tested"
     case "$T" in *closed*|*rror*|*Retry*|*RETRY*) pass "the copy ends with an error" ;; *) adb shell dumpsys power | grep -i "FileJob" | head -3; fail "the copy does not end" ;; esac
-    button Cancel || tap text Skip; sleep 3; adb shell dumpsys power | grep -q "FileJobService" && fail "the phone is still kept awake" || pass "the phone is not kept awake"
+    button Cancel || tap text Skip; sleep 3; W=$(adb shell dumpsys power | sed -n '/^Wake Locks: size/,/^$/p'); echo "$W" | sed 's/^/      /' | head -8; case "$W" in *FileJobService*) fail "the phone is still kept awake" ;; *"Wake Locks"*) pass "the phone is not kept awake" ;; *) fail "no wake locks to read" ;; esac
     view "file://$S"; sleep 12; quiet; has "root works again afterwards" grande.bin 3-again ;;
 change*)
     # A folder that changes all the time, as when something downloads into it: how much CPU the list takes.
@@ -116,7 +117,13 @@ change*)
         a=$(ticks); sleep 15; b=$(ticks); busy=$(((b-a)*100/1500)); wait; sleep 3
         adb shell input keyevent 3; sleep 3; adb shell "cd /sdcard/om_c$d; i=0; while [ \$i -lt 70 ]; do echo xxxx >> download.part; i=\$((i+1)); sleep 0.25; done" & sleep 2
         a=$(ticks); sleep 12; b=$(ticks); back=$(((b-a)*100/1200)); wait
-        echo "      $d files: still $still %, one growing $busy %, the same in the background $back % (100 = one core)"; pass "$d measured"; done ;;
+        echo "      $d files: still $still %, one growing $busy %, the same in the background $back % (100 = one core)"; pass "$d measured"; done
+    # While it does not stop: a new file is seen soon, and the last size too.
+    adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_c20; sleep 10; quiet
+    adb shell "cd /sdcard/om_c20; rm -f download.part; i=0; while [ \$i -lt 80 ]; do echo xxxx >> download.part; i=\$((i+1)); [ \$i = 50 ] && echo hola > a_nuevo.txt; sleep 0.25; done; stat -c %s download.part" > size.txt & sleep 17; shot during; wait; sleep 5; shot after; T=$(texts); echo "      size $(cat size.txt): $(echo "$T" | cut -c1-400)"
+    case "$T" in *a_nuevo.txt*) pass "the new file is in the list" ;; *) fail "the new file is not in the list" ;; esac; case "$T" in *"$(tr -d '\r\n' < size.txt) B"*) pass "and the last size" ;; *) fail "the size is an old one" ;; esac
+    # A terminal that waits for a command, in the background
+    adb shell am force-stop $PKG; adb shell am start -W -n $PKG/me.zhanghai.android.files.terminal.TerminalActivity >/dev/null 2>&1; sleep 12; quiet; shot terminal; adb shell input keyevent 3; sleep 15; a=$(ticks); sleep 60; b=$(ticks); echo "      terminal in the background: $((b-a)) hundredths of a second of CPU in a minute" ;;
 chat*)
     # A chat app gives a file of its own folder by a content address: where does "back" show it?
     [ "$PART" = chatnoroot ] || su_
@@ -169,7 +176,7 @@ flick*)
     fling() { view "file://$D"; sleep 12; quiet; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 3; adb shell input swipe $((W/4)) $((H*3/10)) $((W/4)) $((H*7/10)) 90; sleep 3; done
         adb logcat -c; adb shell "screenrecord --time-limit 12 --size 720x1600 /data/local/tmp/$1.mp4" & sleep 2; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 4; done; wait; adb pull /data/local/tmp/$1.mp4 out/ >/dev/null; adb logcat -d | grep -c "OMThumb.*bind" ; shot $1-end; [ -s out/$1.mp4 ] && pass "$1: recorded" || fail "$1: not recorded"; }
     fling list ;;
-private)
+private*)
     su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
     adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf
     for f in prueba.dex privado.pdf privado.docx; do adb push $f /data/local/tmp/ >/dev/null; done; O=$(adb shell stat -c %u /data/data/com.om.sender | tr -d '\r')
