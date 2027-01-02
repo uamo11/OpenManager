@@ -105,6 +105,7 @@ import me.zhanghai.android.files.provider.common.setSeLinuxContext
 import me.zhanghai.android.files.provider.common.toByteString
 import me.zhanghai.android.files.provider.common.toModeString
 import me.zhanghai.android.files.provider.document.isDocumentPath
+import me.zhanghai.android.files.provider.document.mayHideLinks
 import me.zhanghai.android.files.provider.linux.SdCardAccess
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.provider.root.RootablePath
@@ -1522,6 +1523,25 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
         actionAllInfo: ActionAllInfo
     ) {
         Files.walkFileTree(path, object : SimpleFileVisitor<Path>() {
+            @Throws(IOException::class)
+            override fun preVisitDirectory(directory: Path, attributes: BasicFileAttributes): FileVisitResult {
+                // It may be a link that looks like a folder: to go in would delete the files of the
+                // folder it points to (#97). Deleted as a whole, only the link goes. A provider that
+                // does not delete a folder with something inside refuses, and then it is no link.
+                if (!directory.mayHideLinks) return FileVisitResult.CONTINUE
+                try {
+                    directory.delete()
+                } catch (e: InterruptedIOException) {
+                    throw e
+                } catch (e: IOException) {
+                    return FileVisitResult.CONTINUE
+                }
+                transferInfo.incrementTransferredFileCount()
+                postDeleteNotification(transferInfo, directory)
+                throwIfInterrupted()
+                return FileVisitResult.SKIP_SUBTREE
+            }
+
             @Throws(IOException::class)
             override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
                 delete(file, transferInfo, actionAllInfo)

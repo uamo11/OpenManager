@@ -25,6 +25,9 @@ class ScriptExecutionService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** Of the intent that is being seen to. */
+    private var startId = 0
+
     companion object {
         const val ACTION_START = "me.zhanghai.android.files.terminal.action.START"
         const val ACTION_KILL_SHELL = "me.zhanghai.android.files.terminal.action.KILL_SHELL"
@@ -83,8 +86,9 @@ class ScriptExecutionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        this.startId = startId
         if (intent == null) {
-            stopSelf()
+            stop()
             return START_NOT_STICKY
         }
 
@@ -115,7 +119,7 @@ class ScriptExecutionService : Service() {
                 if (ScriptExecutionManager.isTerminatedByUser) {
                     NotificationManagerCompat.from(this).cancel(NotificationIds.SCRIPT_EXECUTION)
                     stopForeground(true)
-                    stopSelf()
+                    stop()
                 } else {
                     val exitCode = intent.getIntExtra(EXTRA_EXIT_CODE, ScriptExecutionManager.lastExitCode ?: 0)
                     handleFinished(exitCode)
@@ -124,11 +128,19 @@ class ScriptExecutionService : Service() {
             ACTION_DISMISS -> {
                 NotificationManagerCompat.from(this).cancel(NotificationIds.SCRIPT_EXECUTION)
                 stopForeground(true)
-                stopSelf()
+                stop()
             }
         }
 
         return START_NOT_STICKY
+    }
+
+    /**
+     * Not if another intent has come since: to stop with the one that starts a new session still to
+     * be seen to closes the app, as Android never sees the notification it was promised (#96).
+     */
+    private fun stop() {
+        stopSelf(startId)
     }
 
     private fun handleKillShell() {
@@ -142,7 +154,7 @@ class ScriptExecutionService : Service() {
 
         NotificationManagerCompat.from(this).cancel(NotificationIds.SCRIPT_EXECUTION)
         stopForeground(true)
-        stopSelf()
+        stop()
     }
 
     private fun handleKeepBackground() {
@@ -171,7 +183,7 @@ class ScriptExecutionService : Service() {
         if (ScriptExecutionManager.isTerminatedByUser || (!ScriptExecutionManager.isRunning() && ScriptExecutionManager.activePid <= 0 && exitCode == -9)) {
             NotificationManagerCompat.from(this).cancel(NotificationIds.SCRIPT_EXECUTION)
             stopForeground(true)
-            stopSelf()
+            stop()
             return
         }
         val remote = ScriptExecutionManager.activeRemoteProfile

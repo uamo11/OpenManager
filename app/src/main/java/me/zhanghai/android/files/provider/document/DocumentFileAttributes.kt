@@ -20,9 +20,21 @@ internal class DocumentFileAttributes(
     override val mimeType: String?,
     override val size: Long,
     override val fileKey: Parcelable,
-    private val flags: Int
+    private val flags: Int,
+    /** Where it points to, if it is a link to a folder and was not followed. */
+    val linkTarget: String? = null
 ) : AbstractContentProviderFileAttributes() {
     fun flags(): Int = flags
+
+    override fun isSymbolicLink(): Boolean = linkTarget != null
+
+    override fun isDirectory(): Boolean = !isSymbolicLink && super.isDirectory()
+
+    override fun isRegularFile(): Boolean = !isSymbolicLink && !isDirectory
+
+    /** Of what the link points to. */
+    fun followed(): DocumentFileAttributes =
+        if (isSymbolicLink) DocumentFileAttributes(lastModifiedTime, mimeType, size, fileKey, flags) else this
 
     companion object {
         fun from(
@@ -30,11 +42,12 @@ internal class DocumentFileAttributes(
             mimeType: String?,
             size: Long,
             flags: Int,
-            uri: Uri
+            uri: Uri,
+            linkTarget: String? = null
         ): DocumentFileAttributes {
             val lastModifiedTime = FileTime.from(Instant.ofEpochMilli(lastModifiedTimeMillis))
             val fileKey = uri
-            return DocumentFileAttributes(lastModifiedTime, mimeType, size, fileKey, flags)
+            return DocumentFileAttributes(lastModifiedTime, mimeType, size, fileKey, flags, linkTarget)
         }
     }
 }

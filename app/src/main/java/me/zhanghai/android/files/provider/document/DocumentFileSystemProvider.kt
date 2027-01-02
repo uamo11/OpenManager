@@ -21,6 +21,7 @@ import java8.nio.file.FileSystem
 import java8.nio.file.FileSystemAlreadyExistsException
 import java8.nio.file.FileSystemNotFoundException
 import java8.nio.file.LinkOption
+import java8.nio.file.NotLinkException
 import java8.nio.file.OpenOption
 import java8.nio.file.Path
 import java8.nio.file.ProviderMismatchException
@@ -315,7 +316,8 @@ object DocumentFileSystemProvider : FileSystemProvider(), PathObservableProvider
 
     override fun readSymbolicLink(link: Path): Path {
         link as? DocumentPath ?: throw ProviderMismatchException(link.toString())
-        throw UnsupportedOperationException()
+        val target = getFileAttributeView(link).readAttributes().linkTarget ?: throw NotLinkException(link.toString())
+        return ByteStringPath(target.toByteString())
     }
 
     @Throws(IOException::class)
@@ -415,8 +417,9 @@ object DocumentFileSystemProvider : FileSystemProvider(), PathObservableProvider
         if (!type.isAssignableFrom(DocumentFileAttributes::class.java)) {
             throw UnsupportedOperationException(type.toString())
         }
+        val attributes = getFileAttributeView(path).readAttributes()
         @Suppress("UNCHECKED_CAST")
-        return getFileAttributeView(path).readAttributes() as A
+        return (if (LinkOption.NOFOLLOW_LINKS in options) attributes else attributes.followed()) as A
     }
 
     private fun getFileAttributeView(path: Path): DocumentFileAttributeView {

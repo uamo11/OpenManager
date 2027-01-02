@@ -1,6 +1,8 @@
 # OpenManager v3.8.52: Shizuku sin cierres y APK para otros usuarios
 
 ### 🛠️ Arreglos
+- **Importante: borrar un enlace a una carpeta ya no borra los archivos de la carpeta real.** Pasaba dentro de la carpeta de otra app añadida como almacenamiento externo. Ahora se quita solo el enlace, y su contenido no cuenta en el tamaño de la carpeta que lo contiene.
+- **La app ya no se cierra si la terminal termina y vuelve a empezar justo a la vez.**
 - **Entrar en `Android/data` con Shizuku ya no cierra la app** en los teléfonos en que Shizuku tarda en responder.
 - **Abrir `Android/data` desde la barra de rutas, un marcador o el menú lateral va al sitio correcto.** Con permiso solo para la carpeta de una app, podía llevarte a otra.
 - **La barra de desplazamiento ya no salta** en carpetas con nombres de una y de dos líneas, y llega hasta el final.

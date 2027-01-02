@@ -10,6 +10,7 @@ import android.os.Parcelable
 import android.provider.DocumentsContract
 import java8.nio.file.attribute.BasicFileAttributeView
 import java8.nio.file.attribute.FileTime
+import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.provider.content.resolver.ResolverException
 import me.zhanghai.android.files.provider.content.resolver.getInt
 import me.zhanghai.android.files.provider.content.resolver.getLong
@@ -35,6 +36,7 @@ internal class DocumentFileAttributeView(
         var mimeType: String?
         var size: Long
         var flags: Int
+        var linkTarget: String?
         try {
             DocumentResolver.queryDocument(path, uri).use { cursor ->
                 cursor.moveToFirstOrThrow()
@@ -44,11 +46,17 @@ internal class DocumentFileAttributeView(
                 mimeType = cursor.getString(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 size = cursor.getLong(DocumentsContract.Document.COLUMN_SIZE) ?: 0
                 flags = cursor.getInt(DocumentsContract.Document.COLUMN_FLAGS) ?: 0
+                linkTarget = if (mimeType == MimeType.DIRECTORY.value) {
+                    DocumentLinks.targetOf(cursor.getString(DocumentLinks.COLUMN_EXTRAS))
+                } else {
+                    // To delete one to a file only deletes the link, and its content can be read.
+                    null
+                }
             }
         } catch (e: ResolverException) {
             throw e.toFileSystemException(path.toString())
         }
-        return DocumentFileAttributes.from(lastModifiedTimeMillis, mimeType, size, flags, uri)
+        return DocumentFileAttributes.from(lastModifiedTimeMillis, mimeType, size, flags, uri, linkTarget)
     }
 
     override fun setTimes(
