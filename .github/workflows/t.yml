@@ -13,9 +13,14 @@ jobs:
         - {api: '30', part: place}
         - {api: '29', part: place}
         - {api: '26', part: place}
-        - {api: '34', part: dialogs}
-        - {api: '30', part: dialogs}
-        - {api: '29', part: dialogs}
+        - {api: '34', part: dialogsarchive}
+        - {api: '30', part: dialogsarchive}
+        - {api: '29', part: dialogsarchive}
+        - {api: '26', part: dialogsarchive}
+        - {api: '34', part: dialogsothers}
+        - {api: '30', part: dialogsothers}
+        - {api: '29', part: dialogsothers}
+        - {api: '26', part: dialogsothers}
         - {api: '34', part: outside}
     steps:
     - uses: actions/checkout@v4

@@ -145,6 +145,7 @@ adb logcat -c
 adb shell am force-stop $PKG; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 8
 
 echo "=== Where the dialogs are ==="
+if [ "${ONLY:-}" != others ]; then
 demo create_archive $D/$NAME; check_position create_archive
 echo "=== One row of formats ==="
 # Without the keyboard, all of the dialog is seen.
@@ -270,11 +271,13 @@ P
     case "$(ui texts)" in *inside*) pass "a folder called com.y.om is a folder" ;; *) fail "the folder com.y.om: $(ui texts | cut -c1-300)" ;; esac
 fi
 
+fi; if [ "${ONLY:-}" != archive ]; then
 echo "=== The other dialogs ==="
 for case in create_folder: create_file: create_choice: rename_file:$D/$NAME/readme.txt jump_to_path: search_prompt:; do
     adb shell am force-stop $PKG; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
     demo "${case%%:*}" "${case#*:}"; check_position "${case%%:*}"
 done
+fi; if [ "${ONLY:-}" != others ]; then
 echo "=== Turned ==="
 adb shell am force-stop $PKG; adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 5
 demo create_archive $D/$NAME; keyboard_shown && adb shell input keyevent KEYCODE_BACK; wait_keyboard no
@@ -287,6 +290,7 @@ log "expanded: $before · turned: ${after:-?} · back: ${back:-?}"
 [ "${before%% *}" -gt 3 ] 2>/dev/null && [ "$back" = "$before" ] && pass "still expanded after turning the screen" \
     || fail "the formats after turning: $before -> $back"
 
+fi
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
 grep -q "Process: $PKG" "$OUT/logcat.txt" && { fail "the app crashed"; grep -A15 "FATAL EXC" "$OUT/logcat.txt" | head -40; }
 adb shell am force-stop $PKG; adb shell rm -rf $D; [ -n "$OM" ] && adb shell rm -f "$OM"

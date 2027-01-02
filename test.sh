@@ -110,6 +110,7 @@ outside*)
 place*)
     # Where the rename window is from the moment it can be seen: a recording, one picture per frame.
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; adb shell "echo a > $D/viejo.txt"; adb shell settings put global window_animation_scale 1; adb shell settings put global transition_animation_scale 1; adb shell settings put global animator_duration_scale 1
+    echo "      on-screen keyboard with a hardware one: $(adb shell settings get secure show_ime_with_hard_keyboard)"
     adb shell dumpsys window | grep -oE "(nokeys|qwerty)[^ ]*" | sort | uniq -c | head -3; adb shell dumpsys activity activities | grep -m1 -oE "mGlobalConfig=.*" | cut -c1-200
     open ""; rec() { adb shell "screenrecord --time-limit 9 --size 540x1200 /data/local/tmp/$1.mp4" & sleep 2; }
     hold text viejo.txt; p=$(at text Rename); rec 1-rename; adb shell input tap $p; wait; adb pull /data/local/tmp/1-rename.mp4 out/ >/dev/null; shot 1-rename-end; has "the rename window is there" Rename 1
@@ -117,7 +118,7 @@ place*)
     # Without a keyboard on screen the window has to appear all the same.
     IME=$(adb shell settings get secure default_input_method | tr -d '\r'); adb shell ime disable $IME; sleep 2; hold text viejo.txt; retry Rename; sleep 3; shot 3-no-keyboard; has "without a keyboard it appears too" viejo.txt 3; [ -n "$(at resource-id nameEdit)" ] && pass "and its field" || fail "no field"; adb shell ime enable $IME; adb shell ime set $IME ;;
 dialogs*)
-    bash create-dialogs-e2e.sh $APK 2>&1 | tee out/dialogs.txt | tail -60 | sed 's/^/      /'; [ ${PIPESTATUS[0]} = 0 ] && pass "the script of the create dialogs" || fail "the script of the create dialogs"; for f in create-dialogs* /tmp/create-dialogs*; do [ -d "$f" ] && cp -r "$f" out/; done ;;
+    case $PART in *archive) export ONLY=archive ;; *others) export ONLY=others ;; esac; bash create-dialogs-e2e.sh $APK 2>&1 | tee out/dialogs.txt | tail -60 | sed 's/^/      /'; [ ${PIPESTATUS[0]} = 0 ] && pass "the script of the create dialogs" || fail "the script of the create dialogs"; for f in create-dialogs* /tmp/create-dialogs*; do [ -d "$f" ] && cp -r "$f" out/; done ;;
 killed*)
     # The root process is killed in the middle of a copy: the copy has to end, with an error.
     su_; S=/data/local/tmp/omk; adb shell "mkdir -p $S; dd if=/dev/zero of=$S/grande.bin bs=1048576 count=1500 2>/dev/null; chown -R root:root $S; chmod 700 $S; chmod 600 $S/grande.bin; rm -f /sdcard/grande.bin"
