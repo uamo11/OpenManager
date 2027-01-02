@@ -49,6 +49,24 @@ hidden)
         adb shell ls -a /sdcard | grep -q '^.env' && pass "$how: the file is there" || fail "$how: no file"
         adb shell am force-stop $PKG; adb shell grep show_hidden /data/data/$PKG/shared_prefs/${PKG}_preferences.xml | grep -q 'value="true"' && pass "$how: the tap on the notice shows hidden files" || fail "$how: hidden files are still not shown"
         view file:///storage/emulated/0; sleep 5; has "$how: and it is in the list" "|.env|" $how-list; shot $how-list; done ;;
+font)
+    # The phone of the report: a proportional font in place of the monospaced one of the system.
+    term() { adb shell am force-stop $PKG; adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG terminal >/dev/null 2>&1; sleep 9; quiet; adb shell input text 'echo%sinstall%slili%sWWW%sill'; adb shell input keyevent 66; sleep 3; shot $1; }
+    pref() { adb shell cat /data/data/$PKG/shared_prefs/${PKG}_preferences.xml | grep terminal_font\" | tr -d '\r'; }
+    menu() { tap content-desc "More options" || { sleep 3; tap content-desc "More options"; }; sleep 1; shot $1-menu; echo "      menu: $(texts | cut -c1-400)"; retry "$MENU"; sleep 3; shot $1-settings; }
+    MENU=${MENU:-Preferences}
+    adb shell cp /system/fonts/CutiveMono.ttf /sdcard/cutive.ttf; adb shell cp /system/fonts/DancingScript-Regular.ttf /sdcard/dancing.ttf || adb shell cp /system/fonts/DancingScript.ttf /sdcard/dancing.ttf; adb shell 'echo no > /sdcard/falsa.ttf'
+    term 1-normal
+    adb shell cp /system/fonts/Roboto-Regular.ttf /data/local/tmp/r.ttf; adb shell chmod 644 /data/local/tmp/r.ttf; adb shell chcon u:object_r:system_file:s0 /data/local/tmp/r.ttf
+    adb shell nsenter -t 1 -m -- mount -o bind /data/local/tmp/r.ttf /system/fonts/DroidSansMono.ttf || adb shell mount -o bind /data/local/tmp/r.ttf /system/fonts/DroidSansMono.ttf
+    adb shell ls -l /system/fonts/DroidSansMono.ttf; adb shell stop; sleep 3; adb shell start; sleep 15; for _ in $(seq 40); do [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = stopped ] && break; sleep 2; done; sleep 15; adb shell input keyevent 82; adb shell setenforce 0
+    term 2-new-odd
+    for f in cutive dancing falsa; do menu 3-$f; retry Font; sleep 2; shot 3-$f-choices; echo "      choices: $(texts | cut -c1-300)"; tap text "Font file (.ttf, .otf)…" || retry "Font file"; sleep 5; quiet; retry $f.ttf; sleep 2; shot 4-$f-picked; sleep 3; adb shell input keyevent 4; sleep 2; shot 5-$f; echo "      $(pref)"; adb shell ls -l /data/data/$PKG/files/terminal_font.ttf; done
+    pref | grep -q custom && pass "font: the file chosen is used" || fail "font: $(pref)"
+    term 6-after-restart
+    menu 7; retry Font; sleep 2; retry Default; sleep 2; adb shell input keyevent 4; sleep 2; shot 7-default; pref | grep -q default && pass "font: back to the default" || fail "font: $(pref)"
+    adb install -r -d -t -g old/old.apk >/dev/null || { adb uninstall $PKG; adb install -t -g old/old.apk; grants; adb shell am start -W -n $MAIN >/dev/null; sleep 8; quiet; }
+    term 8-old-odd ;;
 store)
     adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG store >/dev/null 2>&1; sleep 9; quiet
     look() { shot $1; T=$(texts); echo "      $1: $(echo "$T" | cut -c1-900)"; case "$T" in *SHA-256*) fail "$1: SHA-256 is still there" ;; *) pass "$1: no SHA-256" ;; esac; echo "$T" | grep -qE 'v[0-9]+\.[0-9]' && pass "$1: the version is shown" || fail "$1: no version"; }

@@ -9,7 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {api: '34', part: store}
+        - {api: '34', part: font}
+        - {api: '24', part: font}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
@@ -19,7 +20,10 @@ jobs:
       run: |
         gh run download $(cat run) -R uamo11/OpenManager -n OpenManager-debug.apk -D apks
         find apks -name "*.apk" ! -path apks/app-debug.apk -exec mv {} apks/app-debug.apk \;
-        case ${{ matrix.part }} in root*)
+        case ${{ matrix.part }} in
+        font)
+          gh release download v3.8.46 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;;
+        root*)
           gh release download v3.8.45 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk
           curl -fsSL --retry 3 -o bootstrap.zip https://github.com/termux/termux-packages/releases/latest/download/bootstrap-x86_64.zip
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
