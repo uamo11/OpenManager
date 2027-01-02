@@ -3,7 +3,7 @@
 . ./start.sh; [ "${APK:-}" = old.apk ] && OLD=1; adb install -r docs.apk >/dev/null || fail docs; adb shell am start -W -n com.om.docs/.A >/dev/null; sleep 3
 F=/data/data/com.om.docs/files
 ls_() { adb shell "cd $F/$1 && find . | sort" | tr -d '\r' | tr '\n' ' '; }
-open_() { timeout 60 adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "'document:///content%3A%2F%2Fcom.om.docs.$1%2Ftree%2Froot?/$2'" >/dev/null 2>&1; sleep 5; quiet; }
+open_() { timeout 60 adb shell am start -W -n $MAIN -a android.intent.action.VIEW --es $PKG.extra.PATH_URI "'document:///content%3A%2F%2Fcom.om.docs.$1%2Ftree%2Froot?/${2:-}'" >/dev/null 2>&1; sleep 5; quiet; }
 # del <name>: as a person, from the menu, and for good
 del() { hold text "$1" || { fail "$1 is not in the list"; shot no-$1; return; }; tap resource-id btnDelete; sleep 2; shot ask-$K-$1
   # Not to the recycle bin, if it is offered.

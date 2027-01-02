@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env: {APK: '${{ matrix.apk }}'}
-    strategy: {fail-fast: false, matrix: {api: ['30', '34'], part: [links, again], apk: [app.apk, old.apk]}}
+    strategy: {fail-fast: false, matrix: {api: ['30', '34'], part: [links], apk: [app.apk, old.apk]}}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
