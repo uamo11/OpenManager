@@ -85,13 +85,32 @@ gzexe*)
     # A script packed with gzexe, as root, with the shell of the system: it cleans its own temporary folder first.
     su_; X=/data/data/$PKG/shared_prefs
     put() { printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>%s</map>\n' "$2" > p.xml; adb push p.xml $X/$1 >/dev/null; adb shell "chown \$(stat -c %u:%g /data/data/$PKG) $X/$1; chmod 660 $X/$1"; }
-    printf '#!/system/bin/sh\nid -u > /sdcard/om_rar/result.txt; echo "packed 42"\n' > paq.sh; chmod 755 paq.sh; gzexe paq.sh; adb push paq.sh $D/ >/dev/null
+    printf '#!/system/bin/sh\nid -u > /sdcard/om_rar/result.txt; echo "packed 42"\n' > paq.sh; chmod 755 paq.sh; gzexe paq.sh
+    python3 - <<'PY'
+b=open('paq.sh','rb').read(); a=b"-* | */*'\n') mkdir -p"; assert b.count(a)==1
+open('paq.sh','wb').write(b.replace(a,b"-* | */*)\n mkdir -p"))
+PY
+    adb push paq.sh $D/ >/dev/null
     go() { # go <name>
         adb shell "rm -f $D/result.txt"; adb logcat -c; open ""; retry paq.sh; sleep 3; shot $1-1; button Execute || retry Execute; sleep 3; for b in "Run anyway" "Execute anyway" Execute Continue; do button "$b" && break; done; sleep 12; shot $1-2; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"; echo "      $(adb logcat -d | grep -iE 'OMGuard|CommandGuard' | tail -3 | cut -c30-230 | tr '\n' '~')"
         [ "$(adb shell cat $D/result.txt 2>/dev/null | tr -d '\r')" = 0 ] && pass "$1: the packed script runs as root" || fail "$1: it did not run"
         adb shell "ls /data/data/$PKG/cache | grep gztmp" && fail "$1: its temporary folder is left" || pass "$1: nothing is left behind"; }
     adb shell am force-stop $PKG; put script_exec_prefs.xml '<string name="exec_env">system</string><boolean name="exec_root" value="true" />'; go protections-on
     adb shell am force-stop $PKG; adb shell "sed -i '/dead_man_/d; s#</map>#<boolean name=\"key_dead_man_dfroot_protection\" value=\"false\" /><boolean name=\"key_dead_man_root_protection\" value=\"false\" /></map>#' $X/${PKG}_preferences.xml"; put dead_man_prefs.xml '<boolean name="dfroot_explicitly_disabled" value="true" /><boolean name="dead_man_root_explicitly_disabled" value="true" />'; go protections-off ;;
+cold*)
+    # The app opened in a root folder, ten times from nothing: is the folder ever shown as empty?
+    su_; X=/data/adb/om; adb shell "mkdir -p $X; echo a > $X/secreto.txt; chmod 700 /data/adb $X; chmod 600 $X/secreto.txt"; adb shell am force-stop $PKG; sleep 1; view "file://$X"; sleep 15; quiet; BAD=0
+    for i in 1 2 3 4 5 6 7 8 9 10; do adb shell am force-stop $PKG; sleep 1; view "file://$X"; sleep 8; quiet; case "$(texts)" in *secreto.txt*) ;; *) BAD=$((BAD+1)); shot bad-$i; echo "      $i: $(texts | cut -c1-120)" ;; esac; done
+    [ $BAD = 0 ] && pass "ten cold starts: the folder is always there" || fail "$BAD of 10 cold starts without the files" ;;
+told)
+    # The message at the end of a copy, and the setting that turns it off, changed by touch.
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; F=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+    copy() { adb shell "echo $1 > $D/$1.txt"; adb shell am force-stop $PKG; adb logcat -c; open ""; hold text $1.txt; p=$(at text "Copy &gt;&gt;"); adb shell input tap $p; sleep 1; shot $1-asked; p=$(at text OK); [ -n "$p" ] && adb shell input tap $p; for i in 1 2 3; do sleep 0.4; shot $1-after$i; done; adb logcat -d | grep OMFileJob | tail -1 | cut -c20-200; adb shell ls /sdcard/$1.txt && pass "$1: copied" || fail "$1: not copied"; }
+    copy avisa
+    adb shell am force-stop $PKG; adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 4; G=
+    for i in $(seq 1 25); do [ -n "$(at text "Say when a task is done")" ] && { G=1; break; }; adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 400; sleep 1; done
+    shot setting; [ -n "$G" ] && pass "the setting is there" || fail "the setting was not found: $(texts | cut -c1-300)"; tap text "Say when a task is done"; shot setting-off; adb shell am force-stop $PKG; sleep 1; adb shell grep tell_job_done $F | grep -q 'value="false"' && pass "off by touch" || fail "the switch did not change"
+    copy callado ;;
 private)
     su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
     adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf
@@ -113,8 +132,8 @@ private)
 guard)
     su_; adb shell 'mkdir -p /data/adb/om; chmod 777 /data/adb; chmod 777 /data/adb/om'; adb push prueba.dex /data/adb/om/ >/dev/null; adb shell 'chown root:root /data/adb/om/prueba.dex; chmod 600 /data/adb/om/prueba.dex; chmod 700 /data/adb/om /data/adb'
     dir() { adb shell am force-stop $PKG; sleep 1; view "file://$1"; sleep 7; quiet; }
-    edit() { dir /data/adb/om; retry prueba.dex; sleep 4; p=$(at resource-id btnModeEditorPlus); adb shell input tap $p; sleep 6; for f in com om sender com.om.sender; do tap text $f && sleep 1; done; hold text P; retry "Delete class"; button Delete; sleep 4; p=$(at resource-id action_save); [ -n "$p" ] && adb shell input tap $p || { tap content-desc "More options"; tap text Save; }; sleep 1; shot $1; sleep 5; adb shell md5sum /data/adb/om/prueba.dex | cut -d' ' -f1; }
-    M=$(md5sum prueba.dex | cut -d' ' -f1); N=$(edit 1-refused | tail -1); [ "$N" = "$M" ] && pass "DFRoot: the DEX of /data/adb is not written" || fail "DFRoot let it: $M $N"; adb shell ls -a /data/adb/om
+    edit() { dir /data/adb/om; retry prueba.dex; sleep 4; p=$(at resource-id btnModeEditorPlus); adb shell input tap $p; sleep 6; for f in com om sender com.om.sender; do tap text $f && sleep 1; done; case "$(texts)" in *STRINGS*) echo "$1: the DEX is open" >&2 ;; *) echo "FAIL  $1: the DEX did not open" >&2; touch out/notopen ;; esac; hold text P; retry "Delete class"; button Delete; sleep 4; p=$(at resource-id action_save); [ -n "$p" ] && adb shell input tap $p || { tap content-desc "More options"; tap text Save; }; sleep 1; shot $1; sleep 5; adb shell md5sum /data/adb/om/prueba.dex | cut -d' ' -f1; }
+    M=$(md5sum prueba.dex | cut -d' ' -f1); N=$(edit 1-refused | tail -1); [ "$N" = "$M" ] && [ ! -f out/notopen ] && pass "DFRoot: the DEX of /data/adb is not written" || fail "DFRoot let it: $M $N"; adb shell ls -a /data/adb/om
     wipe() { # wipe <folder> <name> <Delete|Rename>
         dir $1; hold text $2; sleep 1; shot "wipe-$2-$3-menu"; retry $3; sleep 3; shot "wipe-$2-$3"; T=$(texts); [ $3 = Rename ] && { adb shell input text x; sleep 1; button OK || button Rename; sleep 3; shot "wipe-$2-$3-2"; T=$(texts); }; case "$T" in *"Dead Man Protection"*) pass "Dead Man: $3 $1$2 is stopped" ;; *) fail "$3 $1$2: $(echo "$T" | cut -c1-400)" ;; esac; }
     wipe / data Delete; wipe /data/ app Delete; wipe /data/ data Rename
