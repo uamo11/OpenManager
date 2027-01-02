@@ -1,4 +1,4 @@
-# OpenManager v3.8.52: Shizuku sin cierres y APK para otros usuarios
+# OpenManager v3.8.52: enlaces que se borran sin peligro y APK para otros usuarios
 
 ### 🛠️ Arreglos
 - **Importante: borrar un enlace a una carpeta ya no borra los archivos de la carpeta real.** Pasaba dentro de la carpeta de otra app añadida como almacenamiento externo. Ahora se quita solo el enlace, y su contenido no cuenta en el tamaño de la carpeta que lo contiene.
