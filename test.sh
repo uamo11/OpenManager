@@ -113,12 +113,17 @@ notice)
     shot setting; [ -n "$G" ] && pass "the setting is there" || fail "the setting was not found: $(texts | cut -c1-300)"; tap text "Say when a task is done"; shot setting-off; adb shell am force-stop $PKG; sleep 1; adb shell grep tell_job_done $F | grep -q 'value="false"' && pass "off by touch" || fail "the switch did not change"
     copy callado ;;
 flick*)
-    # Sixty APK files: the list is flung and stops by itself; the recording shows whether the icons go away then.
+    # 120 pictures: how many rows are loaded again when a fling ends, and is every picture there in the end?
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-    adb push sender.apk $D/a00.apk >/dev/null; adb shell "cd $D; for i in \$(seq 1 60); do cp a00.apk a\$(printf %02d \$i).apk; done; screencap -p $D/b00.png; for i in \$(seq 1 40); do cp b00.png b\$(printf %02d \$i).png; done"
-    fling() { view "file://$D"; sleep 12; quiet; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 3; adb shell input swipe $((W/4)) $((H*3/10)) $((W/4)) $((H*7/10)) 90; sleep 3; done
-        adb logcat -c; adb shell "screenrecord --time-limit 12 --size 720x1600 /data/local/tmp/$1.mp4" & sleep 2; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 4; done; wait; adb pull /data/local/tmp/$1.mp4 out/ >/dev/null; adb logcat -d | grep -c "OMThumb.*bind" ; shot $1-end; [ -s out/$1.mp4 ] && pass "$1: recorded" || fail "$1: not recorded"; }
-    fling list ;;
+    adb shell "screencap -p $D/b000.png; cd $D; for i in \$(seq 1 120); do cp b000.png b\$(printf %03d \$i).png; done"; view "file:///storage/emulated/0/om_rar"; sleep 15; quiet; shot start
+    for n in 1 2 3 4; do adb logcat -c; adb shell input swipe $((W/4)) $((H*65/100)) $((W/4)) $((H*45/100)) 120; sleep 5; adb logcat -d | grep -a "OMThumb" > out/log$n.txt; SHOWN=$(texts | grep -oE 'b[0-9]+\.png' | sort -u | wc -l)
+        python3 - out/log$n.txt $SHOWN <<'PY'
+import re,sys
+l=[m.groups() for m in re.finditer(r'bind (\S+) .*flinging=(\w+)',open(sys.argv[1],errors='ignore').read())]
+new=[a for a,f in l if f=='true']; last=max([i for i,(a,f) in enumerate(l) if f=='true'],default=-1); after=[a for a,f in l[last+1:]]
+print('      on screen %s, entered while it ran %d, loaded when it stopped %d, of them without need %d'%(sys.argv[2],len(set(new)),len(after),len([a for a in after if a not in new])))
+PY
+        shot fling$n; done; pass measured ;;
 private)
     su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
     adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf

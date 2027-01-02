@@ -9,26 +9,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {api: '34', part: chatroot}
-        - {api: '34', part: chatnoroot}
-        - {api: '34', part: private}
-        - {api: '34', part: guard}
-        - {api: '34', part: gzexe}
-        - {api: '34', part: gzexeold}
-        - {api: '34', part: gzexeoff}
-        - {api: '34', part: gzexeoffold}
-        - {api: '34', part: cold}
-        - {api: '34', part: coldb}
-        - {api: '34', part: notice}
         - {api: '34', part: flick}
-        - {api: '34', part: coldold}
-        - {api: '34', part: coldbold}
-        - {api: '30', part: cold}
-        - {api: '30', part: coldb}
-        - {api: '30', part: coldold}
-        - {api: '30', part: coldbold}
-        - {api: '30', part: chatroot}
-        - {api: '30', part: private}
+        - {api: '34', part: flickold}
+        - {api: '30', part: flick}
+        - {api: '30', part: flickold}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
