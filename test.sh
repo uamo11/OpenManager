@@ -110,6 +110,7 @@ outside*)
 place*)
     # Where the rename window is from the moment it can be seen: a recording, one picture per frame.
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; adb shell "echo a > $D/viejo.txt"; adb shell settings put global window_animation_scale 1; adb shell settings put global transition_animation_scale 1; adb shell settings put global animator_duration_scale 1
+    adb shell dumpsys window | grep -oE "(nokeys|qwerty)[^ ]*" | sort | uniq -c | head -3; adb shell dumpsys activity activities | grep -m1 -oE "mGlobalConfig=.*" | cut -c1-200
     open ""; rec() { adb shell "screenrecord --time-limit 9 --size 540x1200 /data/local/tmp/$1.mp4" & sleep 2; }
     hold text viejo.txt; p=$(at text Rename); rec 1-rename; adb shell input tap $p; wait; adb pull /data/local/tmp/1-rename.mp4 out/ >/dev/null; shot 1-rename-end; has "the rename window is there" Rename 1
     button Cancel; sleep 2; hold text viejo.txt; retry Rename; sleep 3; rec 2-back; adb shell input keyevent 4; wait; adb pull /data/local/tmp/2-back.mp4 out/ >/dev/null; shot 2-back-end; button Cancel; sleep 2
