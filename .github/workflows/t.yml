@@ -5,7 +5,7 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: {fail-fast: false, matrix: {api: ['34', '30']}}
+    strategy: {fail-fast: false, matrix: {api: ['34', '30'], part: [test], include: [{api: '24', part: hosts}, {api: '26', part: hosts}, {api: '28', part: hosts}, {api: '29', part: hosts}, {api: '30', part: hosts}, {api: '34', part: hosts}]}}
     steps:
     - uses: actions/checkout@v4
     - env: {GH_TOKEN: '${{ github.token }}'}
@@ -14,7 +14,7 @@ jobs:
         NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}; $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
     - uses: reactivecircus/android-emulator-runner@v2
-      with: {api-level: '${{ matrix.api }}', target: google_apis, arch: x86_64, profile: pixel_6, heap-size: 256M, ram-size: 3072M, disable-animations: true, emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio, script: bash test.sh}
+      with: {api-level: '${{ matrix.api }}', target: google_apis, arch: x86_64, profile: pixel_6, heap-size: 256M, ram-size: 3072M, disable-animations: true, emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio, script: "bash ${{ matrix.part }}.sh"}
     - uses: actions/upload-artifact@v4
       if: always()
-      with: {name: 'rapl-${{ matrix.api }}', path: out/, retention-days: 3}
+      with: {name: 'rapl-${{ matrix.part }}-${{ matrix.api }}', path: out/, retention-days: 3}
