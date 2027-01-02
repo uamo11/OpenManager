@@ -12,7 +12,8 @@ import me.zhanghai.android.fastscroll.FastScroller
 
 class ScrollingViewOnApplyWindowInsetsListener(
     view: View,
-    private val fastScroller: FastScroller? = null
+    private val fastScroller: FastScroller? = null,
+    private val applyViewPadding: Boolean = true
 ) : View.OnApplyWindowInsetsListener {
     private val initialPadding =
         Rect(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
@@ -22,10 +23,12 @@ class ScrollingViewOnApplyWindowInsetsListener(
     }
 
     override fun onApplyWindowInsets(view: View, insets: WindowInsets): WindowInsets {
-        view.setPadding(
-            initialPadding.left, initialPadding.top, initialPadding.right,
-            initialPadding.bottom + insets.systemWindowInsetBottom
-        )
+        if (applyViewPadding) {
+            view.setPadding(
+                initialPadding.left, initialPadding.top, initialPadding.right,
+                initialPadding.bottom + insets.systemWindowInsetBottom
+            )
+        }
         fastScroller?.setPadding(0, 0, 0, insets.systemWindowInsetBottom)
         return insets
     }

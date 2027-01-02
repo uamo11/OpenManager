@@ -29,6 +29,17 @@ import me.zhanghai.android.files.util.layoutInNavigation
 class CoordinatorScrollingFrameLayout : FrameLayout, AttachedBehavior {
     private var bottomInsets: WindowInsets? = null
 
+    /** False when an enclosing activity already accounts for the navigation bar (dual pane). */
+    var bottomInsetsEnabled: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value) {
+                bottomInsets = null
+                requestLayout()
+            }
+        }
+
     constructor(context: Context) : super(context)
 
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
@@ -53,16 +64,18 @@ class CoordinatorScrollingFrameLayout : FrameLayout, AttachedBehavior {
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         updatePadding(left = insets.systemWindowInsetLeft, right = insets.systemWindowInsetRight)
-        bottomInsets = WindowInsetsCompat.Builder()
-            .setSystemWindowInsets(Insets.of(0, 0, 0, insets.systemWindowInsetBottom))
-            .build()
-            .toWindowInsets()
-        requestLayout()
+        if (bottomInsetsEnabled) {
+            bottomInsets = WindowInsetsCompat.Builder()
+                .setSystemWindowInsets(Insets.of(0, 0, 0, insets.systemWindowInsetBottom))
+                .build()
+                .toWindowInsets()
+            requestLayout()
+        }
         return insets
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val bottomInsets = bottomInsets
+        val bottomInsets = bottomInsets?.takeIf { bottomInsetsEnabled }
         if (bottomInsets != null) {
             val scrollingView = findScrollingView()
             val scrollingChildView = scrollingView?.let { findChildView(it) }

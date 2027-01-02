@@ -860,8 +860,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }).attachTo(binding.recyclerView)
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
+        val isDualPane = requireActivity() is FileListActivity
         binding.recyclerView.setOnApplyWindowInsetsListener(
-            ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
+            ScrollingViewOnApplyWindowInsetsListener(
+                binding.recyclerView, fastScroller, applyViewPadding = !isDualPane
+            )
         )
         // The main screen is always in dual-pane mode, where the speed dial stays hidden: its
         // action buttons (two more FABs with labels, elevation animators and shadow renderers
@@ -4876,6 +4879,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.overlayToolbar.isVisible = false
         binding.breadcrumbLayout.isVisible = !enabled
         binding.appBarLayout.isVisible = !enabled
+        (binding.contentLayout as? me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout)
+            ?.bottomInsetsEnabled = !enabled
         if (enabled) {
             binding.recyclerView.setPadding(0, 0, 0, 0)
         }
