@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.Keep
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -37,6 +38,8 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants
 
 object ShizukuFileServiceLauncher {
+    private const val TAG = "ShizukuFileService"
+
     /**
      * What Shizuku itself gives the service to start. Giving up earlier removes the service while
      * it starts, so that a slow phone would never get there (#51).
@@ -186,7 +189,11 @@ object ShizukuFileServiceLauncher {
             }
             Shizuku.bindUserService(serviceArgs, connection)
             continuation.invokeOnCancellation {
-                Shizuku.unbindUserService(serviceArgs, connection, true)
+                // An error that gets out of here closes the app, and some Shizuku refuse to end the
+                // service: "conn or args is null" (#87). Forgetting it is enough then.
+                runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }
+                    .recoverCatching { Shizuku.unbindUserService(serviceArgs, connection, false) }
+                    .onFailure { Log.w(TAG, "Shizuku does not end the service", it) }
             }
         }
 }
