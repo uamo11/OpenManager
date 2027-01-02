@@ -59,7 +59,7 @@ font)
     term 1-normal
     adb shell cp /system/fonts/Roboto-Regular.ttf /data/local/tmp/r.ttf; adb shell chmod 644 /data/local/tmp/r.ttf; adb shell chcon u:object_r:system_file:s0 /data/local/tmp/r.ttf
     adb shell nsenter -t 1 -m -- mount -o bind /data/local/tmp/r.ttf /system/fonts/DroidSansMono.ttf || adb shell mount -o bind /data/local/tmp/r.ttf /system/fonts/DroidSansMono.ttf
-    adb shell ls -l /system/fonts/DroidSansMono.ttf; adb shell stop; sleep 3; adb shell start; sleep 15; for _ in $(seq 40); do [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = stopped ] && break; sleep 2; done; sleep 15; adb shell input keyevent 82; adb shell setenforce 0
+    adb shell ls -l /system/fonts/DroidSansMono.ttf; adb shell stop; sleep 3; adb shell start; sleep 15; for _ in $(seq 40); do [ "$(adb shell getprop init.svc.bootanim | tr -d '\r')" = stopped ] && break; sleep 2; done; sleep 15; adb shell input keyevent 82; adb shell setenforce 0; grants
     term 2-new-odd
     for f in cutive dancing falsa; do menu 3-$f; retry Font; sleep 2; shot 3-$f-choices; echo "      choices: $(texts | cut -c1-300)"; tap text "Font file (.ttf, .otf)…" || retry "Font file"; sleep 5; quiet; retry $f.ttf; sleep 2; shot 4-$f-picked; sleep 3; adb shell input keyevent 4; sleep 2; shot 5-$f; echo "      $(pref)"; adb shell ls -l /data/data/$PKG/files/terminal_font.ttf; done
     pref | grep -q custom && pass "font: the file chosen is used" || fail "font: $(pref)"
