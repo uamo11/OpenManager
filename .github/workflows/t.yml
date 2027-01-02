@@ -15,6 +15,15 @@ jobs:
         - {api: '34', part: photos}
         - {api: '30', part: photos}
         - {api: '34', part: photosold}
+        - {api: '34', part: private}
+        - {api: '30', part: private}
+        - {api: '34', part: coldb}
+        - {api: '34', part: killed}
+        - {api: '34', part: change}
+        - {api: '30', part: change}
+        - {api: '30', part: killed}
+        - {api: '34', part: killedold}
+        - {api: '30', part: coldb}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
@@ -27,11 +36,12 @@ jobs:
         case ${{ matrix.part }} in
         font)
           gh release download v3.8.46 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;;
-        chat*|private*|guard|gzexe*|cold*|flick*)
+        chat*|private*|guard|gzexe*|killed*|cold*|flick*)
           case "${{ matrix.part }}" in *old) OLD=1 ;; *) OLD= ;; esac; [ -z "$OLD" ] || { gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk; }
           bash build-sender.sh
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c ;;
+        change*) echo "only the app" ;;
         nested*|photos*)
           case "${{ matrix.part }}" in *old) gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;; esac
           convert -size 320x240 xc:orange p.jpg || python3 -m pip install -q pillow && [ -f p.jpg ] || python3 -c "from PIL import Image; Image.new('RGB',(320,240),'orange').save('p.jpg')" ;;

@@ -93,6 +93,30 @@ photos*)
     # All of them selected: too long for an intent
     adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; retry f1003.jpg; sleep 3; tap content-desc "More options"; sleep 1; shot 4-menu; echo "      $(texts)"; retry "Select all"; sleep 2; shot 5-all; echo "      $(texts)"
     adb shell input keyevent 3; sleep 3; adb shell am start -n $MAIN >/dev/null 2>&1; sleep 3; echo "      again: $(texts | cut -c1-200)"; adb shell input keyevent 4; sleep 4; shot 6-list; T=$(texts); echo "      $(echo "$T" | cut -c1-300)"; case "$T" in *1300*|*1,300*) pass "the selection comes back to the list" ;; *) fail "the selection" ;; esac ;;
+killed*)
+    # The root process is killed in the middle of a copy: the copy has to end, with an error.
+    su_; S=/data/local/tmp/omk; adb shell "mkdir -p $S; dd if=/dev/zero of=$S/grande.bin bs=1048576 count=1500 2>/dev/null; chown -R root:root $S; chmod 700 $S; chmod 600 $S/grande.bin; rm -f /sdcard/grande.bin"
+    adb shell am force-stop $PKG; sleep 1; view "file://$S"; sleep 9; quiet; has "the folder is listed with root" grande.bin 0-dir
+    hold text grande.bin; p=$(at text "Copy &gt;&gt;"); adb shell input tap $p; sleep 1; shot 1-asks
+    adb shell 'for i in $(seq 1 400); do [ -s /sdcard/grande.bin ] || ls -a /sdcard | grep -q "grande.*tmp" && break; sleep 0.05; done; ls -la /sdcard | grep grande; ps -A -o PID,NAME | grep com.y.om:root; kill -9 $(ps -A -o PID,NAME | grep com.y.om:root | awk "{print \$1}"); echo killed' & K=$!
+    p=$(at text OK); [ -n "$p" ] && adb shell input tap $p; wait $K; sleep 12; shot 2-after; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"
+    L=$(adb shell stat -c %s /sdcard/grande.bin 2>/dev/null | tr -d '\r'); echo "      copied: ${L:-nothing} of 1572864000"
+    [ "$L" = 1572864000 ] && fail "the copy ended before the kill: nothing was tested"
+    case "$T" in *closed*|*rror*|*Retry*|*RETRY*) pass "the copy ends with an error" ;; *) adb shell dumpsys power | grep -i "FileJob" | head -3; fail "the copy does not end" ;; esac
+    button Cancel || tap text Skip; sleep 3; adb shell dumpsys power | grep -q "FileJobService" && fail "the phone is still kept awake" || pass "the phone is not kept awake"
+    view "file://$S"; sleep 12; quiet; has "root works again afterwards" grande.bin 3-again ;;
+change*)
+    # A folder that changes all the time, as when something downloads into it: how much CPU the list takes.
+    for d in 20 1500 5000; do adb shell "mkdir -p /sdcard/om_c$d; cd /sdcard/om_c$d; i=0; while [ \$i -lt $d ]; do echo x > f_\$i.txt; i=\$((i+1)); done"; done
+    ticks() { adb shell "sed 's/.*) //' /proc/\$(pidof $PKG)/stat" | tr -d '\r' | awk '{print $12+$13}'; }
+    for d in 20 1500 5000; do
+        adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_c$d; sleep 12; quiet
+        a=$(ticks); sleep 15; b=$(ticks); still=$(((b-a)*100/1500))
+        adb shell "cd /sdcard/om_c$d; i=0; while [ \$i -lt 90 ]; do echo xxxx >> download.part; i=\$((i+1)); sleep 0.25; done" & sleep 3
+        a=$(ticks); sleep 15; b=$(ticks); busy=$(((b-a)*100/1500)); wait; sleep 3
+        adb shell input keyevent 3; sleep 3; adb shell "cd /sdcard/om_c$d; i=0; while [ \$i -lt 70 ]; do echo xxxx >> download.part; i=\$((i+1)); sleep 0.25; done" & sleep 2
+        a=$(ticks); sleep 12; b=$(ticks); back=$(((b-a)*100/1200)); wait
+        echo "      $d files: still $still %, one growing $busy %, the same in the background $back % (100 = one core)"; pass "$d measured"; done ;;
 chat*)
     # A chat app gives a file of its own folder by a content address: where does "back" show it?
     [ "$PART" = chatnoroot ] || su_
