@@ -9,10 +9,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {api: '34', part: flick}
-        - {api: '34', part: flickold}
-        - {api: '30', part: flick}
-        - {api: '30', part: flickold}
+        - {api: '34', part: guard}
+        - {api: '33', part: guard}
+        - {api: '30', part: guard}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
