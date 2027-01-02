@@ -145,6 +145,7 @@ fn cmd_status() -> Answer {
         ("mode", Value::text(now.mode.name())),
         ("rules", Value::count(now.rules)),
         ("log", Value::Bool(now.logs)),
+        ("blocklist", Value::Bool(now.blocklist)),
         ("kmod_present", kmod_present()),
     ])
 }

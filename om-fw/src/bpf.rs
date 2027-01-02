@@ -126,7 +126,9 @@ pub fn load(nets: &[Net], family: Family) -> Result<usize, String> {
         sys::bpf_put(&map, i as u32, range).map_err(why("addresses"))?;
     }
     let code = program(family, map.number(), count - 1);
-    let path = family.pinned();
+    // The old one stays in its place until the new one is known to work.
+    let (path, spare) = (family.pinned(), family.spare_pinned());
+    sys::remove_file(spare);
     // With the name of another process, that cannot be given back: so in a child.
     let is_enforcing = sys::read_file(ENFORCE).is_ok_and(|text| text.first() == Some(&b'1'));
     let has_selinux = sys::exists(ENFORCE);
@@ -138,8 +140,7 @@ pub fn load(nets: &[Net], family: Family) -> Result<usize, String> {
             }
         }
         let program = sys::bpf_program(&code)?;
-        sys::remove_file(path);
-        sys::bpf_pin(&program, path)
+        sys::bpf_pin(&program, spare)
     })
     .map_err(why("program"))?;
     if is_enforcing {
@@ -149,14 +150,15 @@ pub fn load(nets: &[Net], family: Family) -> Result<usize, String> {
                 if sys::become_context(user).is_err() && user != USERS[0] {
                     return Ok(());
                 }
-                sys::bpf_open(path).map(|_| ())
+                sys::bpf_open(spare).map(|_| ())
             });
             if let Err(e) = opened {
-                sys::remove_file(path);
+                sys::remove_file(spare);
                 return Err(why(user)(e));
             }
         }
     }
+    sys::rename(spare, path).map_err(why("place"))?;
     Ok(missing)
 }
 

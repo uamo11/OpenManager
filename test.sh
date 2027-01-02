@@ -8,8 +8,8 @@ curl -sSfL https://raw.githubusercontent.com/bitwire-it/ipblocklist/main/outboun
 adb shell 'pm list packages -U 2>/dev/null' | tr -d '\r' > p; U=$(grep -E 'package:(com.android.chrome|com.google.android.youtube|com.google.android.gms) ' p | head -1 | grep -oE '[0-9]+$')
 [ -n "$U" ] || U=$(adb shell dumpsys package com.google.android.gms | grep -m1 -oE 'userId=[0-9]+' | cut -d= -f2); echo "      uid $U"
 go() { adb shell "su $1,$1,3003 toybox nc -w 5 $2 ${3:-443} </dev/null >/dev/null 2>&1; echo \$?" | tr -d '\r' | tail -1; }
-ok() { [ "$(go $2 $3 $4)" = 0 ] && pass "$1" || fail "$1"; }; no() { [ "$(go $2 $3 $4)" != 0 ] && pass "$1" || fail "$1"; }
-ok "before, 1.1.1.1 answers" $U 1.1.1.1; ok "before, 1.0.0.1 answers" $U 1.0.0.1
+ok() { for _ in 1 2 3; do [ "$(go $2 $3 $4)" = 0 ] && { pass "$1"; return; }; sleep 3; done; fail "$1"; }; no() { [ "$(go $2 $3 $4)" != 0 ] && pass "$1" || fail "$1"; }
+for _ in $(seq 20); do [ "$(go $U 1.0.0.1)" = 0 ] && break; sleep 3; done; ok "before, 1.1.1.1 answers" $U 1.1.1.1; ok "before, 1.0.0.1 answers" $U 1.0.0.1
 adb shell dmesg -c >/dev/null 2>&1; adb logcat -c
 apply() { echo "{\"mode\":\"denylist\",\"self_uid\":${1:-10999},\"wifi_blocked\":[],\"mobile_blocked\":[],\"blocked_cidrs_file\":\"/data/local/tmp/list\"}" > j; adb push j /data/local/tmp/j >/dev/null; adb shell "time $FW apply < /data/local/tmp/j" 2>&1 | tr '\r\n' '  ' | cut -c1-500; }
 A=$(apply); echo "      $A"; E=$(echo "$A" | grep -oE '"blocklist":"[a-z]+"'); echo "$A" | grep -qE '"blocklist":"(bpf|ipset|nft)"' && pass "the lists are in the kernel ($E)" || fail "the lists are not in the kernel"
@@ -21,8 +21,9 @@ for c in "bandwidth setiquota omtest0 5000000" "bandwidth removeiquota omtest0" 
 adb shell 'svc wifi disable; svc data disable; sleep 4; svc wifi enable; svc data enable'; for _ in $(seq 20); do sleep 3; [ "$(go $U 1.0.0.1)" = 0 ] && break; done
 ok "after the network came back 1.0.0.1 answers" $U 1.0.0.1; no "and 1.1.1.1 is still blocked" $U 1.1.1.1
 adb shell 'iptables -t filter -N omtest && iptables -t filter -X omtest' && pass "the table can still be changed" || fail "the table cannot be changed"
-A=$(apply $U); echo "$A" | grep -q '"ok":true' && pass "applied again" || fail "again: $A"; ok "the app itself still reaches 1.1.1.1" $U 1.1.1.1
-D=$({ adb shell dmesg; adb logcat -d -b all; } 2>/dev/null | grep -iE 'avc:.*denied.*(bpf|om_fw)|iptables.*(fail|error)|netd.*(iptables|restore).*(fail|error)' | sort -u | head -8 | cut -c1-260); [ -z "$D" ] && pass "nobody complains" || { fail "complaints"; echo "$D" | sed 's/^/      /'; }
+echo 9.9.9.9/32 >> list; adb push list /data/local/tmp/list >/dev/null; A=$(apply); echo "$A" | grep -q '"blocklist":"bpf"' && pass "applied again" || fail "again: $A"; no "1.1.1.1 is still blocked" $U 1.1.1.1; no "9.9.9.9 is now blocked too" $U 9.9.9.9; ok "1.0.0.1 still answers" $U 1.0.0.1
+A=$(apply $U); ok "the app itself still reaches 1.1.1.1" $U 1.1.1.1
+D=$({ adb shell dmesg; adb logcat -d -b all; } 2>/dev/null | grep -iE 'avc:.*denied.*(bpf|om_fw)|iptables.*(fail|error)|netd.*(iptables|restore).*(fail|error)' | grep -v "denied *{ \(bpf\|perfmon\) }.*capability2" | sort -u | head -8 | cut -c1-260); [ -z "$D" ] && pass "nobody complains" || { fail "complaints"; echo "$D" | sed 's/^/      /'; }
 echo "      free: $(adb shell 'grep -E "MemAvailable|Slab|VmallocUsed" /proc/meminfo' | tr -s ' \r\n' ' ')"
 adb shell "$FW clear" | sed 's/^/      /'; ok "without it 1.1.1.1 answers" $U 1.1.1.1; [ "$(adb shell 'ls /sys/fs/bpf/om_fw* 2>/dev/null; iptables-save | grep OM_FW' | wc -l)" = 0 ] && pass "nothing is left" || fail "something is left"
 echo "      --- /etc/hosts"

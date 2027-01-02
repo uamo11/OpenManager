@@ -43,6 +43,8 @@ pub struct Status {
     pub mode: Mode,
     pub rules: usize,
     pub logs: bool,
+    /// It stops addresses of the lists.
+    pub blocklist: bool,
 }
 
 pub struct Applied {
@@ -360,19 +362,22 @@ pub fn status() -> Result<Status, String> {
     if let Some(list) = nft_list() {
         let (rules, allowlist) = rules::read_nft(&list);
         let logs = rules::nft_has_log(&list);
-        return Ok(Status { active: true, backend: Some(Backend::Nft), mode: mode(allowlist), rules, logs });
+        let blocklist = rules::nft_has_blocklist(&list);
+        return Ok(Status { active: true, backend: Some(Backend::Nft), mode: mode(allowlist), rules, logs, blocklist });
     }
     if exec::find(Family::V4.save()).is_none() {
         let backend = nft().map(|_| Backend::Nft);
-        return Ok(Status { active: false, backend, mode: Mode::Denylist, rules: 0, logs: false });
+        return Ok(Status { active: false, backend, mode: Mode::Denylist, rules: 0, logs: false, blocklist: false });
     }
     let v4 = read(Family::V4)?;
     let mut rules = v4.rules;
+    let mut blocklist = v4.blocklist;
     if let Ok(v6) = read(Family::V6) {
         rules += v6.rules;
+        blocklist |= v6.blocklist;
     }
     let (active, mode) = (v4.active(), mode(v4.allowlist));
-    Ok(Status { active, backend: Some(Backend::Iptables), mode, rules, logs: v4.logs })
+    Ok(Status { active, backend: Some(Backend::Iptables), mode, rules, logs: v4.logs, blocklist })
 }
 
 #[cfg(test)]
@@ -528,7 +533,7 @@ mod tests {
                 };
                 assert_eq!(applied.blocklist_engine(), engine);
                 assert_eq!(FAMILIES.map(|f| sys::exists(f.pinned())), [engine == "bpf"; 2]);
-                assert!(now.active && now.logs && applied.logs);
+                assert!(now.active && now.logs && applied.logs && now.blocklist);
                 let written = match backend {
                     Backend::Nft => nft_list().unwrap(),
                     Backend::Iptables => exec::run(&exec::find("iptables-save").unwrap(), &["-t", "filter"], "").unwrap(),

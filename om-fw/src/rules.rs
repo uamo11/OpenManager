@@ -119,6 +119,14 @@ impl Family {
         }
     }
 
+    /// Where the new one waits to take its place.
+    pub fn spare_pinned(self) -> &'static str {
+        match self {
+            Family::V4 => "/sys/fs/bpf/om_fw_blk4_new",
+            Family::V6 => "/sys/fs/bpf/om_fw_blk6_new",
+        }
+    }
+
     /// Where ipset puts the new ones before they take the place of the old ones.
     pub fn spare_set(self) -> &'static str {
         match self {
@@ -241,6 +249,8 @@ pub struct Current {
     pub allowlist: bool,
     /// Something is written in the log of the kernel.
     pub logs: bool,
+    /// Some rule asks about the blocked addresses.
+    pub blocklist: bool,
     /// The rules of other chains that jump to ours, as iptables-save writes them.
     jumps: Vec<String>,
     /// Ours is the first thing in OUTPUT.
@@ -266,6 +276,7 @@ impl Current {
             } else if words[0] == chain {
                 now.rules += 1;
                 now.allowlist |= is_allowlist_end(&words);
+                now.blocklist |= words.iter().any(|w| *w == family.set() || w.trim_matches('"') == family.pinned());
             } else if words.windows(2).any(|w| matches!(w[0], "-j" | "-g") && w[1] == chain) {
                 now.jumps.push(line.to_string());
                 now.first |= !output_seen && line == family.jump();
@@ -345,6 +356,10 @@ pub fn ipset_script(policy: &Policy, family: Family) -> String {
     }
     let _ = write!(script, "swap {spare} {set}\ndestroy {spare}\n");
     script
+}
+
+pub fn nft_has_blocklist(rules: &str) -> bool {
+    [Family::V4, Family::V6].iter().any(|family| rules.contains(family.set()))
 }
 
 /// Works whether the table exists or not.

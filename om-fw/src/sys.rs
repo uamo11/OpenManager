@@ -474,6 +474,12 @@ pub fn remove_file(path: &str) {
     }
 }
 
+pub fn rename(from: &str, to: &str) -> Result<()> {
+    let (from, to) = (c_path(from)?, c_path(to)?);
+    // SAFETY: two texts that end in zero, alive during the call.
+    check(|| unsafe { libc::rename(from.as_ptr(), to.as_ptr()) } as isize).map(|_| ())
+}
+
 /// Goes on as another process for SELinux. There is no way back: see [in_child].
 pub fn become_context(name: &str) -> Result<()> {
     let file = open("/proc/self/attr/current", libc::O_WRONLY)?;
