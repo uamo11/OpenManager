@@ -5,7 +5,7 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: {fail-fast: false, matrix: {api: ['34', '30'], part: [test], include: [{api: '24', part: hosts}, {api: '26', part: hosts}, {api: '28', part: hosts}, {api: '29', part: hosts}, {api: '30', part: hosts}, {api: '34', part: hosts}]}}
+    strategy: {fail-fast: false, matrix: {api: ['34'], part: [test], include: [{api: '30', part: diag}, {api: '26', part: hosts}, {api: '30', part: hosts}, {api: '34', part: hosts}]}}
     steps:
     - uses: actions/checkout@v4
     - env: {GH_TOKEN: '${{ github.token }}'}

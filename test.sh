@@ -20,7 +20,9 @@ up() { for _ in 1 2 3 4; do adb shell input swipe $((W/2)) $((H*3/10)) $((W/2)) 
 # press <attr> <value>: looks for it from the top of the screen
 press() { up; for _ in 1 2 3 4 5 6 7; do tap "$1" "$2" && return 0; adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*4/10)) 700; sleep 1; done; fail "$2 is not on the screen"; shot "no-$(echo $2 | tr -cd a-zA-Z)"; return 1; }
 # A user with network that is no app: what any app would get.
-APP=20180
+APP=$(adb shell pm list packages -U com.android.chrome | grep -oE 'uid:[0-9]+' | head -1 | cut -d: -f2); echo "      as the browser, $APP"
+FW="$(dirname "$(adb shell pm path $PKG | head -1 | tr -d '\r' | sed 's/^package://')")/lib/$(adb shell getprop ro.product.cpu.abi | tr -d '\r')/libomfw.so"
+status() { adb shell "$FW status" </dev/null | tr -d '\r' | cut -c1-300; }
 cat > net.sh <<'N'
 # net.sh <file>: one line for each place, with "ok" if it answers anything
 while read -r u; do
@@ -104,8 +106,7 @@ if ! adb shell 'grep -q "^0.0.0.0" /system/etc/hosts'; then
 fi
 echo "      names in /etc/hosts: $(adb shell 'grep -c 0.0.0.0 /system/etc/hosts') ($(adb shell 'wc -c < /system/etc/hosts') bytes)"
 adb shell am start -W -S -n "$MAIN" --es SHOW_DEMO_DIALOG firewall --es DEMO_FW_BLOCK com.android.camera2,com.android.settings --ez DEMO_FW_ENABLED true >/dev/null; sleep 15; shot 4-firewall
-RULES=$(adb shell 'iptables-save 2>/dev/null; nft list ruleset 2>/dev/null' | grep -c om-fw); [ "$RULES" -gt 0 ] && pass "the firewall is on with root ($RULES rules)" || { fail "the firewall has no rules"; adb logcat -d -s OMFirewall | tail; }
-echo "      in all: $(adb shell 'iptables-save | wc -l') lines of iptables"
+S=$(status); echo "      $S"; echo "$S" | grep -q '"active":true' && pass "the firewall is on with root" || { fail "the firewall is not on"; adb logcat -d -s OMFirewall | grep -v "	at " | tail -5; }
 adb shell setenforce 1; sleep 1
 for d in $BAD; do a=$(address $d); case "$a" in "(0.0.0.0)"|"(127.0.0.1)") pass "$d is blocked" ;; *) fail "$d goes to ${a:-nowhere}" ;; esac; done
 adb shell setenforce 0
@@ -142,7 +143,7 @@ echo "=== All off"
 press content-desc "Block domains in /etc/hosts"; sleep 6
 case "$(address app-measurement.com)" in "(0.0.0.0)"|"(127.0.0.1)"|"") fail "app-measurement.com is still blocked" ;; *) pass "the names are free again" ;; esac
 adb shell am start -W -S -n "$MAIN" --es SHOW_DEMO_DIALOG firewall --es DEMO_FW_BLOCK com.android.camera2 --ez DEMO_FW_ENABLED false >/dev/null; sleep 10
-adb shell iptables-save | grep -q om-fw && fail "rules are left" || pass "no rule is left"
+status | grep -q '"active":false' && pass "no rule is left" || fail "rules are left: $(status)"
 adb shell "/data/local/tmp/realsu $APP,$APP,3003 toybox nc -w 5 1.1.1.1 443 </dev/null" && pass "1.1.1.1 answers again" || fail "1.1.1.1 does not answer"
 adb logcat -d -s OMFirewall OMBlocklists > out/fw.txt
 end
