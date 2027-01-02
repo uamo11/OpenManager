@@ -140,71 +140,17 @@ to_background() {
 
 log "Idle CPU of com.y.om per screen (${IDLE_SECONDS} s each, after 8 s to settle); 100 % = one core"
 
-adb shell am force-stop $PKG
+adb shell "cd /sdcard/OM_Cpu/many && i=1500; while [ \$i -lt 5000 ]; do echo x > f_\$i.txt; i=\$((i+1)); done"
+adb shell mkdir -p /sdcard/OM_Cpu/few; adb shell "cd /sdcard/OM_Cpu/few; for i in 1 2 3 4 5 6 7 8 9; do echo x > g_\$i.txt; done"
 adb shell am start -W -n $PKG/me.zhanghai.android.files.filelist.FileListActivity >/dev/null 2>&1
 sleep 8
-sample "Files: startup idle" "$IDLE_SECONDS"
+writer() { adb shell "cd $1; i=0; while [ \$i -lt 130 ]; do echo xxxx >> download.part; i=\$((i+1)); sleep 0.25; done" & }
+open_path /sdcard/OM_Cpu/few/g_1.txt; sleep 6
+writer /sdcard/OM_Cpu/few; sleep 3; sample "9 files, one growing" 20; wait
 open_path /sdcard/OM_Cpu/many/f_700.txt; sleep 8
-sample "Files: 1500 entries idle" "$IDLE_SECONDS"
-sample "Files: 1500 entries scrolling" 20 scroll_burst
-sleep 5
-sample "Files: idle after scrolling" "$IDLE_SECONDS"
-open_path /sdcard/OM_Cpu/media/clip_1.mp4; sleep 8
-sample "Files: media thumbnails idle" "$IDLE_SECONDS"
-adb shell screencap -p /data/local/tmp/cpu_media.png; adb pull /data/local/tmp/cpu_media.png "$OUT/media.png" >/dev/null 2>&1
-# Thumbnail burst: open a folder of 60 videos and measure the first 15 s (parallel decoders).
-if adb shell ls /sdcard/OM_Cpu/videos/v_30.mp4 >/dev/null 2>&1; then
-    open_path_go() { open_path /sdcard/OM_Cpu/videos/v_30.mp4; }
-    sample "Files: 60 videos opening (thumbnail burst)" 15 open_path_go
-    sample "Files: 60 videos scrolling" 15 scroll_burst
-    sleep 5
-    sample "Files: 60 videos idle" 20
-    adb shell screencap -p /data/local/tmp/cpu_videos.png; adb pull /data/local/tmp/cpu_videos.png "$OUT/videos.png" >/dev/null 2>&1
-    adb shell "ps -T -p \$(pidof $PKG) | wc -l" > "$OUT/threads_after_videos.txt" 2>/dev/null
-fi
-to_background; sleep 8
-sample "Background after Files" "$IDLE_SECONDS"
-adb shell dumpsys alarm | grep -A3 "$PKG" > "$OUT/alarms.txt" 2>/dev/null
-adb shell dumpsys jobscheduler | grep -B2 -A6 "$PKG" > "$OUT/jobs.txt" 2>/dev/null
-adb shell dumpsys power | grep -i "$PKG\|wake_lock\|WAKE" > "$OUT/wakelocks.txt" 2>/dev/null
-adb shell dumpsys activity services $PKG > "$OUT/services.txt" 2>/dev/null
-
-for screen in \
-    "Installed apps|me.zhanghai.android.files.appmanager.InstalledAppsActivity" \
-    "Running apps|me.zhanghai.android.files.appmanager.running.RunningAppsActivity" \
-    "Terminal|me.zhanghai.android.files.terminal.TerminalActivity" \
-    "Settings|me.zhanghai.android.files.settings.SettingsActivity" \
-    "About|me.zhanghai.android.files.about.AboutActivity"; do
-    name=${screen%%|*}; cls=${screen#*|}
-    adb shell am start -W -n "$PKG/$cls" >/dev/null 2>&1
-    sleep 8
-    sample "$name: idle" "$IDLE_SECONDS"
-    adb shell screencap -p /data/local/tmp/cpu_s.png; adb pull /data/local/tmp/cpu_s.png "$OUT/$(echo "$name" | tr -c 'A-Za-z0-9' '_').png" >/dev/null 2>&1
-    to_background; sleep 6
-    sample "Background after $name" 20
-done
-
-adb shell am start -W -n $PKG/me.zhanghai.android.files.filelist.FileListActivity --es SHOW_DEMO_DIALOG editor >/dev/null 2>&1
-sleep 8
-sample "Editor: idle" "$IDLE_SECONDS"
-to_background; sleep 6
-sample "Background after Editor" 20
-
-# Video player: playing is real work; paused should be ~0.
-if adb shell ls /sdcard/OM_Cpu/media/clip_1.mp4 >/dev/null 2>&1; then
-    adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.video.VideoPlayerActivity \
-        -a android.intent.action.VIEW -d "file:///sdcard/OM_Cpu/media/clip_1.mp4" -t video/mp4 >/dev/null 2>&1
-    sleep 3
-    sample "Video: playing (4 s clip)" 15
-    adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 2
-    sample "Video: paused" 20
-    to_background; sleep 6
-    sample "Background after Video" 20
-fi
-
-# Long background: anything periodic shows up here.
-sleep 30
-sample "Background 1 minute later" 60
+sample "5000 files, still" 20
+writer /sdcard/OM_Cpu/many; sleep 3; sample "5000 files, one growing" 20; wait
+to_background; sleep 4; writer /sdcard/OM_Cpu/many; sleep 3; sample "background, one growing" 20; wait
 adb shell dumpsys cpuinfo | head -40 > "$OUT/cpuinfo.txt"
 adb logcat -d > "$OUT/logcat.txt"
 if grep -q "FATAL EXCEPTION.*\|Process: $PKG" "$OUT/logcat.txt" && grep -q "AndroidRuntime.*$PKG" "$OUT/logcat.txt"; then
