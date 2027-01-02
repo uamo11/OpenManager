@@ -66,4 +66,12 @@ class AndroidDataTreesTest {
         assertFalse("no match by the saved name", source.contains("customName.contains(\"Android/data\""))
         assertTrue(source.contains("isDirectlyReadable(file.path)"))
     }
+
+    /** The path bar, the bookmarks and the side bar took the grant of any app for the one of all. */
+    @Test
+    fun thePathBarFollowsTheSameRule() {
+        val source = File(main, "java/me/zhanghai/android/files/filelist/PathNavigator.kt").readText()
+        assertTrue(source.contains("AndroidDataTrees.pick("))
+        assertFalse(source.contains("Android%2Fdata"))
+    }
 }

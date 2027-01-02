@@ -2,6 +2,7 @@
 
 ### 🛠️ Arreglos
 - **Entrar en `Android/data` con Shizuku ya no cierra la app** en los teléfonos en que Shizuku tarda en responder.
+- **Abrir `Android/data` desde la barra de rutas, un marcador o el menú lateral va al sitio correcto.** Con permiso solo para la carpeta de una app, podía llevarte a otra.
 - **La barra de desplazamiento ya no salta** en carpetas con nombres de una y de dos líneas, y llega hasta el final.
 - **«Ordenar menú de archivos», en Ajustes, ya funciona**: mantén pulsada una opción y arrástrala. Antes no hacía nada.
 - **Las actualizaciones se descargan en la carpeta que elegiste para OpenManager**, y no en `OM2`.

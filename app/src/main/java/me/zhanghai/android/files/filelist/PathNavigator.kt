@@ -16,6 +16,11 @@ object PathNavigator {
         "zip", "apk", "jar", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "lz4", "7z", "om", "rar", "iso"
     )
 
+    /** With whether it is obb. */
+    private val ANDROID_FOLDERS = listOf(
+        "/storage/emulated/0/Android/data" to false, "/storage/emulated/0/Android/obb" to true
+    )
+
     /** The folder with the data of this app: "com.y.om" is not an .om archive. */
     private const val APP_DATA_FOLDER = "com.y.om"
 
@@ -133,24 +138,15 @@ object PathNavigator {
 
         // Check for Android/data or Android/obb with SAF DocumentTree
         val canonicalPathStr = "/" + canonicalSegments.joinToString("/")
-        if (canonicalPathStr.startsWith("/storage/emulated/0/Android/data") ||
-            canonicalPathStr.startsWith("/storage/emulated/0/Android/obb")) {
-            val isObb = canonicalPathStr.startsWith("/storage/emulated/0/Android/obb")
-            val basePrefix = if (isObb) "/storage/emulated/0/Android/obb" else "/storage/emulated/0/Android/data"
-            val targetDocId = if (isObb) "primary:Android/obb" else "primary:Android/data"
-
-            val storages = Settings.STORAGES.valueCompat
-            val match = storages.filterIsInstance<DocumentTree>().firstOrNull { t ->
-                val uriStr = t.uri.value.toString()
-                val docId = t.uri.documentId
-                docId == targetDocId ||
-                    (if (isObb) uriStr.contains("Android%2Fobb", true) else uriStr.contains("Android%2Fdata", true))
-            }
-
-            if (match != null) {
-                val subPath = canonicalPathStr.removePrefix(basePrefix).trimStart('/')
-                return if (subPath.isEmpty()) match.path else match.path.resolve(subPath)
-            }
+        for ((base, isObb) in ANDROID_FOLDERS) {
+            if (canonicalPathStr != base && !canonicalPathStr.startsWith("$base/")) continue
+            // The grant may be of the folder of a single app: it is no good for the others.
+            val (tree, rest) = AndroidDataTrees.pick(
+                Settings.STORAGES.valueCompat.filterIsInstance<DocumentTree>(),
+                { tree -> runCatching { tree.uri.documentId }.getOrNull() },
+                canonicalPathStr.removePrefix(base), isObb
+            ) ?: break
+            return if (rest.isEmpty()) tree.path else tree.path.resolve(rest)
         }
 
         return Paths.get(canonicalPathStr)
