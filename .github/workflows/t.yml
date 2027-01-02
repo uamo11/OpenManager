@@ -11,20 +11,14 @@ jobs:
         include:
         - {api: '34', part: nested}
         - {api: '30', part: nested}
-        - {api: '34', part: photos}
-        - {api: '30', part: photos}
-        - {api: '34', part: private}
-        - {api: '30', part: private}
-        - {api: '34', part: private2}
-        - {api: '34', part: coldb}
-        - {api: '30', part: coldb}
-        - {api: '34', part: killed}
-        - {api: '30', part: killed}
-        - {api: '34', part: killedold}
-        - {api: '34', part: change}
-        - {api: '30', part: change}
-        - {api: '34', part: changeold}
-        - {api: '34', part: guard}
+        - {api: '34', part: outside}
+        - {api: '30', part: outside}
+        - {api: '34', part: place}
+        - {api: '30', part: place}
+        - {api: '29', part: place}
+        - {api: '34', part: dialogs}
+        - {api: '30', part: dialogs}
+        - {api: '29', part: dialogs}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
@@ -42,6 +36,7 @@ jobs:
           bash build-sender.sh
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c ;;
+        outside*|place*|dialogs*) echo "only the app" ;;
         change*) case "${{ matrix.part }}" in *old) gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;; esac ;;
         nested*|photos*)
           case "${{ matrix.part }}" in *old) gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;; esac

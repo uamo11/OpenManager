@@ -74,6 +74,7 @@ nested*)
 import zipfile,io
 z=zipfile.ZipFile("got.zip"); assert z.testzip() is None; i=zipfile.ZipFile(io.BytesIO(z.read("1.zip"))); assert i.testzip() is None
 print("outer",sorted(z.namelist()),z.read("o/otro.txt"),"inner",sorted((n,i.read(n)) for n in i.namelist()))'; }
+    adb shell 'rmdir /sdcard/* 2>/dev/null; echo nuevo > /sdcard/suma.txt'
     adb push 2.zip $D/ >/dev/null; echo "      before: $(inside)"
     open ""; retry 2.zip; sleep 2; retry 1.zip; sleep 2; retry 1; sleep 2; shot 1-inside; hold text c.txt; shot 2-menu
     retry Delete; sleep 2; shot 3-asks; button OK || button Delete || tap text OK; sleep 5; shot 4-deleted; G=$(inside); echo "      $G"
@@ -81,6 +82,9 @@ print("outer",sorted(z.namelist()),z.read("o/otro.txt"),"inner",sorted((n,i.read
     case "$(texts)" in *"|c.txt|"*) fail "the list still shows it" ;; *"|b.txt|"*) pass "and the list shows it" ;; *) fail "the list: $(texts | cut -c1-300)" ;; esac
     hold text b.txt; retry Rename; sleep 2; adb shell input keyevent 123; for _ in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text nuevo.txt; sleep 1; shot 5-rename; button OK || tap text OK; sleep 5; shot 6-renamed; G=$(inside); echo "      $G"
     case "$G" in *nuevo.txt*) pass "renamed inside the inner ZIP" ;; *) fail "not renamed" ;; esac
+    # Added from the other panel, which shows the internal storage.
+    hold text suma.txt || echo "      no suma.txt: $(texts | cut -c1-500)"; shot 7-add-menu; echo "      $(texts | cut -c1-200)"; p=$(at text "&lt;&lt; Copy"); [ -n "$p" ] && adb shell input tap $p; sleep 6; shot 8-added; G=$(inside); echo "      $G"
+    case "$G" in *outer*otro.txt*inner*d.txt*nuevo.txt*suma.txt*) pass "added inside the inner ZIP, the rest as it was" ;; *) fail "not added" ;; esac
     adb shell ls -a $D /data/data/$PKG/cache | grep -E "om-tmp|archive_edit" && fail "temporary files left" || pass "no temporary files left" ;;
 photos*)
     N=1300; F=/sdcard/om_photos; adb push p.jpg /data/local/tmp/p.jpg >/dev/null; adb shell "mkdir -p $F; cd $F; i=1001; while [ \$i -le 2300 ]; do cp /data/local/tmp/p.jpg f\$i.jpg; i=\$((i+1)); done; ls | wc -l"
@@ -94,6 +98,25 @@ photos*)
     adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; retry f1003.jpg; sleep 3; tap content-desc "More options"; sleep 1; shot 4-menu; echo "      $(texts)"; retry "Select all"; sleep 2; shot 5-all; echo "      $(texts)"
     adb shell input keyevent 3; sleep 3; adb shell input keyevent 187; sleep 3; adb shell input tap $((W/2)) $((H/2)); sleep 4; T=$(texts); echo "      again: $(echo "$T" | cut -c1-200)"; case "$T" in *selected*) pass "the selection is there after leaving the app" ;; *) fail "the selection after leaving the app" ;; esac
     adb shell input keyevent 4; sleep 4; shot 6-list; T=$(texts); echo "      $(echo "$T" | cut -c1-300)"; case "$T" in *1300*|*1,300*) pass "the selection comes back to the list" ;; *) fail "the selection" ;; esac ;;
+outside*)
+    # TG 1677: a touch beside the rename window closed it, and what was typed was lost.
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; adb shell "echo a > $D/viejo.txt"
+    beside() { # beside <name> <text in the window>
+        sleep 2; adb shell input text abc; sleep 1; shot $1-1; adb shell input tap $((W/2)) $((H*7/100)); sleep 2; adb shell input tap 8 $((H*30/100)); sleep 2; shot $1-2
+        case "$(texts)" in *"$2"*abc*|*abc*"$2"*) pass "$1: it stays, with what was typed" ;; *) fail "$1: it closed: $(texts | cut -c1-200)" ;; esac
+        button Cancel; sleep 2; [ -z "$(at resource-id nameEdit)" ] && pass "$1: Cancel closes it" || fail "$1: Cancel does not close it"; }
+    open ""; hold text viejo.txt; retry Rename; beside rename Rename
+    hold text viejo.txt; retry Rename; sleep 2; adb shell input keyevent 4; sleep 1; [ -z "$(at resource-id nameEdit)" ] || adb shell input keyevent 4; sleep 2; [ -z "$(at resource-id nameEdit)" ] && pass "Back closes it" || fail "Back does not close it" ;;
+place*)
+    # Where the rename window is from the moment it can be seen: a recording, one picture per frame.
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; adb shell "echo a > $D/viejo.txt"; adb shell settings put global window_animation_scale 1; adb shell settings put global transition_animation_scale 1; adb shell settings put global animator_duration_scale 1
+    open ""; rec() { adb shell "screenrecord --time-limit 9 --size 540x1200 /data/local/tmp/$1.mp4" & sleep 2; }
+    hold text viejo.txt; p=$(at text Rename); rec 1-rename; adb shell input tap $p; wait; adb pull /data/local/tmp/1-rename.mp4 out/ >/dev/null; shot 1-rename-end; has "the rename window is there" Rename 1
+    button Cancel; sleep 2; hold text viejo.txt; retry Rename; sleep 3; rec 2-back; adb shell input keyevent 4; wait; adb pull /data/local/tmp/2-back.mp4 out/ >/dev/null; shot 2-back-end; button Cancel; sleep 2
+    # Without a keyboard on screen the window has to appear all the same.
+    IME=$(adb shell settings get secure default_input_method | tr -d '\r'); adb shell ime disable $IME; sleep 2; hold text viejo.txt; retry Rename; sleep 3; shot 3-no-keyboard; has "without a keyboard it appears too" viejo.txt 3; [ -n "$(at resource-id nameEdit)" ] && pass "and its field" || fail "no field"; adb shell ime enable $IME; adb shell ime set $IME ;;
+dialogs*)
+    bash create-dialogs-e2e.sh $APK 2>&1 | tee out/dialogs.txt | tail -60 | sed 's/^/      /'; [ ${PIPESTATUS[0]} = 0 ] && pass "the script of the create dialogs" || fail "the script of the create dialogs"; for f in create-dialogs* /tmp/create-dialogs*; do [ -d "$f" ] && cp -r "$f" out/; done ;;
 killed*)
     # The root process is killed in the middle of a copy: the copy has to end, with an error.
     su_; S=/data/local/tmp/omk; adb shell "mkdir -p $S; dd if=/dev/zero of=$S/grande.bin bs=1048576 count=1500 2>/dev/null; chown -R root:root $S; chmod 700 $S; chmod 600 $S/grande.bin; rm -f /sdcard/grande.bin"
