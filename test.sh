@@ -49,6 +49,11 @@ hidden)
         adb shell ls -a /sdcard | grep -q '^.env' && pass "$how: the file is there" || fail "$how: no file"
         adb shell am force-stop $PKG; adb shell grep show_hidden /data/data/$PKG/shared_prefs/${PKG}_preferences.xml | grep -q 'value="true"' && pass "$how: the tap on the notice shows hidden files" || fail "$how: hidden files are still not shown"
         view file:///storage/emulated/0; sleep 5; has "$how: and it is in the list" "|.env|" $how-list; shot $how-list; done ;;
+store)
+    adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG store >/dev/null 2>&1; sleep 9; quiet
+    look() { shot $1; T=$(texts); echo "      $1: $(echo "$T" | cut -c1-900)"; case "$T" in *SHA-256*) fail "$1: SHA-256 is still there" ;; *) pass "$1: no SHA-256" ;; esac; echo "$T" | grep -qE 'v[0-9]+\.[0-9]' && pass "$1: the version is shown" || fail "$1: no version"; }
+    look installed; for n in 1 2 3; do adb shell input swipe 540 1900 540 500 400; sleep 2; look installed-$n; done
+    retry Store; sleep 12; look store; for n in 1 2 3; do adb shell input swipe 540 1900 540 500 400; sleep 2; look store-$n; done ;;
 root*)
     su_; demo_bg() { timeout 30 adb shell am broadcast -a me.zhanghai.android.files.action.DEMO -p $PKG --es action $1 >/dev/null 2>&1; }
     adb shell mkdir -p /sdcard/om_termex; adb push bootstrap.zip /sdcard/om_termex/bootstrap.zip >/dev/null; adb logcat -c
