@@ -3,7 +3,7 @@
 set -u; . ./lib.sh; D=/sdcard/om_rar
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $PART"
 adb root >/dev/null; adb wait-for-device; sleep 3; adb shell setenforce 0
-APK=apks/app-debug.apk; [ "$PART" = rootold ] && APK=old/old.apk
+APK=apks/app-debug.apk; case "$PART" in *old) APK=old/old.apk ;; esac
 adb install -r -t -g $APK >/dev/null || { fail install; end; }
 adb shell settings put global hide_error_dialogs 1; grants; adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
 adb shell "rm -rf $D; mkdir -p $D"
@@ -67,6 +67,49 @@ font)
     menu 7; retry Font; sleep 2; retry Default; sleep 2; adb shell input keyevent 4; sleep 2; shot 7-default; pref | grep -q default && pass "font: back to the default" || fail "font: $(pref)"
     adb install -r -d -t -g old/old.apk >/dev/null || { adb uninstall $PKG; adb install -t -g old/old.apk; grants; adb shell am start -W -n $MAIN >/dev/null; sleep 8; quiet; }
     term 8-old-odd ;;
+chat*)
+    # A chat app gives a file of its own folder by a content address: where does "back" show it?
+    [ "$PART" = chatnoroot ] || su_
+    adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2
+    adb shell screenrecord --time-limit 4 /data/local/tmp/clip.mp4; O=$(adb shell stat -c %u /data/data/com.om.sender | tr -d '\r')
+    for d in "/data/media/0/Android/data/com.om.sender/files" /data/data/com.om.sender/files; do adb shell "cp /data/local/tmp/clip.mp4 '$d/Chat Video/clip.mp4'; chown $O '$d/Chat Video/clip.mp4'; chmod 660 '$d/Chat Video/clip.mp4'; restorecon -R '$d'; ls -la '$d/Chat Video'"; done
+    R=/data/media/0/Android/data/$PKG/files/Recibidos
+    from() { # from <ext|int> <file> <type>: cold, as when the person comes from the chat
+        adb shell "rm -rf $R; am force-stop $PKG"; sleep 1; adb shell am start -W -S -n com.om.sender/.A --es w $1 --es f $2 --es t $3 >/dev/null 2>&1; sleep 9; quiet; shot $1-$2-1
+        [ $2 = dato.xyz ] || { adb shell input keyevent 4; sleep 7; quiet; }; shot $1-$2-2; T=$(texts); N=$(adb shell "ls $R 2>/dev/null" | tr -d '\r' | tr '\n' ' ')
+        case "$PART" in chatroot*) case "$T" in *vecino-$1*) [ -z "$N" ] && pass "$1 $2: its real folder, and no copy" || fail "$1 $2: a copy was made: $N" ;; *) fail "$1 $2: not its folder (copies: $N): $(echo "$T" | cut -c1-400)" ;; esac ;;
+        *) [ -n "$N" ] && pass "$1 $2: a copy, as before: $N" || fail "$1 $2: no copy: $(echo "$T" | cut -c1-400)" ;; esac; }
+    for w in int ext; do from $w clip.mp4 video/mp4; from $w carta.txt text/plain; from $w dato.xyz application/octet-stream; done ;;
+private)
+    su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
+    adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf
+    for f in prueba.dex privado.pdf privado.docx; do adb push $f /data/local/tmp/ >/dev/null; done; O=$(adb shell stat -c %u /data/data/com.om.sender | tr -d '\r')
+    adb shell "mkdir -p $X; for f in prueba.dex privado.pdf privado.docx letra.ttf; do cp /data/local/tmp/\$f $X/; done; chown -R $O:$O $X; chmod 700 $X; chmod 640 $X/*; restorecon -R $X; ls -laZ $X"
+    dir() { adb shell am force-stop $PKG; sleep 1; view "file://$1"; sleep 7; quiet; }
+    dir $X; has "the folder is listed with root" privado.pdf 0-dir; shot 0-dir
+    retry privado.pdf; sleep 5; shot 1-pdf; T=$(texts); case "$T" in *Failed*|*privado.docx*) fail "the PDF does not open: $T" ;; *"1 / 1"*|*1/1*|*privado.pdf*) pass "the PDF opens" ;; *) fail "PDF: $T" ;; esac
+    dir $X; retry privado.docx; sleep 7; shot 2-docx; has "the document opens" "texto de root" 2-docx
+    dir $X; retry letra.ttf; sleep 4; shot 3-font
+    B=$(adb shell "md5sum $X/prueba.dex; stat -c '%u:%g %a %C' $X/prueba.dex" | tr -d '\r'); echo "      $B"
+    dir $X; retry prueba.dex; sleep 4; shot 4-dex; p=$(at resource-id btnModeEditorPlus); adb shell input tap $p; sleep 6; shot 5-editor
+    for f in com om sender com.om.sender; do tap text $f && sleep 1; done; shot 6-classes; hold text P; sleep 1; shot 7-menu; retry "Delete class"; button Delete; sleep 4; shot 8-deleted; echo "      $(texts | cut -c1-300)"
+    p=$(at resource-id action_save); [ -n "$p" ] && adb shell input tap $p || { tap content-desc "More options"; tap text Save; }; sleep 1; shot 9-saved; sleep 4
+    adb pull $X/prueba.dex out/after.dex >/dev/null; A=$(adb shell "md5sum $X/prueba.dex; stat -c '%u:%g %a %C' $X/prueba.dex" | tr -d '\r'); echo "      $A"; BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+    $BT/dexdump out/after.dex | grep 'Class descriptor' | tee out/classes.txt; grep -q 'sender/A;' out/classes.txt && ! grep -q 'sender/P;' out/classes.txt && pass "the DEX of the root folder is changed" || fail "the DEX is as it was"
+    [ "$(echo "$B" | tail -1)" = "$(echo "$A" | tail -1)" ] && pass "it keeps its owner, permissions and context" || fail "owner: $B -> $A"
+    adb shell ls -a $X | grep om-tmp && fail "a temporary file was left" ;;
+guard)
+    su_; adb shell 'mkdir -p /data/adb/om; chmod 777 /data/adb; chmod 777 /data/adb/om'; adb push prueba.dex /data/adb/om/ >/dev/null; adb shell 'chown root:root /data/adb/om/prueba.dex; chmod 600 /data/adb/om/prueba.dex; chmod 700 /data/adb/om /data/adb'
+    dir() { adb shell am force-stop $PKG; sleep 1; view "file://$1"; sleep 7; quiet; }
+    edit() { dir /data/adb/om; retry prueba.dex; sleep 4; p=$(at resource-id btnModeEditorPlus); adb shell input tap $p; sleep 6; for f in com om sender com.om.sender; do tap text $f && sleep 1; done; hold text P; retry "Delete class"; button Delete; sleep 4; p=$(at resource-id action_save); [ -n "$p" ] && adb shell input tap $p || { tap content-desc "More options"; tap text Save; }; sleep 1; shot $1; sleep 5; adb shell md5sum /data/adb/om/prueba.dex | cut -d' ' -f1; }
+    M=$(md5sum prueba.dex | cut -d' ' -f1); N=$(edit 1-refused | tail -1); [ "$N" = "$M" ] && pass "DFRoot: the DEX of /data/adb is not written" || fail "DFRoot let it: $M $N"; adb shell ls -a /data/adb/om
+    wipe() { # wipe <folder> <name> <Delete|Rename>
+        dir $1; hold text $2; sleep 1; shot "wipe-$2-$3-menu"; retry $3; sleep 3; shot "wipe-$2-$3"; T=$(texts); [ $3 = Rename ] && { adb shell input text x; sleep 1; button OK || button Rename; sleep 3; shot "wipe-$2-$3-2"; T=$(texts); }; case "$T" in *"Dead Man Protection"*) pass "Dead Man: $3 $1$2 is stopped" ;; *) fail "$3 $1$2: $(echo "$T" | cut -c1-400)" ;; esac; }
+    wipe / data Delete; wipe /data/ app Delete; wipe /data/ data Rename
+    # ordinary work goes on as always
+    adb shell 'mkdir -p /data/local/tmp/normal; echo a > /data/local/tmp/normal/a.txt; chmod 777 /data/local/tmp/normal'; dir /data/local/tmp; hold text normal; retry Delete; sleep 3; shot normal; T=$(texts); case "$T" in *"Dead Man"*|*DirtyFlag*) fail "an ordinary folder is stopped: $T" ;; *) button Delete || button OK; sleep 5; adb shell ls /data/local/tmp/normal 2>&1 | grep -q 'No such' && pass "an ordinary folder is deleted with root" || fail "not deleted: $(texts | cut -c1-300)" ;; esac
+    printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><boolean name="dfroot_explicitly_disabled" value="true" /></map>\n' > d.xml; adb shell am force-stop $PKG; adb push d.xml /data/data/$PKG/shared_prefs/dead_man_prefs.xml >/dev/null; adb shell "chown \$(stat -c %u:%g /data/data/$PKG) /data/data/$PKG/shared_prefs/dead_man_prefs.xml; chmod 660 /data/data/$PKG/shared_prefs/dead_man_prefs.xml"
+    N=$(edit 2-allowed | tail -1); [ "$N" != "$M" ] && pass "with DFRoot protection off it is written" || fail "off, and still not written" ;;
 store)
     adb shell am start -W -n $MAIN --es SHOW_DEMO_DIALOG store >/dev/null 2>&1; sleep 9; quiet
     look() { shot $1; T=$(texts); echo "      $1: $(echo "$T" | cut -c1-900)"; case "$T" in *SHA-256*) fail "$1: SHA-256 is still there" ;; *) pass "$1: no SHA-256" ;; esac; echo "$T" | grep -qE 'v[0-9]+\.[0-9]' && pass "$1: the version is shown" || fail "$1: no version"; }

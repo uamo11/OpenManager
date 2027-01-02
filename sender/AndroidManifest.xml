@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.om.sender" android:versionCode="1" android:versionName="1">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33"/>
+<application android:label="Sender" android:debuggable="true">
+<activity android:name=".A" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+<provider android:name=".P" android:authorities="com.om.sender.provider" android:exported="false" android:grantUriPermissions="true"/>
+</application></manifest>
