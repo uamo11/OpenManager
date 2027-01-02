@@ -67,6 +67,32 @@ font)
     menu 7; retry Font; sleep 2; retry Default; sleep 2; adb shell input keyevent 4; sleep 2; shot 7-default; pref | grep -q default && pass "font: back to the default" || fail "font: $(pref)"
     adb install -r -d -t -g old/old.apk >/dev/null || { adb uninstall $PKG; adb install -t -g old/old.apk; grants; adb shell am start -W -n $MAIN >/dev/null; sleep 8; quiet; }
     term 8-old-odd ;;
+nested*)
+    # TG 1664: a file of a ZIP that is inside another ZIP
+    mkdir -p n/1 n/o; cd n; echo uno > 1/b.txt; echo dos > 1/c.txt; echo tres > 1/d.txt; zip -qr 1.zip 1; echo fuera > o/otro.txt; zip -qr 2.zip 1.zip o; cp 2.zip ../2.zip; cd ..
+    inside() { adb pull $D/2.zip got.zip >/dev/null 2>&1; python3 -I -c '
+import zipfile,io
+z=zipfile.ZipFile("got.zip"); assert z.testzip() is None; i=zipfile.ZipFile(io.BytesIO(z.read("1.zip"))); assert i.testzip() is None
+print("outer",sorted(z.namelist()),z.read("o/otro.txt"),"inner",sorted((n,i.read(n)) for n in i.namelist()))'; }
+    adb push 2.zip $D/ >/dev/null; echo "      before: $(inside)"
+    open ""; retry 2.zip; sleep 2; retry 1.zip; sleep 2; retry 1; sleep 2; shot 1-inside; hold text c.txt; shot 2-menu
+    retry Delete; sleep 2; shot 3-asks; button OK || button Delete || tap text OK; sleep 5; shot 4-deleted; G=$(inside); echo "      $G"
+    case "$G" in *c.txt*|"") fail "c.txt is still inside" ;; *b.txt*) pass "deleted inside the inner ZIP, the rest as it was" ;; *) fail "something else is gone" ;; esac
+    case "$(texts)" in *"|c.txt|"*) fail "the list still shows it" ;; *"|b.txt|"*) pass "and the list shows it" ;; *) fail "the list: $(texts | cut -c1-300)" ;; esac
+    hold text b.txt; retry Rename; sleep 2; adb shell input keyevent 123; for _ in 1 2 3 4 5 6; do adb shell input keyevent 67; done; adb shell input text nuevo.txt; sleep 1; shot 5-rename; button OK || tap text OK; sleep 5; shot 6-renamed; G=$(inside); echo "      $G"
+    case "$G" in *nuevo.txt*) pass "renamed inside the inner ZIP" ;; *) fail "not renamed" ;; esac
+    adb shell ls -a $D /data/data/$PKG/cache | grep -E "om-tmp|archive_edit" && fail "temporary files left" || pass "no temporary files left" ;;
+photos*)
+    N=1300; F=/sdcard/om_photos; adb push p.jpg /data/local/tmp/p.jpg >/dev/null; adb shell "mkdir -p $F; cd $F; i=1001; while [ \$i -le 2300 ]; do cp /data/local/tmp/p.jpg f\$i.jpg; i=\$((i+1)); done; ls | wc -l"
+    adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; shot 1-list
+    retry f1003.jpg; sleep 4; shot 2-open; T=$(texts); echo "      $T"; case "$T" in *1300*|*1,300*) pass "the viewer has all the pictures" ;; *) fail "the viewer: $T" ;; esac
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+    for _ in 1 2; do adb shell input swipe $((W*9/10)) $((H/2)) $((W/10)) $((H/2)) 150; sleep 1; done; T=$(texts); echo "      after two: $T"; case "$T" in *f1005.jpg*) pass "swiping goes on" ;; *) fail "swiping" ;; esac
+    # The system closes the app and the person comes back: the same picture.
+    adb shell input keyevent 3; sleep 3; adb shell am kill $PKG; sleep 2; adb shell pidof $PKG && echo "      it was not closed"; adb shell input keyevent 187; sleep 3; adb shell input tap $((W/2)) $((H/2)); sleep 7; quiet; shot 3-back; T=$(texts); echo "      back: $T"; case "$T" in *f1005.jpg*) pass "after the system closed it: the same picture" ;; *) fail "after the system closed it" ;; esac
+    # All of them selected: too long for an intent
+    adb shell am force-stop $PKG; sleep 1; view file:///storage/emulated/0/om_photos; sleep 9; quiet; retry f1003.jpg; sleep 3; tap content-desc "More options"; sleep 1; shot 4-menu; echo "      $(texts)"; retry "Select all"; sleep 2; shot 5-all; echo "      $(texts)"
+    adb shell input keyevent 3; sleep 3; adb shell am start -n $MAIN >/dev/null 2>&1; sleep 3; echo "      again: $(texts | cut -c1-200)"; adb shell input keyevent 4; sleep 4; shot 6-list; T=$(texts); echo "      $(echo "$T" | cut -c1-300)"; case "$T" in *1300*|*1,300*) pass "the selection comes back to the list" ;; *) fail "the selection" ;; esac ;;
 chat*)
     # A chat app gives a file of its own folder by a content address: where does "back" show it?
     [ "$PART" = chatnoroot ] || su_

@@ -9,9 +9,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {api: '34', part: guard}
-        - {api: '33', part: guard}
-        - {api: '30', part: guard}
+        - {api: '34', part: nested}
+        - {api: '30', part: nested}
+        - {api: '34', part: nestedold}
+        - {api: '34', part: photos}
+        - {api: '30', part: photos}
+        - {api: '34', part: photosold}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-java@v4
@@ -29,6 +32,9 @@ jobs:
           bash build-sender.sh
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
           $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android23-clang -O2 -o su omsu.c ;;
+        nested*|photos*)
+          case "${{ matrix.part }}" in *old) gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;; esac
+          convert -size 320x240 xc:orange p.jpg || python3 -m pip install -q pillow && [ -f p.jpg ] || python3 -c "from PIL import Image; Image.new('RGB',(320,240),'orange').save('p.jpg')" ;;
         root*)
           gh release download v3.8.45 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk
           curl -fsSL --retry 3 -o bootstrap.zip https://github.com/termux/termux-packages/releases/latest/download/bootstrap-x86_64.zip
