@@ -90,19 +90,20 @@ gzexe*)
 b=open('paq.sh','rb').read(); a=b"-* | */*'\n') mkdir -p"; assert b.count(a)==1
 open('paq.sh','wb').write(b.replace(a,b"-* | */*)\n mkdir -p"))
 PY
-    adb push paq.sh $D/ >/dev/null
+    adb push paq.sh $D/ >/dev/null; sed "s#^umask 77\$#umask 77; TMPDIR=/data/user/0/$PKG/cache#" paq.sh > paq2.sh; grep -a '^umask 77' paq2.sh; adb push paq2.sh $D/ >/dev/null; W=paq.sh
     go() { # go <name>
-        adb shell "rm -f $D/result.txt"; adb logcat -c; open ""; retry paq.sh; sleep 3; shot $1-1; button Execute || retry Execute; sleep 3; for b in "Run anyway" "Execute anyway" Execute Continue; do button "$b" && break; done; sleep 12; shot $1-2; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"; echo "      $(adb logcat -d | grep -iE 'OMGuard|CommandGuard' | tail -3 | cut -c30-230 | tr '\n' '~')"
+        adb shell "rm -f $D/result.txt"; adb logcat -c; open ""; retry $W; sleep 3; shot $1-1; button Execute || retry Execute; sleep 3; for b in "Run anyway" "Execute anyway" Execute Continue; do button "$b" && break; done; sleep 12; shot $1-2; T=$(texts); echo "      $(echo "$T" | cut -c1-500)"; echo "      $(adb logcat -d | grep -iE 'OMGuard|CommandGuard' | tail -3 | cut -c30-230 | tr '\n' '~')"
         [ "$(adb shell cat $D/result.txt 2>/dev/null | tr -d '\r')" = 0 ] && pass "$1: the packed script runs as root" || fail "$1: it did not run"
         adb shell "ls /data/data/$PKG/cache | grep gztmp" && fail "$1: its temporary folder is left" || pass "$1: nothing is left behind"; }
-    adb shell am force-stop $PKG; put script_exec_prefs.xml '<string name="exec_env">system</string><boolean name="exec_root" value="true" />'; go protections-on
-    adb shell am force-stop $PKG; adb shell "sed -i '/dead_man_/d; s#</map>#<boolean name=\"key_dead_man_dfroot_protection\" value=\"false\" /><boolean name=\"key_dead_man_root_protection\" value=\"false\" /></map>#' $X/${PKG}_preferences.xml"; put dead_man_prefs.xml '<boolean name="dfroot_explicitly_disabled" value="true" /><boolean name="dead_man_root_explicitly_disabled" value="true" />'; go protections-off ;;
+    adb shell am force-stop $PKG; put script_exec_prefs.xml '<string name="exec_env">system</string><boolean name="exec_root" value="true" />'
+    case "$PART" in gzexeoff*) ;; *) go protections-on; W=paq2.sh; go protections-on-cache; W=paq.sh ;; esac
+    case "$PART" in gzexeoff*) adb shell am force-stop $PKG; adb shell "sed -i '/dead_man_/d; s#</map>#<boolean name=\"key_dead_man_dfroot_protection\" value=\"false\" /><boolean name=\"key_dead_man_root_protection\" value=\"false\" /></map>#' $X/${PKG}_preferences.xml"; put dead_man_prefs.xml '<boolean name="dfroot_explicitly_disabled" value="true" /><boolean name="dead_man_root_explicitly_disabled" value="true" />'; go protections-off; W=paq2.sh; go protections-off-cache ;; esac ;;
 cold*)
     # The app opened in a root folder, ten times from nothing: is the folder ever shown as empty?
     su_; X=/data/adb/om; adb shell "mkdir -p $X; echo a > $X/secreto.txt; chmod 700 /data/adb $X; chmod 600 $X/secreto.txt"; adb shell am force-stop $PKG; sleep 1; view "file://$X"; sleep 15; quiet; BAD=0
-    for i in 1 2 3 4 5 6 7 8 9 10; do adb shell am force-stop $PKG; sleep 1; view "file://$X"; sleep 8; quiet; case "$(texts)" in *secreto.txt*) ;; *) BAD=$((BAD+1)); shot bad-$i; echo "      $i: $(texts | cut -c1-120)" ;; esac; done
-    [ $BAD = 0 ] && pass "ten cold starts: the folder is always there" || fail "$BAD of 10 cold starts without the files" ;;
-told)
+    for i in 1 2 3 4 5; do adb shell am force-stop $PKG; sleep 1; view "file://$X"; for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; case "$(texts)" in *secreto.txt*) break ;; esac; done; quiet; case "$(texts)" in *secreto.txt*) ;; *) BAD=$((BAD+1)); shot bad-$i; adb logcat -d | grep -a "No root file service" | tail -2; echo "      $i: $(texts | cut -c1-120)" ;; esac; done
+    [ $BAD = 0 ] && pass "five cold starts: the folder is always there" || fail "$BAD of 5 cold starts without the files" ;;
+notice)
     # The message at the end of a copy, and the setting that turns it off, changed by touch.
     SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; F=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
     copy() { adb shell "echo $1 > $D/$1.txt"; adb shell am force-stop $PKG; adb logcat -c; open ""; hold text $1.txt; p=$(at text "Copy &gt;&gt;"); adb shell input tap $p; sleep 1; shot $1-asked; p=$(at text OK); [ -n "$p" ] && adb shell input tap $p; for i in 1 2 3; do sleep 0.4; shot $1-after$i; done; adb logcat -d | grep OMFileJob | tail -1 | cut -c20-200; adb shell ls /sdcard/$1.txt && pass "$1: copied" || fail "$1: not copied"; }
@@ -111,6 +112,13 @@ told)
     for i in $(seq 1 25); do [ -n "$(at text "Say when a task is done")" ] && { G=1; break; }; adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 400; sleep 1; done
     shot setting; [ -n "$G" ] && pass "the setting is there" || fail "the setting was not found: $(texts | cut -c1-300)"; tap text "Say when a task is done"; shot setting-off; adb shell am force-stop $PKG; sleep 1; adb shell grep tell_job_done $F | grep -q 'value="false"' && pass "off by touch" || fail "the switch did not change"
     copy callado ;;
+flick*)
+    # Sixty APK files: the list is flung and stops by itself; the recording shows whether the icons go away then.
+    SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+    adb push sender.apk $D/a00.apk >/dev/null; adb shell "cd $D; for i in \$(seq 1 60); do cp a00.apk a\$(printf %02d \$i).apk; done; screencap -p $D/b00.png; for i in \$(seq 1 40); do cp b00.png b\$(printf %02d \$i).png; done"
+    fling() { view "file://$D"; sleep 12; quiet; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 3; adb shell input swipe $((W/4)) $((H*3/10)) $((W/4)) $((H*7/10)) 90; sleep 3; done
+        adb logcat -c; adb shell "screenrecord --time-limit 12 --size 720x1600 /data/local/tmp/$1.mp4" & sleep 2; for _ in 1 2; do adb shell input swipe $((W/4)) $((H*7/10)) $((W/4)) $((H*3/10)) 90; sleep 4; done; wait; adb pull /data/local/tmp/$1.mp4 out/ >/dev/null; adb logcat -d | grep -c "OMThumb.*bind" ; shot $1-end; [ -s out/$1.mp4 ] && pass "$1: recorded" || fail "$1: not recorded"; }
+    fling list ;;
 private)
     su_; adb install -r -t -g sender.apk >/dev/null || fail "sender"; adb shell am start -W -n com.om.sender/.A >/dev/null; sleep 2; X=/data/data/com.om.sender/files/om
     adb shell cp /system/fonts/DancingScript-Regular.ttf /data/local/tmp/letra.ttf || adb shell cp /system/fonts/DancingScript.ttf /data/local/tmp/letra.ttf

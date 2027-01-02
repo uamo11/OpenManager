@@ -15,10 +15,18 @@ jobs:
         - {api: '34', part: guard}
         - {api: '34', part: gzexe}
         - {api: '34', part: gzexeold}
+        - {api: '34', part: gzexeoff}
+        - {api: '34', part: gzexeoffold}
         - {api: '34', part: cold}
+        - {api: '34', part: coldb}
+        - {api: '34', part: notice}
+        - {api: '34', part: flick}
         - {api: '34', part: coldold}
+        - {api: '34', part: coldbold}
         - {api: '30', part: cold}
+        - {api: '30', part: coldb}
         - {api: '30', part: coldold}
+        - {api: '30', part: coldbold}
         - {api: '30', part: chatroot}
         - {api: '30', part: private}
     steps:
@@ -33,7 +41,7 @@ jobs:
         case ${{ matrix.part }} in
         font)
           gh release download v3.8.46 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk ;;
-        chat*|private*|guard|gzexe*|cold*)
+        chat*|private*|guard|gzexe*|cold*|flick*)
           case "${{ matrix.part }}" in *old) OLD=1 ;; *) OLD= ;; esac; [ -z "$OLD" ] || { gh release download v3.8.47 -R uamo11/OpenManager -p '*debug.apk' -D old; mv old/*.apk old/old.apk; }
           bash build-sender.sh
           NDK=${ANDROID_NDK_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -1)}
