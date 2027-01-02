@@ -74,7 +74,7 @@ nested*)
 import zipfile,io
 z=zipfile.ZipFile("got.zip"); assert z.testzip() is None; i=zipfile.ZipFile(io.BytesIO(z.read("1.zip"))); assert i.testzip() is None
 print("outer",sorted(z.namelist()),z.read("o/otro.txt"),"inner",sorted((n,i.read(n)) for n in i.namelist()))'; }
-    adb shell 'rmdir /sdcard/* 2>/dev/null; echo nuevo > /sdcard/suma.txt'
+    adb shell 'rmdir /sdcard/* 2>/dev/null; mkdir -p /sdcard/om_rar; echo nuevo > /sdcard/suma.txt'
     adb push 2.zip $D/ >/dev/null; echo "      before: $(inside)"
     open ""; retry 2.zip; sleep 2; retry 1.zip; sleep 2; retry 1; sleep 2; shot 1-inside; hold text c.txt; shot 2-menu
     retry Delete; sleep 2; shot 3-asks; button OK || button Delete || tap text OK; sleep 5; shot 4-deleted; G=$(inside); echo "      $G"
