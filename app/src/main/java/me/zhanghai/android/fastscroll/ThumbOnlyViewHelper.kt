@@ -17,10 +17,10 @@ import androidx.recyclerview.widget.RecyclerView
  * the shown thumb never reach the scroller, so they scroll the list as usual.
  */
 class ThumbOnlyViewHelper private constructor(
-    private val delegate: RecyclerViewHelper
+    private val delegate: FastScroller.ViewHelper
 ) : FastScroller.ViewHelper by delegate {
 
-    constructor(view: RecyclerView) : this(RecyclerViewHelper(view, null))
+    constructor(view: RecyclerView) : this(RowProgressViewHelper(view))
 
     override fun addOnTouchEventListener(onTouchEvent: Predicate<MotionEvent>) {
         var gestureOnThumb = false

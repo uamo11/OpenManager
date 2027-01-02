@@ -396,6 +396,9 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
             if (isShizukuAvailable) {
                 optionsList.add(ApkFunctionOption(getString(R.string.om_apk_install_shizuku), R.drawable.ic_shizuku, Color.parseColor("#1565C0")))
             }
+            if (isRootAvailable || isShizukuAvailable) {
+                optionsList.add(ApkFunctionOption(getString(R.string.om_install_users_title), R.drawable.ic_apps_white_24dp, Color.parseColor("#26A69A")))
+            }
             optionsList.addAll(listOf(
                 ApkFunctionOption(getString(R.string.om_app_view_components), R.drawable.ic_apps_white_24dp, Color.parseColor("#42A5F5")),
                 ApkFunctionOption(getString(R.string.om_app_view_manifest), R.drawable.document_icon_white_24dp, Color.parseColor("#FFCA28")),
@@ -445,6 +448,11 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                         getString(R.string.install_root) -> {
                             dialog.dismissSafely()
                             listener.installApkWithRoot(file)
+                        }
+                        getString(R.string.om_install_users_title) -> {
+                            val hostActivity = activity as? FragmentActivity
+                            dialog.dismissSafely()
+                            if (hostActivity != null) InstallForUsers.show(hostActivity, file)
                         }
                         getString(R.string.om_apk_install_shizuku) -> {
                             val hostActivity = activity as? FragmentActivity

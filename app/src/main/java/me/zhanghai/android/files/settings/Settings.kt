@@ -284,6 +284,12 @@ object Settings {
         R.array.pref_default_value_file_tools_hidden
     )
 
+    /** The order of the menu of a file, empty for the usual one; see FileMenuOrder. */
+    val FILE_MENU_ORDER: SettingLiveData<String> = StringSettingLiveData(
+        R.string.pref_key_file_menu_order,
+        R.string.pref_default_value_file_menu_order
+    )
+
     /** OM's own touch vibrations (selecting, long presses); see Haptics. */
     val VIBRATE_ON_TOUCH: SettingLiveData<Boolean> = BooleanSettingLiveData(
         R.string.pref_key_vibrate_on_touch,
@@ -566,9 +572,10 @@ object Settings {
             R.bool.pref_default_value_auto_check_updates
         )
 
-    val recycleBinDirectory: Path
+    /** The folder of the app in the storage: the one chosen, or OM2. */
+    val openManagerDirectory: String
         get() {
-            val base = CUSTOM_OPENMANAGER_DIR.valueCompat.let {
+            return CUSTOM_OPENMANAGER_DIR.valueCompat.let {
                 if (it.startsWith("/sdcard")) {
                     @Suppress("DEPRECATION")
                     it.replaceFirst("/sdcard", Environment.getExternalStorageDirectory().absolutePath)
@@ -577,6 +584,8 @@ object Settings {
                     it.ifEmpty { Environment.getExternalStorageDirectory().absolutePath + "/OM2" }
                 }
             }
-            return Paths.get(base, ".recycle")
         }
+
+    val recycleBinDirectory: Path
+        get() = Paths.get(openManagerDirectory, ".recycle")
 }

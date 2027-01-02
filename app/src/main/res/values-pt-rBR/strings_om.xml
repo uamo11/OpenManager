@@ -2496,7 +2496,7 @@
     <string name="om_bookmark_exists">Esta pasta já está nos seus favoritos</string>
     <string name="om_bookmark_added_hint">Favorito adicionado. Deslize para cima na barra inferior para ver seus favoritos.</string>
     <string name="om_stats_folders_files">Pastas: %1$d  Arquivos: %2$d</string>
-    <string name="om_stats_disk">Disco: %1$s/%2$s</string>
+    <string name="om_stats_disk">Livre: %1$s/%2$s</string>
     <string name="om_props_folders_files_size">Pastas: %1$d · Arquivos: %2$d (%3$s)</string>
     <string name="om_all_files_access_message">O OpenManager precisa de acesso a todos os arquivos para gerenciar, copiar, mover, criar e editar os arquivos do seu dispositivo.</string>
     <string name="om_grant_permission">Conceder permissão</string>

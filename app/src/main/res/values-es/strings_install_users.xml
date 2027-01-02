@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_install_users_title">Instalar para otros usuarios</string>
+    <string name="om_install_users_this_format">Este: %1$s</string>
+    <string name="om_install_users_unknown">No se han podido leer los usuarios del teléfono</string>
+</resources>

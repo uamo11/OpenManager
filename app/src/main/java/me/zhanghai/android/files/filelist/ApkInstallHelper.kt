@@ -135,9 +135,9 @@ object ApkInstallHelper {
      * The user of Android that OpenManager runs for. Without it `pm` installs for all of them: work
      * profiles, second spaces and cloned apps too (#73).
      */
-    private fun currentUser(): Int = android.os.Process.myUid() / 100_000
+    internal fun currentUser(): Int = android.os.Process.myUid() / 100_000
 
-    private fun userFlag(): String = "--user ${currentUser()} "
+    private fun userFlag(user: Int): String = "--user $user "
 
     /** Runs [install], after asking when Settings say so and [installer] would not ask by itself. */
     fun confirmInstall(context: Context, fileName: String, installer: Installer, install: () -> Unit) {
@@ -371,6 +371,7 @@ object ApkInstallHelper {
         context: Context,
         archiveFile: File,
         isRoot: Boolean,
+        user: Int,
         shellExec: (String) -> Triple<Boolean, String, Int>
     ): Pair<Boolean, String> {
         val (extractDir, extractedFiles) = try {
@@ -404,7 +405,7 @@ object ApkInstallHelper {
                 sdkInt = Build.VERSION.SDK_INT,
                 asPlay = installAsPlay(),
                 installer = installerPackage(),
-                user = currentUser()
+                user = user
             )
             val fullScript = buildString {
                 append(copyCommands.joinToString(" && "))
@@ -431,10 +432,11 @@ object ApkInstallHelper {
 
     suspend fun installApkWithRoot(
         context: Context,
-        apkFile: File
+        apkFile: File,
+        user: Int = currentUser()
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         if (isSplitApkArchiveFile(apkFile)) {
-            return@withContext installSplitBundleViaShell(context, apkFile, isRoot = true) { script ->
+            return@withContext installSplitBundleViaShell(context, apkFile, isRoot = true, user = user) { script ->
                 try {
                     val result = Shell.cmd(script.inSubshell()).exec()
                     val out = (result.out + result.err).joinToString("\n").trim()
@@ -450,7 +452,7 @@ object ApkInstallHelper {
         val grantPermFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) "-g " else ""
         val bypassLowTargetFlag = if (Build.VERSION.SDK_INT >= 34) "--bypass-low-target-sdk-block " else ""
         // Flags: -r (replace existing), -d (allow downgrade), -t (allow test packages), -g (grant permissions)
-        val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${userFlag()}${targetTmpPath.escapeShellArg()}"
+        val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${userFlag(user)}${targetTmpPath.escapeShellArg()}"
 
         val script = forItself(context, apkFile, buildApkPmScript(apkFile.absolutePath, targetTmpPath, installCmd))
 
@@ -474,7 +476,8 @@ object ApkInstallHelper {
 
     suspend fun installWithRoot(
         context: Context,
-        file: FileItem
+        file: FileItem,
+        user: Int = currentUser()
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val path = file.path
         val tempInCache = if (!path.isLinuxPath) {
@@ -489,7 +492,7 @@ object ApkInstallHelper {
 
         try {
             val targetFile = tempInCache ?: path.toFile()
-            installApkWithRoot(context, targetFile)
+            installApkWithRoot(context, targetFile, user)
         } finally {
             tempInCache?.delete()
         }
@@ -497,14 +500,15 @@ object ApkInstallHelper {
 
     suspend fun installApkWithShizuku(
         context: Context,
-        apkFile: File
+        apkFile: File,
+        user: Int = currentUser()
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         if (!ShizukuManager.ready()) {
             return@withContext false to context.getString(R.string.om_install_shizuku_not_ready)
         }
 
         if (isSplitApkArchiveFile(apkFile)) {
-            return@withContext installSplitBundleViaShell(context, apkFile, isRoot = false) { script ->
+            return@withContext installSplitBundleViaShell(context, apkFile, isRoot = false, user = user) { script ->
                 try {
                     val result = ShizukuShell.exec(script, timeoutSeconds = 120)
                     val out = (result.out + "\n" + result.err).trim()
@@ -519,7 +523,7 @@ object ApkInstallHelper {
 
         val grantPermFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) "-g " else ""
         val bypassLowTargetFlag = if (Build.VERSION.SDK_INT >= 34) "--bypass-low-target-sdk-block " else ""
-        val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${userFlag()}${targetTmpPath.escapeShellArg()}"
+        val installCmd = "pm install -r -d -t $grantPermFlag$bypassLowTargetFlag${playInstallerFlag()}${userFlag(user)}${targetTmpPath.escapeShellArg()}"
 
         val script = forItself(context, apkFile, buildApkPmScript(apkFile.absolutePath, targetTmpPath, installCmd))
 
@@ -543,7 +547,8 @@ object ApkInstallHelper {
 
     suspend fun installWithShizuku(
         context: Context,
-        file: FileItem
+        file: FileItem,
+        user: Int = currentUser()
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         if (!ShizukuManager.ready()) {
             return@withContext false to context.getString(R.string.om_install_shizuku_not_ready)
@@ -562,7 +567,7 @@ object ApkInstallHelper {
 
         try {
             val targetFile = tempInCache ?: path.toFile()
-            installApkWithShizuku(context, targetFile)
+            installApkWithShizuku(context, targetFile, user)
         } finally {
             tempInCache?.delete()
         }

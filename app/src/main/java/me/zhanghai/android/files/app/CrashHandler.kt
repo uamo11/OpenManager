@@ -167,7 +167,7 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
                 Log.i(TAG, "Log successfully written to: ${file.absolutePath}")
 
                 // Also maintain a copy in the base OpenManager directory for immediate visibility
-                val baseDir = File("/storage/emulated/0/OM2")
+                val baseDir = File(baseDirectory())
                 if (baseDir.exists() && baseDir.canWrite() && targetDir != baseDir) {
                     val directFile = File(baseDir, fileName)
                     FileWriter(directFile).use { writer ->
@@ -226,8 +226,9 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
         }
     }
 
-    fun ensureLogsDirectory(): File? {
-        val basePath = try {
+    /** The folder of the app in the storage: the one chosen, or OM2. */
+    private fun baseDirectory(): String =
+        try {
             val sp = PreferenceManager.getDefaultSharedPreferences(app)
             val custom = sp.getString("key_custom_openmanager_dir", null)
             if (!custom.isNullOrBlank()) {
@@ -244,6 +245,8 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
             "/storage/emulated/0/OM2"
         }
 
+    fun ensureLogsDirectory(): File? {
+        val basePath = baseDirectory()
         val candidates = listOf(
             File(basePath, "logs"),
             File("/storage/emulated/0/OM2/logs"),

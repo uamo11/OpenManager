@@ -79,6 +79,7 @@ object MtFileMenuHelper {
         val dialog = AppCompatDialog(context)
         dialog.supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_mt_file_menu, null)
+        FileMenuOrder.applyTo(view)
         dialog.setContentView(view)
         dialog.bindToLifecycle(fragment.viewLifecycleOwner)
         // Before the palette, which recolors these rows like the ones in the layout.

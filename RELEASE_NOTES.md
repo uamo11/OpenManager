@@ -1,3 +1,15 @@
+# OpenManager v3.8.52: Shizuku sin cierres y APK para otros usuarios
+
+### 🛠️ Arreglos
+- **Entrar en `Android/data` con Shizuku ya no cierra la app** en los teléfonos en que Shizuku tarda en responder.
+- **La barra de desplazamiento ya no salta** en carpetas con nombres de una y de dos líneas, y llega hasta el final.
+- **«Ordenar menú de archivos», en Ajustes, ya funciona**: mantén pulsada una opción y arrástrala. Antes no hacía nada.
+- **Las actualizaciones se descargan en la carpeta que elegiste para OpenManager**, y no en `OM2`.
+
+### ✨ Novedades
+- **Instalar un APK para otros usuarios del teléfono**: perfil de trabajo, segundo espacio o apps clonadas. Está en los tres puntos del APK y necesita root o Shizuku. Lo normal sigue siendo instalar solo para ti.
+- **El espacio de la barra de arriba dice «Libre»**, para no confundirlo con el usado.
+
 # OpenManager v3.8.51: el firewall bloquea de verdad
 
 ### 🛡️ Listas del firewall

@@ -364,9 +364,11 @@ object UpdateChecker {
             val currentVersionCode = BuildConfig.VERSION_CODE.toLong()
             val now = System.currentTimeMillis()
             val updatesDirs = listOf(
+                chosenUpdatesDir(),
+                // Of before choosing another folder.
                 File("/storage/emulated/0/OM2/updates"),
                 File(context.cacheDir, "updates")
-            )
+            ).distinct()
 
             var clearedPending = false
             for (dir in updatesDirs) {
@@ -1156,8 +1158,10 @@ object UpdateChecker {
         }
     }
 
+    private fun chosenUpdatesDir(): File = File(Settings.openManagerDirectory, "updates")
+
     private fun resolveUpdatesDir(context: Context): File {
-        val baseDir = File("/storage/emulated/0/OM2/updates")
+        val baseDir = chosenUpdatesDir()
         return if (baseDir.exists() || baseDir.mkdirs()) {
             baseDir
         } else {
@@ -1187,6 +1191,7 @@ object UpdateChecker {
         val fileName = releaseInfo.targetAsset.name
         val expectedSize = releaseInfo.targetAsset.size
         val candidates = listOf(
+            File(chosenUpdatesDir(), fileName),
             File("/storage/emulated/0/OM2/updates", fileName),
             File(File(context.cacheDir, "updates"), fileName)
         )

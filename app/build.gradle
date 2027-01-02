@@ -25,8 +25,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 290
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.51'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 291
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.8.52'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'OM_ABI', "\"${omAbi}\""
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'

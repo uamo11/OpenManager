@@ -259,6 +259,8 @@
     <string name="pref_default_value_navigation_titles"></string>
     <string name="pref_key_drawer_hidden_items">key_drawer_hidden_items</string>
     <string-array name="pref_default_value_drawer_hidden_items" />
+    <string name="pref_key_file_menu_order">key_file_menu_order</string>
+    <string name="pref_default_value_file_menu_order"></string>
     <string name="pref_key_file_tools_hidden">key_file_tools_hidden</string>
     <string-array name="pref_default_value_file_tools_hidden" />
     <string name="pref_key_signing_key">key_signing_key</string>
