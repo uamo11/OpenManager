@@ -1,0 +1,22 @@
+[package]
+name = "om-fw"
+version = "0.1.0"
+edition = "2021"
+description = "Which apps may use the network: one netfilter chain of our own, replaced atomically, and the sockets of each app through NETLINK_SOCK_DIAG. Needs root. Never touches kernel memory."
+license = "GPL-2.0-only"
+publish = false
+
+[[bin]]
+name = "om-fw"
+path = "src/main.rs"
+
+[dependencies]
+# Without std: src/sys.rs tells why.
+libc = { version = "0.2", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
